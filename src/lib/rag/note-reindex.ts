@@ -78,10 +78,12 @@ async function runReindex(
 // the row marker survives a failed queue publish and is cleared only by a matching job
 export async function recoverNoteReindexes(): Promise<void> {
   // re-stamping the claimed rows spaces retries of a note that keeps failing
-  // to one per window and lets newer requests reach the front
+  // to one per window and lets newer requests reach the front.
+  // the claim is a CTE so it runs once. as an IN subquery the planner can
+  // rescan it per row, and each rescan skips rows this UPDATE already
+  // changed, so LIMIT 100 stopped being a bound
   const notes = await sql<{ note_id: string; user_id: string }[]>`
-    UPDATE app.notes SET reindex_requested_at = NOW()
-    WHERE note_id IN (
+    WITH claimed AS MATERIALIZED (
       SELECT note_id FROM app.notes
       WHERE reindex_requested_at < NOW() - INTERVAL '2 minutes'
         AND deleted_at IS NULL AND is_folder = FALSE
@@ -89,7 +91,9 @@ export async function recoverNoteReindexes(): Promise<void> {
       LIMIT 100
       FOR UPDATE SKIP LOCKED
     )
-    RETURNING note_id, user_id
+    UPDATE app.notes note SET reindex_requested_at = NOW()
+    FROM claimed WHERE note.note_id = claimed.note_id
+    RETURNING note.note_id, note.user_id
   `;
   for (const note of notes) {
     try {
