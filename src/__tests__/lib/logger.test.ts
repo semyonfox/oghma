@@ -3,6 +3,7 @@ import winston from "winston";
 import { PassThrough } from "node:stream";
 import { captureException } from "@sentry/core";
 import logger, { redactSensitive } from "@/lib/logger";
+import { withJobTrace, withTrace } from "@/lib/trace";
 // stands in for the rotating file transport, which writes through a public
 // logStream and never listens for that stream's errors
 vi.mock("winston-daily-rotate-file", async () => {
@@ -46,6 +47,18 @@ describe("operational diagnostics privacy", () => {
     });
     expect(result).toEqual({ level: "error", [Symbol.for("level")]: "error", message: "operation_failed", service: "oghmanotes", statusClass: "5xx" });
     expect(JSON.stringify(result)).not.toMatch(/private|secret|trace|hash|email|stack/);
+  });
+  it("stamps request lines with the request id and keeps route, status and timing", async () => {
+    const id = "0123456789abcdef0123456789abcdef";
+    const line = await withTrace(() => logged(() => logger.info("request completed", {
+      method: "GET", route: "/api/notes/[id]", status: 404, durationMs: 12.4, url: "/api/notes/private?token=secret",
+    })), id);
+    expect(line).toEqual({ level: "info", message: "request completed", service: "oghmanotes", method: "GET", route: "/api/notes/[id]", status: 404, statusClass: "4xx", durationMs: 12, requestId: id });
+  });
+  it("stamps worker lines with the job id and drops a raw path passed as a route", async () => {
+    const line = await withJobTrace(() => logged(() => logger.info("job completed", { operation: "worker.canvas", route: "/api/notes/private title" })));
+    expect(line).toMatchObject({ operation: "worker.canvas", jobId: expect.stringMatching(/^[0-9a-f]{8}$/) });
+    expect(line).not.toHaveProperty("route");
   });
   it("keeps the duplicate-account security category without identity", () => {
     const result = redactSensitive.transform({ level: "error", message: "private identity", category: "duplicate_account_detected", user_ids: ["private-user"], emailHash: "private-hash" });
