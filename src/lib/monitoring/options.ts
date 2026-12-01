@@ -1,4 +1,4 @@
-import type { ClientOptions } from "@sentry/core";
+import type { ClientOptions, TracesSamplerSamplingContext } from "@sentry/core";
 import { privateDataCollection, sanitizeError, sanitizeSpan } from "./privacy";
 
 export function monitoringOptions(
@@ -17,8 +17,23 @@ export function monitoringOptions(
     ],
     strictTraceContinuation: true,
     initialScope: { tags: { service } },
-    ignoreSpans: [{ name: /^(?:GET|HEAD) \/api\/health(?:\?|$)/ }],
   } satisfies Partial<ClientOptions>;
+}
+
+const PROBE_PATH = /^\/api\/health(?:[?#]|$)/;
+const PROBE_AGENT = /^Netdata\b/;
+
+// docker healthchecks and netdata poll both apps around the clock, so sampling
+// them would spend more of the shared span quota than real traffic does. the
+// request span is only named "GET" at this point, so match the path and agent
+export function requestTracesSampler(rate: number) {
+  return ({ attributes, normalizedRequest, inheritOrSampleWith }: TracesSamplerSamplingContext): number => {
+    const target = attributes?.["http.target"] ?? attributes?.["url.path"];
+    if (typeof target === "string" && PROBE_PATH.test(target)) return 0;
+    const agent = normalizedRequest?.headers?.["user-agent"];
+    if (typeof agent === "string" && PROBE_AGENT.test(agent)) return 0;
+    return inheritOrSampleWith(rate);
+  };
 }
 
 // prod reuses the image dev built, so the browser reads its environment from the

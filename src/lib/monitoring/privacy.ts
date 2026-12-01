@@ -1,18 +1,32 @@
 import type { ErrorEvent, EventHint, StreamedSpanJSON } from "@sentry/core";
 
-// unknown path segments can contain note titles, share tokens or storage keys
-const routeSegments = new Set(
-  "api notes study-maps topics materials jobs classify taxonomy chat messages generate canvas import export upload download extract health search global-search auth login register settings calendar ical files folders vault quizzes quiz assignments dashboard privacy help feedback sentry-check".split(
-    " ",
-  ),
+// every static segment under src/app, so a route keeps its shape and only the
+// dynamic parts become [id]. unknown segments can contain note titles, share
+// tokens or storage keys. the monitoring test fails when a new route adds one
+export const routeSegments = new Set(
+  `.well-known _not-found about actions admin agent agent-api.json agent-sitemap.xml agents.md ai ai.md
+  analytics annotations answer api assetlinks.json assets assignments assist auth auth.md authorize avatar
+  backlinks blog board calendar callback cancel canvas cards change-password chat children claim complete
+  connect contact cookies course courses dashboard delete-account download downloads error events exams
+  exchange export faq.md forgot-password generations global-search health ical identity image import info
+  info.md ingestion-status internal items jobs llms-full.txt llms.txt login logout logs marker marketing
+  materials mcp me messages mobile names notes oauth-authorization-server oauth-protected-resource offline
+  onboarding openapi.json papers password-reset path pdf planner pomodoro pricing pricing.md privacy
+  progress questions quiz refresh register related request resend-verification reset-password retry
+  review-dates search sections session sessions settings setup start status streak stream study-map
+  study-maps summary sync syntax-guide tags terms time-blocks token token-state topics trash tree upload
+  vault verify verify-email welcome`.split(/\s+/),
 );
+
+// next's own route templates name their dynamic segments, e.g. /blog/[slug]
+const ROUTE_PARAM = /^\[{1,2}(?:\.\.\.)?[A-Za-z]+\]{1,2}$/;
 
 export function monitoringPath(value: string): string {
   try {
     const path = new URL(value, "https://oghmanotes.ie").pathname;
     return path
       .split("/")
-      .map((part) => (!part || routeSegments.has(part) ? part : "[id]"))
+      .map((part) => (!part || routeSegments.has(part) || ROUTE_PARAM.test(part) ? part : "[id]"))
       .join("/");
   } catch {
     return "/[unknown]";
@@ -150,11 +164,13 @@ export function sanitizeSpan(span: StreamedSpanJSON): StreamedSpanJSON {
   const method =
     span.attributes["http.request.method"] ?? span.attributes["http.method"];
   const manual =
-    /^(study\.(classify|taxonomy|paper)|worker\.(canvas|chat)|sentry\.verify)$/.test(
+    /^(study\.(classify|taxonomy|paper)|worker\.(canvas|chat|note-reindex)|sentry\.verify)$/.test(
       span.name,
     );
   const name = manual
     ? span.name
+    : op === "middleware"
+      ? /^middleware (GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/.test(span.name) ? span.name : op
     : typeof route === "string"
       ? `${typeof method === "string" ? method : op} ${monitoringPath(route)}`
       : /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /.test(span.name)

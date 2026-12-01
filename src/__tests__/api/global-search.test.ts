@@ -28,6 +28,7 @@ vi.mock("@/lib/qdrant", () => ({
 
 vi.mock("@/lib/logger", () => ({
   default: {
+    info: vi.fn(),
     warn: vi.fn(),
     error: vi.fn(),
   },

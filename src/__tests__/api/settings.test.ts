@@ -13,6 +13,7 @@ vi.mock("@/lib/notes/storage/s3-storage", () => ({
 
 vi.mock("@/lib/logger", () => ({
   default: {
+    info: vi.fn(),
     error: vi.fn(),
     warn: vi.fn(),
   },
