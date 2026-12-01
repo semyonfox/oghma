@@ -1,16 +1,19 @@
 import * as Sentry from "@sentry/node";
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Envelope, ErrorEvent } from "@sentry/core";
 import {
   errorTags,
   monitoringPath,
   privateDataCollection,
+  routeSegments,
   sanitizeError,
   sanitizeSpan,
 } from "@/lib/monitoring/privacy";
 import logger from "@/lib/logger";
 import { monitorOperation } from "@/lib/monitoring/operations";
-import { browserEnvironment, monitoringOptions, traceSampleRate } from "@/lib/monitoring/options";
+import { browserEnvironment, monitoringOptions, requestTracesSampler, traceSampleRate } from "@/lib/monitoring/options";
 
 describe("monitoring privacy", () => {
   it("keeps route structure without note IDs, share tokens, queries or fragments", () => {
@@ -22,6 +25,44 @@ describe("monitoring privacy", () => {
     expect(monitoringPath("/api/calendar/ical/private-feed-token")).toBe(
       "/api/calendar/ical/[id]",
     );
+  });
+
+  it("knows every static route segment, so only dynamic segments are masked", () => {
+    const missing: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const name = entry.name;
+        // route groups, parallel slots and dynamic segments never appear as literal path text
+        if (!/^[([@]/.test(name) && !routeSegments.has(name)) missing.push(name);
+        walk(path.join(dir, name));
+      }
+    };
+    walk(path.join(process.cwd(), "src/app"));
+    expect(missing).toEqual([]);
+  });
+
+  it("names request spans by their route template", () => {
+    const span = (attributes: Record<string, string>) =>
+      sanitizeSpan({ trace_id: "t", span_id: "s", name: "GET", is_segment: true, start_timestamp: 1, end_timestamp: 2, status: "ok", attributes }).name;
+    expect(span({ "sentry.op": "http.server", "http.request.method": "GET", "http.route": "/api/quiz/sessions/[id]" })).toBe("GET /api/quiz/sessions/[id]");
+    expect(span({ "sentry.op": "http.server", "http.request.method": "GET", "http.route": "/blog/[slug]" })).toBe("GET /blog/[slug]");
+    expect(span({ "sentry.op": "http.server", "http.request.method": "GET", "http.route": "/pricing" })).toBe("GET /pricing");
+    expect(monitoringPath("/api/quiz/sessions/0b9a?answer=private")).toBe("/api/quiz/sessions/[id]");
+  });
+
+  it("never samples healthchecks or netdata probes", () => {
+    const sample = requestTracesSampler(0.5);
+    const context = (target: string, agent?: string) => ({
+      name: "GET",
+      attributes: { "http.target": target },
+      normalizedRequest: { headers: agent ? { "user-agent": agent } : undefined },
+      inheritOrSampleWith: (rate: number) => rate,
+    });
+    expect(sample(context("/api/health"))).toBe(0);
+    expect(sample(context("/", "Netdata go.d.plugin/v2.13.0"))).toBe(0);
+    expect(sample(context("/api/healthy-notes"))).toBe(0.5);
+    expect(sample(context("/", "Mozilla/5.0"))).toBe(0.5);
   });
 
   it("keeps stack locations and trace correlation while dropping private error context", () => {
