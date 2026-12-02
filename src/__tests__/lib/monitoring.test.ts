@@ -13,7 +13,7 @@ import {
 } from "@/lib/monitoring/privacy";
 import logger from "@/lib/logger";
 import { monitorOperation } from "@/lib/monitoring/operations";
-import { browserEnvironment, monitoringOptions, requestTracesSampler, traceSampleRate } from "@/lib/monitoring/options";
+import { browserEnvironment, dropNotFound, monitoringOptions, requestTracesSampler, traceSampleRate } from "@/lib/monitoring/options";
 
 describe("monitoring privacy", () => {
   it("keeps route structure without note IDs, share tokens, queries or fragments", () => {
@@ -51,7 +51,7 @@ describe("monitoring privacy", () => {
     expect(monitoringPath("/api/quiz/sessions/0b9a?answer=private")).toBe("/api/quiz/sessions/[id]");
   });
 
-  it("never samples healthchecks or netdata probes", () => {
+  it("never samples healthchecks, netdata probes or the event stream", () => {
     const sample = requestTracesSampler(0.5);
     const context = (target: string, agent?: string) => ({
       name: "GET",
@@ -61,8 +61,20 @@ describe("monitoring privacy", () => {
     });
     expect(sample(context("/api/health"))).toBe(0);
     expect(sample(context("/", "Netdata go.d.plugin/v2.13.0"))).toBe(0);
+    expect(sample(context("/api/events?since=1"))).toBe(0);
     expect(sample(context("/api/healthy-notes"))).toBe(0.5);
+    expect(sample(context("/api/events-log"))).toBe(0.5);
     expect(sample(context("/", "Mozilla/5.0"))).toBe(0.5);
+  });
+
+  it("drops not found transactions and keeps the rest", () => {
+    const transaction = (status: number) => ({
+      type: "transaction" as const,
+      contexts: { trace: { trace_id: "t", span_id: "s", data: { "http.response.status_code": status } } },
+    });
+    expect(dropNotFound(transaction(404))).toBeNull();
+    expect(dropNotFound(transaction(500))).not.toBeNull();
+    expect(dropNotFound(transaction(200))).not.toBeNull();
   });
 
   it("keeps stack locations and trace correlation while dropping private error context", () => {
