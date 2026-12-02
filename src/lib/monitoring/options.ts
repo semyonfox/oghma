@@ -1,4 +1,8 @@
-import type { ClientOptions, TracesSamplerSamplingContext } from "@sentry/core";
+import type {
+  ClientOptions,
+  Event,
+  TracesSamplerSamplingContext,
+} from "@sentry/core";
 import { privateDataCollection, sanitizeError, sanitizeSpan } from "./privacy";
 
 export function monitoringOptions(
@@ -17,10 +21,20 @@ export function monitoringOptions(
     ],
     strictTraceContinuation: true,
     initialScope: { tags: { service } },
+    beforeSendTransaction: dropNotFound,
   } satisfies Partial<ClientOptions>;
 }
 
-const PROBE_PATH = /^\/api\/health(?:[?#]|$)/;
+// scanners probing /wp-admin and the like land on the [id] catch-all as 404s, which read as
+// an 88% failure rate on GET /[id]. ingress-nginx still logs every one
+export function dropNotFound<T extends Event>(event: T): T | null {
+  return event.contexts?.trace?.data?.["http.response.status_code"] === 404
+    ? null
+    : event;
+}
+
+// /api/events is a stream held open for up to 30 minutes, not a request worth timing
+const PROBE_PATH = /^\/api\/(?:health|events)(?:[?#]|$)/;
 const PROBE_AGENT = /^Netdata\b/;
 
 // docker healthchecks and netdata poll both apps around the clock, so sampling
