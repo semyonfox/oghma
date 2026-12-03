@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
@@ -30,7 +30,7 @@ jobs:
 
       - name: Set up Node.js
         if: steps.changes.outputs.checks != '[]'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: "npm"
@@ -58,7 +58,7 @@ jobs:
 
       - name: Restore Next.js build cache
         if: contains(fromJSON(steps.changes.outputs.checks), 'web')
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .next/cache
           key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.mjs') }}-${{ github.sha }}
@@ -85,7 +85,7 @@ jobs:
       # it without filling the cache quota with one entry per PR commit
       - name: Save Next.js build cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(fromJSON(steps.changes.outputs.checks), 'web')
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .next/cache
           key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.mjs') }}-${{ github.sha }}

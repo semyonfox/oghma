@@ -104,7 +104,9 @@ function Workspace() {
   const { colors, styles, setWebTheme } = useTheme();
   const { open: openUpdates, controller: updates } = useUpdates();
   const offline = useOfflineNotes();
-  const webView = useRef<WebView>(null);
+  // react-native-webview 14 defaults its extra-props generic to undefined, which collapses
+  // WebViewProps to never, so pass an empty object type explicitly
+  const webView = useRef<WebView<object>>(null);
   const canGoBack = useRef(false);
   const signingIn = useRef(false);
   const [ready, setReady] = useState(false);
@@ -225,7 +227,7 @@ function Workspace() {
   }
   return (
     <View style={styles.screen}>
-      <WebView
+      <WebView<object>
         key={webViewVersion}
         ref={webView}
         source={source}
