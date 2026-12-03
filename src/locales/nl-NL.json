@@ -214,6 +214,8 @@
   "chat.disclaimer": "AI-antwoorden zijn gebaseerd op je notities. Controleer belangrijke informatie altijd.",
   "chat.new_conversation": "Nieuw gesprek",
   "chat.history_load_failed": "De gespreksgeschiedenis kon niet worden geladen.",
+  "chat.load_earlier_messages": "Eerdere berichten laden",
+  "chat.earlier_load_failed": "Eerdere berichten konden niet worden geladen.",
   "chat.no_conversations": "Nog geen gesprekken",
   "chat.rag_title": "Doorzoek mijn aantekeningen - RAG",
   "chat.rag_tooltip": "Laat de assistent je notities doorzoeken en lezen wanneer dat nodig is. Notities worden niet automatisch doorzocht vóór een antwoord.",

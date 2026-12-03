@@ -209,7 +209,7 @@ const FullMessageBubbleComponent: FC<{
 
   if (m.role === "user") {
     return (
-      <div className="flex justify-end">
+      <div data-chat-message className="flex justify-end">
         <div className="group/msg min-w-0 max-w-[90%]">
           <div className="rounded-radius-xl px-3.5 py-2 text-base leading-relaxed lg:text-sm bg-text text-background [&_*]:text-inherit! [--md-inline-code-bg:rgb(127_127_127/0.25)] [--md-link:inherit] [--md-link-hover:inherit]">
             <ChatMarkdown>{m.content}</ChatMarkdown>
@@ -240,7 +240,7 @@ const FullMessageBubbleComponent: FC<{
   const hasPartError = m.parts?.some((part) => part.type === "error");
 
   return (
-    <div className="group/msg space-y-2.5">
+    <div data-chat-message className="group/msg space-y-2.5">
       {sourceCount > 0 && !isStreaming && (
         <p className="flex items-center gap-1.5 text-xs text-text-secondary">
           <SparklesIcon className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
@@ -296,6 +296,7 @@ const CompactMessageBubbleComponent: FC<{
 
   return (
     <div
+      data-chat-message
       className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
     >
       <div className="group/msg min-w-0 max-w-[90%] space-y-1.5">

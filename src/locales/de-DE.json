@@ -214,6 +214,8 @@
   "chat.disclaimer": "KI-Antworten basieren auf deinen Notizen. Überprüfe wichtige Informationen immer.",
   "chat.new_conversation": "Neue Konversation",
   "chat.history_load_failed": "Der Chatverlauf konnte nicht geladen werden.",
+  "chat.load_earlier_messages": "Ältere Nachrichten laden",
+  "chat.earlier_load_failed": "Ältere Nachrichten konnten nicht geladen werden.",
   "chat.no_conversations": "Noch keine Konversationen",
   "chat.rag_title": "Durchsuchen Sie meine Notizen – RAG",
   "chat.rag_tooltip": "Erlaube dem Assistenten, deine Notizen bei Bedarf zu durchsuchen und zu lesen. Vor einer Antwort werden Notizen nicht automatisch durchsucht.",

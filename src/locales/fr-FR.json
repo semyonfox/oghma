@@ -214,6 +214,8 @@
   "chat.disclaimer": "Les réponses de l'IA sont basées sur vos notes. Vérifiez toujours les informations importantes.",
   "chat.new_conversation": "Nouvelle conversation",
   "chat.history_load_failed": "Impossible de charger l’historique des conversations.",
+  "chat.load_earlier_messages": "Charger les messages précédents",
+  "chat.earlier_load_failed": "Impossible de charger les messages précédents.",
   "chat.no_conversations": "Aucune conversation pour le moment",
   "chat.rag_title": "Rechercher mes notes — RAG",
   "chat.rag_tooltip": "Autorisez l'assistant à rechercher et à lire vos notes si nécessaire. Aucune recherche automatique n'est effectuée avant une réponse.",

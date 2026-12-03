@@ -214,6 +214,8 @@
   "chat.disclaimer": "AI answers are based on your notes. Always verify important information.",
   "chat.new_conversation": "New conversation",
   "chat.history_load_failed": "Couldn't load chat history.",
+  "chat.load_earlier_messages": "Load earlier messages",
+  "chat.earlier_load_failed": "Couldn't load earlier messages.",
   "chat.no_conversations": "No conversations yet",
   "chat.rag_title": "Search my notes — RAG",
   "chat.rag_tooltip": "Let the assistant search and read your notes when needed. Notes are not searched automatically before a reply.",

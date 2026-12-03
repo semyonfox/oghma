@@ -214,6 +214,8 @@
   "chat.disclaimer": "AI 回答基于你的笔记。请务必验证重要信息。",
   "chat.new_conversation": "新对话",
   "chat.history_load_failed": "无法加载聊天记录。",
+  "chat.load_earlier_messages": "加载更早的消息",
+  "chat.earlier_load_failed": "无法加载更早的消息。",
   "chat.no_conversations": "暂无对话",
   "chat.rag_title": "搜索我的笔记 — RAG",
   "chat.rag_tooltip": "允许助手在需要时搜索和阅读你的笔记。回复前不会自动搜索笔记。",
