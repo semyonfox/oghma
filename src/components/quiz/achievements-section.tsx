@@ -19,6 +19,7 @@ export default function AchievementsSection() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const startedAttempt = useRef(-1);
+  const rtl = isRtlLocale(activeLocale);
   const numbers = new Intl.NumberFormat(activeLocale);
   const nameFor = ({ nameKey, threshold }: AchievementDefinition) =>
     t(nameKey, { count: numbers.format(threshold) });
@@ -41,10 +42,12 @@ export default function AchievementsSection() {
         const definition = achievementsById.get(id);
         return definition ? [nameFor(definition)] : [];
       });
-      if (names.length === 1) {
-        toast.success(t("achievements.unlocked", { name: names[0] }));
-      } else if (names.length > 1) {
-        toast.success(t("achievements.unlocked_many", { count: numbers.format(names.length) }));
+      if (names.length > 0) {
+        const message = names.length === 1
+          ? t("achievements.unlocked", { name: names[0] })
+          : t("achievements.unlocked_many", { count: numbers.format(names.length) });
+        // centre the toast inside Sonner's viewport on narrow RTL screens
+        toast.success(message, { style: rtl ? { left: 0, right: "auto" } : undefined });
       }
     } catch {
       setState({ kind: "failed" });
@@ -60,7 +63,7 @@ export default function AchievementsSection() {
   return (
     <section
       aria-labelledby="achievement-title"
-      dir={isRtlLocale(activeLocale) ? "rtl" : "ltr"}
+      dir={rtl ? "rtl" : "ltr"}
       className="mt-6 rounded-radius-xl border border-border bg-surface p-4 sm:p-5"
     >
       <h2 id="achievement-title" className="flex items-center gap-2 text-base font-semibold">

@@ -186,6 +186,7 @@ describe("QuizDashboard archive refresh", () => {
 
     expect(screen.getByText("Course A")).toBeTruthy();
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(["/api/quiz/achievements"]);
+    await waitFor(() => expect(screen.queryByText("Loading...")).toBeNull());
   });
 
   it("recounts today's reviews in the browser's zone after a UTC server render", async () => {
