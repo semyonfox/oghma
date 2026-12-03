@@ -140,7 +140,8 @@ Enable Marker only through a reviewed development env file after the selected
 provider's endpoint and round-trip checks pass.
 
 Serverless extraction additionally requires `MARKER_SERVERLESS_PROVIDER`, that
-provider's endpoint-scoped credential, and `STORAGE_PUBLIC_ENDPOINT`. Oghma
+provider's credential (for Vast, the dedicated restricted key described in
+[Vast Marker](vast-marker.md)), and `STORAGE_PUBLIC_ENDPOINT`. Oghma
 creates `app.marker_jobs` before enqueueing provider work. The isolated
 dispatch consumer signs short-lived source/result URLs only when work starts;
 full output returns to object storage, and only small completion metadata

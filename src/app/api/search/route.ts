@@ -169,8 +169,11 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       const results = await semanticSearch(userId, query, excludeIds, course);
       return NextResponse.json({ results });
     } catch (err) {
+      // an empty list would read as "no matching notes" to the agent calling this
       logger.error("semantic search failed", err);
-      return NextResponse.json({ results: [] });
+      const response = tracedError("Semantic search is unavailable", 503);
+      response.headers.set("Retry-After", "30");
+      return response;
     }
   }
 
