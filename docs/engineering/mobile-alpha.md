@@ -1,6 +1,6 @@
 # Android alpha
 
-> Status: 0.1.7 released 2026-11-10; 0.1.5 was never released
+> Status: 0.1.8 released 2026-12-03; 0.1.5 was never released
 >
 > Last reviewed: 2026-10-15
 
@@ -146,6 +146,27 @@ update channel are outside this preparation.
 - [React Native WebView reference](https://github.com/react-native-webview/react-native-webview/blob/master/docs/Reference.md)
 - [Expo browser authentication](https://docs.expo.dev/versions/latest/sdk/webbrowser/)
 - [Local native builds](https://docs.expo.dev/guides/local-app-development/)
+
+## 0.1.8 Expo SDK 58
+
+Status: released 2026-12-03 as GitHub prerelease `android-alpha-v0.1.8`, versionCode 9.
+It moves the app from Expo SDK 57 to 58: React Native 0.88.1, React 19.3,
+react-native-webview 14 and the SDK 58 Expo modules. There are no feature
+changes. As a native release it has a new runtime version, so OTA updates
+published for 0.1.7 do not reach it, and it needs no OTA update of its own.
+
+react-native-webview 14.0.1 defaults its extra-props generic to `undefined`,
+which collapses `WebViewProps` to `never`, so `App.tsx` passes `WebView<object>`
+explicitly.
+
+Verification on 2026-12-03: type checking on TypeScript 7 and 6, 33 contract
+tests and expo-doctor passed. The signed APK has package `ie.oghmanotes.alpha`,
+versionCode 9, versionName 0.1.8, runtime version 0.1.8 and the `production`
+update channel. Its v2 signing certificate and its permissions match 0.1.7, and
+it passes 16 KB ZIP alignment. It installs over 0.1.7 on an Android 16 emulator.
+An x86_64 build of the same tree launched there, loaded the website sign-in page
+and showed the native update screen in light and dark themes. The release APK
+is ARM only and has not been launched on a physical phone.
 
 ## 0.1.7 design refresh
 
