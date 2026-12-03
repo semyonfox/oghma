@@ -60,7 +60,7 @@ Status means:
 | [Infrastructure index](../infra/README.md) | Current | Owner map for current, target, retained and historical infrastructure |
 | [Import worker](operations/import-worker.md) | Current | Worker deployment, healthcheck, tuning, vault recovery and claim-recovery rollout |
 | [Chat](operations/chat.md) | Current | Chat queue, delivery, cancellation, readiness, diagnosis and release checks |
-| [Error and performance monitoring](operations/monitoring.md) | Current (off until a DSN is configured) | Sentry configuration, privacy filters, verification and rollout requirements |
+| [Monitoring](operations/monitoring.md) | Current Sentry integration and alerts ready to apply | Sentry privacy and setup, operational alerts, incident checks and billing alerts |
 | [Vector index rebuild](operations/vector-index.md) | Current | Rebuilding Qdrant from PostgreSQL after data loss or a model change |
 | [Security rollout](operations/security-rollout.md) | Current | Session revocation, vault retention and Android association gates |
 | [Email](operations/email.md) | Current | Human inbox ownership and transactional-email setup |
