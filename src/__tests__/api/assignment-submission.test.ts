@@ -23,6 +23,7 @@ import { GET, POST } from "@/app/api/assignments/[id]/canvas/route";
 const id = "123e4567-e89b-42d3-a456-426614174001";
 const userId = "123e4567-e89b-42d3-a456-426614174002";
 const context = { params: Promise.resolve({ id }) };
+const canvasRow = { canvas_course_id: "123", canvas_assignment_id: "456", canvas_domain: "school.instructure.com" };
 function request(body: unknown) {
   return new NextRequest(`http://localhost/api/assignments/${id}/canvas`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 }
@@ -31,7 +32,7 @@ describe("Canvas assignment submissions", () => {
     vi.clearAllMocks();
     vi.stubGlobal("fetch", mocks.fetch);
     mocks.auth.mockResolvedValue({ user_id: userId, email: "student@example.com" });
-    mocks.sql.mockResolvedValue([{ canvas_course_id: "123", canvas_assignment_id: "456" }]);
+    mocks.sql.mockResolvedValue([canvasRow]);
     mocks.credentials.mockResolvedValue({ domain: "school.instructure.com", token: "test-token" });
     mocks.assignment.mockResolvedValue({ data: { id: "456", name: "Essay", submission_types: ["online_text_entry", "online_url"] } });
     mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "789", workflow_state: "submitted" }), { status: 201 }));
@@ -47,6 +48,18 @@ describe("Canvas assignment submissions", () => {
     expect((await POST(request({ type: "online_text_entry", content: "Essay" }), context)).status).toBe(404);
     expect(mocks.credentials).not.toHaveBeenCalled();
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it.each(["other-school.instructure.com", null])("blocks opening and submitting a row from %s", async (canvas_domain) => {
+    mocks.sql.mockResolvedValue([{ ...canvasRow, canvas_domain }]);
+    const details = await GET(new NextRequest(`http://localhost/api/assignments/${id}/canvas`), context);
+    const submission = await POST(request({ type: "online_text_entry", content: "Essay" }), context);
+
+    expect(details.status).toBe(409);
+    expect(submission.status).toBe(409);
+    expect(await submission.json()).toMatchObject({ error: expect.stringMatching(/reconnect.*sync assignments/i) });
+    expect(mocks.assignment).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.sql.mock.calls.some(([query]) => query.join("").includes("UPDATE app.assignments"))).toBe(false);
   });
   it.each([
     { type: "online_url", content: "javascript:alert(1)" },
@@ -83,7 +96,7 @@ describe("Canvas assignment submissions", () => {
   });
   it("still reports success when only the tracker update fails", async () => {
     mocks.sql
-      .mockResolvedValueOnce([{ canvas_course_id: "123", canvas_assignment_id: "456" }])
+      .mockResolvedValueOnce([canvasRow])
       .mockRejectedValueOnce(new Error("db down"));
     expect((await POST(request({ type: "online_text_entry", content: "Essay" }), context)).status).toBe(200);
   });
