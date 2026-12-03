@@ -1,7 +1,7 @@
 {
   "name": "oghma-mobile",
   "description": "OghmaNotes Android alpha",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/geist": "^0.4.2",
@@ -9,28 +9,28 @@
     "@expo-google-fonts/literata": "^0.4.3",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "expo": "~57.0.30",
-    "expo-crypto": "~57.0.4",
-    "expo-document-picker": "~57.0.3",
-    "expo-file-system": "~57.0.7",
-    "expo-font": "~57.0.4",
-    "expo-intent-launcher": "~57.0.1",
-    "expo-secure-store": "~57.0.4",
-    "expo-sharing": "~57.0.23",
-    "expo-status-bar": "~57.0.1",
-    "expo-system-ui": "~57.0.4",
-    "expo-updates": "~57.0.26",
-    "expo-web-browser": "~57.0.3",
-    "react": "19.2.3",
-    "react-native": "0.86.3",
+    "expo": "~58.1.1",
+    "expo-crypto": "~58.0.9",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.16",
+    "expo-font": "~58.0.12",
+    "expo-intent-launcher": "~58.0.3",
+    "expo-secure-store": "~58.0.3",
+    "expo-sharing": "~58.0.24",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.23",
+    "expo-web-browser": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
     "react-native-markdown-display": "^7.0.2",
-    "react-native-safe-area-context": "~5.7.0",
-    "react-native-webview": "13.16.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
-    "@types/react": "~19.2.2",
+    "@types/react": "~19.3.0",
     "typescript": "~6.0.3",
     "typescript-7": "npm:typescript@^7.0.2"
   },
@@ -46,9 +46,6 @@
   "type": "module",
   "overrides": {
     "markdown-it": "15.0.3",
-    "linkify-it": "6.1.0",
-    "xcode": {
-      "uuid": "11.1.1"
-    }
+    "linkify-it": "6.1.0"
   }
 }
