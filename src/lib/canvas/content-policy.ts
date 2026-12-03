@@ -22,3 +22,8 @@ export function unlessCanvasPaused<A extends unknown[]>(
     if (canvasContentEnabled()) await work(...args);
   };
 }
+
+export function canvasImportApprovalFileLimit(): number {
+  const configured = Number(process.env.CANVAS_IMPORT_APPROVAL_FILE_LIMIT);
+  return Number.isSafeInteger(configured) && configured > 0 ? configured : 50;
+}

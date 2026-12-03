@@ -1275,5 +1275,21 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "Canvas import estimate": "Canvas import estimate",
+  "{count} files estimated for import": "{count} files estimated for import",
+  "Canvas did not return every file list. The import may be larger than shown.": "Canvas did not return every file list. The import may be larger than shown.",
+  "Imports over {limit} files can take a while.": "Imports over {limit} files can take a while.",
+  "Canvas pages (ZIP archive)": "Canvas pages (ZIP archive)",
+  "Import now": "Import now",
+  "Not now": "Not now",
+  "Checking Canvas for files...": "Checking Canvas for files...",
+  "Preparing file": "Preparing file",
+  "Queued for extraction": "Queued for extraction",
+  "Extracting or embedding": "Extracting or embedding",
+  "Waiting for a shared extraction": "Waiting for a shared extraction",
+  "Waiting to retry": "Waiting to retry",
+  "Indexed": "Indexed",
+  "Skipped": "Skipped",
+  "Canvas files will be checked when a worker is available.": "Canvas files will be checked when a worker is available."
 }

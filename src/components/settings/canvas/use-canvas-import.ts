@@ -6,8 +6,9 @@ import {
   type SetStateAction,
 } from "react";
 import { useCanvasImportOwner } from "@/components/canvas/canvas-import-notifications";
-import { LS_ACTIVE_JOB, LS_ERRORS, LS_FORBIDDEN, LS_SYNCED } from "./canvas-helpers";
+import { LS_ACTIVE_JOB, LS_FORBIDDEN, LS_SYNCED } from "./canvas-helpers";
 import { toFriendlyCanvasError } from "@/lib/friendly-errors";
+import { canvasImportEstimateSchema, type CanvasImportEstimate } from "@/lib/canvas/import-estimate";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 
 interface UseCanvasImportParams {
@@ -19,8 +20,6 @@ interface UseCanvasImportParams {
     term?: string | { id?: string; name?: string } | null;
     canvasStatus?: string;
   }[];
-  courseErrors: Record<string, string>;
-  setCourseErrors: Dispatch<SetStateAction<Record<string, string>>>;
   forbiddenCourses: Record<string, boolean>;
   setForbiddenCourses: Dispatch<SetStateAction<Record<string, boolean>>>;
   syncedCourses: Record<string, boolean>;
@@ -80,8 +79,6 @@ function jobIdFrom(value: unknown): string | null {
 export default function useCanvasImport({
   selectedCourseIds,
   courses,
-  courseErrors,
-  setCourseErrors,
   forbiddenCourses,
   setForbiddenCourses,
   syncedCourses,
@@ -90,6 +87,9 @@ export default function useCanvasImport({
   t,
 }: UseCanvasImportParams) {
   const owner = useCanvasImportOwner();
+  const [pendingEstimate, setPendingEstimate] =
+    useState<{ estimate: CanvasImportEstimate; body: Record<string, unknown> } | null>(null);
+  const [importRequest, setImportRequest] = useState<"estimating" | "starting" | null>(null);
   const [isStartingSync, setIsStartingSync] = useState(false);
   const [pendingReplacement, setPendingReplacement] =
     useState<PendingReplacement | null>(null);
@@ -250,6 +250,13 @@ export default function useCanvasImport({
     const conflict: unknown = await response.clone().json();
     requireCurrentAction(action);
     if (
+      conflict && typeof conflict === "object" && "code" in conflict &&
+      conflict.code === "canvas_import_approval_required" && "estimate" in conflict && body
+    ) {
+      setPendingEstimate({ estimate: canvasImportEstimateSchema.parse(conflict.estimate), body: payload ?? body });
+      setPendingReplacement(null);
+      setPendingTrash(null);
+    } else if (
       conflict &&
       typeof conflict === "object" &&
       "code" in conflict &&
@@ -459,62 +466,61 @@ export default function useCanvasImport({
       });
   };
 
-  const handleImport = async () => {
-    if (selectedCourseIds.length === 0) return;
-    const selectedCourses = courses
-      .filter(
-        (course) =>
-          selectedCourseIds.includes(String(course.id)),
-      )
-      .map((course) => ({
-        id: String(course.id),
-        name: course.name,
-        course_code: course.course_code,
-        term: course.term ?? null,
-      }));
-    if (selectedCourses.length === 0) return;
+  const handleImport = async (choice: "estimate" | "start") => {
+    if (importRequest) return;
+    const url = "/api/canvas/import";
+    const selected = courses.filter((course) => selectedCourseIds.includes(String(course.id)));
+    const body = choice === "estimate"
+      ? { courseIds: selected.map((course) => String(course.id)), estimateOnly: true }
+      : pendingEstimate && {
+          ...pendingEstimate.body,
+          approveLargeImport: pendingEstimate.estimate.requiresApproval,
+        };
+    if (!body || (choice === "estimate" && selected.length === 0)) return;
 
     const action = beginAction();
+    setPendingEstimate(null);
+    setConnectionError(null);
+    setImportRequest(choice === "estimate" ? "estimating" : "starting");
     const run = async () => {
-      const response = await requestStart(
-        action,
-        "/api/canvas/import",
-        { courseIds: selectedCourses },
-      );
+      const response = await requestStart(action, url, body);
       if (response.status === 409) return;
-      const data = (await response.json()) as {
-        jobId?: string;
-        courseId?: string;
-        error?: string;
-      };
+      const data: unknown = await response.json();
       requireCurrentAction(action);
-      if (!response.ok || typeof data.jobId !== "string") {
-        if (response.status === 401) {
-          setConnectionError(t("Your session has expired. Please log in again."));
-          return;
-        }
-        if (response.status === 403 && data.courseId) {
-          const updated = {
-            ...courseErrors,
-            [data.courseId]: toFriendlyCanvasError(data.error ?? "forbidden"),
-          };
-          setCourseErrors(updated);
-          localStorage.setItem(LS_ERRORS, JSON.stringify(updated));
-        }
-        setConnectionError(toFriendlyCanvasError(data.error ?? "import failed"));
+      if (response.status === 401) {
+        setConnectionError(t("Your session has expired. Please log in again."));
         return;
       }
-      beginJob(data.jobId, "import", action);
+      if (!response.ok) {
+        const error = data && typeof data === "object" && "error" in data && typeof data.error === "string"
+          ? data.error : "import failed";
+        setConnectionError(toFriendlyCanvasError(error));
+        return;
+      }
+      if (choice === "estimate") {
+        if (latestStateRef.current.selectedCourseIds.join(",") !== selectedCourseIds.join(",")) return;
+        setPendingReplacement(null);
+        setPendingTrash(null);
+        setPendingEstimate({
+          estimate: canvasImportEstimateSchema.parse(data),
+          body: { courseIds: selected.map((course) => String(course.id)) },
+        });
+        return;
+      }
+      const jobId = jobIdFrom(data);
+      if (!jobId) throw new Error("Missing Canvas import job ID");
+      beginJob(jobId, "import", action);
     };
     await run()
       .catch(() => {
         if (actionIsCurrent(action)) {
           setConnectionError(toFriendlyCanvasError("network"));
-        } else {
+        } else if (choice === "start") {
           recoverAfterNavigation(action);
         }
       })
       .finally(() => {
+        if (mountedRef.current) setImportRequest(null);
         finishAction(action);
       });
   };
@@ -600,6 +606,10 @@ export default function useCanvasImport({
     setPendingTrash,
     handleTrashChoice,
     isRestoring,
+    pendingEstimate,
+    dismissEstimate: () => setPendingEstimate(null),
+    importRequest,
+    jobStatus: owner.statusSnapshot?.activeJob?.status,
     discovery: owner.discovery,
     terminalStatus: owner.terminalStatus,
     retrySourceJobId: owner.retrySourceJobId,

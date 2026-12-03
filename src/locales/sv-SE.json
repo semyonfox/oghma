@@ -1275,5 +1275,21 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "Import av Canvas-filer till OghmaNotes är pausad medan vi kommer överens med lärarna. Deadlines synkas fortfarande till din kalender, och du kan ladda upp dina egna filer till Anteckningar.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "Canvas import estimate": "Uppskattning för Canvas-import",
+  "{count} files estimated for import": "{count} filer beräknas ingå i importen",
+  "Canvas did not return every file list. The import may be larger than shown.": "Canvas returnerade inte alla fillistor. Importen kan innehålla fler filer än vad som visas.",
+  "Imports over {limit} files can take a while.": "Det kan ta en stund att importera fler än {limit} filer.",
+  "Canvas pages (ZIP archive)": "Canvas-sidor (ZIP-arkiv)",
+  "Import now": "Importera nu",
+  "Not now": "Inte nu",
+  "Checking Canvas for files...": "Letar efter filer i Canvas...",
+  "Preparing file": "Förbereder filen",
+  "Queued for extraction": "Köad för textextraktion",
+  "Extracting or embedding": "Extraherar text eller skapar inbäddningar",
+  "Waiting for a shared extraction": "Väntar på en delad extraktion",
+  "Waiting to retry": "Väntar på ett nytt försök",
+  "Indexed": "Indexerad",
+  "Skipped": "Överhoppad",
+  "Canvas files will be checked when a worker is available.": "Canvas-filerna kontrolleras när en bearbetningsprocess är ledig."
 }

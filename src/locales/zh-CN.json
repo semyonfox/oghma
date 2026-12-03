@@ -1275,5 +1275,21 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "在与讲师达成一致之前，将 Canvas 文件导入 OghmaNotes 的功能已暂停。截止日期仍会同步到你的日历，你也可以将自己的文件上传到笔记。",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "Canvas import estimate": "Canvas 导入估算",
+  "{count} files estimated for import": "预计导入 {count} 个文件",
+  "Canvas did not return every file list. The import may be larger than shown.": "Canvas 未返回所有文件列表。实际导入的文件可能更多。",
+  "Imports over {limit} files can take a while.": "导入超过 {limit} 个文件可能需要一些时间。",
+  "Canvas pages (ZIP archive)": "Canvas 页面（ZIP 归档）",
+  "Import now": "立即导入",
+  "Not now": "暂不导入",
+  "Checking Canvas for files...": "正在检查 Canvas 中的文件...",
+  "Preparing file": "正在准备文件",
+  "Queued for extraction": "排队等待提取",
+  "Extracting or embedding": "正在提取文本或生成向量",
+  "Waiting for a shared extraction": "正在等待共享提取结果",
+  "Waiting to retry": "等待重试",
+  "Indexed": "已编入索引",
+  "Skipped": "已跳过",
+  "Canvas files will be checked when a worker is available.": "处理进程可用时将检查 Canvas 文件。"
 }

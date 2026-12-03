@@ -4,7 +4,7 @@ import { useState } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
   ChevronDownIcon,
-  LogStatusIcon,
+  LogStatus,
   formatTime,
   relativeTime,
 } from "./canvas-helpers";
@@ -33,7 +33,7 @@ export default function CanvasProgressPanel({
   importSummary,
   recentLogs,
   markerColdStarting,
-  estimatedSecsRemaining, discovery, terminalStatus,
+  estimatedSecsRemaining, discovery, terminalStatus, jobStatus,
 }: {
   isImporting: boolean;
   isDiscovering: boolean;
@@ -44,6 +44,7 @@ export default function CanvasProgressPanel({
   markerColdStarting: boolean;
   estimatedSecsRemaining: number | null;
   terminalStatus?: string | null;
+  jobStatus?: string;
   discovery?: { completedCourses: number; totalCourses: number; stage: string; filesFound: number; skippedCourses?: string[]; skippedFolders?: string[] } | null;
 }) {
   const { t } = useI18n();
@@ -76,15 +77,13 @@ export default function CanvasProgressPanel({
             : ""
       }`}
     >
-      <LogStatusIcon status={log.status ?? "unknown"} t={t} />
       <div className="flex-1 min-w-0 text-text-tertiary">
         <span className="block truncate" title={log.filename ?? ""}>{log.filename}</span>
-        {log.errorMessage ? (
+        <LogStatus status={log.status} t={t} />
+        {log.errorMessage && (
           <span className={`block font-sans ${errorTextClass}`} title={log.errorMessage}>
             {toFriendlyCanvasLogMessage(log.errorMessage, log.courseSection)}
           </span>
-        ) : log.status === "pending_marker" && (
-          <span className="block font-sans">{t("Waiting for the document processor")}</span>
         )}
       </div>
       <span className="shrink-0 text-text-tertiary">
@@ -95,11 +94,12 @@ export default function CanvasProgressPanel({
 
   const successLogs = recentLogs.filter((l) => l.status === "complete");
   const failedLogs = recentLogs.filter(
-    (l) => l.status === "error" || (!l.courseSection && l.status === "forbidden"),
+    (l) => l.status === "error" || (!l.courseSection && (l.status === "forbidden" || l.status === "cancelled")),
   );
   const restrictedCourses = progress.restrictedCourses ?? 0;
   const activeLogs = recentLogs.filter(
     (l) =>
+      l.status === "pending" ||
       l.status === "downloading" ||
       l.status === "processing" ||
       l.status === "pending_extract" ||
@@ -118,8 +118,8 @@ export default function CanvasProgressPanel({
           )}
           <span className="text-sm font-medium text-text-secondary">
             {isImporting
-              ? isDiscovering
-                ? t("Finding files...")
+              ? jobStatus === "queued" ? t("Queued")
+                : isDiscovering ? t("Finding files...")
                 : `${isSyncing ? t("Checking for updates...") : t("Importing...")} (${progress.completed}/${progress.total || "?"})`
               : terminalStatus === "cancelled" ? t("Import stopped")
                 : terminalStatus === "failed" || (isTerminalFailure && terminalStatus !== "complete") ? t("Import failed")
@@ -164,7 +164,8 @@ export default function CanvasProgressPanel({
 
       {isImporting && (
         <p className="px-4 pb-3 text-xs text-text-tertiary" role="status">
-          {t("You can leave this page. The import continues in the background.")}
+          {jobStatus === "queued" ? t("Canvas files will be checked when a worker is available.")
+            : t("You can leave this page. The import continues in the background.")}
         </p>
       )}
 
@@ -187,7 +188,7 @@ export default function CanvasProgressPanel({
         </p>
       )}
 
-      {isImporting && isDiscovering && discovery && (
+      {isImporting && isDiscovering && jobStatus !== "queued" && discovery && (
         <div className="space-y-2 px-4 pb-4 text-sm text-text-secondary" role="status" aria-atomic="true">
           <p>
             {discovery.stage === "modules" ? t("Checking modules") : discovery.stage === "assignments"
@@ -220,8 +221,7 @@ export default function CanvasProgressPanel({
         </div>
       )}
 
-      {/* log panels — hidden during discovery since no files are processing yet */}
-      {recentLogs.length > 0 && !isDiscovering && (
+      {recentLogs.length > 0 && (
         <div className="border-t border-border-subtle divide-y divide-border-subtle/50">
           {/* in-progress files */}
           {activeLogs.length > 0 && (
