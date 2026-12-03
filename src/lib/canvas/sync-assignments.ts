@@ -19,8 +19,10 @@ import { stripHtmlToText } from "./content-formatting";
 import type { CanvasAssignment } from "./client";
 import { createAsyncLimiter } from "./async-limiter";
 import { canvasContentEnabled } from "@/lib/canvas/content-policy";
+import { canvasHostFromInput } from "./institution-search";
 
 interface AssignmentClient {
+  readonly baseUrl: string;
   getRecentAssignmentFeedback?(courseId: string): Promise<{
     data: CanvasFeedbackSubmission[]; forbidden?: boolean; unauthorized?: boolean; error?: string;
   }>;
@@ -114,6 +116,12 @@ export async function syncAssignmentMetadata(
   knownAssignments?: CanvasAssignment[],
   options: SyncAssignmentOptions = {},
 ) {
+  const canvasDomain = canvasHostFromInput(client.baseUrl);
+  if (!canvasDomain) {
+    logger.warn("canvas assignment sync has no valid instance");
+    return { synced: 0, errors: 1, removed: 0 };
+  }
+
   const fetched = knownAssignments
     ? { data: knownAssignments, forbidden: false, error: undefined }
     : await client.getAssignments(courseId);
@@ -151,12 +159,12 @@ export async function syncAssignmentMetadata(
       // in outside Canvas) survives a sync unless Canvas itself says done
       await withCanvasPublication(() => sql`
         INSERT INTO app.assignments (
-          user_id, canvas_course_id, canvas_assignment_id,
+          user_id, canvas_domain, canvas_course_id, canvas_assignment_id,
           title, description, course_name, course_color,
           due_at, status, source, assignment_type,
           submitted_at, score, points_possible, graded_at, grade
         ) VALUES (
-          ${userId}::uuid, ${canvasCourseId}::bigint, ${canvasIdForBigintColumn(a.id, "Canvas assignment ID")}::bigint,
+          ${userId}::uuid, ${canvasDomain}, ${canvasCourseId}::bigint, ${canvasIdForBigintColumn(a.id, "Canvas assignment ID")}::bigint,
           ${a.name}, ${canvasContentEnabled() ? (a.description ?? null) : null}, ${courseTitle}, ${courseColor},
           ${a.due_at ?? null}, ${status}, 'canvas', ${assignmentType},
           ${submission?.submitted_at ?? null},
@@ -164,7 +172,7 @@ export async function syncAssignmentMetadata(
           ${a.points_possible ?? null},
           ${submission?.graded_at ?? null}, ${submission?.grade ?? null}
         )
-        ON CONFLICT (user_id, canvas_assignment_id)
+        ON CONFLICT (user_id, canvas_domain, canvas_assignment_id)
           WHERE canvas_assignment_id IS NOT NULL
         DO UPDATE SET
           title = EXCLUDED.title,
@@ -201,7 +209,7 @@ export async function syncAssignmentMetadata(
             SELECT id, user_id, ${JSON.stringify(comments)}::text::jsonb, ${rubric === null ? null : JSON.stringify(rubric)}::text::jsonb, NOW()
             FROM app.assignments
             WHERE user_id = ${userId}::uuid AND canvas_assignment_id = ${canvasIdForBigintColumn(a.id, "Canvas assignment ID")}::bigint
-              AND canvas_course_id = ${canvasCourseId}::bigint
+              AND canvas_course_id = ${canvasCourseId}::bigint AND canvas_domain = ${canvasDomain}
             ON CONFLICT (assignment_id) DO UPDATE SET
               comments = CASE WHEN ${item.submission_comments != null} THEN EXCLUDED.comments ELSE app.assignment_feedback.comments END,
               rubric = CASE WHEN ${item.rubric_assessment !== undefined} THEN EXCLUDED.rubric ELSE app.assignment_feedback.rubric END,
@@ -231,6 +239,7 @@ export async function syncAssignmentMetadata(
       DELETE FROM app.assignments
       WHERE user_id = ${userId}::uuid
         AND source = 'canvas'
+        AND canvas_domain = ${canvasDomain}
         AND canvas_course_id = ${canvasCourseId}::bigint
         AND NOT (canvas_assignment_id = ANY(${listedIds}::bigint[]))
       RETURNING id

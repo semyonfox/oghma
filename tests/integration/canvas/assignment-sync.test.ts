@@ -14,8 +14,11 @@ async function user() {
   return id;
 }
 
-function client(assignments: CanvasAssignment[]) {
-  return { getAssignments: async () => ({ data: assignments, forbidden: false }) };
+function client(assignments: CanvasAssignment[], domain = "school.instructure.com") {
+  return {
+    baseUrl: `https://${domain}/api/v1`,
+    getAssignments: async () => ({ data: assignments, forbidden: false }),
+  };
 }
 
 async function statusOf(userId: string, canvasAssignmentId: string) {
@@ -71,5 +74,32 @@ describe("Canvas assignment sync with PostgreSQL", () => {
       SELECT title FROM app.assignments WHERE user_id = ${userId}::uuid ORDER BY title
     `;
     expect(rows.map((row) => row.title)).toEqual(["Kept", "Manual", "Other course"]);
+  });
+
+  it("isolates upserts, pruning and feedback when Canvas instances share IDs", async () => {
+    const userId = await user();
+    const assignment = { id: "1", name: "First school", due_at: "2030-01-01T00:00:00Z" };
+    const first = client([assignment, { ...assignment, id: "2", name: "First school only" }]);
+    const second = {
+      ...client([{ ...assignment, name: "Second school" }], "other-school.instructure.com"),
+      getRecentAssignmentFeedback: async () => ({
+        data: [{ assignment_id: "1", submission_comments: [{ comment: "Second school feedback" }] }],
+      }),
+    };
+    await syncAssignmentMetadata("42", userId, "Course", first);
+    const result = await syncAssignmentMetadata("42", userId, "Course", second);
+
+    expect(result).toEqual({ synced: 1, removed: 0, errors: 0 });
+    const rows = await sql`
+      SELECT a.title, a.canvas_domain, f.comments->0->>'comment' AS feedback
+      FROM app.assignments a
+      LEFT JOIN app.assignment_feedback f ON f.assignment_id = a.id
+      WHERE a.user_id = ${userId}::uuid ORDER BY a.title
+    `;
+    expect(rows).toEqual([
+      { title: "First school", canvas_domain: "school.instructure.com", feedback: null },
+      { title: "First school only", canvas_domain: "school.instructure.com", feedback: null },
+      { title: "Second school", canvas_domain: "other-school.instructure.com", feedback: "Second school feedback" },
+    ]);
   });
 });

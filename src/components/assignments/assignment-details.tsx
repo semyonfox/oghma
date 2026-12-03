@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import DOMPurify from "dompurify";
 import AssignmentMaterials from "./assignment-materials";
+import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-conflict";
 import { assignmentFeedbackSchema } from "@/lib/canvas/assignment-feedback";
 import { z } from "zod";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
@@ -65,10 +66,16 @@ export default function AssignmentDetails({ assignment, onClose }: { assignment:
     const controller = new AbortController();
     async function load() {
       setLoading(true);
+      setDetails(null);
       setError("");
       const run = async () => {
         const response = await fetch(`/api/assignments/${assignment.id}/canvas`, { signal: controller.signal });
-        if (!response.ok) throw new Error();
+        if (!response.ok) {
+          const conflict = await readCanvasAssignmentInstanceConflict(response);
+          if (!conflict) throw new Error();
+          if (!controller.signal.aborted) setError(conflict);
+          return;
+        }
         const result = detailsSchema.parse(await response.json());
         if (controller.signal.aborted) return;
         setDetails(result);
@@ -99,7 +106,13 @@ export default function AssignmentDetails({ assignment, onClose }: { assignment:
       const response = await fetch(`/api/assignments/${assignment.id}/canvas`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, content }),
       });
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        const conflict = await readCanvasAssignmentInstanceConflict(response);
+        if (!conflict) throw new Error();
+        setDetails(null);
+        setError(conflict);
+        return;
+      }
       setSubmitted(true);
       setReview(false);
       // the server marks the task done, so pull that into the tracker
