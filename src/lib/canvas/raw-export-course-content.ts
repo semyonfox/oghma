@@ -7,6 +7,7 @@ import {
   getJson,
   getPaginatedJson,
   isRecord,
+  listCanvasCoursePages,
   pathWithQuery,
   sanitizeZipPart,
 } from "./raw-export-helpers";
@@ -18,7 +19,7 @@ function addPageEntries(
   pageId: string,
   fallbackTitle: unknown,
 ) {
-  const { coursePath, archive, state } = context;
+  const { client, coursePath, archive, state } = context;
   addJsonEntry(
     archive.textEntries,
     state.seenPaths,
@@ -32,6 +33,7 @@ function addPageEntries(
     page.title ?? fallbackTitle ?? pageId,
     page.body,
     { url: page.url, updated_at: page.updated_at },
+    typeof page.html_url === "string" ? page.html_url : client.baseUrl,
   );
   collectDownloadableAttachments(
     page,
@@ -89,9 +91,9 @@ async function collectPage(
 
 export async function collectCoursePages(context: CourseExportContext) {
   const { client, courseId, coursePath, archive, state, summary } = context;
-  const pages = await getPaginatedJson(
+  const pages = await listCanvasCoursePages(
     client,
-    `/courses/${courseId}/pages`,
+    courseId,
     `${coursePath}/pages/pages.json`,
     state.skipped,
   );
@@ -136,6 +138,7 @@ async function collectAnnouncement(
       posted_at: announcement.posted_at,
       delayed_post_at: announcement.delayed_post_at,
     },
+    typeof announcement.html_url === "string" ? announcement.html_url : client.baseUrl,
   );
   collectDownloadableAttachments(
     announcement,
@@ -204,6 +207,7 @@ async function collectDiscussion(
         posted_at: discussion.posted_at,
         last_reply_at: discussion.last_reply_at,
       },
+      typeof discussion.html_url === "string" ? discussion.html_url : client.baseUrl,
     );
     collectDownloadableAttachments(
       discussion,

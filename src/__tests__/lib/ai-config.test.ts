@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateText } from "ai";
+import { generateText, streamText } from "ai";
+import { encrypt } from "@/lib/crypto";
+import { createUserLlm } from "@/lib/user-llm";
+import { openRouterKeyErrors } from "@/lib/openrouter-key-status";
 import {
   buildReasoningOptions,
   createLlmProvider,
@@ -17,6 +20,9 @@ import {
   getLlmThinkingMode,
   getLlmTimeoutMs,
 } from "@/lib/ai-config";
+
+const db = vi.hoisted(() => ({ sql: vi.fn() }));
+vi.mock("@/database/pgsql", () => ({ default: db.sql }));
 
 describe("ai-config", () => {
   it("uses sane defaults when env vars are missing", () => {
@@ -226,5 +232,123 @@ describe("ai-config", () => {
       const body = await requestBody({ LLM_API_KEY: "sk-test", LLM_API_URL: "https://llm.example.com/v1" });
       expect(body).not.toHaveProperty("provider");
     });
+  });
+});
+
+describe("personal OpenRouter generation", () => {
+  const firstUser = "00000000-0000-4000-8000-000000000001";
+  const secondUser = "00000000-0000-4000-8000-000000000002";
+  const firstKey = "fixture-user-one";
+  const secondKey = "fixture-user-two";
+  const platformKey = "fixture-platform";
+
+  function credentials() {
+    vi.stubEnv("SERVER_ENCRYPTION_SECRET", "fixture-encryption");
+    vi.stubEnv("LLM_API_KEY", platformKey);
+    vi.stubEnv("LLM_API_URL", "https://platform.example.test/v1");
+    const keys = new Map([
+      [firstUser, encrypt(firstKey, firstUser)],
+      [secondUser, encrypt(secondKey, secondUser)],
+    ]);
+    db.sql.mockImplementation(async (strings: TemplateStringsArray, userId: string, ciphertext?: string) => {
+      if (strings.join("").includes("AS flagged")) {
+        return keys.get(userId) === ciphertext ? [{ flagged: false }] : [];
+      }
+      if (strings.join("").includes("SELECT openrouter_key")) {
+        return [{ openrouter_key: keys.get(userId) ?? null }];
+      }
+      return [];
+    });
+    return keys;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    db.sql.mockReset();
+  });
+
+  it("uses each owner's key and zero retention concurrently, then uses the platform after removal", async () => {
+    const keys = credentials();
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({
+      choices: [{ index: 0, message: { role: "assistant", content: "OK" }, finish_reason: "stop" }],
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    async function generate(userId: string) {
+      const { model } = await createUserLlm(userId);
+      if (!model) throw new Error("expected a model");
+      return (await generateText({ model, prompt: userId })).text;
+    }
+
+    expect(await Promise.all([generate(firstUser), generate(secondUser)])).toEqual(["OK", "OK"]);
+    expect(fetchMock.mock.calls).toHaveLength(2);
+    const byPrompt = new Map(fetchMock.mock.calls.map(([url, init]) => {
+      const body = JSON.parse(String(init?.body));
+      return [body.messages[0].content, { url, init, body }];
+    }));
+    for (const [userId, key] of [[firstUser, firstKey], [secondUser, secondKey]]) {
+      const request = byPrompt.get(userId);
+      expect(request?.url).toBe("https://openrouter.ai/api/v1/chat/completions");
+      expect(new Headers(request?.init?.headers).get("authorization")).toBe(`Bearer ${key}`);
+      expect(request?.init?.redirect).toBe("error");
+      expect(request?.body.provider).toEqual({ zdr: true, data_collection: "deny" });
+    }
+    keys.delete(firstUser);
+    expect(await generate(firstUser)).toBe("OK");
+    const [url, init] = fetchMock.mock.calls[2];
+    expect(url).toBe("https://platform.example.test/v1/chat/completions");
+    expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${platformKey}`);
+  });
+
+  it("stops using a key removed after the generation started", async () => {
+    const keys = credentials();
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    keys.delete(firstUser);
+    await expect(generateText({ model, prompt: "hello", maxRetries: 0 })).rejects.toMatchObject({ statusCode: 409 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 402] as const)("fails closed and drops provider details for HTTP %s", async (status) => {
+    credentials();
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({
+      error: { code: status, message: `Bearer ${firstKey}` },
+    }, { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    const result = generateText({ model, prompt: "hello" });
+    await expect(result).rejects.toMatchObject({ message: openRouterKeyErrors[status], providerStatus: status });
+    await expect(result).rejects.not.toHaveProperty("cause");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get("authorization")).toBe(`Bearer ${firstKey}`);
+  });
+
+  it("sanitises 402 errors delivered in a successful streaming response", async () => {
+    credentials();
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(
+      `data: ${JSON.stringify({ error: { code: 402, message: `Bearer ${firstKey}` } })}\n\ndata: [DONE]\n\n`,
+      { headers: { "content-type": "text/event-stream" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    const failures: unknown[] = [];
+    const result = streamText({
+      model,
+      prompt: "hello",
+      onError: ({ error }) => { failures.push(error); },
+    });
+    for await (const part of result.fullStream) {
+      if (part.type === "error") failures.push(part.error);
+    }
+    expect(failures.length).toBeGreaterThan(0);
+    for (const error of failures) {
+      expect(error).toMatchObject({ message: openRouterKeyErrors[402], providerStatus: 402 });
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

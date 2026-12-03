@@ -828,7 +828,7 @@ export async function getStudyMapSnapshot(
     assignments,
     papers,
     jobs,
-    provider: studyProviderStatus(),
+    provider: await studyProviderStatus(userId),
   };
 }
 

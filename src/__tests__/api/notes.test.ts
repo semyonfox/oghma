@@ -406,12 +406,12 @@ describe("manual note cards", () => {
     expect(sql).toHaveBeenCalledTimes(1);
   });
 
-  it("limits edits and deletion to owned manual cards", async () => {
+  it("limits edits and deletion to owned manual and anki cards", async () => {
     vi.mocked(sql).mockResolvedValue([]);
     expect((await editCard(cardRequest("PATCH"), cardContext)).status).toBe(404);
     expect((await deleteCard(new Request("http://localhost/api/quiz/cards/test", { method: "DELETE" }), cardContext)).status).toBe(404);
     for (const [parts] of vi.mocked(sql).mock.calls) {
-      expect(parts.join("")).toContain("qq.origin = 'manual'");
+      expect(parts.join("")).toContain("qq.origin IN ('manual', 'anki')");
       expect(parts.join("")).toContain("qc.user_id =");
     }
   });

@@ -24,6 +24,12 @@ import StudyFlow from "./study-flow";
 import type { FlowModule } from "./study-flow-model";
 import { clearNoteCache, secondarySmall } from "./study-flow-panels";
 import { Toast } from "./study-chrome";
+import {
+  clearBoardDraft,
+  readBoardDraft,
+  settleBoardDraft,
+  writeBoardDraft,
+} from "@/lib/study-map/board-draft";
 
 export type FlowScope = "module" | "all";
 
@@ -81,7 +87,12 @@ export default function StudyCanvas({
     entriesRef.current = entries;
   });
   const timers = useRef(new Map<string, number>());
-  const inflight = useRef(new Set<string>());
+  // the board each map's save is carrying
+  const inflight = useRef(new Map<string, StudyBoard>());
+  // the last board sent without an answer. leaving the page aborts the save
+  // before pagehide runs, so this outlives inflight until a response says
+  // whether the server kept it
+  const unconfirmed = useRef(new Map<string, StudyBoard>());
   const [others, setOthers] = useState<Record<string, StudyMapSnapshot>>({});
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -115,18 +126,15 @@ export default function StudyCanvas({
   };
 
   const receiveSnapshot = useEffectEvent(receive);
-  useEffect(() => {
-    receiveSnapshot(snapshot);
-    clearNoteCache();
-  }, [snapshot]);
 
   // one PUT of the current board; true when it changed again meanwhile
   const saveOnce = async (mapId: string): Promise<boolean> => {
     const entry = entriesRef.current[mapId];
     if (!entry || entry.status === "conflict" || inflight.current.has(mapId))
       return false;
-    inflight.current.add(mapId);
     const submitted = entry.board;
+    inflight.current.set(mapId, submitted);
+    unconfirmed.current.set(mapId, submitted);
     update(mapId, (current) => ({
       ...current,
       status: "saving",
@@ -142,6 +150,8 @@ export default function StudyCanvas({
         (error: unknown) => ({ error }),
       );
     inflight.current.delete(mapId);
+    if (!("error" in outcome) || outcome.error instanceof RequestError)
+      unconfirmed.current.delete(mapId);
     if ("error" in outcome) {
       const { error } = outcome;
       update(mapId, (current) => ({
@@ -155,6 +165,7 @@ export default function StudyCanvas({
       return false;
     }
     const changed = entriesRef.current[mapId]?.board !== submitted;
+    if (!changed) clearBoardDraft(mapId);
     update(mapId, (current) => ({
       ...current,
       version: outcome.result.version,
@@ -179,10 +190,55 @@ export default function StudyCanvas({
     );
   };
 
-  // leaving the page should not lose a move made in the last moment
+  // a draft from a page that closed mid-save is settled against what the server kept
+  const restoreDraft = useEffectEvent((incoming: StudyMapSnapshot) => {
+    const mapId = incoming.map.id;
+    const draft = readBoardDraft(mapId);
+    if (!draft) return;
+    clearBoardDraft(mapId);
+    // edits made on this page already supersede the stored copy
+    if (entriesRef.current[mapId]?.status !== "saved") return;
+    const outcome = settleBoardDraft(draft, {
+      board: incoming.map.board,
+      version: incoming.map.boardVersion,
+    });
+    if (outcome.kind === "saved") return;
+    setEntries((current) => {
+      const next = {
+        ...current,
+        [mapId]: {
+          board: outcome.board,
+          version: outcome.version,
+          status: outcome.kind === "resume" ? "pending" : "conflict",
+          message: null,
+        } satisfies BoardEntry,
+      };
+      entriesRef.current = next;
+      return next;
+    });
+    if (outcome.kind === "resume") void save(mapId);
+  });
+
+  useEffect(() => {
+    receiveSnapshot(snapshot);
+    restoreDraft(snapshot);
+    clearNoteCache();
+  }, [snapshot]);
+
+  // leaving the page should not lose a move made in the last moment. the exit
+  // PUT can't report back, so unsaved boards also stay in local storage
   useEffect(() => {
     const flush = () => {
       for (const [mapId, entry] of Object.entries(entriesRef.current)) {
+        if (entry.status === "saved") {
+          clearBoardDraft(mapId);
+          continue;
+        }
+        writeBoardDraft(mapId, {
+          board: entry.board,
+          version: entry.version,
+          submitted: unconfirmed.current.get(mapId) ?? null,
+        });
         if (entry.status !== "pending") continue;
         void fetch(`/api/study-maps/${mapId}/board`, {
           method: "PUT",
@@ -271,6 +327,7 @@ export default function StudyCanvas({
             [result.value.map.id]: result.value,
           }));
           receiveSnapshot(result.value);
+          restoreDraft(result.value);
         }
       }
       setLoading(false);

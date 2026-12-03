@@ -1,3 +1,4 @@
+import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
 import { streamText, type ModelMessage } from "ai";
 import { getActiveSpan, SPAN_STATUS_ERROR } from "@sentry/core";
 import { createParagraphSseWriter } from "@/lib/chat/paragraph-stream";
@@ -68,7 +69,12 @@ export async function processChatGeneration(
     );
     return;
   }
-  const { userId, sessionId, message, useRag, thinkingMode } = payload;
+  const { user_id: userId, session_id: sessionId } = claimedGeneration;
+  if (payload.userId !== userId || payload.sessionId !== sessionId) {
+    await failChatGeneration(generationId, "Chat generation replay owner mismatch", leaseToken);
+    return;
+  }
+  const { message, useRag, thinkingMode } = payload;
   const scope = payload.scope;
   const transport = createBufferedSseWriter((sse) =>
     appendChatGenerationEvent(generationId, sse),
@@ -468,6 +474,7 @@ export async function processChatGeneration(
       code: SPAN_STATUS_ERROR,
       message: "internal_error",
     });
+    const keyFailure = PersonalOpenRouterKeyError.from(error)?.userMessage;
     const detail = error instanceof Error ? error.message : String(error);
     logger.error("Background chat generation failed", {
       generationId,
@@ -486,7 +493,7 @@ export async function processChatGeneration(
       generation.reply.length > 0 ||
       generation.thinking.length > 0;
     if (hasOutput) {
-      const interrupted =
+      const interrupted = keyFailure ??
         "Response interrupted while generating. Partial output was saved.";
       const settled = await settleGeneration("failed", {
         content: generation.reply,
@@ -502,6 +509,13 @@ export async function processChatGeneration(
       });
       if (!settled) return;
       sendError(writer, interrupted);
+      await transport.flush().catch(() => {});
+      return;
+    }
+    if (keyFailure) {
+      const failed = await failChatGeneration(generationId, keyFailure, leaseToken);
+      if (!failed) return;
+      sendError(writer, keyFailure);
       await transport.flush().catch(() => {});
       return;
     }

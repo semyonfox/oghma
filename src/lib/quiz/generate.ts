@@ -1,3 +1,5 @@
+import { createUserLlm } from "@/lib/user-llm";
+import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
 import { BLOOM_NAMES, BLOOM_DESCRIPTIONS, QUIZ_GENERATION_MAX_FAILURES } from "./types";
 import type {
   BloomLevel,
@@ -9,8 +11,6 @@ import { stripQuizArtifacts } from "./normalize-question";
 import { generateUUID } from "@/lib/utils/uuid";
 import {
   buildReasoningOptions,
-  createLlmProvider,
-  getLlmModel,
   getLlmThinkingMode,
 } from "@/lib/ai-config";
 import { generateText } from "ai";
@@ -18,6 +18,7 @@ import { z } from "zod";
 import type postgres from "postgres";
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
+import { evaluateAchievements } from "@/lib/achievements/engine";
 
 const MAX_CHUNK_CHARS = 4000;
 // the reply is one small JSON object, so nearly all of a call's output tokens
@@ -311,21 +312,23 @@ interface LlmReply {
   truncated: boolean;
 }
 
-async function callLLM(prompt: string, chunkId: string): Promise<LlmReply> {
-  const provider = createLlmProvider();
-  if (!provider) throw new Error("LLM not configured");
+async function callLLM(userId: string, prompt: string, chunkId: string): Promise<LlmReply> {
+  const { model } = await createUserLlm(userId);
+  if (!model) throw new Error("LLM not configured");
 
   const thinkingMode = getLlmThinkingMode();
   const reasoning = buildReasoningOptions(thinkingMode, QUIZ_REASONING_EFFORT);
 
   // the provider's fetch already enforces LLM_TIMEOUT_MS per attempt
   const { text, usage, finishReason } = await generateText({
-    model: provider(getLlmModel()),
+    model,
     prompt,
     maxOutputTokens: QUIZ_MAX_OUTPUT_TOKENS,
     ...(thinkingMode !== "off" && { temperature: 1 }),
     maxRetries: 3,
     providerOptions: { openrouter: { reasoning } },
+  }).catch((error: unknown) => {
+    throw PersonalOpenRouterKeyError.from(error) ?? error;
   });
   logger.info("quiz generation usage", {
     chunkId,
@@ -502,8 +505,9 @@ export async function generateQuestion(
       questionType,
       existingQuestions: await existingNoteQuestions(userId, input.noteId),
     });
-    reply = await callLLM(prompt, chunkId);
+    reply = await callLLM(userId, prompt, chunkId);
   } catch (err) {
+    if (err instanceof PersonalOpenRouterKeyError) throw err;
     logger.error("quiz generation LLM call failed", {
       chunkId,
       error: err instanceof Error ? err.message : String(err),
@@ -526,7 +530,7 @@ export async function generateQuestion(
   if (!parsed) {
     logger.warn("quiz generation: failed to parse LLM response", {
       chunkId,
-      raw: reply.text.slice(0, 500),
+      replyLength: reply.text.length,
     });
     await recordGenerationFailure(userId, chunkId, 1);
     return null;
@@ -538,6 +542,7 @@ export async function generateQuestion(
       logger.info("quiz generation: source chunk changed before save", { chunkId });
       return null;
     }
+    await evaluateAchievements(userId, "generation");
     return toQuizQuestion(input, row);
   } catch (err) {
     logger.error("quiz generation: failed to save question", {
@@ -550,8 +555,9 @@ export async function generateQuestion(
 
 // section cards share the normal quiz prompt, provider and response validation,
 // but have no chunk row and must be persisted with their section provenance
-export async function generateSectionQuestion(text: string, title: string, level: BloomLevel) {
+export async function generateSectionQuestion(userId: string, text: string, title: string, level: BloomLevel) {
   const reply = await callLLM(
+    userId,
     `${buildGenerationPrompt({ focusText: stripQuizArtifacts(text), moduleName: title, bloomLevel: level, questionType: "fill_in" })}\nUse British English.`,
     "section",
   );

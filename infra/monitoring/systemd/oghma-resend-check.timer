@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Oghma email delivery every ten minutes
+
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

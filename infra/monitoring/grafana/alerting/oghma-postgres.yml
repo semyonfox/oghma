@@ -1,0 +1,390 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Oghma PostgreSQL prod
+    folder: Oghma monitoring
+    interval: 1m
+    rules:
+      - uid: oghma-pg-health-prod
+        title: Oghma PostgreSQL unreachable (prod)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-prod
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: &pg_health_sql |-
+                SELECT NOW() AS "time", 1::integer AS value;
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: lt, params: [1]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 2m
+        labels: {service: oghma, severity: critical, environment: prod}
+        annotations:
+          summary: Grafana cannot run a read-only query on the Oghma database.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#postgresql-health-and-disk
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-import-age-prod
+        title: Oghma import queue too old (prod)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-prod
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: &import_age_sql |-
+                SELECT NOW() AS "time", COALESCE(EXTRACT(EPOCH FROM NOW() - MIN(created_at)), 0)::float8 AS value
+                FROM app.canvas_import_jobs
+                WHERE status = 'queued' AND type IN ('canvas', 'vault-import');
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: gt, params: [600]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        labels: {service: oghma, severity: warning, environment: prod}
+        annotations:
+          summary: A queued Canvas or vault import is more than 10 minutes old.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#job-queues
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-jobs-failed-prod
+        title: Oghma jobs failed (prod)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-prod
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: &failed_jobs_sql |-
+                SELECT NOW() AS "time", jobs.kind, jobs.value
+                FROM (
+                  SELECT 'import' AS kind, COUNT(*) AS value
+                  FROM app.canvas_import_jobs
+                  WHERE type IN ('canvas', 'vault-import', 'vault-export') AND status = 'failed'
+                    AND updated_at >= NOW() - INTERVAL '15 minutes'
+                  UNION ALL
+                  SELECT 'canvas-file', COUNT(*) FROM app.canvas_imports
+                  WHERE status = 'error' AND updated_at >= NOW() - INTERVAL '15 minutes'
+                  UNION ALL
+                  SELECT 'study', COUNT(*) FROM app.study_jobs
+                  WHERE state = 'failed' AND updated_at >= NOW() - INTERVAL '15 minutes'
+                  UNION ALL
+                  SELECT 'chat', COUNT(*) FROM app.chat_generations
+                  WHERE status = 'failed' AND completed_at >= NOW() - INTERVAL '15 minutes'
+                  UNION ALL
+                  SELECT 'marker', COUNT(*) FROM app.marker_jobs
+                  WHERE status IN ('failed', 'invalid_result') AND updated_at >= NOW() - INTERVAL '15 minutes'
+                ) AS jobs;
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: gt, params: [0]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        labels: {service: oghma, severity: warning, environment: prod}
+        annotations:
+          summary: At least one {{ $labels.kind }} job failed in 15 minutes.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#job-queues
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-jobs-stalled-prod
+        title: Oghma jobs stalled (prod)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-prod
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: &stalled_jobs_sql |-
+                SELECT NOW() AS "time", jobs.kind, jobs.value
+                FROM (
+                  SELECT 'canvas' AS kind, COUNT(*) AS value
+                  FROM app.canvas_import_jobs
+                  WHERE type = 'canvas' AND status = 'discovering'
+                    AND (claim_expires_at < NOW() - INTERVAL '5 minutes'
+                      OR (claim_expires_at IS NULL AND updated_at < NOW() - INTERVAL '1 hour 5 minutes'))
+                  UNION ALL
+                  SELECT 'canvas-file', COUNT(*) FROM app.canvas_imports
+                  WHERE status IN ('downloading', 'processing', 'indexing')
+                    AND (claim_expires_at < NOW() - INTERVAL '5 minutes'
+                      OR (claim_expires_at IS NULL AND updated_at < NOW() - INTERVAL '1 hour 5 minutes'))
+                  UNION ALL
+                  SELECT 'vault', COUNT(*) FROM app.canvas_import_jobs
+                  WHERE type IN ('vault-import', 'vault-export') AND status = 'processing'
+                    AND updated_at < NOW() - INTERVAL '1 hour'
+                  UNION ALL
+                  SELECT 'study', COUNT(*) FROM app.study_jobs
+                  WHERE (state = 'running' AND lease_until < NOW() - INTERVAL '1 minute')
+                     OR (state = 'pending' AND updated_at < NOW() - INTERVAL '15 minutes')
+                  UNION ALL
+                  SELECT 'chat', COUNT(*) FROM app.chat_generations
+                  WHERE (status = 'generating'
+                    AND (lease_expires_at < NOW() - INTERVAL '1 minute'
+                      OR (lease_expires_at IS NULL AND updated_at < NOW() - INTERVAL '1 minute 45 seconds')))
+                    OR (status = 'queued' AND created_at < NOW() - INTERVAL '5 minutes')
+                  UNION ALL
+                  SELECT 'marker', COUNT(*) FROM app.marker_jobs
+                  WHERE (status = 'awaiting_result' AND result_url_expires_at < NOW() - INTERVAL '5 minutes')
+                     OR (status IN ('dispatching', 'dispatch_retry', 'completing')
+                       AND updated_at < NOW() - INTERVAL '35 minutes')
+                     OR (status IN ('completion_queued', 'completion_enqueue_failed', 'completion_retry',
+                         'failure_queued', 'failure_enqueue_failed', 'failing')
+                       AND updated_at < NOW() - INTERVAL '5 minutes')
+                ) AS jobs;
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: gt, params: [0]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: NoData
+        execErrState: Error
+        for: 2m
+        labels: {service: oghma, severity: warning, environment: prod}
+        annotations:
+          summary: At least one {{ $labels.kind }} job is past its recovery window.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#job-queues
+        notification_settings: {receiver: oghma-ops-contact}
+  - orgId: 1
+    name: Oghma PostgreSQL dev
+    folder: Oghma monitoring
+    interval: 1m
+    rules:
+      - uid: oghma-pg-health-dev
+        title: Oghma PostgreSQL unreachable (dev)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-dev
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: *pg_health_sql
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: lt, params: [1]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 2m
+        labels: {service: oghma, severity: warning, environment: dev}
+        annotations:
+          summary: Grafana cannot run a read-only query on the Oghma database.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#postgresql-health-and-disk
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-import-age-dev
+        title: Oghma import queue too old (dev)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-dev
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: *import_age_sql
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: gt, params: [600]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        labels: {service: oghma, severity: warning, environment: dev}
+        annotations:
+          summary: A queued Canvas or vault import is more than 10 minutes old.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#job-queues
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-jobs-failed-dev
+        title: Oghma jobs failed (dev)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-dev
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: *failed_jobs_sql
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: gt, params: [0]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        labels: {service: oghma, severity: warning, environment: dev}
+        annotations:
+          summary: At least one {{ $labels.kind }} job failed in 15 minutes.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#job-queues
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-jobs-stalled-dev
+        title: Oghma jobs stalled (dev)
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: oghma-pg-dev
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              format: time_series
+              rawQuery: true
+              rawSql: *stalled_jobs_sql
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+              datasource: {type: __expr__, uid: __expr__}
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - {evaluator: {type: gt, params: [0]}, operator: {type: and}, query: {params: [C]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: NoData
+        execErrState: Error
+        for: 2m
+        labels: {service: oghma, severity: warning, environment: dev}
+        annotations:
+          summary: At least one {{ $labels.kind }} job is past its recovery window.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#job-queues
+        notification_settings: {receiver: oghma-ops-contact}

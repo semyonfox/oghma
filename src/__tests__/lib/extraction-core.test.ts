@@ -73,6 +73,7 @@ describe("Marker OCR environment toggle", () => {
 
     expect(result.source).toBe("pdf-parse");
     expect(result.rawText).toBe("CPU text layer");
+    expect(getPdfText).toHaveBeenCalledWith({ pageJoiner: "" });
     expect(extractWithMarker).not.toHaveBeenCalled();
   });
 

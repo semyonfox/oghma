@@ -9,6 +9,7 @@ import {
   tracedError,
 } from "@/lib/api-error";
 import logger from "@/lib/logger";
+import { evaluateAchievements } from "@/lib/achievements/engine";
 import {
   cardFromDB,
   cardToDB,
@@ -285,6 +286,11 @@ export const POST = withErrorHandler(
           outcome.stats.total_questions,
           timeZone,
         );
+
+    if (!outcome.duplicate) {
+      await evaluateAchievements(userId, "reviews");
+      if (streakResult?.advanced) await evaluateAchievements(userId, "streak");
+    }
 
     const next = outcome.completed
       ? null

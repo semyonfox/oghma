@@ -59,6 +59,7 @@ vi.mock("@/lib/marketing/events", () => ({
 }));
 
 import { processChatGeneration } from "@/lib/chat/generate-background";
+import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
 
 describe("background chat durability", () => {
   const spans: StreamedSpanJSON[] = [];
@@ -95,6 +96,8 @@ describe("background chat durability", () => {
     mocks.claim.mockResolvedValue({
       leaseToken: "44444444-4444-4444-4444-444444444444",
       generation: {
+        user_id: "22222222-2222-2222-2222-222222222222",
+        session_id: "33333333-3333-3333-3333-333333333333",
         request_payload: {
           userId: "22222222-2222-2222-2222-222222222222",
           sessionId: "33333333-3333-3333-3333-333333333333",
@@ -159,6 +162,8 @@ describe("background chat durability", () => {
     mocks.claim.mockResolvedValue({
       leaseToken: "44444444-4444-4444-4444-444444444444",
       generation: {
+        user_id: "22222222-2222-2222-2222-222222222222",
+        session_id: "33333333-3333-3333-3333-333333333333",
         request_payload: {
           userId: "22222222-2222-2222-2222-222222222222",
           sessionId: "33333333-3333-3333-3333-333333333333",
@@ -402,6 +407,27 @@ describe("background chat durability", () => {
     expect(mocks.requeue).toHaveBeenCalledOnce();
     expect(mocks.fail).not.toHaveBeenCalled();
     expect(mocks.finalize).not.toHaveBeenCalled();
+  });
+
+  it("publishes a personal-key credit failure without requeuing generation", async () => {
+    const failure = new PersonalOpenRouterKeyError(402);
+    mocks.buildLlmCall.mockRejectedValueOnce(Object.assign(
+      new Error("The AI SDK retried before OpenRouter rejected the key"),
+      { lastError: failure },
+    ));
+    mocks.fail.mockResolvedValueOnce(true);
+
+    const generationId = "11111111-1111-1111-1111-111111111111";
+    await processChatGeneration(generationId, 1, 3);
+
+    expect(mocks.fail).toHaveBeenCalledWith(
+      generationId,
+      failure.userMessage,
+      "44444444-4444-4444-4444-444444444444",
+    );
+    expect(mocks.requeue).not.toHaveBeenCalled();
+    expect(mocks.appendEvent.mock.calls.map(([, event]) => String(event)).join(""))
+      .toContain(failure.userMessage);
   });
 
   it("leaves a generation cut off by a deploy for recovery instead of failing it", async () => {

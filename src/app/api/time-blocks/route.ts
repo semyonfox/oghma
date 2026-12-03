@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withErrorHandler, requireAuth, ApiError, parseJson } from '@/lib/api-error';
 import sql from '@/database/pgsql';
+import { evaluateAchievements } from '@/lib/achievements/engine';
 import {
   assertValidTimeBlockQueryRange,
   assertValidTimeBlockSpan,
@@ -84,5 +85,6 @@ export const POST = withErrorHandler(async (request) => {
               pomodoro_count, completed, created_at, updated_at
   `;
 
+  await evaluateAchievements(user.user_id, 'planning');
   return NextResponse.json(row, { status: 201 });
 });

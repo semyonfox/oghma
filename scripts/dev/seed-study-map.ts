@@ -599,7 +599,7 @@ async function main(): Promise<void> {
         VALUES (${userId}::uuid, ${assignment.course}::bigint, ${assignment.canvasId}::bigint, ${assignment.title}, ${assignment.description},
           ${assignment.course === osCourse ? "Operating Systems" : "Database Systems"}, ${new Date(Date.now() + assignment.due * day).toISOString()}::timestamptz,
           'upcoming', 'manual', 'assignment')
-        ON CONFLICT (user_id, canvas_assignment_id) WHERE canvas_assignment_id IS NOT NULL DO NOTHING
+        ON CONFLICT (user_id, canvas_domain, canvas_assignment_id) WHERE canvas_assignment_id IS NOT NULL DO NOTHING
       `;
     }
     await sql`UPDATE app.notes SET canvas_assignment_id = 920001 WHERE user_id = ${userId}::uuid AND note_id = ${starterId}::uuid`;

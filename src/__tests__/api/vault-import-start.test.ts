@@ -64,13 +64,14 @@ describe("POST /api/vault/import/start", () => {
     });
     vi.mocked(sql.begin)
       .mockReset()
-      .mockImplementation(async (callback) => {
-        const transactionCallback: unknown = callback;
+      // postgres 4.2 types begin as (options, cb) too, so take the callback from the end
+      .mockImplementation((async (...args: unknown[]) => {
+        const transactionCallback = args.at(-1);
         if (typeof transactionCallback !== "function") {
           throw new TypeError("expected a transaction callback");
         }
-        return transactionCallback(sql as never) as never;
-      });
+        return transactionCallback(sql);
+      }) as never);
     vi.mocked(enqueueCanvasJob).mockReset().mockResolvedValue(undefined);
     vi.mocked(requireAuth).mockResolvedValue({ user_id: "u1" } as never);
     process.env.STORAGE_BUCKET = "test";

@@ -11,6 +11,7 @@ import {
   finalizeChatGeneration,
 } from "@/lib/chat/generation-store";
 import { mapStoredChatMessages } from "@/lib/chat/hooks/use-chat-persistence";
+import { decodeChatHistoryCursor, loadChatMessagePage } from "@/lib/chat/session";
 
 const fixture = postgres(requireE2EDatabaseUrl(), { max: 1 });
 const userId = randomUUID();
@@ -22,6 +23,49 @@ beforeAll(async () => {
 afterAll(async () => {
   await fixture`DELETE FROM app.login WHERE user_id=${userId}`;
   await Promise.all([fixture.end(), sql.end()]);
+});
+
+describe("chat transcript pagination", () => {
+  it("returns each message once across timestamp ties, microseconds and byte limits", async () => {
+    const transcriptId = randomUUID();
+    await fixture`INSERT INTO app.chat_sessions(id,user_id,title) VALUES (${transcriptId},${userId},'Pagination test')`;
+    const expected = await fixture<{ id: string }[]>`
+      WITH inserted AS (
+        INSERT INTO app.chat_messages(id, session_id, role, content, parts, created_at)
+        SELECT gen_random_uuid(), ${transcriptId}, 'assistant', i::text,
+          CASE WHEN i = 12
+            THEN jsonb_build_array(jsonb_build_object('type', 'reasoning', 'text', repeat('€', 200000)))
+            ELSE '[]'::jsonb
+          END,
+          '2026-01-01T10:00:00Z'::timestamptz + (i / 35) * INTERVAL '1 microsecond'
+        FROM generate_series(1, 100) AS i
+        RETURNING id, created_at
+      )
+      SELECT id FROM inserted ORDER BY created_at ASC, id ASC
+    `;
+
+    let page = await loadChatMessagePage({ sessionId: transcriptId, userId, cursor: null });
+    expect(page.messages).toHaveLength(40);
+    const pages = [page.messages];
+    const seenCursors = new Set<string>();
+    while (page.nextCursor) {
+      expect(seenCursors.has(page.nextCursor)).toBe(false);
+      seenCursors.add(page.nextCursor);
+      const cursor = decodeChatHistoryCursor(page.nextCursor);
+      if (!cursor) throw new Error("Could not decode the returned cursor");
+      page = await loadChatMessagePage({ sessionId: transcriptId, userId, cursor });
+      expect(page.messages.length).toBeGreaterThan(0);
+      expect(page.messages.length).toBeLessThanOrEqual(40);
+      pages.push(page.messages);
+    }
+    expect(pages.reverse().flat().map(({ id }) => id)).toEqual(expected.map(({ id }) => id));
+    expect(pages.find((messages) => messages.some(({ content }) => content === "12"))).toEqual([
+      expect.objectContaining({
+        content: "12",
+        parts: [{ type: "reasoning", text: "€".repeat(200_000) }],
+      }),
+    ]);
+  });
 });
 
 describe("chat generation JSON round trip", () => {

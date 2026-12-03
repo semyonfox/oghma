@@ -14,8 +14,9 @@ import { loadCanvasCredentials, markCanvasTokenInvalid } from "@/lib/canvas/cred
 import { activeCanvasRun, canonicalCanvasCourses, lockCanvasRuns, startCanvasRun } from "@/lib/canvas/import-runs";
 import { isValidUUID } from "@/lib/utils/uuid";
 import { cancelActiveCanvasImportJobs } from "@/lib/canvas/cancel-import-jobs";
-import { assertCanvasContentEnabled } from "@/lib/canvas/content-policy";
+import { assertCanvasContentEnabled, canvasImportApprovalFileLimit } from "@/lib/canvas/content-policy";
 import { discoverCanvasCourses, isCanvasCourseImportable } from "@/lib/canvas/sync-courses";
+import { estimateCanvasImports } from "@/lib/canvas/import-discovery";
 import { normalizeCanvasCourseSelection } from "@/lib/canvas/id";
 
 function errorMessage(error: unknown): string {
@@ -28,15 +29,18 @@ function errorMessage(error: unknown): string {
  * Queues a background import job for the selected courses.
  * The import-worker process picks this up and runs the full pipeline.
  *
- * Body: { courseIds: Array<{ id, name, course_code }> | string[] }
- *
- * Returns: { success: true, queued: true, jobId: uuid }
+ * Set estimateOnly to preview the selection. Starting a large import requires
+ * approveLargeImport: true.
  */
 export const POST = withErrorHandler(async (request) => {
   const user = await requireAuth();
   assertCanvasContentEnabled();
 
-  const { courseIds, expectedActiveJobId, keepTrashedFolders } = await parseJsonObject(request);
+  const { courseIds, expectedActiveJobId, keepTrashedFolders, estimateOnly, approveLargeImport } =
+    await parseJsonObject(request);
+  if ([estimateOnly, approveLargeImport].some((value) => value !== undefined && typeof value !== "boolean")) {
+    throw new ApiError(400, "Invalid import estimate or approval flag");
+  }
   if (expectedActiveJobId !== undefined && !isValidUUID(expectedActiveJobId)) {
     throw new ApiError(400, "Invalid expected active import ID");
   }
@@ -87,6 +91,24 @@ export const POST = withErrorHandler(async (request) => {
   });
   if (courses.length === 0) {
     throw new ApiError(400, "Canvas does not give access to the selected courses");
+  }
+
+  if (estimateOnly || approveLargeImport !== true) {
+    const estimate = await estimateCanvasImports(client, user.user_id, courses, estimateOnly === true)
+      .catch(async (error: unknown) => {
+        if (error instanceof ApiError && error.statusCode === 401) {
+          await markCanvasTokenInvalid(user.user_id);
+        }
+        throw error;
+      });
+    const files = estimate.courses.reduce((total, course) => total + course.files, 0);
+    const fileLimit = canvasImportApprovalFileLimit();
+    const requiresApproval = estimate.incomplete || files > fileLimit;
+    const preview = { ...estimate, files, fileLimit, requiresApproval };
+    if (estimateOnly) return NextResponse.json(preview);
+    if (requiresApproval) {
+      return NextResponse.json({ code: "canvas_import_approval_required", estimate: preview }, { status: 409 });
+    }
   }
 
   const result = await startCanvasRun({

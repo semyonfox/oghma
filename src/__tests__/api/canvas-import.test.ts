@@ -78,6 +78,8 @@ import { requireAuth } from "@/lib/api-error";
 import sql from "@/database/pgsql";
 import { loadCanvasCredentials } from "@/lib/canvas/credentials";
 import { enqueueCanvasDiscoverJob } from "@/lib/queue";
+vi.mock("@/lib/canvas/import-discovery", () => ({ estimateCanvasImports: vi.fn() }));
+import { estimateCanvasImports } from "@/lib/canvas/import-discovery";
 import { POST } from "@/app/api/canvas/import/route";
 
 function request(courseIds: unknown[]) {
@@ -114,6 +116,7 @@ describe("POST /api/canvas/import Canvas IDs", () => {
     });
     canvas.getCourse.mockResolvedValue({ forbidden: true });
     vi.mocked(enqueueCanvasDiscoverJob).mockResolvedValue(undefined);
+    vi.mocked(estimateCanvasImports).mockResolvedValue({ courses: [], incomplete: false });
   });
 
   it("returns 400 before queueing an ID outside signed bigint range", async () => {
@@ -140,6 +143,30 @@ describe("POST /api/canvas/import Canvas IDs", () => {
   it.each(["{", "null"])("returns 400 for invalid object JSON %s", async (body) => {
     const response = await POST(rawRequest(body));
     expect(response.status).toBe(400);
+  });
+
+  it("returns counts without creating a job and refuses an unapproved large import", async () => {
+    vi.stubEnv("CANVAS_IMPORT_APPROVAL_FILE_LIMIT", "2");
+    const courses = [{ id: "42", name: "Course", files: 3, modules: 2, pages: 1 }];
+    vi.mocked(estimateCanvasImports).mockResolvedValue({ courses, incomplete: false });
+    const begin = vi.fn();
+    Object.assign(sql, { begin });
+
+    const preview = await POST(rawRequest(JSON.stringify({ courseIds: ["42"], estimateOnly: true })));
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({ courses, files: 3, fileLimit: 2, requiresApproval: true });
+
+    const blocked = await POST(request(["42"]));
+    expect(blocked.status).toBe(409);
+    expect(await blocked.json()).toMatchObject({ code: "canvas_import_approval_required" });
+    expect(begin).not.toHaveBeenCalled();
+    expect(enqueueCanvasDiscoverJob).not.toHaveBeenCalled();
+
+    const tx = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue([{ id: "approved-job" }]);
+    begin.mockImplementation(async (callback) => callback(tx));
+    const approved = await POST(rawRequest(JSON.stringify({ courseIds: ["42"], approveLargeImport: true })));
+    expect(approved.status).toBe(200);
+    expect(enqueueCanvasDiscoverJob).toHaveBeenCalledWith("approved-job", "user-123");
   });
 
   it("requires a Trash choice before creating a new job", async () => {

@@ -1,5 +1,6 @@
 import type { PDFParse } from "pdf-parse";
 
+import { processExtractedText } from "@/lib/canvas/text-processing";
 import { chunkText } from "@/lib/rag/chunking";
 import { markerOcrEnabled } from "@/lib/marker/config";
 import { extractWithMarker } from "@/lib/marker/ocr";
@@ -36,8 +37,9 @@ async function extractPdfTextLayer(
   try {
     const pdfParse = await import("pdf-parse");
     parser = new pdfParse.PDFParse({ data: buffer });
-    const result = await parser.getText();
-    const rawText = (result?.text ?? "").trim();
+    // pdf-parse adds a synthetic footer to every page by default
+    const result = await parser.getText({ pageJoiner: "" });
+    const rawText = processExtractedText(result.text);
     if (!rawText) return null;
     return { rawText, chunks: chunkText(rawText) };
   } catch {
