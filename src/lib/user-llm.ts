@@ -3,6 +3,8 @@ import { createLlmProvider, getLlmModel } from "@/lib/ai-config";
 import { ApiError } from "@/lib/api-errors";
 import logger from "@/lib/logger";
 import {
+  clearOpenRouterKeyFailure,
+  currentOpenRouterKeyState,
   loadEncryptedOpenRouterKey,
   OPENROUTER_BASE_URL,
   openRouterAuthorization,
@@ -58,10 +60,22 @@ export async function createUserLlm(userId: string) {
       if (input !== COMPLETIONS_URL) {
         throw new ApiError(502, "Unexpected OpenRouter request destination.");
       }
-      // the SDK and its error objects only see the placeholder
-      const headers = new Headers(init?.headers);
-      headers.set("Authorization", openRouterAuthorization(ciphertext, userId));
-      return fetch(input, { ...init, headers, redirect: "error", cache: "no-store" });
+      return (async () => {
+        // a key removed or replaced mid-generation must stop being billed at the next step
+        const state = await currentOpenRouterKeyState(userId, ciphertext);
+        if (!state) throw new ApiError(409, "Your OpenRouter key changed or was removed. Try again.");
+        // the SDK and its error objects only see the placeholder
+        const headers = new Headers(init?.headers);
+        headers.set("Authorization", openRouterAuthorization(ciphertext, userId));
+        const response = await fetch(input, { ...init, headers, redirect: "error", cache: "no-store" });
+        // a key that works again (topped up, limit reset) shouldn't stay blocked until a manual test
+        if (response.ok && state.flagged) {
+          await clearOpenRouterKeyFailure(userId, ciphertext).catch(() => {
+            logger.warn("Could not clear personal OpenRouter key failure");
+          });
+        }
+        return response;
+      })();
     },
   );
   if (!provider) throw new Error("Personal OpenRouter provider is unavailable");

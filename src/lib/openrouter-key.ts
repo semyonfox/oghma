@@ -70,8 +70,26 @@ export function openRouterAuthorization(ciphertext: string, userId: string): str
   try {
     return `Bearer ${decrypt(ciphertext, userId)}`;
   } catch {
-    throw new ApiError(422, "Your OpenRouter key could not be read. Replace or remove it in AI Settings.");
+    // an unreadable key is as unusable as one OpenRouter rejects
+    throw new PersonalOpenRouterKeyError(401);
   }
+}
+
+/** null when the key was removed or replaced since the caller loaded it */
+export async function currentOpenRouterKeyState(userId: string, ciphertext: string) {
+  const [row] = await sql<{ flagged: boolean }[]>`
+    SELECT openrouter_key_error IS NOT NULL AS flagged FROM app.login
+    WHERE user_id = ${userId}::uuid AND openrouter_key = ${ciphertext}
+  `;
+  return row ?? null;
+}
+
+export async function clearOpenRouterKeyFailure(userId: string, ciphertext: string) {
+  await sql`
+    UPDATE app.login SET openrouter_key_error = NULL
+    WHERE user_id = ${userId}::uuid AND openrouter_key = ${ciphertext}
+      AND openrouter_key_error IS NOT NULL
+  `;
 }
 
 export async function recordOpenRouterKeyFailure(

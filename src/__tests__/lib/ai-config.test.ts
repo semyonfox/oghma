@@ -250,7 +250,10 @@ describe("personal OpenRouter generation", () => {
       [firstUser, encrypt(firstKey, firstUser)],
       [secondUser, encrypt(secondKey, secondUser)],
     ]);
-    db.sql.mockImplementation(async (strings: TemplateStringsArray, userId: string) => {
+    db.sql.mockImplementation(async (strings: TemplateStringsArray, userId: string, ciphertext?: string) => {
+      if (strings.join("").includes("AS flagged")) {
+        return keys.get(userId) === ciphertext ? [{ flagged: false }] : [];
+      }
       if (strings.join("").includes("SELECT openrouter_key")) {
         return [{ openrouter_key: keys.get(userId) ?? null }];
       }
@@ -296,6 +299,17 @@ describe("personal OpenRouter generation", () => {
     const [url, init] = fetchMock.mock.calls[2];
     expect(url).toBe("https://platform.example.test/v1/chat/completions");
     expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${platformKey}`);
+  });
+
+  it("stops using a key removed after the generation started", async () => {
+    const keys = credentials();
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    keys.delete(firstUser);
+    await expect(generateText({ model, prompt: "hello", maxRetries: 0 })).rejects.toMatchObject({ statusCode: 409 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each([401, 402] as const)("fails closed and drops provider details for HTTP %s", async (status) => {
