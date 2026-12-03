@@ -9,7 +9,7 @@ const PAGE_SIZE = 50;
 export const GET = withErrorHandler(async (request, { params }: RouteParamsContext<{ id: string }>) => {
   const user = await requireAuth();
   const noteId = requireValidId((await params).id, "note ID");
-  const page = Number(request.nextUrl.searchParams.get("page") ?? 0);
+  const page = Number(new URL(request.url).searchParams.get("page") ?? 0);
   if (!Number.isSafeInteger(page) || page < 0 || page > 40_000_000) {
     return tracedError("Invalid card page", 400);
   }
