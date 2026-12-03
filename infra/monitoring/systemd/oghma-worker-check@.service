@@ -1,0 +1,7 @@
+[Unit]
+Description=Check the %i queue consumers
+
+[Service]
+Type=oneshot
+TimeoutStartSec=45s
+ExecStart=/bin/sh -c 'if /usr/bin/timeout 35s /usr/bin/docker --host unix:///var/run/docker.sock exec %i timeout -k 2s 30s npm run worker:healthcheck >/dev/null 2>&1; then echo worker_health=1; else echo worker_health=0; fi'

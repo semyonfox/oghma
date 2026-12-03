@@ -8,7 +8,12 @@ import {
   tracedError,
   withErrorHandler,
 } from "@/lib/api-error";
-import { normalizeChatSessionContext } from "@/lib/chat/session";
+import {
+  decodeChatHistoryCursor,
+  loadChatMessagePage,
+  normalizeChatSessionContext,
+} from "@/lib/chat/session";
+import type { ChatSessionHistoryRequest, ChatSessionHistoryResponse } from "@/lib/chat/session-history";
 import sql from "@/database/pgsql";
 import {
   cancelChatGeneration,
@@ -88,16 +93,28 @@ async function stopActiveSessionGenerations(
   return false;
 }
 
-// GET /api/chat/sessions/:id — fetch all messages for a session
+type SessionRow = Omit<ChatSessionHistoryResponse["session"], "context" | "created_at" | "updated_at"> & {
+  context: unknown;
+  created_at: Date;
+  updated_at: Date;
+};
+
 export const GET = withErrorHandler(
   async (
-    _req: NextRequest,
+    req: NextRequest,
     { params }: RouteParamsContext<{ id: string }>,
   ) => {
     try {
       const { userId, sessionId } = await authenticateSessionRequest(params);
+      const { cursor: encodedCursor }: ChatSessionHistoryRequest = {
+        cursor: req.nextUrl.searchParams.get("cursor") ?? undefined,
+      };
+      const cursor = encodedCursor === undefined ? null : decodeChatHistoryCursor(encodedCursor);
+      if (encodedCursor !== undefined && !cursor) {
+        return tracedError("Invalid chat history cursor", 400);
+      }
 
-      const sessions = await sql`
+      const [session] = await sql<SessionRow[]>`
         SELECT s.id, s.title, s.note_id, n.title AS note_title, s.context,
                s.generation_status, s.created_at, s.updated_at,
                (
@@ -113,25 +130,19 @@ export const GET = withErrorHandler(
          AND n.deleted_at IS NULL
         WHERE s.id = ${sessionId}::uuid AND s.user_id = ${userId}::uuid
       `;
-      if (sessions.length === 0) {
+      if (!session) {
         return tracedError("Session not found", 404);
       }
 
-      const messages = await sql`
-        SELECT m.id, m.role, m.content, m.parts, m.sources, m.metadata, m.created_at
-        FROM app.chat_messages m
-        JOIN app.chat_sessions s ON s.id = m.session_id
-        WHERE m.session_id = ${sessionId}::uuid
-          AND s.user_id = ${userId}::uuid
-        ORDER BY m.created_at
-      `;
-
-      return NextResponse.json({
+      const page = await loadChatMessagePage({ sessionId, userId, cursor });
+      return NextResponse.json<ChatSessionHistoryResponse>({
         session: {
-          ...sessions[0],
-          context: normalizeChatSessionContext(sessions[0].context),
+          ...session,
+          context: normalizeChatSessionContext(session.context),
+          created_at: session.created_at.toISOString(),
+          updated_at: session.updated_at.toISOString(),
         },
-        messages,
+        ...page,
       });
     } catch (error) {
       if (error instanceof ApiError) throw error;

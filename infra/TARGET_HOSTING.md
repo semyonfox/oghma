@@ -125,10 +125,10 @@ headers, export links, lifecycle policy, and rollback before cutover.
 
 ## Email Boundary
 
-The Node app already uses the Cloudflare Email Sending REST API. Project policy
-keeps Google Workspace authoritative for root-domain inbound mail; verify the
-live MX records before changing DNS. Do not enable Cloudflare Email Routing on
-the same root MX; use a deliberately configured subdomain if routing is needed.
+The Node app supports the Cloudflare Email Sending REST API for this target.
+Production uses Resend. Project policy keeps Google Workspace authoritative
+for root-domain inbound mail. Verify the live MX records before changing DNS.
+Use a separate subdomain if Cloudflare Email Routing is needed.
 
 See [email operations](../docs/operations/email.md).
 

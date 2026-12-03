@@ -68,4 +68,13 @@ describe("assignment details", () => {
     await waitFor(() => expect(screen.getByText("Read chapter 2")).toBeTruthy());
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("shows the reconnect message without a Canvas link or submission form on an instance conflict", async () => {
+    const error = "Reconnect to the Canvas instance this assignment came from, or sync assignments again.";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ error }, { status: 409 })));
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
+
+    expect((await screen.findByRole("alert")).textContent).toContain(error);
+    expect(screen.queryByRole("link", { name: /Open in Canvas/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review submission" })).toBeNull();
+  });
 });

@@ -348,6 +348,7 @@ describe("background chat restore", () => {
             active_generation_id: "generation-1",
           },
           messages: [],
+          nextCursor: null,
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       ),
@@ -358,6 +359,7 @@ describe("background chat restore", () => {
       fetchChatSessionSnapshot("session-1", signal),
     ).resolves.toEqual({
       messages: [],
+      nextCursor: null,
       generating: true,
       activeGenerationId: "generation-1",
     });

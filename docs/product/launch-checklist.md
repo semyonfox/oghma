@@ -1,7 +1,7 @@
 # Launch Checklist
 
 > **Status:** Active launch gate
-> **Last reviewed:** 2026-11-13 (hard-blocker evidence added after the issue triage)
+> **Last reviewed:** 2026-12-03 (Canvas and transactional email QA)
 > **Source of truth for:** Readiness to invite beta users or enable paid checkout. Product sequencing lives in [roadmap.md](roadmap.md); prices and allowances live in [pricing.md](pricing.md).
 
 Unchecked items are not assumed complete. Record evidence or a link when closing a gate.
@@ -9,9 +9,9 @@ Unchecked items are not assumed complete. Record evidence or a link when closing
 ## 1. Hard Beta Blockers
 
 - [ ] Verify a real production Canvas PDF reaches extraction, indexing, Qdrant, and relevant search/chat retrieval.
-  2026-11-13: prod data shows 1,326 Canvas PDF notes indexed with chunks and a green Qdrant collection. Jenkins `oghma-prod` #180 and `oghma-dev` #455 set `CANVAS_CONTENT_IMPORT=on` on the app and the worker, and both `/api/health` endpoints returned 200 afterwards. The search and cited-chat steps of the [production import QA](../operations/import-worker.md#production-import-qa) are still to run by hand (#304).
-- [ ] Configure and test production verification, password-reset, welcome, and import-complete email delivery.
-  2026-11-13: prod sends through Resend. Both password accounts created since the 2026-09-25 email fix have verified their address, so verification mail arrives. A reset request to a real inbox is still untested (#305).
+  New content imports are paused in production. Run search and cited chat against your own previously imported PDF while the pause is in effect. A fresh production import remains pending. [#304](https://github.com/semyonfox/oghma/issues/304)
+- [ ] Verify a production registration and password reset reach a controlled inbox and both links work.
+  Production sends through Resend from an `oghmanotes.ie` sender. Prior account verification is recorded. The password-reset round trip remains pending. Welcome and import-complete mail are outside this check. [#305](https://github.com/semyonfox/oghma/issues/305)
 - [ ] Rotate development and default auth/encryption secrets in both live environments.
   2026-11-13: no default values in either environment. Dev and prod had shared `JWT_SECRET`, `NEXTAUTH_SECRET` and `SERVER_ENCRYPTION_SECRET`. Jenkins `oghma-dev` #455 is running dev's own copies, and both stored dev Canvas tokens decrypt with the new key. Prod was left on the previous values. On prod those two auth secrets are the same string, and NextAuth falls back to `JWT_SECRET` (`src/auth.config.ts`). Provider keys and the R2 bucket are still shared between dev and prod (#306).
 - [ ] Review `/privacy`, `/terms`, and `/cookies` against the actual providers, analytics, retention, and chat behavior.
@@ -64,19 +64,76 @@ The selected provider split and migration records belong in the [infrastructure 
 
 Run these against the environment users will receive:
 
-- [ ] Register with a real email, verify it, log out, and log back in.
-- [ ] Request and complete a password reset.
+- [ ] Complete the production transactional email check below.
 - [ ] Create and edit a note; reload and verify persistence.
 - [ ] Upload and view a PDF.
-- [ ] Connect a representative Canvas account.
-- [ ] Import at least one digital PDF and one OCR-requiring file.
-- [ ] Confirm imported content becomes searchable through Qdrant and produces a relevant cited answer.
+- [ ] Complete the production Canvas check below. Verify a separate OCR-requiring file when content imports resume.
 - [ ] Generate and review flashcards.
 - [ ] Create and complete a planning/time-block action.
 - [ ] Export and re-import a small vault.
 - [ ] Exercise friendly error and cancellation paths.
 - [ ] Check the main flows on a phone and with keyboard navigation.
 - [ ] Delete a test account and confirm the account is deactivated, every session cookie is cleared, the calendar feed, reset, verification and Canvas tokens are revoked, and queued Canvas and study jobs are cancelled. Check the purge removes it after the 30-day grace period.
+
+### Local launch checks
+
+Run these in a disposable e2e checkout with port 3310 free. The local commands
+start and stop their own standalone app and worker. The Canvas command switches
+`CANVAS_CONTENT_IMPORT` on locally and uses a synthetic digital PDF. The email
+command captures both messages through Mailpit and compares their action tokens
+with the app and worker output. Run the commands one at a time.
+
+```bash
+cp .env.e2e.example .env.e2e
+npm ci
+docker compose -f docker-compose.e2e.yml build fake-ai
+npm run e2e:services:up
+npm run e2e:reset
+npm run e2e:install
+NODE_ENV=production E2E_LAUNCH_FIXTURES=1 node --experimental-strip-types scripts/e2e/run-with-env.ts npm run build
+cp -r public .next/standalone/
+cp -r .next/static .next/standalone/.next/
+npm run e2e:launch:canvas
+npm run e2e:launch:email
+```
+
+### Production Canvas check
+
+1. **Semyon's OghmaNotes credentials required.** Sign in with a dedicated QA
+   account that owns a previously imported digital PDF. Open its extracted note
+   and pick a short phrase near the start of a passage. Keep the note ID from its
+   `/notes/<id>` URL.
+2. Run `npm run e2e:launch:canvas` with `LAUNCH_BASE_URL=https://oghmanotes.ie`,
+   `LAUNCH_EMAIL` and `LAUNCH_PASSWORD` for that account, `LAUNCH_CANVAS_NOTE_ID`,
+   `LAUNCH_CANVAS_QUERY` for the phrase, and `LAUNCH_CANVAS_QUESTION` asking about
+   the passage. Set the password privately. The check reads semantic search
+   results and creates one chat conversation. Expect the same note in search,
+   the chat retrieval activity and the answer's citation.
+3. If there is no suitable PDF, record the check as paused. After the operator
+   approves resuming imports, confirm `CANVAS_CONTENT_IMPORT=on` on the app and
+   worker. **Semyon's authorised Canvas account and token required.** Use a
+   test course with a known digital PDF, run the [import worker checklist](../operations/import-worker.md#production-import-qa),
+   then repeat the search and chat check above with the new note ID.
+
+### Production transactional email check
+
+1. **Semyon's controlled inbox required.** Register a fresh address or unused
+   alias at `https://oghmanotes.ie`. Open the verification message, confirm it
+   came from the expected `oghmanotes.ie` sender and links back to the app, then
+   choose a password and verify.
+2. Sign out and request a password reset. Check the sender and link again, set a
+   new password, and sign in with it. Confirm the previous password is rejected.
+   To run these steps with the script, set `LAUNCH_BASE_URL=https://oghmanotes.ie`
+   and `LAUNCH_EMAIL` to the fresh address, then run `npm run e2e:launch:email`
+   on a machine with Chromium installed and a graphical session. The script
+   generates passwords for the throwaway account. Open each message's link in
+   the test browser when prompted.
+3. **Semyon's production log and Resend dashboard access required.** Confirm the
+   runtime has `EMAIL_PROVIDER=resend`, `EMAIL_FROM` on `oghmanotes.ie` and a
+   configured `RESEND_API_KEY`. Check both delivery events and the app and
+   worker logs for the test window. Compare against both action tokens privately.
+   Record delivery and sign-in outcomes without including tokens, message bodies
+   or credentials. Remote script mode leaves the log check to the operator.
 
 ## 6. Monitoring And Operations
 

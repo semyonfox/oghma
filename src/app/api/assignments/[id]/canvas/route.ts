@@ -26,7 +26,7 @@ export const GET = withErrorHandler(async (_request, context: RouteParamsContext
 export const POST = withErrorHandler(async (request, context: RouteParamsContext<{ id: string }>) => {
   const parsed = submissionSchema.safeParse(await parseJson(request));
   if (!parsed.success) throw new ApiError(400, "Enter valid submission text or an HTTP website URL");
-  const { id, userId, assignment, client, path } = await loadCanvasAssignment(context);
+  const { id, userId, domain, assignment, client, path } = await loadCanvasAssignment(context);
   if (assignment.locked_for_user || assignment.published === false) throw new ApiError(409, "This assignment is locked in Canvas");
   if (!Array.isArray(assignment.submission_types) || !assignment.submission_types.includes(parsed.data.type)) {
     throw new ApiError(400, "This submission type is not accepted by the assignment");
@@ -56,6 +56,7 @@ export const POST = withErrorHandler(async (request, context: RouteParamsContext
       UPDATE app.assignments
       SET status = 'done', submitted_at = COALESCE(submitted_at, NOW()), updated_at = NOW()
       WHERE id = ${id}::uuid AND user_id = ${userId}::uuid
+        AND source = 'canvas' AND canvas_domain = ${domain}
     `;
   } catch (error) {
     logger.warn("canvas submission tracker update failed", { error });

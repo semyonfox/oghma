@@ -50,7 +50,7 @@ describe("section actions", () => {
 
   it("generates only from the selected section and saves schedulable cards with provenance", async () => {
     const result = await runSectionAction("user", "note", key, "cards");
-    expect(mocks.generate.mock.calls).toEqual([1, 2, 3].map((level) => ["# Stacks\nLIFO", "Stacks", level]));
+    expect(mocks.generate.mock.calls).toEqual([1, 2, 3].map((level) => ["user", "# Stacks\nLIFO", "Stacks", level]));
     expect(result).toHaveProperty("cards");
     const inserts = mocks.tx.mock.calls.filter(([parts]) => parts.join("").includes("INSERT INTO app.quiz_questions"));
     expect(inserts).toHaveLength(3);

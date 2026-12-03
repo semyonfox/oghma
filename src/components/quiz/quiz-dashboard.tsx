@@ -190,7 +190,7 @@ export default function QuizDashboard({
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         toast.error(
-          body.error || t("Could not start quiz session. Please try again."),
+          typeof body.error === "string" ? t(body.error) : t("Could not start quiz session. Please try again."),
         );
         setStartingSession(null);
         return;
@@ -203,6 +203,7 @@ export default function QuizDashboard({
         connectionFailed();
         return;
       }
+      if (data.generationWarning) toast.error(t(data.generationWarning));
       if (data.sessionId && Array.isArray(data.cardIds)) {
         startSession(data.sessionId, data.cardIds, data.question ?? null);
       }

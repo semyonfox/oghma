@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-conflict";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 const responseSchema = z.object({ materials: z.array(z.object({
@@ -27,7 +28,16 @@ export default function AssignmentMaterials({ assignmentId }: { assignmentId: st
       setLoading(true);
       const run = async () => {
         const response = await fetch(`/api/assignments/${assignmentId}/materials`, { signal: controller.signal });
-        if (!response.ok) throw new Error();
+        if (!response.ok) {
+          const conflict = await readCanvasAssignmentInstanceConflict(response);
+          if (!conflict) throw new Error();
+          if (!controller.signal.aborted) {
+            setMaterials([]);
+            setLoaded(false);
+            setError(conflict);
+          }
+          return;
+        }
         const data = responseSchema.parse(await response.json());
         if (controller.signal.aborted) return;
         setMaterials(data.materials);

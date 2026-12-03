@@ -1,3 +1,4 @@
+import { createUserLlm } from "@/lib/user-llm";
 import logger from "@/lib/logger";
 import { evaluateAchievements } from "@/lib/achievements/engine";
 import { confirmChatTools } from "./actions";
@@ -29,10 +30,8 @@ import {
 } from "@/lib/chat/session";
 import {
   buildReasoningOptions,
-  createLlmProvider,
   getLlmMaxTokens,
   getLlmMaxToolSteps,
-  getLlmModel,
   getLlmReasoningEffort,
   type LlmReasoningOptions,
   type LlmThinkingMode,
@@ -635,6 +634,7 @@ export function createChatTools(
 export async function buildLlmCall(
   params: BuildLlmCallParams,
 ): Promise<LlmCallResult> {
+  const { model } = await createUserLlm(params.userId);
   const scopedParentHint = await resolveParentFolderHint(
     params.userId,
     params.scopedInputNoteIds,
@@ -679,9 +679,6 @@ export async function buildLlmCall(
     history: params.history,
     message: params.message,
   });
-
-  const provider = createLlmProvider();
-  const model = provider ? provider(getLlmModel()) : null;
 
   return {
     model,

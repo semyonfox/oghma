@@ -99,3 +99,13 @@ artifact cleanup.
 - Logs, tests, fixtures, and error responses contain no secret values.
 - The private `server-stacks` runbook remains the sole recovery source.
 - Retired credentials are revoked, not merely unused.
+
+## Personal OpenRouter keys
+
+Implemented in migration `095_personal_openrouter_key.sql`. AI Settings verifies a key before saving it, and can test or remove a saved key. Verification calls [OpenRouter's key info endpoint](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key). It checks authentication and any reported key limit without generating a response. It cannot confirm account-wide credit or access to the configured model.
+
+Personal keys use the same per-user encryption as Canvas credentials. The app and worker use the authenticated user or claimed job owner to select the encrypted value. The generation request decrypts it just before calling OpenRouter. The settings route exposes only configuration and verification metadata. Removing the key or deactivating the account clears the encrypted value and its metadata. Already-started generations may finish with the key they selected.
+
+A configured personal key pays for chat, including answers over retrieved notes, quiz generation and assistance, section summaries and cards, and study-map topic and exam-paper generation. The optional generative study classifier also uses it. Personal study-map requests bypass shared generation caches. The configured model and OpenRouter zero-data-retention requirements apply to personal requests. Embeddings, any reranking, the dedicated Jev decision API and Marker use platform credentials.
+
+A rejected or unfunded personal key fails that generation. The platform key becomes eligible again when the personal key is removed. After adding credits or adjusting an exhausted key limit, test the saved key in AI Settings before retrying quiz generation.

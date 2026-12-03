@@ -1,3 +1,4 @@
+import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { Metrics } from "@/lib/metrics";
@@ -397,8 +398,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 );
                 const detail =
                   error instanceof Error ? error.message : String(error);
-                const interrupted =
-                  "Response interrupted while generating. Partial output was saved.";
+                const interrupted = PersonalOpenRouterKeyError.from(error)?.userMessage
+                  ?? "Response interrupted while generating. Partial output was saved.";
                 logger.error("LLM stream interrupted", {
                   chatStreamId,
                   error: detail,
@@ -578,7 +579,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                     }),
                 );
               }
-              sendError(writer, "Failed to generate response");
+              sendError(writer, PersonalOpenRouterKeyError.from(error)?.userMessage
+                ?? "Failed to generate response");
               lastEvent = "error";
               writer.close();
             } finally {
@@ -757,6 +759,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
             : String(statusError),
       }),
     );
-    return tracedError("Failed to generate response", 502);
+    const keyFailure = PersonalOpenRouterKeyError.from(error);
+    return keyFailure
+      ? tracedError(keyFailure.userMessage, keyFailure.statusCode)
+      : tracedError("Failed to generate response", 502);
   }
 });

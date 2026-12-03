@@ -159,33 +159,30 @@ export function CanvasAvailabilityBadge({
   );
 }
 
-/** Status dot + label for a single log entry */
-export function LogStatusIcon({ status, t = untranslated }: { status: string; t?: Translate }) {
+/** Stage shown alongside the filename in the import log */
+export function LogStatus({ status, t = untranslated }: { status?: string; t?: Translate }) {
+  const active = "bg-accent animate-pulse";
   const map: Record<string, { dot: string; label: string }> = {
-    // in progress is always the accent; only the outcome gets a status colour
-    complete: { dot: "bg-success-500", label: t("done") },
-    processing: { dot: "bg-accent animate-pulse", label: t("processing") },
-    pending_extract: { dot: "bg-accent animate-pulse", label: t("processing") },
-    indexing: { dot: "bg-accent animate-pulse", label: t("processing") },
-    pending_marker: {
-      dot: "bg-accent animate-pulse",
-      label: t("processing"),
-    },
-    pending_cache: { dot: "bg-accent animate-pulse", label: t("processing") },
-    pending_retry: {
-      dot: "bg-accent animate-pulse",
-      label: t("processing"),
-    },
-    downloading: { dot: "bg-accent animate-pulse", label: t("downloading") },
-    forbidden: { dot: "bg-warning-500", label: t("restricted") },
-    error: { dot: "bg-error-500", label: t("error") },
+    pending: { dot: active, label: t("Queued") },
+    downloading: { dot: active, label: t("downloading") },
+    processing: { dot: active, label: t("Preparing file") },
+    pending_extract: { dot: active, label: t("Queued for extraction") },
+    indexing: { dot: active, label: t("Extracting or embedding") },
+    pending_marker: { dot: active, label: t("Waiting for the document processor") },
+    pending_cache: { dot: active, label: t("Waiting for a shared extraction") },
+    pending_retry: { dot: active, label: t("Waiting to retry") },
+    complete: { dot: "bg-success-500", label: t("Indexed") },
+    forbidden: { dot: "bg-warning-500", label: t("Skipped") },
+    cancelled: { dot: "bg-text-tertiary", label: t("Skipped") },
+    error: { dot: "bg-error-500", label: t("Failed") },
   };
-  const cfg = map[status as keyof typeof map] ?? { dot: "bg-text-tertiary", label: status };
+  const entry = status ? map[status] : undefined;
+  if (!entry) return null;
   return (
-    <span
-      className={`mt-1 inline-block size-1.5 shrink-0 rounded-full ${cfg.dot}`}
-      title={cfg.label}
-    />
+    <span className="flex items-center gap-1.5 font-sans">
+      <span className={`inline-block size-1.5 shrink-0 rounded-full ${entry.dot}`} aria-hidden="true" />
+      {entry.label}
+    </span>
   );
 }
 

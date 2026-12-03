@@ -75,46 +75,83 @@ export async function lockStudySource(
   userId: string,
   noteId: string,
 ): Promise<SourceDocument> {
-  const [note] = await tx<SourceRow[]>`
+  const source = (await lockStudySources(tx, userId, [noteId])).get(noteId);
+  if (!source || source instanceof ApiError) throw source;
+  return source;
+}
+
+/**
+ * reads and share-locks many sources in two queries instead of up to two per note. a binary
+ * file reads as its newest text companion when one exists. each note maps to its document or
+ * to the ApiError a single read would throw (404 gone, 422 over the study map limits)
+ */
+export async function lockStudySources(
+  tx: Transaction,
+  userId: string,
+  noteIds: string[],
+): Promise<Map<string, SourceDocument | ApiError>> {
+  const unique = [...new Set(noteIds)];
+  const result = new Map<string, SourceDocument | ApiError>();
+  if (!unique.length) return result;
+  const notes = await tx<SourceRow[]>`
     SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key,
       (SELECT a.mime_type FROM app.attachments a
        WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
        ORDER BY a.id LIMIT 1) AS mime_type
     FROM app.notes n
-    WHERE n.user_id = ${userId}::uuid AND n.note_id = ${noteId}::uuid
+    WHERE n.user_id = ${userId}::uuid AND n.note_id = ANY(${unique}::uuid[])
       AND n.deleted_at IS NULL AND NOT n.is_folder AND NOT n.is_import_cache_source
       AND EXISTS (SELECT 1 FROM app.tree_items t WHERE t.user_id = n.user_id AND t.note_id = n.note_id)
     FOR SHARE OF n
   `;
-  if (!note) throw new ApiError(404, "Source note is no longer available");
-  const binary = isStudyBinary(note);
-  if (binary) {
-    const candidates = await tx<SourceRow[]>`
-      SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key,
+  const binaries = notes.filter((note) => isStudyBinary(note));
+  const derived = new Map<string, SourceRow>();
+  if (binaries.length) {
+    const companions = await tx<(SourceRow & { extracted_from_note_id: string })[]>`
+      SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key, n.extracted_from_note_id,
       (SELECT a.mime_type FROM app.attachments a
        WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
        ORDER BY a.id LIMIT 1) AS mime_type FROM app.notes n
-      WHERE n.user_id = ${userId}::uuid AND n.extracted_from_note_id = ${noteId}::uuid
+      WHERE n.user_id = ${userId}::uuid
+        AND n.extracted_from_note_id = ANY(${binaries.map((note) => note.note_id)}::uuid[])
         AND n.deleted_at IS NULL AND NOT n.is_folder AND NOT n.is_import_cache_source
         AND EXISTS (SELECT 1 FROM app.tree_items t WHERE t.user_id = n.user_id AND t.note_id = n.note_id)
-      ORDER BY n.updated_at DESC, n.note_id FOR SHARE OF n
+      ORDER BY n.extracted_from_note_id, n.updated_at DESC, n.note_id FOR SHARE OF n
     `;
-    const derived = candidates.find((candidate) => !isStudyBinary(candidate));
-    if (derived)
-      return boundedSourceDocument({
-        noteId: derived.note_id,
-        title: derived.title,
-        content: derived.content,
-        extractedText: derived.extracted_text,
-      });
+    for (const companion of companions)
+      if (
+        !derived.has(companion.extracted_from_note_id) &&
+        !isStudyBinary(companion)
+      )
+        derived.set(companion.extracted_from_note_id, companion);
   }
-  return boundedSourceDocument({
-    noteId: note.note_id,
-    title: note.title,
-    content: note.content,
-    extractedText: note.extracted_text,
-    isFile: binary,
-  });
+  for (const note of notes) {
+    const binary = isStudyBinary(note);
+    const text = binary ? derived.get(note.note_id) : undefined;
+    const row = text ?? note;
+    try {
+      result.set(
+        note.note_id,
+        boundedSourceDocument({
+          noteId: row.note_id,
+          title: row.title,
+          content: row.content,
+          extractedText: row.extracted_text,
+          ...(text ? {} : { isFile: binary }),
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      result.set(note.note_id, error);
+    }
+  }
+  for (const noteId of unique)
+    if (!result.has(noteId))
+      result.set(
+        noteId,
+        new ApiError(404, "Source note is no longer available"),
+      );
+  return result;
 }
 
 function boundedSourceDocument(
@@ -162,12 +199,23 @@ export async function requireStudyMaterial(
   mapId: string,
   noteId: string,
 ) {
-  const [material] = await tx`
+  await requireStudyMaterials(tx, userId, mapId, [noteId]);
+}
+
+export async function requireStudyMaterials(
+  tx: Transaction,
+  userId: string,
+  mapId: string,
+  noteIds: string[],
+) {
+  const unique = [...new Set(noteIds)];
+  if (!unique.length) return;
+  const materials = await tx`
     SELECT note_id FROM app.study_materials
-    WHERE map_id = ${mapId}::uuid AND user_id = ${userId}::uuid AND note_id = ${noteId}::uuid AND NOT excluded
+    WHERE map_id = ${mapId}::uuid AND user_id = ${userId}::uuid AND note_id = ANY(${unique}::uuid[]) AND NOT excluded
     FOR UPDATE
   `;
-  if (!material)
+  if (materials.length !== unique.length)
     throw new ApiError(404, "This note is no longer in the study map");
 }
 

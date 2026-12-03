@@ -1,3 +1,4 @@
+import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
 import sql from "@/database/pgsql";
 import { generateQuestion } from "./generate";
 import { nextBloomLevel, pickQuestionType } from "./bloom";
@@ -148,14 +149,21 @@ export async function generateBatch(
         generateForChunk(id).finally(() => releaseChunk(userId, id)),
       ),
     );
+    let keyRejected = false;
     for (const r of results) {
       if (r.status === "fulfilled") {
         generated += r.value;
+      } else if (r.reason instanceof PersonalOpenRouterKeyError) {
+        keyRejected = true;
       } else {
         logger.error("background quiz generation failed for chunk", {
           error: r.reason instanceof Error ? r.reason.message : String(r.reason),
         });
       }
+    }
+    if (keyRejected) {
+      chunkIds.slice(i + PARALLEL).forEach((id) => releaseChunk(userId, id));
+      break;
     }
     if (i + PARALLEL < chunkIds.length) {
       await sleep(INTER_BATCH_DELAY_MS);

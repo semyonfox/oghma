@@ -48,6 +48,20 @@ Both app and worker must use the same `DATABASE_URL`, `REDIS_HOST`,
 `REDIS_PORT`, `REDIS_TLS`, and `QUEUE_PREFIX`. Background chat currently
 requires `QUEUE_PROVIDER=bullmq`.
 
+## Transcript paging
+
+Verified against the code and a disposable PostgreSQL instance on 2026-12-03.
+
+`GET /api/chat/sessions/{id}` opens the latest transcript page. It returns up to
+40 messages in display order, enough for 20 short exchanges. Page selection
+uses a 512 KiB uncompressed JSON budget to limit the cost of large tool parts.
+An individual message above that budget gets a page to itself so it can still
+be read and copied in full. At the top of the transcript, **Load earlier
+messages** passes the opaque `nextCursor` as `?cursor=` and prepends the result.
+A `null` cursor marks the oldest page. PostgreSQL orders the pages by
+`(created_at, id)` using the index from migration 063. The model still reads its
+own history window from PostgreSQL for existing chats.
+
 ## Streaming and restoration contract
 
 Verified against the code on 2026-10-16.

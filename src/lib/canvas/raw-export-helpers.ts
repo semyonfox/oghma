@@ -1,4 +1,4 @@
-import { stripHtmlToText } from "./content-formatting";
+import { canvasHtmlToMarkdown, escapeMarkdownText } from "./content-formatting";
 import type { CanvasRecord } from "./client";
 import type {
   CanvasRawExportArchive,
@@ -67,16 +67,17 @@ function jsonText(value: unknown) {
 function markdownFromHtml(
   title: unknown,
   html: unknown,
-  metadata: Record<string, unknown> = {},
+  metadata: Record<string, unknown>,
+  baseUrl?: string,
 ) {
-  const lines = [`# ${String(title)}`, ""];
+  const lines = [`# ${escapeMarkdownText(String(title).replace(/\s+/g, " "))}`, ""];
   for (const [key, value] of Object.entries(metadata)) {
     if (value !== undefined && value !== null && value !== "") {
-      lines.push(`- ${key}: ${String(value)}`);
+      lines.push(`- ${key}: ${escapeMarkdownText(String(value).replace(/\s+/g, " "))}`);
     }
   }
   if (Object.keys(metadata).length > 0) lines.push("");
-  lines.push(stripHtmlToText(typeof html === "string" ? html : ""));
+  lines.push(canvasHtmlToMarkdown(typeof html === "string" ? html : "", baseUrl));
   return `${lines.join("\n").trim()}\n`;
 }
 
@@ -108,12 +109,13 @@ export function addMarkdownEntry(
   title: unknown,
   html: unknown,
   metadata: Record<string, unknown>,
+  baseUrl?: string,
 ) {
   addTextEntry(
     textEntries,
     seenPaths,
     path,
-    markdownFromHtml(title, html, metadata),
+    markdownFromHtml(title, html, metadata, baseUrl),
   );
 }
 
@@ -158,6 +160,15 @@ export async function getPaginatedJson(
     return [];
   }
   return data.filter(isRecord);
+}
+
+export function listCanvasCoursePages(
+  client: RawExportClient,
+  courseId: string,
+  label: string,
+  skipped: string[],
+) {
+  return getPaginatedJson(client, `/courses/${encodeURIComponent(courseId)}/pages`, label, skipped);
 }
 
 export function collectFile(

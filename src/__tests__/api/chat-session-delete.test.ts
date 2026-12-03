@@ -25,9 +25,24 @@ vi.mock("@/lib/chat/generation-store", () => ({
   revokeChatGeneration: revokeMock,
 }));
 
-import { DELETE } from "@/app/api/chat/sessions/[id]/route";
+import { DELETE, GET } from "@/app/api/chat/sessions/[id]/route";
 
 const sessionId = "11111111-1111-1111-1111-111111111111";
+
+describe("GET /api/chat/sessions/[id]", () => {
+  it.each(["", "%%%", Buffer.from('{"id":"bad"}').toString("base64url")])(
+    "rejects an invalid cursor before querying the session",
+    async (cursor) => {
+      sqlMock.mockClear();
+      const response = await GET(
+        new NextRequest(`http://localhost/api/chat/sessions/${sessionId}?${new URLSearchParams({ cursor })}`),
+        { params: Promise.resolve({ id: sessionId }) },
+      );
+      expect(response.status).toBe(400);
+      expect(sqlMock).not.toHaveBeenCalled();
+    },
+  );
+});
 
 describe("DELETE /api/chat/sessions/[id]", () => {
   beforeEach(() => {

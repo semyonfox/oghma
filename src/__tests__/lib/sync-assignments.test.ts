@@ -7,13 +7,19 @@ import {
   syncAssignmentMetadata,
 } from "@/lib/canvas/sync-assignments";
 
+const baseUrl = "https://school.instructure.com/api/v1";
+
+// every sync first adopts legacy rows with no instance; these tests are about the writes after it
+const isAdoption = (call: unknown[]) => (call[0] as string[]).join("?").includes("canvas_domain IS NULL");
+const writes = () => vi.mocked(sql).mock.calls.filter((call) => !isAdoption(call));
+
 describe("syncAssignmentMetadata", () => {
   beforeEach(() => {
     vi.mocked(sql).mockReset().mockResolvedValue([]);
   });
 
   it("reuses assignments fetched during discovery", async () => {
-    const client = { getAssignments: vi.fn() };
+    const client = { baseUrl, getAssignments: vi.fn() };
     const result = await syncAssignmentMetadata("42", "11111111-1111-4111-8111-111111111111", "Course", client, [
       { id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z" },
     ]);
@@ -24,7 +30,7 @@ describe("syncAssignmentMetadata", () => {
 
   it("writes the assignment for the requested user", async () => {
     const userId = "11111111-1111-4111-8111-111111111111";
-    await syncAssignmentMetadata("42", userId, "Course", { getAssignments: vi.fn() }, [
+    await syncAssignmentMetadata("42", userId, "Course", { baseUrl, getAssignments: vi.fn() }, [
       { id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z" },
     ]);
 
@@ -39,8 +45,8 @@ describe("syncAssignmentMetadata", () => {
 
   it("keeps the lecturer's brief only while content import is on", async () => {
     const assignment = { id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z", description: "<p>Write 2000 words</p>" };
-    const client = { getAssignments: vi.fn() };
-    const values = () => vi.mocked(sql).mock.calls[0].slice(1);
+    const client = { baseUrl, getAssignments: vi.fn() };
+    const values = () => writes()[0].slice(1);
 
     await syncAssignmentMetadata("42", "11111111-1111-4111-8111-111111111111", "Course", client, [assignment]);
     expect(values()).toContain("Essay");
@@ -69,7 +75,7 @@ describe("syncAssignmentMetadata", () => {
     const assignments = Array.from({ length: 8 }, (_, index) => ({
       id: String(index + 1), name: `Assignment ${index + 1}`, due_at: "2026-10-01T10:00:00Z",
     }));
-    const result = await syncAssignmentMetadata("42", "11111111-1111-4111-8111-111111111111", "Course", { getAssignments: vi.fn() }, assignments);
+    const result = await syncAssignmentMetadata("42", "11111111-1111-4111-8111-111111111111", "Course", { baseUrl, getAssignments: vi.fn() }, assignments);
 
     expect(result).toEqual({ synced: 8, errors: 0, removed: 0 });
     expect(peak).toBe(4);
@@ -85,8 +91,9 @@ describe("syncAssignmentMetadata Canvas deletions", () => {
   });
 
   it("removes rows Canvas no longer lists after a complete fetch", async () => {
-    vi.mocked(sql).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "gone" }] as never);
+    vi.mocked(sql).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "gone" }] as never);
     const client = {
+      baseUrl,
       getAssignments: vi.fn().mockResolvedValue({
         data: [
           { id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z" },
@@ -109,6 +116,7 @@ describe("syncAssignmentMetadata Canvas deletions", () => {
 
   it("never prunes from a partial or restricted Canvas read", async () => {
     const client = {
+      baseUrl,
       getAssignments: vi.fn().mockResolvedValue({
         data: [{ id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z" }],
         forbidden: false,
@@ -126,7 +134,7 @@ describe("syncAssignmentMetadata Canvas deletions", () => {
 
   it("only prunes from discovery's list when the caller vouches it is complete", async () => {
     const known = [{ id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z" }];
-    const client = { getAssignments: vi.fn() };
+    const client = { baseUrl, getAssignments: vi.fn() };
 
     await syncAssignmentMetadata("42", userId, "Course", client, known);
     expect(vi.mocked(sql).mock.calls.some((call) => sqlText(call).includes("DELETE"))).toBe(false);
@@ -136,8 +144,9 @@ describe("syncAssignmentMetadata Canvas deletions", () => {
   });
 
   it("skips pruning when any upsert failed", async () => {
-    vi.mocked(sql).mockRejectedValueOnce(new Error("write failed"));
+    vi.mocked(sql).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("write failed"));
     const client = {
+      baseUrl,
       getAssignments: vi.fn().mockResolvedValue({
         data: [{ id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z" }],
         forbidden: false,
@@ -145,7 +154,7 @@ describe("syncAssignmentMetadata Canvas deletions", () => {
     };
 
     expect(await syncAssignmentMetadata("42", userId, "Course", client)).toEqual({ synced: 0, errors: 1, removed: 0 });
-    expect(sql).toHaveBeenCalledOnce();
+    expect(writes()).toHaveLength(1);
   });
 });
 
@@ -224,14 +233,14 @@ describe("graded feedback sync", () => {
   it("upserts scores and sanitised lecturer feedback with content import off and no rubric", async () => {
     vi.stubEnv("CANVAS_CONTENT_IMPORT", "off");
     try {
-      const client = { getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue({ data: [{
+      const client = { baseUrl, getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue({ data: [{
         assignment_id: "7", user_id: "1", submission_comments: [
           { author_id: "1", comment: "My question" },
           { author_id: "2", author_name: "Lecturer", comment: "<p>Explain &amp; justify</p>", created_at: "2026-11-12T10:00:00Z" },
         ],
       }] }) };
       expect(await syncAssignmentMetadata("42", userId, "Course", client, assignments)).toEqual({ synced: 1, errors: 0, removed: 0 });
-        const calls = vi.mocked(sql).mock.calls;
+      const calls = writes();
       expect(calls[0]).toContain(0);
       expect(calls[0]).toContain("F");
       expect(calls[0]).toContain("2026-11-12T10:00:00Z");
@@ -243,30 +252,30 @@ describe("graded feedback sync", () => {
   });
 
   it("stores rubric criteria even when Canvas omits submission comments", async () => {
-    const client = { getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue({ data: [{
+    const client = { baseUrl, getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue({ data: [{
       assignment_id: "7", rubric_assessment: { clarity: { points: 0, comments: "<p>Define terms</p>" } },
       assignment: { rubric: [{ id: "clarity", description: "Clarity", points: 5 }] },
     }] }) };
     await syncAssignmentMetadata("42", userId, "Course", client, assignments);
-    expect(vi.mocked(sql).mock.calls[1]).toContain(JSON.stringify([
+    expect(writes()[1]).toContain(JSON.stringify([
       { id: "clarity", description: "Clarity", points: 0, possible: 5, comment: "Define terms" },
     ]));
-    expect(vi.mocked(sql).mock.calls[1][0].join("?")).toContain("ELSE app.assignment_feedback.comments END");
+    expect(writes()[1][0].join("?")).toContain("ELSE app.assignment_feedback.comments END");
   });
 
   it.each([
     { data: [], forbidden: true, error: "403" },
     { data: [{ assignment_id: "7", submission_comments: [] }], error: "partial page failure" },
   ])("keeps scores when feedback is unavailable or partial", async feedback => {
-    const client = { getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue(feedback) };
+    const client = { baseUrl, getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue(feedback) };
     expect(await syncAssignmentMetadata("42", userId, "Course", client, assignments)).toEqual({ synced: 1, errors: 0, removed: 0 });
-    expect(sql).toHaveBeenCalledOnce();
-    expect(vi.mocked(sql).mock.calls[0]).toContain(0);
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]).toContain(0);
   });
 
   it("does not fail metadata sync if the feedback write fails", async () => {
-    vi.mocked(sql).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("write failed"));
-    const client = { getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue({ data: [{ assignment_id: "7", submission_comments: [] }] }) };
+    vi.mocked(sql).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("write failed"));
+    const client = { baseUrl, getAssignments: vi.fn(), getRecentAssignmentFeedback: vi.fn().mockResolvedValue({ data: [{ assignment_id: "7", submission_comments: [] }] }) };
     expect(await syncAssignmentMetadata("42", userId, "Course", client, assignments)).toEqual({ synced: 1, errors: 0, removed: 0 });
   });
 });

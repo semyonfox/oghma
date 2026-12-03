@@ -1,8 +1,7 @@
+import { createUserLlm } from "@/lib/user-llm";
 import { generateText } from "ai";
 import {
   buildReasoningOptions,
-  createLlmProvider,
-  getLlmModel,
   getLlmThinkingMode,
 } from "@/lib/ai-config";
 import logger from "@/lib/logger";
@@ -97,16 +96,17 @@ export function hintRevealsAnswer(hint: string, question: QuizAssistQuestion): b
 export class QuizAssistUnavailableError extends Error {}
 
 export async function generateQuizAssist(
+  userId: string,
   mode: QuizAssistMode,
   question: QuizAssistQuestion,
   sourceText: string | null,
 ): Promise<string | null> {
-  const provider = createLlmProvider();
-  if (!provider) throw new QuizAssistUnavailableError("LLM not configured");
+  const { model } = await createUserLlm(userId);
+  if (!model) throw new QuizAssistUnavailableError("LLM not configured");
 
   const thinkingMode = getLlmThinkingMode();
   const { text, usage, finishReason } = await generateText({
-    model: provider(getLlmModel()),
+    model,
     prompt: buildQuizAssistPrompt(mode, question, sourceText),
     maxOutputTokens: ASSIST_MAX_OUTPUT_TOKENS,
     ...(thinkingMode !== "off" && { temperature: 1 }),

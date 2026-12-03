@@ -74,6 +74,7 @@ export interface QuizStreakResult {
 }
 
 export interface QuizSessionStartResponse {
+    generationWarning?: string;
     sessionId: string;
     totalQuestions: number;
     cardIds: string[];
