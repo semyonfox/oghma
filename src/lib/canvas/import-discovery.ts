@@ -18,6 +18,8 @@ import {
   type CanvasFile,
   type CanvasModuleItem,
 } from "./client";
+import { ApiError } from "@/lib/api-errors";
+import { listCanvasCoursePages } from "./raw-export-helpers";
 import type { StoreS3 } from "../storage/s3.ts";
 import { pooled } from "./async-limiter";
 import {
@@ -39,7 +41,6 @@ import {
 
 import {
   PROCESSABLE_TYPES,
-  FILE_CONCURRENCY,
   resolveMimeType,
   fetchResource,
   recordCanvasResourceIssue,
@@ -83,13 +84,15 @@ function requestDiscoveryDispatch(jobId: string) {
   void dispatch();
 }
 
-interface ImportContext {
+type ImportContext = {
   client: CanvasClient;
-  jobId: string;
-  storage?: StoreS3;
   skippedFileIds?: Set<string>;
   assignmentId?: string;
-}
+} & (
+  | { kind: "estimate"; jobId?: undefined; files: Map<string, Set<string>>; incomplete: boolean }
+  | { kind: "queue"; jobId: string }
+  | { kind: "legacy"; jobId: string; storage: StoreS3 }
+);
 
 interface DiscoveredCanvasFile extends CanvasFile {
   display_name: string;
@@ -102,17 +105,12 @@ interface CanvasImportJobRow {
   execution_attempts: number;
 }
 
-type AttachmentHandler = (
-  assignment: CanvasAssignment,
-  attachments: CanvasFile[],
-  assignmentFolderId: string | null,
-) => Promise<void>;
-
 function throwFirstRejected(results: PromiseSettledResult<unknown>[], context: string) {
   const failure = results.find((result) => result.status === "rejected");
   if (failure) {
     // Lifecycle signals must reach the course/worker boundary intact.
-    if (failure.reason instanceof CanvasFolderTrashedError || failure.reason instanceof CanvasClaimLostError) {
+    if (failure.reason instanceof CanvasFolderTrashedError
+      || failure.reason instanceof CanvasClaimLostError || failure.reason instanceof ApiError) {
       throw failure.reason;
     }
     throw new Error(
@@ -156,21 +154,17 @@ async function insertPendingFile(
   userId: string,
   file: DiscoveredCanvasFile,
   jobId: string,
-  courseId: unknown,
-  moduleId: unknown,
+  courseId: string,
+  moduleId: CanvasFile["id"] | null,
   parentFolderId: string | null,
   s3Prefix: string,
+  resolvedMimeType: string,
 ) {
   const published = await withCanvasPublication(async () => {
   const moduleIdVal = moduleId ?? -1;
   const canvasCourseId = canvasIdForBigintColumn(courseId, "Canvas course ID");
   const canvasModuleId = canvasModuleIdForBigintColumn(moduleIdVal);
   const canvasFileId = canvasIdForBigintColumn(file.id, "Canvas file ID");
-  const resolvedMimeType = resolveMimeType(
-    file.display_name,
-    file.content_type,
-  );
-  if (!resolvedMimeType || !PROCESSABLE_TYPES.has(resolvedMimeType)) return;
   const restricted = Boolean(file.locked_for_user || file.hidden_for_user);
   const status = restricted ? "forbidden" : "pending";
   const errorMessage = restricted
@@ -276,6 +270,7 @@ async function insertPendingFile(
 }
 
 async function recordSkippedFolder(ctx: ImportContext, title: string, fileIds: Array<string | number>) {
+  if (ctx.kind !== "queue") return;
   for (const id of fileIds) ctx.skippedFileIds?.add(String(id));
   await withCanvasPublication(() => sql`
     UPDATE app.canvas_import_jobs
@@ -286,7 +281,58 @@ async function recordSkippedFolder(ctx: ImportContext, title: string, fileIds: A
   `);
 }
 
-// ── Two-phase discovery helpers ─────────────────────────────────────────────
+function discoveryFolder(ctx: ImportContext, ...params: Parameters<typeof findOrCreateFolder>) {
+  return ctx.kind === "estimate" ? Promise.resolve(null) : findOrCreateFolder(...params);
+}
+
+async function discoveryResource<T>(
+  ctx: ImportContext,
+  fetchFn: Parameters<typeof fetchResource<T>>[0],
+  courseId: string,
+  userId: string,
+  courseTitle: string,
+  kind: string,
+  target?: Parameters<typeof fetchResource>[6],
+) {
+  if (ctx.kind !== "estimate") {
+    return fetchResource(fetchFn, courseId, userId, courseTitle, kind, ctx.jobId, target);
+  }
+  const result = await fetchFn(courseId);
+  if (result.unauthorized) throw new ApiError(401, "Canvas token is invalid or expired");
+  if (!result.forbidden && (result.error || result.data === null)) ctx.incomplete = true;
+  return result;
+}
+
+async function discoveryFile(
+  ctx: ImportContext,
+  userId: string,
+  file: DiscoveredCanvasFile,
+  courseId: string,
+  moduleId: CanvasFile["id"] | null,
+  parentFolderId: string | null,
+  s3Prefix: string,
+) {
+  if (ctx.kind === "legacy") {
+    await downloadAndStoreFile(file, {
+      userId, courseId, moduleId, parentFolderId, s3Prefix,
+      client: ctx.client, jobId: ctx.jobId, storage: ctx.storage,
+    });
+    return;
+  }
+  const mimeType = resolveMimeType(file.display_name, file.content_type);
+  if (!PROCESSABLE_TYPES.has(mimeType)) return;
+  if (ctx.kind === "queue") {
+    await insertPendingFile(userId, file, ctx.jobId, courseId, moduleId, parentFolderId, s3Prefix, mimeType);
+    return;
+  }
+  if (file.locked_for_user || file.hidden_for_user) return;
+  const id = canvasIdForBigintColumn(file.id, "Canvas file ID");
+  const modules = ctx.files.get(id) ?? new Set<string>();
+  if (moduleId !== null) modules.add(String(moduleId));
+  ctx.files.set(id, modules);
+}
+
+// ── Shared discovery helpers ────────────────────────────────────────────────
 
 async function discoverModuleFiles(
   courseId: string,
@@ -296,25 +342,25 @@ async function discoverModuleFiles(
   ctx: ImportContext,
 ) {
   const { client, jobId } = ctx;
-  const { data: modules } = await fetchResource(
+  const { data: modules } = await discoveryResource(
+    ctx,
     (id) => client.getModules(id),
     courseId,
     userId,
     courseTitle,
     "modules",
-    jobId,
   );
   if (!modules) return;
 
   const moduleResults = await pooled(
     modules.map((module) => async () => {
-      const { data: items } = await fetchResource(
+      const { data: items } = await discoveryResource(
+        ctx,
         () => client.getModuleItems(courseId, module.id),
         courseId,
         userId,
         courseTitle,
         `module ${module.id} files`,
-        jobId,
       );
       if (!items) return;
 
@@ -327,18 +373,16 @@ async function discoverModuleFiles(
       // create folder now so parent_folder_id is stable before per-file processing
       let folderId: string | null;
       try {
-        folderId = await findOrCreateFolder(
-        userId,
-        module.name,
-        courseFolderId,
-        {
-          canvasCourseId: canvasIdForBigintColumn(courseId, "Canvas course ID"),
-          canvasModuleId: canvasIdForBigintColumn(module.id, "Canvas module ID"),
-          canvasModulePosition: canvasModulePosition(module),
-        },
-      );
+        folderId = await discoveryFolder(
+          ctx, userId, module.name, courseFolderId,
+          {
+            canvasCourseId: canvasIdForBigintColumn(courseId, "Canvas course ID"),
+            canvasModuleId: canvasIdForBigintColumn(module.id, "Canvas module ID"),
+            canvasModulePosition: canvasModulePosition(module),
+          },
+        );
       } catch (error) {
-        if (!(error instanceof CanvasFolderTrashedError)) throw error;
+        if (ctx.kind === "legacy" || !(error instanceof CanvasFolderTrashedError)) throw error;
         await recordSkippedFolder(ctx, `${courseTitle} / ${module.name}`, fileItems.map((item) => item.content_id));
         return;
       }
@@ -348,26 +392,26 @@ async function discoverModuleFiles(
         fileItems.map((item) => async () => {
           const target = { id: item.content_id, moduleId: module.id,
             filename: item.title || `File ${item.content_id}`, parentFolderId: folderId, s3Prefix };
-          const { data: file, forbidden: fileForbidden } = await fetchResource(
+          const { data: file, forbidden: fileForbidden } = await discoveryResource(
+            ctx,
             () => client.getFile(courseId, item.content_id),
             courseId,
             userId,
             courseTitle,
             `module file ${item.content_id}`,
-            jobId,
             target,
           );
           if (fileForbidden || !file) return;
           if (typeof file.display_name !== "string") {
-            await recordCanvasResourceIssue(courseId, userId, courseTitle, `module file ${item.content_id}`,
+            if (jobId) await recordCanvasResourceIssue(courseId, userId, courseTitle, `module file ${item.content_id}`,
               jobId, "Canvas file metadata is missing a display name", false, target);
             return;
           }
-          await insertPendingFile(
+          await discoveryFile(
+            ctx,
             userId,
             file,
-            jobId,
-            canvasIdForBigintColumn(courseId, "Canvas course ID"),
+            courseId,
             module.id,
             folderId,
             s3Prefix,
@@ -382,22 +426,16 @@ async function discoverModuleFiles(
   throwFirstRejected(moduleResults, `module discovery for ${courseId}`);
 }
 
-/**
- * Walks a course's assignments that carry processable attachments, creating the
- * Assignments/<assignment> folders. Both import pipelines share this walk and
- * differ only in `handleAttachments`: two-phase discovery queues a pending row,
- * the legacy single pass downloads immediately.
- */
-async function eachAssignmentWithFiles(
+async function discoverAssignmentFiles(
   courseId: string,
   userId: string,
   courseTitle: string,
   courseFolderId: string | null,
   ctx: ImportContext,
-  handleAttachments: AttachmentHandler,
 ) {
   const { client, jobId } = ctx;
-  const { data: assignments } = await fetchResource(
+  const { data: assignments } = await discoveryResource(
+    ctx,
     async (id) => {
       if (!ctx.assignmentId) return client.getAssignments(id);
       const result = await client.getAssignment(id, ctx.assignmentId);
@@ -407,7 +445,6 @@ async function eachAssignmentWithFiles(
     userId,
     courseTitle,
     "assignments",
-    jobId,
   );
   if (!assignments || assignments.length === 0) return assignments;
 
@@ -423,16 +460,13 @@ async function eachAssignmentWithFiles(
 
   let assignmentsFolderId: string | null;
   try {
-    assignmentsFolderId = await findOrCreateFolder(
-    userId,
-    "Assignments",
-    courseFolderId,
-    {
-      canvasCourseId: canvasIdForBigintColumn(courseId, "Canvas course ID"),
-      canvasModuleId: ASSIGNMENTS_PARENT_MODULE_ID,
-    },
-  );
-
+    assignmentsFolderId = await discoveryFolder(
+      ctx, userId, "Assignments", courseFolderId,
+      {
+        canvasCourseId: canvasIdForBigintColumn(courseId, "Canvas course ID"),
+        canvasModuleId: ASSIGNMENTS_PARENT_MODULE_ID,
+      },
+    );
   } catch (error) {
     if (!(error instanceof CanvasFolderTrashedError)) throw error;
     await recordSkippedFolder(ctx, `${courseTitle} / Assignments`,
@@ -447,18 +481,13 @@ async function eachAssignmentWithFiles(
       );
       let assignmentFolderId: string | null;
       try {
-        assignmentFolderId = await findOrCreateFolder(
-        userId,
-        assignment.name,
-        assignmentsFolderId,
-        {
-          canvasCourseId: canvasIdForBigintColumn(courseId, "Canvas course ID"),
-          canvasAssignmentId: canvasIdForBigintColumn(
-            assignment.id,
-            "Canvas assignment ID",
-          ),
-        },
-      );
+        assignmentFolderId = await discoveryFolder(
+          ctx, userId, assignment.name, assignmentsFolderId,
+          {
+            canvasCourseId: canvasIdForBigintColumn(courseId, "Canvas course ID"),
+            canvasAssignmentId: canvasIdForBigintColumn(assignment.id, "Canvas assignment ID"),
+          },
+        );
       } catch (error) {
         if (!(error instanceof CanvasFolderTrashedError)) throw error;
         await recordSkippedFolder(ctx, `${courseTitle} / ${assignment.name}`, attachments.map((file) => file.id));
@@ -469,11 +498,11 @@ async function eachAssignmentWithFiles(
           const known = (assignment.attachments ?? []).find((file) => String(file.id) === id);
           const target = { id, filename: known?.display_name ?? `File ${id}`,
             parentFolderId: assignmentFolderId, s3Prefix: `canvas/${userId}/${courseId}/assignments/${assignment.id}` };
-          const result = await fetchResource(() => client.getFile(courseId, id), courseId, userId,
-            courseTitle, `assignment ${assignment.id} file ${id}`, jobId, target);
+          const result = await discoveryResource(ctx, () => client.getFile(courseId, id), courseId, userId,
+            courseTitle, `assignment ${assignment.id} file ${id}`, target);
           if (!result.data || result.forbidden) return null;
           if (typeof result.data.display_name !== "string") {
-            await recordCanvasResourceIssue(courseId, userId, courseTitle, `assignment ${assignment.id} file ${id}`,
+            if (jobId) await recordCanvasResourceIssue(courseId, userId, courseTitle, `assignment ${assignment.id} file ${id}`,
               jobId, "Canvas file metadata is missing a display name", false, target);
             return null;
           }
@@ -483,43 +512,17 @@ async function eachAssignmentWithFiles(
         attachments = materials.flatMap((result) => result.status === "fulfilled" && result.value && hasProcessableFile(result.value)
           ? [result.value] : []);
       }
-      await handleAttachments(assignment, attachments, assignmentFolderId);
+      const s3Prefix = `canvas/${userId}/${courseId}/assignments/${assignment.id}`;
+      const results = await pooled(
+        attachments.map((file) => () => discoveryFile(ctx, userId, file, courseId, null, assignmentFolderId, s3Prefix)),
+        CANVAS_DISCOVERY_CONCURRENCY,
+      );
+      throwFirstRejected(results, `assignment ${assignment.id} files`);
     }),
     CANVAS_DISCOVERY_CONCURRENCY,
   );
   throwFirstRejected(assignmentResults, `assignment discovery for ${courseId}`);
   return assignments;
-}
-
-async function discoverAssignmentFiles(
-  courseId: string,
-  userId: string,
-  courseTitle: string,
-  courseFolderId: string | null,
-  ctx: ImportContext,
-) {
-  const { jobId } = ctx;
-  return eachAssignmentWithFiles(
-    courseId,
-    userId,
-    courseTitle,
-    courseFolderId,
-    ctx,
-    async (assignment, attachments, assignmentFolderId) => {
-      const s3Prefix = `canvas/${userId}/${courseId}/assignments/${assignment.id}`;
-      for (const att of attachments) {
-        await insertPendingFile(
-          userId,
-          att,
-          jobId,
-          canvasIdForBigintColumn(courseId, "Canvas course ID"),
-          null,
-          assignmentFolderId,
-          s3Prefix,
-        );
-      }
-    },
-  );
 }
 
 // Canvas files can exist outside modules and assignment attachments. The
@@ -534,13 +537,13 @@ async function discoverStandaloneCourseFiles(
   ctx: ImportContext,
 ) {
   const { client, jobId } = ctx;
-  const { data: files } = await fetchResource(
+  const { data: files } = await discoveryResource(
+    ctx,
     (id) => client.getCourseFiles(id),
     courseId,
     userId,
     courseTitle,
     "files",
-    jobId,
   );
   if (!files?.length) return;
 
@@ -548,17 +551,17 @@ async function discoverStandaloneCourseFiles(
     files.map((file) => async () => {
       if (ctx.skippedFileIds?.has(String(file.id))) return;
       if (typeof file.display_name !== "string") {
-        await recordCanvasResourceIssue(courseId, userId, courseTitle, `file ${file.id}`, jobId,
+        if (jobId) await recordCanvasResourceIssue(courseId, userId, courseTitle, `file ${file.id}`, jobId,
           "Canvas file metadata is missing a display name", false,
           { id: file.id, filename: file.filename ?? `File ${file.id}`, parentFolderId: courseFolderId,
             s3Prefix: `canvas/${userId}/${courseId}/files` });
         return;
       }
-      await insertPendingFile(
+      await discoveryFile(
+        ctx,
         userId,
         file,
-        jobId,
-        canvasIdForBigintColumn(courseId, "Canvas course ID"),
+        courseId,
         null,
         courseFolderId,
         `canvas/${userId}/${courseId}/files`,
@@ -577,7 +580,9 @@ async function discoveryStage(jobId: string, stage: string) {
   `);
 }
 
-async function timedDiscoveryStage<T>(jobId: string, courseId: string, stage: string, work: () => Promise<T>): Promise<T> {
+async function timedDiscoveryStage<T>(ctx: ImportContext, courseId: string, stage: string, work: () => Promise<T>): Promise<T> {
+  if (ctx.kind !== "queue") return work();
+  const { jobId } = ctx;
   await discoveryStage(jobId, stage);
   const startedAt = Date.now();
   try {
@@ -592,23 +597,22 @@ async function discoverCourse(
   userId: string,
   ctx: ImportContext,
 ) {
-  ctx = { ...ctx, skippedFileIds: new Set<string>(), assignmentId: course.assignmentId };
+  ctx.skippedFileIds = new Set<string>();
+  ctx.assignmentId = course.assignmentId;
   const courseId = String(course.id);
   const { title: courseTitle, academicYear } = cleanCourseName(
     course.course_code,
     course.name,
     course.term,
   );
-  logger.info("canvas course folder ready");
-
   try {
-    const courseFolderId = await findOrCreateFolder(userId, courseTitle, null, {
+    const courseFolderId = await discoveryFolder(ctx, userId, courseTitle, null, {
       canvasCourseId: canvasIdForBigintColumn(course.id, "Canvas course ID"),
       canvasAcademicYear: academicYear,
     });
 
     if (course.assignmentId) {
-      await timedDiscoveryStage(ctx.jobId, courseId, "assignments", () =>
+      await timedDiscoveryStage(ctx, courseId, "assignments", () =>
         discoverAssignmentFiles(courseId, userId, courseTitle, courseFolderId, ctx));
       return;
     }
@@ -616,16 +620,16 @@ async function discoverCourse(
     // Canvas dynamically charges request cost and penalizes parallel calls.
     // Keep top-level resource discovery serial; its inner operations are also
     // bounded by CANVAS_DISCOVERY_CONCURRENCY.
-    await timedDiscoveryStage(ctx.jobId, courseId, "modules", () =>
+    await timedDiscoveryStage(ctx, courseId, "modules", () =>
       discoverModuleFiles(courseId, userId, courseTitle, courseFolderId, ctx));
-    const assignments = await timedDiscoveryStage(ctx.jobId, courseId, "assignments", () => discoverAssignmentFiles(
+    const assignments = await timedDiscoveryStage(ctx, courseId, "assignments", () => discoverAssignmentFiles(
       courseId,
       userId,
       courseTitle,
       courseFolderId,
       ctx,
     ));
-    await timedDiscoveryStage(ctx.jobId, courseId, "files", () => discoverStandaloneCourseFiles(
+    if (ctx.kind !== "legacy") await timedDiscoveryStage(ctx, courseId, "files", () => discoverStandaloneCourseFiles(
       courseId,
       userId,
       courseTitle,
@@ -633,6 +637,7 @@ async function discoverCourse(
       ctx,
     ));
 
+    if (ctx.kind === "estimate") return;
     const metadataStartedAt = Date.now();
     await syncAssignmentMetadataQuietly(courseId, userId, courseTitle, ctx.client, assignments ?? undefined);
     logger.info("canvas-import-discovery-stage", {
@@ -640,6 +645,7 @@ async function discoverCourse(
     });
   } catch (error) {
     if (error instanceof CanvasFolderTrashedError) {
+      if (ctx.kind !== "queue") return;
       // A user intentionally removed this course hierarchy while discovery
       // was in flight. Skip this course rather than silently recreate it or
       // fail unrelated courses in the same import job.
@@ -681,144 +687,46 @@ async function syncAssignmentMetadataQuietly(
   }
 }
 
-// ── Legacy single-pass course processing ────────────────────────────────────
-
-async function processModules(
-  courseId: string,
+export function processCourse(
+  courseInput: unknown,
   userId: string,
-  courseTitle: string,
-  courseFolderId: string | null,
-  ctx: ImportContext,
+  context: Omit<Extract<ImportContext, { kind: "legacy" }>, "kind">,
 ) {
-  const { client, jobId, storage } = ctx;
-  if (!storage) throw new Error("Canvas file processing requires storage");
-  const { data: modules } = await fetchResource(
-    (id) => client.getModules(id),
-    courseId,
-    userId,
-    courseTitle,
-    "modules",
-    jobId,
-  );
-  if (!modules) {
-    logger.warn("canvas modules unavailable", { stage: "module discovery" });
-    return;
-  }
-  await pooled(
-    modules.map((module) => async () => {
-      const { data: items } = await client.getModuleItems(courseId, module.id);
-      if (!items) return;
-      const fileItems = items.filter(
-        (item): item is CanvasModuleItem & { content_id: NonNullable<CanvasModuleItem["content_id"]> } =>
-          item.type === "File" && item.content_id != null,
-      );
-      if (fileItems.length === 0) return;
-      const folderId = await findOrCreateFolder(
-        userId,
-        module.name,
-        courseFolderId,
-        {
-          canvasCourseId: canvasIdForBigintColumn(courseId, "Canvas course ID"),
-          canvasModuleId: canvasIdForBigintColumn(module.id, "Canvas module ID"),
-          canvasModulePosition: canvasModulePosition(module),
-        },
-      );
-      const metaResults = await pooled(
-        fileItems.map((item) => async () => {
-          const { data: file, forbidden: fileForbidden } = await client.getFile(
-            courseId,
-            item.content_id,
-          );
-          if (fileForbidden || !file) {
-            logger.info("canvas module file skipped: forbidden or missing");
-            return null;
-          }
-          return file;
-        }),
-        FILE_CONCURRENCY,
-      );
-      const resolved = metaResults.flatMap((result) =>
-        result.status === "fulfilled" && result.value ? [result.value] : [],
-      );
-      const opts = {
-        userId,
-        courseId,
-        moduleId: module.id,
-        parentFolderId: folderId,
-        client,
-        storage,
-        jobId,
-        s3Prefix: `canvas/${userId}/${courseId}/${module.id}`,
-      };
-      await pooled(
-        resolved.map((file) => () => downloadAndStoreFile(file, opts)),
-        FILE_CONCURRENCY,
-      );
-    }),
-    FILE_CONCURRENCY,
-  );
+  return discoverCourse(normalizeCanvasCourseSelection(courseInput), userId, { ...context, kind: "legacy" });
 }
 
-async function processAssignments(
-  courseId: string,
+export async function estimateCanvasImports(
+  client: CanvasClient,
   userId: string,
-  courseTitle: string,
-  courseFolderId: string | null,
-  ctx: ImportContext,
+  courses: CanvasCourseSelection[],
+  includePages: boolean,
 ) {
-  const { client, jobId, storage } = ctx;
-  if (!storage) throw new Error("Canvas file processing requires storage");
-  await eachAssignmentWithFiles(
-    courseId,
-    userId,
-    courseTitle,
-    courseFolderId,
-    ctx,
-    async (assignment, attachments, assignmentFolderId) => {
-      const opts = {
-        userId,
-        courseId,
-        moduleId: null,
-        parentFolderId: assignmentFolderId,
-        client,
-        storage,
-        jobId,
-        s3Prefix: `canvas/${userId}/${courseId}/assignments/${assignment.id}`,
-      };
-      await pooled(
-        attachments.map((att) => () => downloadAndStoreFile(att, opts)),
-        FILE_CONCURRENCY,
-      );
-    },
-  );
-}
+  const estimates = [];
+  let incomplete = false;
+  for (const course of courses) {
+    const ctx: Extract<ImportContext, { kind: "estimate" }> = {
+      client, kind: "estimate", files: new Map(), incomplete: false,
+    };
+    await discoverCourse(course, userId, ctx);
+    incomplete ||= ctx.incomplete;
 
-export async function processCourse(courseInput: unknown, userId: string, ctx: ImportContext) {
-  const course = normalizeCanvasCourseSelection(courseInput);
-  const courseId = String(course.id);
-  const { title: courseTitle, academicYear } = cleanCourseName(
-    course.course_code,
-    course.name,
-    course.term,
-  );
-  logger.info("canvas course folder ready");
-  try {
-    const courseFolderId = await findOrCreateFolder(userId, courseTitle, null, {
-      canvasCourseId: canvasIdForBigintColumn(course.id, "Canvas course ID"),
-      canvasAcademicYear: academicYear,
+    const imported = ctx.files.size === 0 ? [] : await sql<{ canvas_file_id: string }[]>`
+      SELECT canvas_file_id::text FROM app.canvas_imports
+      WHERE user_id = ${userId}::uuid AND status = 'complete'
+        AND canvas_file_id = ANY(${[...ctx.files.keys()]}::bigint[])
+    `;
+    for (const { canvas_file_id } of imported) ctx.files.delete(canvas_file_id);
+    const modules = new Set([...ctx.files.values()].flatMap((ids) => [...ids]));
+    const skippedPages: string[] = [];
+    const pages = includePages && !course.assignmentId
+      ? await listCanvasCoursePages(client, course.id, "Canvas pages", skippedPages)
+      : null;
+    estimates.push({
+      id: course.id, name: course.name, files: ctx.files.size, modules: modules.size,
+      pages: skippedPages.length ? null : pages?.length ?? null,
     });
-    await processModules(courseId, userId, courseTitle, courseFolderId, ctx);
-    await processAssignments(courseId, userId, courseTitle, courseFolderId, ctx);
-
-    // sync assignment metadata (titles, due dates, scores) for the tracker
-    await syncAssignmentMetadataQuietly(courseId, userId, courseTitle, ctx.client);
-  } catch (error) {
-    if (error instanceof CanvasFolderTrashedError) {
-      logger.info("canvas course skipped: folder trashed");
-      return;
-    }
-    throw error;
   }
+  return { courses: estimates, incomplete };
 }
 
 // ── Two-phase discovery entry point ─────────────────────────────────────────
@@ -861,7 +769,7 @@ export async function processDiscoverJob(jobId: string, _attempt = 0) {
     const courseResults = await pooled(
       courses.map((course) => async () => {
         if (await isJobCancelled(jobId)) return;
-        await discoverCourse(course, job.user_id, { client, jobId });
+        await discoverCourse(course, job.user_id, { client, jobId, kind: "queue" });
         // Heartbeat after each bounded course walk. The orphan detector can
         // distinguish a slow but healthy import from a dead worker.
         await sql`

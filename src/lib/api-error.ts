@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import logger from "./logger";
 import { readBoundedBody, BodyTooLargeError } from "./http/bounded-body";
-import { getTraceId, withTrace } from "./trace";
+import { getTraceId, requestTraceId, withTrace } from "./trace";
+import { monitoringPath } from "./monitoring/privacy";
 import {
   validateSession,
   validateSessionLite,
@@ -118,13 +119,26 @@ export function withErrorHandler<ContextArgs extends unknown[] = []>(
 ): (request: NextRequest, ...context: ContextArgs) => Promise<NextResponse> {
   return (request, ...context) =>
     withTrace(async () => {
+      const started = performance.now();
+      let response: NextResponse;
       try {
         assertTrustedOrigin(request);
-        return await handler(request, ...context);
+        response = await handler(request, ...context);
       } catch (error) {
-        return apiErrorResponse(error);
+        response = apiErrorResponse(error);
       }
-    });
+      // a 5xx was already logged as an error and reported with its stack.
+      // streamed responses (chat, events) count the time to their headers
+      const line = {
+        method: request.method,
+        route: monitoringPath(request.url),
+        status: response.status,
+        durationMs: performance.now() - started,
+      };
+      if (response.status >= 500) logger.warn("request completed", line);
+      else logger.info("request completed", line);
+      return response;
+    }, requestTraceId(request));
 }
 
 // ── Auth + validation shortcuts ──────────────────────────────────────────────

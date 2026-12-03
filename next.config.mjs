@@ -6,7 +6,11 @@ const nextConfig = {
     allowedDevOrigins: ['127.0.0.1', '10.0.0.5', ...(process.env.NEXT_DEV_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean)],
     // keep native/credential-dependent packages out of the Turbopack bundle
     // Provider SDK credential loaders must stay external for Node/Docker builds.
-    serverExternalPackages: ['postgres', '@aws-sdk/credential-provider-node'],
+    serverExternalPackages: [
+        'postgres', '@aws-sdk/credential-provider-node',
+        // the launch check intercepts Canvas at the outbound HTTP boundary
+        ...(process.env.E2E_LAUNCH_FIXTURES === '1' ? ['undici'] : []),
+    ],
     // next dev would otherwise append its own block to AGENTS.md on every start
     agentRules: false,
     // standalone output keeps Docker/Node deployments small and portable
@@ -25,7 +29,9 @@ const nextConfig = {
     },
 
     images: {
-        formats: ['image/avif', 'image/webp'],
+        // avif took 1.5s to encode one image against 0.18s for webp, for a file only
+        // about 20% smaller, and the image cache is lost on every deploy
+        formats: ['image/webp'],
         remotePatterns: [
             {
                 protocol: 'https',

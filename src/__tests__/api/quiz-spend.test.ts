@@ -17,6 +17,7 @@ vi.mock("@/lib/quiz/exams", () => ({ loadExamPlans: vi.fn().mockResolvedValue([]
 vi.mock("@/lib/quiz/generate-background", () => ({ generateBatch: mocks.generate }));
 import { loadExamPlans } from "@/lib/quiz/exams";
 import { POST } from "@/app/api/quiz/sessions/route";
+import { openRouterKeyErrors } from "@/lib/openrouter-key-status";
 const start = (maxQuestions = 10) => POST(new NextRequest("http://localhost/api/quiz/sessions", {
   method: "POST", headers: { "content-type": "application/json" },
   body: JSON.stringify({ filterType: "all", maxQuestions }),
@@ -73,6 +74,27 @@ it("caps an empty session's generation pass at 25 chunks", async () => {
   expect((await start(50)).status).toBe(202);
   await mocks.after.mock.calls[0][0]();
   expect(mocks.generate.mock.calls[0][1]).toHaveLength(25);
+});
+
+it("reports an exhausted personal key while keeping existing cards playable", async () => {
+  mocks.sql.mockImplementation(async (parts: TemplateStringsArray) =>
+    parts.join("").includes("SELECT openrouter_key_verified_at")
+      ? [{ openrouter_key_error: 402, openrouter_key_verified_at: new Date() }]
+      : [],
+  );
+
+  const unavailable = await start();
+  expect(unavailable.status).toBe(402);
+  expect(await unavailable.json()).toMatchObject({ error: openRouterKeyErrors[402] });
+
+  mocks.cards.mockReturnValue(["existing-card"]);
+  const existing = await start();
+  expect(existing.status).toBe(201);
+  expect(await existing.json()).toMatchObject({
+    cardIds: ["existing-card"],
+    generationWarning: openRouterKeyErrors[402],
+  });
+  expect(mocks.after).not.toHaveBeenCalled();
 });
 
 it("passes today's exam work to selection in the requested time zone", async () => {

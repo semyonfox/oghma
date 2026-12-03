@@ -6,6 +6,8 @@
 >
 > **Corrections:** 2026-11-27 for the quiz reindex sentence and the note, quiz, study-map and Canvas entry points named in those sections. The rest of this page was not rechecked.
 >
+> **Quiz update:** 2026-12-03, Anki package import and export.
+>
 > **Source of truth for:** Which code, routes, workers and data belong to each product area. Behaviour contracts live in the linked deeper docs.
 
 OghmaNotes splits into the 18 areas below. Each section lists where requests come in, the main flow, the data it reads and writes, what it calls outside the process, and where its code lives. Use it to scope a change or a future per-domain audit; follow the links for the detailed contracts.
@@ -114,12 +116,22 @@ AI chat over the user's notes, with durable background generation and approval-g
 
 Flashcards generated from note chunks and scheduled with FSRS.
 
-- **Entry points:** `/quiz`, `/quiz/session/[id]`. Routes `POST /api/quiz/sessions`, `GET|DELETE /api/quiz/sessions/[id]`, `POST /api/quiz/sessions/[id]/answer`, `/api/quiz/cards/[id]`, `/api/quiz/questions/[id]/related`, `/api/quiz/questions/[id]/assist`, `/api/quiz/dashboard` (and `/courses`), `GET /api/quiz/streak`, `/api/quiz/review-dates`, `GET|POST /api/quiz/exams` and `/api/quiz/exams/[id]`. Worker hook `seedQuestionsAfterImport` after Canvas and vault imports.
+- **Entry points:** `/quiz`, `/quiz/session/[id]`. Routes `POST /api/quiz/sessions`, `GET|DELETE /api/quiz/sessions/[id]`, `POST /api/quiz/sessions/[id]/answer`, `/api/quiz/cards/[id]`, `GET|POST /api/quiz/cards/anki`, `/api/quiz/questions/[id]/related`, `/api/quiz/questions/[id]/assist`, `/api/quiz/dashboard` (and `/courses`), `GET /api/quiz/streak`, `/api/quiz/review-dates`, `GET|POST /api/quiz/exams` and `/api/quiz/exams/[id]`. Worker hook `seedQuestionsAfterImport` after Canvas and vault imports.
 - **Flow:** a session resolves the filter to live chunks, buckets cards into due, new and retention, and fills the session 70/20/10 with backfill. Chunks with no card get questions generated in the background (LLM output validated with zod, persisted in one transaction). Answers are graded on the server with the same `gradeAnswer` the client uses, a repeated answer replays the stored result, and FSRS state includes `learning_steps` (migration 080). Streaks use the student's IANA time zone.
 - **Data:** `app.quiz_questions`, `app.quiz_cards`, `app.quiz_reviews`, `app.quiz_sessions`, `app.user_streaks`; reads chunks, notes and course settings. Qdrant for the search filter and related notes. No Redis or S3.
 - **External:** LLM, embedding provider (search filter only), `ts-fsrs`.
 - **Code:** `src/lib/quiz/`, `src/app/api/quiz/`, `src/app/quiz/`, `src/components/quiz/`, `src/lib/notes/state/quiz.ts`.
-- **Docs:** none beyond this page. Reindexing moves a generated question, reviewed or not, onto the new chunk when the old and new text match once each. It then drops a never-reviewed generated question still on an old chunk, which is text that changed or text that appears more than once. A reviewed question in those leftover cases keeps its old `chunk_id`. See `carryGeneratedQuestions` in `src/lib/rag/indexing.ts`. The October 2026 audit recorded the older behaviour in [the audit record](../history/2026-10-06-domain-audit.md).
+- **Reindexing:** Reindexing moves a generated question, reviewed or not, onto the new chunk when the old and new text match once each. It then drops a never-reviewed generated question still on an old chunk, which is text that changed or text that appears more than once. A reviewed question in those leftover cases keeps its old `chunk_id`. See `carryGeneratedQuestions` in `src/lib/rag/indexing.ts`. The October 2026 audit recorded the older behaviour in [the audit record](../history/2026-10-06-domain-audit.md).
+
+### Anki packages
+
+Export a course in Quiz or export a note in its Cards panel. The same panel imports an `.apkg` into that note. Export includes existing cards only, with their prompt, answer, choices, explanation, note tags and course tag. The legacy package creates a deck named after the selected course or note. Stable note GUIDs let Anki match later exports of the same OghmaNotes cards.
+
+Import reads legacy and modern deck packages. Basic and reversed cards become self-rated cards. Each Cloze card becomes a self-rated prompt with the corresponding deletions hidden. Import keeps Anki tags and adds an `anki::` tag for the source deck. Changed or unsupported Anki templates may lose formatting or be skipped. OghmaNotes exports carry quiz types and choices in a hidden field so unedited cards can round-trip. Card media, Anki templates and rich formatting do not carry across.
+
+Imports start as new FSRS cards. Export creates new Anki cards. Review history, intervals, due dates, stability and difficulty stay in the app where they were recorded. Re-imports skip cards already present for the account by Anki note GUID and card ordinal, leaving edits and FSRS state in place.
+
+A package can contain up to 20,000 cards. Uploads are capped at 50 MiB or the configured upload limit, whichever is smaller. The SQLite collection is capped at 32 MiB. Export has a 6 MiB source-text budget and also respects the collection limit. If a course is too large, export its notes separately.
 
 ## 9. Study maps
 
@@ -137,7 +149,7 @@ Course maps that organise notes around reviewed topics, plus exam-paper analysis
 Connecting Canvas, the assignment tracker, course settings and the raw Canvas export.
 
 - **Entry points:** Settings Canvas section; the assignment tracker in `src/components/assignments/`. Routes `/api/canvas/connect`, `/api/canvas/token-state`, `/api/canvas/courses`, `/api/canvas/download`, `/api/canvas/sync`, `/api/assignments` and `/api/assignments/[id]` (plus `canvas`, `materials`), `/api/assignments/sync`, `/api/courses/settings`, `/api/planner/items`.
-- **Flow:** connecting validates the token against Canvas and stores it encrypted per user. Every Canvas request goes through `safe-fetch.ts` (HTTPS, public IPv4 only, pinned DNS, manual redirects, 30 s headers, 60 s idle body, and an overall deadline of 2 min for API calls and 10 min for downloads) with retries on transient errors. Assignment sync upserts by Canvas id, keeps a user's done or in-progress status unless Canvas reports the work submitted, and deletes rows Canvas no longer lists after a complete read. The raw export streams a ZIP as it discovers content. Exports are limited to 3 an hour and assignment syncs to 20.
+- **Flow:** connecting validates the token against Canvas and stores it encrypted per user. Every Canvas request goes through `safe-fetch.ts` (HTTPS, public IPv4 only, pinned DNS, manual redirects, 30 s headers, 60 s idle body, and an overall deadline of 2 min for API calls and 10 min for downloads) with retries on transient errors. Assignment sync upserts by Canvas instance and assignment ID, keeps a user's done or in-progress status unless Canvas reports the work submitted, and prunes missing rows from the same instance and course after a complete read. Loading assignment details, submitting work and discovering materials require a matching connection. The raw export streams a ZIP as it discovers content. Exports are limited to 3 an hour and assignment syncs to 20.
 - **Data:** `app.login.canvas_token` and `canvas_domain`, `app.assignments`, `app.user_course_settings`, `app.canvas_planner_items` (`sync-planner-items.ts` exists but nothing calls it, so the table stays empty). Reads `app.canvas_imports` and `app.canvas_import_jobs`.
 - **External:** the Canvas REST API with the user's token; the browser calls the Canvas account directory directly.
 - **Code:** `src/lib/canvas/` (`client.ts`, `safe-fetch.ts`, `credentials.ts`, `sync-assignments.ts`, `sync-courses.ts`, `sync-planner-items.ts`, `raw-export*.ts`, `load-assignment.ts`, `assignment-materials.ts`), `src/components/settings/canvas-*`, `src/lib/notes/state/{assignments,courses}.ts`. See [`src/lib/canvas/README.md`](../../src/lib/canvas/README.md).

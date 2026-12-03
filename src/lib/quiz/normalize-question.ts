@@ -68,7 +68,7 @@ function shuffleOptions(options: QuizOption[]): QuizOption[] {
   return arr;
 }
 
-export function normalizeQuizOptions(value: unknown): QuizOption[] | null {
+export function normalizeQuizOptions(value: unknown, { shuffle = true } = {}): QuizOption[] | null {
   if (value == null) return null;
 
   let source: unknown = value;
@@ -106,7 +106,7 @@ export function normalizeQuizOptions(value: unknown): QuizOption[] | null {
     .filter((option): option is QuizOption => option !== null);
 
   if (options.length === 0) return null;
-  return shuffleOptions(options);
+  return shuffle ? shuffleOptions(options) : options;
 }
 
 export function normalizeQuizQuestion<T extends { options?: unknown; question_text?: unknown; correct_answer?: unknown; explanation?: unknown }>(

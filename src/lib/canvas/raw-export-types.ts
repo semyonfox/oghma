@@ -1,6 +1,7 @@
 import type { CanvasRecord } from "./client";
 
 export interface RawExportClient {
+  baseUrl?: string;
   getPath(path: string): Promise<{
     data: unknown;
     forbidden: boolean;

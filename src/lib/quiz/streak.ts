@@ -1,9 +1,9 @@
 import sql from "@/database/pgsql";
 import type { QuizStreakResult, UserStreak } from "@/lib/quiz/types";
 import type postgres from "postgres";
+import { STREAK_MILESTONES } from "@/lib/achievements/definitions";
 import { DEFAULT_TIME_ZONE, dateKeyInTimeZone } from "./time-zone";
 
-const MILESTONES = [7, 14, 30, 60, 90, 180, 365] as const;
 const DAY_MS = 86_400_000;
 
 type StreakRow = Omit<Pick<
@@ -105,7 +105,7 @@ export async function advanceQuizStreak(
     const reachedDays = new Set(
       existing.streak_milestones.map((milestone) => milestone.days),
     );
-    const newlyReached = MILESTONES.filter(
+    const newlyReached = STREAK_MILESTONES.filter(
       (milestone) => newStreak >= milestone && !reachedDays.has(milestone),
     );
     const reachedAt = date.toISOString();

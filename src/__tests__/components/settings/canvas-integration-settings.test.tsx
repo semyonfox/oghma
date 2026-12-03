@@ -13,6 +13,11 @@ vi.mock("@/lib/notes/hooks/use-i18n", () => ({
       ),
   }),
 }));
+const estimateState = vi.hoisted(() => ({
+  estimate: null as import("@/lib/canvas/import-estimate").CanvasImportEstimate | null,
+  dismiss: vi.fn(),
+}));
+
 vi.mock("@/components/settings/canvas/use-canvas-import", () => ({
   default: () => ({
     pendingReplacement: null,
@@ -36,6 +41,8 @@ vi.mock("@/components/settings/canvas/use-canvas-import", () => ({
     markerColdStarting: false,
     estimatedSecsRemaining: null,
     handleImport: vi.fn(),
+    pendingEstimate: estimateState.estimate ? { estimate: estimateState.estimate } : null,
+    dismissEstimate: estimateState.dismiss,
     handleSync: vi.fn(),
     handleCancel: vi.fn(),
     resetStatus: vi.fn(),
@@ -56,6 +63,7 @@ function mockConnectionResponse(body: unknown, status = 200) {
 describe("CanvasIntegrationSettings connection check", () => {
   beforeEach(() => {
     localStorage.clear();
+    estimateState.estimate = null;
     vi.restoreAllMocks();
   });
 
@@ -338,6 +346,29 @@ describe("CanvasIntegrationSettings connection check", () => {
     expect(await screen.findByText(/Connected to/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
     expect(localStorage.getItem("canvas_selected_courses")).toBe('["1"]');
+  });
+
+  it("shows a large import estimate and offers the choice to defer", async () => {
+    estimateState.estimate = {
+      courses: [{ id: "1", name: "Algorithms and Data Structures", files: 72, modules: 8, pages: 14 }],
+      files: 72, fileLimit: 50, requiresApproval: true, incomplete: false,
+    };
+    mockConnectionResponse({
+      connected: true,
+      connectionState: "connected",
+      domain: "example.instructure.com",
+      contentImport: true,
+      courses: [{ id: "1", name: "Algorithms and Data Structures", course_code: "CT1" }],
+    });
+
+    render(<CanvasIntegrationSettings />);
+
+    expect(await screen.findByRole("region", { name: "Canvas import estimate" })).toBeTruthy();
+    expect(screen.getByText("72 files estimated for import")).toBeTruthy();
+    expect(screen.getByText("Canvas pages (ZIP archive) 14")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Import now" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(estimateState.dismiss).toHaveBeenCalledOnce();
   });
 
   it("hides importing while content import is paused but keeps the archive and deadlines", async () => {

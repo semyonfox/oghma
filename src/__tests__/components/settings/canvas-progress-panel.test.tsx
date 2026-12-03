@@ -36,6 +36,26 @@ describe("CanvasProgressPanel", () => {
     expect(screen.getByText(/continues in the background/)).toBeTruthy();
   });
 
+  it("distinguishes a queued job from active discovery", () => {
+    render(
+      <CanvasProgressPanel
+        isImporting
+        isDiscovering
+        isSyncing={false}
+        jobStatus="queued"
+        progress={{ percent: 0, completed: 0, total: 0 }}
+        importSummary={null}
+        recentLogs={[]}
+        markerColdStarting={false}
+        estimatedSecsRemaining={null}
+      />,
+    );
+
+    expect(screen.getByText("Queued")).toBeTruthy();
+    expect(screen.getByText("Canvas files will be checked when a worker is available.")).toBeTruthy();
+    expect(screen.queryByText("Finding files...")).toBeNull();
+  });
+
   it("keeps one failed file separate from an active import", () => {
     render(
       <CanvasProgressPanel

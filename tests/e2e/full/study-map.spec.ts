@@ -565,6 +565,62 @@ test("notes sit in topic clusters linked by shared material, preview on hover, a
   expect(browserErrors).toEqual([]);
 });
 
+test("a move made while the last save is still in flight survives leaving the page", async ({
+  loggedInPage: page,
+  owned,
+}) => {
+  const suffix = randomUUID().slice(0, 8);
+  const mapId = await createMap(page, owned, `Unload save ${suffix}`);
+  const [topic] = await addReviewedTopics(page, mapId, ["Graphs"]);
+  const note = await createNote(
+    page,
+    owned,
+    `Week 2: shortest paths ${suffix}`,
+    "Dijkstra's algorithm finds shortest paths from one vertex.",
+  );
+  await addMaterials(page, mapId, [note.id]);
+  await reviewMaterial(page, mapId, note.id, { [topic.id]: "core" }, []);
+  await openMap(page, mapId);
+  const placedY = async () =>
+    (await readSnapshot(page, mapId)).map.board.placements.find(
+      (entry) => entry.id === `note:${note.id}`,
+    )?.y;
+
+  // the first save reaches the server and commits, but its answer is held back
+  // until the page is gone, so the page never learns the new version
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let first = true;
+  let committed = () => {};
+  const firstCommitted = new Promise<void>((resolve) => (committed = resolve));
+  await page.route(`**/api/study-maps/${mapId}/board`, async (route) => {
+    if (route.request().method() !== "PUT" || !first) return route.continue();
+    first = false;
+    const response = await route.fetch();
+    committed();
+    await held;
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+
+  await dragCard(page, flowCard(page, note.id), 0, 120);
+  await firstCommitted;
+  const firstY = await placedY();
+  expect(firstY).toBeDefined();
+  await dragCard(page, flowCard(page, note.id), 0, 120);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Saving…" }),
+  ).toBeVisible();
+
+  await page.goto("about:blank");
+  release();
+  await page.unroute(`**/api/study-maps/${mapId}/board`);
+
+  await openMap(page, mapId);
+  await expect
+    .poll(async () => (await placedY()) ?? 0, { timeout: 15_000 })
+    .toBeGreaterThan((firstY ?? 0) + 60);
+});
+
 test("the map opens on decks, a deck fans out, and zooming in reaches its cards", async ({
   loggedInPage: page,
   owned,

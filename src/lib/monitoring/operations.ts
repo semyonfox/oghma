@@ -1,4 +1,6 @@
 import { captureException, startSpan, withIsolationScope } from "@sentry/core";
+import logger from "../logger";
+import { withJobTrace } from "../trace";
 
 export type MonitoredOperation =
   | "study.classify"
@@ -12,15 +14,21 @@ export function monitorOperation<T>(
   name: MonitoredOperation,
   work: () => Promise<T>,
 ): Promise<T> {
-  return withIsolationScope((scope) => {
-    scope.setTag("operation", name);
-    return startSpan({ name, op: "queue.process" }, async () => {
-      try {
-        return await work();
-      } catch (error) {
-        captureException(error);
-        throw error;
-      }
-    });
-  });
+  return withJobTrace(() =>
+    withIsolationScope((scope) => {
+      scope.setTag("operation", name);
+      return startSpan({ name, op: "queue.process" }, async () => {
+        const started = performance.now();
+        try {
+          const result = await work();
+          logger.info("job completed", { operation: name, durationMs: performance.now() - started });
+          return result;
+        } catch (error) {
+          captureException(error);
+          logger.warn("job failed", { operation: name, durationMs: performance.now() - started, error });
+          throw error;
+        }
+      });
+    }),
+  );
 }

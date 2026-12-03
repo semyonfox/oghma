@@ -46,3 +46,152 @@ Since 2026-10-25 both env files set `SENTRY_DSN`. The token is the `jenkins-oghm
 5. Deploy through the normal `dev` to `main` flow only after approval. Verify both app and worker releases, then inspect real production events and quota usage.
 
 SDK setup follows [Sentry's Next.js guide](https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/) and [Node.js guide](https://docs.sentry.io/platforms/javascript/guides/node/). Pricing and quota claims belong in [Sentry's current pricing page](https://sentry.io/pricing/), not this runbook.
+
+## Operational alerts
+
+Status as of 2026-12-03. The alert definitions in [infra/monitoring](../../infra/monitoring/) are ready for operator setup. Grafana alerting is disabled in the homelab stack at this revision. Thresholds below are starting values for the pilot.
+
+### Runtime and uptime
+
+- **App restart loop.** Grafana evaluates the Next.js startup banner for each fixed app container every minute. Three starts in ten minutes for one minute is a warning. In Jenkins, check whether these starts line up with deployments. Then check the container's exit code, OOM status and startup logs. Candidate containers are excluded.
+- **Production and development uptime.** Sentry probes the public `/api/health?readiness=chat` endpoints. Three consecutive minute checks without a timely 2xx open an outage. Production is critical and development is a warning. Check the Sentry failure response, then compare it with the app's internal health. If the origin works, check the corresponding Cloudflare tunnel and Oghma nginx. If chat readiness returns 503, check PostgreSQL and Redis. Check Kestrel or Netdata from outside the homelab if both hosts fail together.
+
+### Worker health
+
+- **Worker unhealthy.** A user timer runs the existing bounded `worker:healthcheck` every two minutes. Grafana alerts after two minutes without a successful probe in the last five minutes. Production is critical and development is a warning. Check the matching timer, then run `docker exec oghma-prod-worker npm run worker:healthcheck` (or use `oghma-dev-worker`). The check covers the local worker heartbeat, PostgreSQL, Redis and queue readiness. If the manual check passes, check whether Alloy is collecting the unit journal.
+- **Worker restart loop.** Grafana warns on three npm worker starts in ten minutes for one minute, per fixed worker container. Check Jenkins, container exit status and the first worker error before retrying jobs.
+
+### Job queues
+
+The PostgreSQL rules run once a minute in each environment and return only counts or ages. Use the affected environment's [import worker runbook](import-worker.md) and [chat runbook](chat.md).
+
+| Rule | Warning threshold | Check first |
+| --- | --- | --- |
+| Import queue too old | Oldest `queued` Canvas or vault import exceeds 10 minutes for 5 minutes | Check the worker probe, Redis and the queue for that environment. Check whether Canvas imports are deliberately paused. An old requeued job still counts. |
+| Jobs failed | One or more terminal failures per kind in the last 15 minutes, on the next evaluation | Check the matching worker operation and Sentry issue. The query counts failed Canvas and vault import/export jobs, Canvas files in `error`, failed study/chat jobs, and failed or invalid-result Marker jobs. User cancellations are excluded. |
+| Jobs stalled | At least one row remains past its recovery window for two minutes | Check worker recovery before manipulating the queue. Canvas discovery and file execution use claim expiry plus five minutes, or 65 minutes without a legacy claim. Vault processing uses an hour without an update. Study and chat use expired leases plus a minute, or pending/queued work older than 15/5 minutes respectively. Marker checks expired result URLs and dispatch/settlement states beyond their recovery windows. |
+
+### PostgreSQL health and disk
+
+- **Unreachable.** Failed or missing Grafana SQL health evaluations are alerting after two minutes. Production is critical and development is a warning. Check that the container is running and accepting connections, then distinguish a database outage from a bad Grafana credential or network path.
+- **Engine errors.** A panic, disk-full message or matched write/fsync failure in PostgreSQL's last five minutes is critical at the next evaluation. Check the PostgreSQL logs and the mount backing its data directory.
+- **PostgreSQL disk space and inodes.** Netdata evaluates the PostgreSQL data mount every minute. Over 80% used is a warning and over 90% is critical, with a five-minute notification delay. Check both space and inodes on that mount, then investigate WAL retention, backup staging and Docker growth.
+
+### Backup freshness
+
+The existing fleet freshness checker reports `backup=dumps/oghma` and applies a 48-hour dump age limit. Grafana alerts critically when the latest result is stale or missing, or no result arrived in 26 hours. It evaluates every five minutes. In Grafana's **Backups** dashboard, check that row and the database backup job's last result. Then check the NAS/offsite copy for the intended recovery point and rehearse a restore into an isolated database. The freshness result covers the dump check. R2 files and restore verification need their own recovery evidence.
+
+### Object storage
+
+**R2 operation failures** warns when production logs at least three attachment uploads, attachment streams or direct-extraction storage reads failing in five minutes, sustained for one minute. Check the error class and status in the app/worker logs, then the production R2 bucket and Cloudflare status. Confirm the failing operation with a controlled object, using the same credentials and endpoint as the caller. Direct presigned browser transfers can bypass these application logs.
+
+For storage growth, check **R2 Object Storage > production bucket > Metrics** for storage size, object count and Class A/B operations. Review weekly at 8 GB or if storage grows by more than 25% week over week. The Cloudflare budget alert below covers resulting usage charges. [R2 metrics and analytics](https://developers.cloudflare.com/r2/platform/metrics-analytics/)
+
+### Transactional email
+
+- **Resend send failures.** At least three known mail send failures in ten minutes for one minute is a warning. Check Resend **Logs** for request rejection and API quota, then the sending domain and Oghma mail settings.
+- **Resend delivery failures.** The private host probe counts terminal outcomes (`failed`, `bounced`, `suppressed`) for the production sender among messages submitted in the previous 24 hours. Three or more in the latest poll is a warning. Open Resend **Emails**, filter by status and sender, and inspect the event timeline for the SMTP or suppression reason. A single recipient can have an address problem. Failures across recipients or mailbox providers warrant checking the sending domain and service status.
+- **Resend delivery check missing.** No successful poll for 20 minutes is a warning. Check `journalctl --user -u oghma-resend-check.service -n 20`, its timer and the API credential. At pilot volume the probe reads at most 500 records per poll. If the reporting window exceeds that cap, it reports a probe error so the rule cannot silently undercount. The output contains aggregate counts and fixed diagnostic codes. [Resend delivery triage](https://resend.com/guides/email/users-never-got-login-code)
+
+### Sentry errors
+
+Production app and worker error bursts are warnings. Sentry evaluates a matching captured event immediately. It counts events for the same issue and matching `service` over five minutes, and throttles each issue for 30 minutes. The app threshold is five events and the worker threshold is three. Start with the issue's `service`, `log_message`, release, and first application frame. Compare with Jenkins if the release changed and with Grafana if the error involves a shared dependency.
+
+### Spend and quotas
+
+Use the operator's billing mailbox in place of `oghma-billing-contact`. These are warnings on threshold crossing, with the provider's own billing evaluation cadence and no extra hold. A credit limit can reject requests. Apply limits only after agreeing the availability trade-off.
+
+| Alert | Where to configure it | Suggested threshold and first check |
+| --- | --- | --- |
+| Cloudflare usage spend | **Manage Account > Billing > Billable Usage > Create budget alert**. Set the USD threshold and email recipient. | $10 per billing period across usage-based products. Open **Billable Usage** and break down the cost by product. R2 storage and operation classes are separate line items. [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/) |
+| OpenRouter key spend | For each Oghma key, set a monthly credit limit in **Workspace > API Keys > Edit**. Under **Settings > Security > Overview**, enable **key spend alerts** and set the threshold if offered. | Start with $25 per month for prod and $10 per month for dev. Alert at 80% of the limit if configurable. Inspect **Activity** by key and model. This also covers models routed and billed via OpenRouter. The configured embedding endpoints must be checked against the private inventory before assuming their spend is covered. [OpenRouter key caps](https://learn.openrouter.ai/courses/guardrails/cap-spend), [OpenRouter Security Center](https://openrouter.ai/blog/announcements/security-center/) |
+| Resend quota | In Resend, open **Usage** for account quotas and billing history. Under **Settings**, record whether **Transactional Overages** is enabled if the account moves to a paid plan. Resend sends quota warnings by email. | Use the first provider warning (80% on paid transactional plans). In the free pilot, review at 80% of the daily or monthly quota. Check whether the rise came from signups, resends, or abuse. [Resend quota notifications](https://resend.com/changelog/pay-as-you-go-pricing), [Resend usage](https://resend.com/changelog/account-usage-api) |
+| RunPod low credits, if the deployed Marker endpoint is funded | **Settings > Notification settings > General notifications > Edit > Low balance notification**. | $5 remaining or one day of planned peak usage, whichever is higher. The email is daily while below the limit. Use **Billing > Billing Explorer** to identify endpoint, Pod and storage spend. The endpoint runbook records paid app dispatch as off. [RunPod billing](https://docs.runpod.io/accounts-billing/billing), [Marker RunPod runbook](runpod-marker.md) |
+| Vast low credits, if the Marker target is funded | **Billing > Low Balance Email Notification**. The Vast runbook records an unfunded target. | Start at $5 remaining. Check active instances and allocated storage in **Billing**. [Vast notifications](https://docs.vast.ai/guides/reference/notifications), [Marker Vast runbook](vast-marker.md) |
+| Retained AWS services, if present in the private inventory | **Billing and Cost Management > Budgets > Create budget > Customize (advanced) > Cost budget**. Use monthly budgets with separate **Service** filters for Amazon Route 53 and Amazon Simple Email Service. | Start at $5 for Route 53 and $2 for SES. Add email alerts at 80% actual and 100% forecast. In Cost Explorer, check the service and usage type for the charge. Route 53 renewals can be annual. [Retained AWS surface](../../infra/AWS_INFRASTRUCTURE.md), [AWS cost budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/create-cost-budget.html) |
+
+The homelab has no metered application-host bill. Stripe Managed Payments is a [processor decision for future paid subscriptions](../decisions/2026-06-11-payment-processor.md).
+
+### Apply Grafana and the host probes
+
+Do this during an observability maintenance window. Enabling alerting requires recreating the Grafana container. The PostgreSQL change grants access to specific job state columns on both databases. The worker timers run on `server` as the existing Docker-capable user. Use a notification destination independent of Oghma's transactional mail.
+
+1. Copy the timers and services to the operator's user systemd directory and install the Resend script.
+
+   ```bash
+   install -d ~/.config/systemd/user ~/.local/lib/oghma-monitoring
+   install -m 0644 infra/monitoring/systemd/* ~/.config/systemd/user/
+   install -m 0644 infra/monitoring/resend-delivery.mjs ~/.local/lib/oghma-monitoring/
+   systemctl --user daemon-reload
+   systemctl --user enable --now oghma-worker-check@oghma-prod-worker.timer oghma-worker-check@oghma-dev-worker.timer
+   ```
+
+2. For asynchronous delivery monitoring, use a dedicated Resend API credential. Resend needs **Full access** for listing sent mail. This key is sensitive even though the poller only issues GETs. Store it in an operator-managed private file with mode `0600`. Set the script's Node path in the unit if `~/.local/bin/node` is absent. With `systemctl --user edit oghma-resend-check.service`, set the actual production sender and file path in a local drop-in.
+
+   ```ini
+   [Service]
+   LoadCredential=resend-api-key:/absolute/private/path
+   Environment=RESEND_MONITOR_FROM=sender@example.invalid
+   ```
+
+   Run `systemctl --user enable --now oghma-resend-check.timer` and check for `resend_delivery_failures=<number>` in its journal. If the key is withheld, omit the two `oghma-resend-delivery` and `oghma-resend-check-missing` rules from the operator copy until the probe is enabled. The Resend send error rule uses the existing app logs.
+
+3. As the database administrator, create a dedicated login with `CREATE ROLE oghma_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;`, set its password using psql's `\password oghma_monitor`, and run the [column grants](../../infra/monitoring/postgres-grants.sql) as an administrator in each application database with `psql -X -v ON_ERROR_STOP=1 -d <db> -f infra/monitoring/postgres-grants.sql`. Set role defaults for `default_transaction_read_only = on` and `statement_timeout = '3s'`. Keep the account out of the application's roles and keep write grants off `PUBLIC`. Read-only defaults alone do not control permissions.
+4. In the private observability Compose config, attach Grafana to the existing external Oghma Docker network so `oghma-postgres:5432` resolves. Get the name from `docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' oghma-postgres`. Set `OGHMA_GRAFANA_PG_PROD_DB`, `OGHMA_GRAFANA_PG_DEV_DB` and `OGHMA_GRAFANA_PG_PASSWORD` in the operator's private Compose environment source. Add the three names to the Grafana service's `environment` mapping with Compose variable references, as for the existing datasource credentials. Copy [oghma-postgres.yml](../../infra/monitoring/grafana/datasources/oghma-postgres.yml) to the mounted `grafana/provisioning/datasources/` directory. The supplied connection uses the private Docker network with TLS disabled. Set the datasource SSL mode and certificate settings to match PostgreSQL if TLS is in use, and keep the database port private.
+5. Set `GF_UNIFIED_ALERTING_ENABLED` to `'true'` for Grafana and run the stack's existing Compose command with `up -d --no-deps grafana`. In Grafana **Alerting > Contact points**, configure and test a destination named `oghma-ops-contact`, or substitute an existing contact point name in both rule files. In **Connections > Data sources**, check both PostgreSQL connections and the existing Loki source before importing.
+6. Copy the two [rule files](../../infra/monitoring/grafana/alerting/) to the stack's `grafana/provisioning/alerting/` directory. As a Grafana server administrator, reload through `POST /api/admin/provisioning/alerting/reload` (Basic authentication), or use the same Compose command with `--force-recreate`. In **Alerting > Alert rules**, check the Oghma groups, last evaluation, and notification destinations. Compare initial states with the runbook. Query failures for a job rule can mean missing permissions or a datasource fault.
+
+### Apply Netdata and Sentry
+
+- **Netdata.** On `server`, find the PostgreSQL data volume's host source using `docker inspect --format '{{range .Mounts}}{{println .Destination .Source}}{{end}}' oghma-postgres`, then use `findmnt -no TARGET --target <source>`. Replace `__POSTGRES_MOUNT__` in [netdata-disk.conf](../../infra/monitoring/netdata-disk.conf) with that mount and `oghma-ops-role` with an enabled Netdata notification role. Install the file in the existing agent's `health.d/` configuration and run `netdatacli reload-health` in the agent. Confirm both alerts attach to the chosen mount. Use the agent's notification test for the chosen role. This requires access to the Netdata host/config and the existing notification destination. [Netdata alert configuration](https://learn.netdata.cloud/docs/alerts-%26-notifications/alert-configuration-reference)
+- **Sentry monitors.** Sign into `semyon-g7` with permission to manage monitors and alerts on `oghma`. In **Monitors > New Monitor > Uptime**, create or update both entries from [sentry.yml](../../infra/monitoring/sentry.yml). Match URL, GET, interval, timeout, failure tolerance and recovery tolerance. Leave auth headers empty. Check that each probe reaches Oghma's readiness endpoint through the public host. A redirect to a sign-in page can look healthy. If available, use **Verification** to require HTTP 200 and JSON `status` equal to `ok`. Check the project's monitor allowance before saving both. [Sentry uptime setup](https://docs.sentry.io/product/monitors-and-alerts/monitors/uptime-monitoring/)
+- **Sentry outage alerts.** In **Monitors > Alerts > Create Alert**, select **Alert on specific monitors**. Connect the relevant uptime monitor for each outage entry. Select **A new issue is created** and **A resolved issue regresses**, with **Issue category equals outage**. Set **Notify on preferred channel > Team** to the existing team in place of `oghma-ops-team`, and set the 30-minute throttle. Use no environment filter for monitor-created issues.
+- **Sentry error alerts.** In the same builder, choose **Alert on all issues in selected projects**, project `oghma`, and environment `prod`. Choose **An event or issue activity is captured**. In the **all** block, match category `error`, **Event level >= error**, and **Tagged event**, `service` **equals** the value in the definition. Add **Number of events > more than** the defined count **in 5 minutes**, with a frequency sub-filter on that service. Use one If/Then block per service in the app alert. Set the same team action and 30-minute throttle. Send a test notification per destination before saving. [Sentry alert builder](https://docs.sentry.io/product/monitors-and-alerts/alerts/create-alerts/)
+
+Provider spend alerts need the relevant billing console permissions. Cloudflare and AWS accept an explicit recipient. OpenRouter, Resend, RunPod and Vast use account notification settings for delivery. Verify those recipients before relying on the alerts.
+
+### Validate the definitions
+
+Parse the Grafana and Sentry files with PyYAML. For Loki validation on the homelab host, run the second part below to print numeric samples and selector match counts without logging event bodies. Narrow positive lookbacks in the rules are independent of the selector lookup window.
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+import yaml
+
+for path in sorted(Path("infra/monitoring").rglob("*.yml")):
+    with path.open() as config:
+        yaml.safe_load(config)
+    print("parsed", path)
+PY
+
+python3 - <<'PY'
+import json
+from pathlib import Path
+import time
+from urllib.parse import urlencode
+from urllib.request import urlopen
+import yaml
+
+now = time.time_ns()
+path = Path("infra/monitoring/grafana/alerting/oghma-loki.yml")
+for group in yaml.safe_load(path.read_text())["groups"]:
+    for rule in group["rules"]:
+        query = rule["data"][0]["model"]["expr"]
+        selector = query[query.index("{"):query.index("}") + 1]
+        args = {"match[]": selector, "start": now - 27 * 3600 * 10**9, "end": now}
+        with urlopen("http://127.0.0.1:3100/loki/api/v1/series?" + urlencode(args), timeout=15) as result:
+            streams = len(json.load(result)["data"])
+        args = {"query": query, "time": now, "limit": 10}
+        with urlopen("http://127.0.0.1:3100/loki/api/v1/query?" + urlencode(args), timeout=15) as result:
+            values = [(r["metric"].get("container"), r["value"][1]) for r in json.load(result)["data"]["result"]]
+        print(rule["uid"], "streams", streams, "samples", values)
+PY
+
+systemd-analyze --user verify infra/monitoring/systemd/*
+node --check infra/monitoring/resend-delivery.mjs
+npm exec -- prettier --check infra/monitoring/resend-delivery.mjs
+npm run lint -- infra/monitoring/resend-delivery.mjs
+```
+
+Use a disposable Grafana matching the stack version to confirm both provisioned datasources and all rule groups load. Supply a fixture contact named `oghma-ops-contact` in that instance. Check provisioning with `GET /api/v1/provisioning/alert-rules`. Run the grants and the SQL from the rule files against a disposable PostgreSQL database before using an administrator connection. Apply the Netdata template to a throwaway agent with the same version to check mount matching, or inspect the two active alerts after the operator reload.

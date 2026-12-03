@@ -1,17 +1,23 @@
 "use client";
 
-import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, use, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import I18nProvider from "@/lib/i18n/provider";
 import { isRtlLocale, Locale, normalizeLocale } from "@/locales";
-import enDict from "@/locales/en.json";
 import {
   persistClientLocale,
   readClientLocale,
 } from "@/lib/i18n/locale-preference";
-import { loadLocaleData, type LocaleData } from "@/lib/i18n/locale-data";
+import {
+  baseLocaleDictionary,
+  loadLocaleData,
+  type LocaleData,
+} from "@/lib/i18n/locale-data";
 
-const defaultLocaleData: LocaleData = { locale: Locale.EN, dict: enDict };
+const defaultLocaleData: LocaleData = {
+  locale: Locale.EN,
+  dict: baseLocaleDictionary,
+};
 
 const PRIVATE_APP_PATHS = [
   "/analytics",
@@ -33,7 +39,7 @@ export function shouldRevalidateSettings(pathname: string) {
 
 interface Props {
   children: ReactNode;
-  initialLocaleData?: LocaleData;
+  initialLocale?: Locale;
 }
 
 /**
@@ -73,8 +79,11 @@ async function adoptAccountLocale(
 
 function I18nRootProviderContent({
   children,
-  initialLocaleData = defaultLocaleData,
-}: Props) {
+  initialLocaleData,
+}: {
+  children: ReactNode;
+  initialLocaleData: LocaleData;
+}) {
   const pathname = usePathname();
   const [localeData, setLocaleData] = useState<LocaleData>(initialLocaleData);
   const validatedPrivateLocaleRef = useRef(false);
@@ -198,10 +207,15 @@ function I18nRootProviderContent({
   );
 }
 
-export default function I18nRootProvider({
+function I18nRootProviderWithLocale({
   children,
-  initialLocaleData = defaultLocaleData,
+  initialLocale = Locale.EN,
 }: Props) {
+  const initialLocaleData =
+    initialLocale === Locale.EN
+      ? defaultLocaleData
+      : use(loadLocaleData(initialLocale));
+
   return (
     <Suspense
       fallback={
@@ -216,6 +230,14 @@ export default function I18nRootProvider({
       <I18nRootProviderContent initialLocaleData={initialLocaleData}>
         {children}
       </I18nRootProviderContent>
+    </Suspense>
+  );
+}
+
+export default function I18nRootProvider(props: Props) {
+  return (
+    <Suspense>
+      <I18nRootProviderWithLocale {...props} />
     </Suspense>
   );
 }

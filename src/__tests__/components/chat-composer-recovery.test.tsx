@@ -7,10 +7,10 @@ vi.mock("@/lib/notes/hooks/use-i18n", () => ({
 }));
 vi.mock("@/lib/chat/hooks/use-chat-stream", () => ({
   useChatStream: () => ({
-    messages: [],
+    transcript: { messages: [], nextCursor: null },
     loading: false,
     send: mocks.send,
-    setMessages: vi.fn(),
+    setTranscript: vi.fn(),
     setSessionId: vi.fn(),
   }),
 }));

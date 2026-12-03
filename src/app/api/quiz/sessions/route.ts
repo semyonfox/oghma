@@ -1,3 +1,4 @@
+import { personalOpenRouterKeyError, readOpenRouterKeyStatus } from "@/lib/openrouter-key";
 import { requireExam, examScopeNotes, loadExamPlans } from "@/lib/quiz/exams";
 import { resolveTimeZone, dateKeyInTimeZone } from "@/lib/quiz/time-zone";
 import { NextRequest, NextResponse, after } from "next/server";
@@ -165,7 +166,11 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   );
   const batchKey = `${userId}:${JSON.stringify(filter)}`;
   const canGenerate = uncoveredChunkIds.length + levelUpChunkIds.length > 0;
-  if (canGenerate && !inFlightBatches.has(batchKey)) {
+  const keyStatus = canGenerate ? await readOpenRouterKeyStatus(userId) : null;
+  const keyFailure = personalOpenRouterKeyError(
+    keyStatus?.status === "invalid" ? 401 : keyStatus?.status === "insufficient-credits" ? 402 : null,
+  );
+  if (canGenerate && !keyFailure && !inFlightBatches.has(batchKey)) {
     inFlightBatches.add(batchKey);
     try {
       const bgChunkIds = await pickChunksToGenerate(userId, levelUpChunkIds, uncoveredChunkIds, needed);
@@ -184,6 +189,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   }
 
   if (cardIds.length === 0) {
+    if (keyFailure) throw keyFailure;
     // no cards yet — generation was kicked off above, so tell the client to retry
     if (canGenerate) {
       return NextResponse.json(
@@ -216,6 +222,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     totalQuestions: cardIds.length,
     cardIds,
     currentIndex: 0,
+    ...(keyFailure && { generationWarning: keyFailure.userMessage }),
     question: await loadSessionQuestion(userId, cardIds[0]),
   };
   return NextResponse.json(body, { status: 201 });

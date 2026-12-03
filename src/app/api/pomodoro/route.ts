@@ -4,6 +4,7 @@ import { withErrorHandler, requireAuth, ApiError, parseJsonObject, tracedError }
 import { pomodoroEndSchema, pomodoroStartSchema, validateBody } from '@/lib/validations/schemas';
 import sql from '@/database/pgsql';
 import { creditedFocusMinutes } from '@/lib/calendar/pomodoro';
+import { evaluateAchievements } from '@/lib/achievements/engine';
 
 interface PomodoroSessionRow {
   assignment_id: string | null;
@@ -11,6 +12,7 @@ interface PomodoroSessionRow {
   type: string;
   started_at: Date | string;
   ended_at: Date | string | null;
+  completed: boolean;
 }
 
 /**
@@ -103,5 +105,8 @@ export const PATCH = withErrorHandler(async (request) => {
   });
 
   if (!result) return tracedError('Session not found', 404);
+  if (result.completed && result.type === 'focus') {
+    await evaluateAchievements(user.user_id, 'pomodoro');
+  }
   return NextResponse.json(result);
 });

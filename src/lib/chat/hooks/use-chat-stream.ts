@@ -3,6 +3,7 @@
 import { boundedChatHistory } from "@/lib/chat/request-history";
 import {
   useState,
+  useCallback,
   useRef,
   useEffect,
   useLayoutEffect,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import type { LlmThinkingMode } from "@/lib/ai-config";
 import { toFriendlyChatError } from "@/lib/friendly-errors";
+import { isOpenRouterKeyErrorMessage } from "@/lib/openrouter-key-status";
 import {
   normalizeMessageParts,
   type Message,
@@ -24,8 +26,9 @@ import {
   resolveResumeAssistantId,
 } from "@/lib/chat/client-stream";
 import {
-  fetchChatSessionSnapshot,
+  fetchChatSessionUpdate,
   reconcileChatMessages,
+  type ChatTranscript,
 } from "@/lib/chat/hooks/use-chat-persistence";
 
 function makeId(): string {
@@ -54,8 +57,8 @@ interface UseChatStreamOptions {
 }
 
 interface UseChatStreamResult {
-  messages: Message[];
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  transcript: ChatTranscript;
+  setTranscript: React.Dispatch<React.SetStateAction<ChatTranscript>>;
   sessionId: string | null;
   setSessionId: React.Dispatch<React.SetStateAction<string | null>>;
   loading: boolean;
@@ -124,7 +127,14 @@ export function useChatStream(
     onTerminalFailure,
   } = options;
 
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [transcript, setTranscript] = useState<ChatTranscript>({ messages: [], nextCursor: null });
+  const { messages } = transcript;
+  const setMessages = useCallback((update: React.SetStateAction<Message[]>) => {
+    setTranscript((current) => {
+      const messages = typeof update === "function" ? update(current.messages) : update;
+      return messages === current.messages ? current : { ...current, messages };
+    });
+  }, []);
   const messagesRef = useRef<Message[]>(messages);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -237,7 +247,7 @@ export function useChatStream(
       detachFromEffect();
       activeGenerationRef.current = null;
       generationCursorRef.current = null;
-      setMessages([]);
+      setTranscript({ messages: [], nextCursor: null });
       setLoading(false);
       setError(null);
     }
@@ -314,16 +324,17 @@ export function useChatStream(
     const durableSessionId = sessionIdRef.current;
     if (!durableSessionId || !isCurrent(operation)) return false;
     try {
-      const snapshot = await fetchChatSessionSnapshot(
+      const snapshot = await fetchChatSessionUpdate(
         durableSessionId,
+        messagesRef.current,
         operation.controller.signal,
       );
       if (!isCurrent(operation)) return false;
       // A failed connection can leave the worker running. Keep its visible
       // partial output until a terminal snapshot can replace it.
       if (snapshot.generating) return false;
-      setMessages((current) =>
-        reconcileChatMessages(current, snapshot.messages),
+      setTranscript((current) =>
+        reconcileChatMessages(current, snapshot),
       );
       clearDraft(durableSessionId);
       return true;
@@ -523,12 +534,16 @@ export function useChatStream(
       });
       const reconciled = await reconcileDurableSession(operation);
       if (!isCurrent(operation)) return;
-      const friendlyMessage = toFriendlyChatError(errMsg);
-      setError(
-        friendlyMessage.includes("temporarily unavailable")
-          ? t("error.ai_unavailable")
-          : t("error.something_went_wrong"),
-      );
+      if (isOpenRouterKeyErrorMessage(errMsg)) {
+        setError(t(errMsg));
+      } else {
+        const friendlyMessage = toFriendlyChatError(errMsg);
+        setError(
+          friendlyMessage.includes("temporarily unavailable")
+            ? t("error.ai_unavailable")
+            : t("error.something_went_wrong"),
+        );
+      }
       const failedSessionId = sessionIdRef.current;
       if (failedSessionId) {
         if (!reconciled) {
@@ -600,7 +615,8 @@ export function useChatStream(
       ) {
         const reconciled = await reconcileDurableSession(operation);
         if (!isCurrent(operation)) return;
-        setError(t("error.something_went_wrong"));
+        const message = error instanceof Error ? error.message : null;
+        setError(t(isOpenRouterKeyErrorMessage(message) ? message : "error.something_went_wrong"));
         if (reconciled) {
           onStreamComplete?.(sessionIdRef.current, generationId);
         } else if (sessionIdRef.current) {
@@ -619,8 +635,8 @@ export function useChatStream(
   };
 
   return {
-    messages,
-    setMessages,
+    transcript,
+    setTranscript,
     sessionId,
     setSessionId,
     loading,

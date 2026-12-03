@@ -32,7 +32,9 @@ import { insertNoteWithTree } from "@/lib/notes/storage/create-note";
 import {
   lockStudyMap,
   lockStudySource,
+  lockStudySources,
   requireStudyMaterial,
+  requireStudyMaterials,
   syncStudyMaterials,
   validateStudyAnchors,
   validateStudyTopics,
@@ -71,9 +73,9 @@ interface ClaimedJob {
   lease_token: string;
 }
 
-function requireProvider(kind: StudyJobKind): void {
+async function requireProvider(tx: Transaction, userId: string, kind: StudyJobKind): Promise<void> {
   try {
-    const provider = studyProviderStatus();
+    const provider = await studyProviderStatus(userId, tx);
     if (kind === "classify" ? provider.ready : provider.generationReady) return;
   } catch {
     /* configuration errors must not expose environment values */
@@ -133,7 +135,7 @@ export async function enqueueStudyJobs(
   return sql.begin(async (tx) => {
     const map = await lockStudyMap(tx, userId, mapId);
     if (options.automatic && !map.auto_classify) return 0;
-    requireProvider(request.kind);
+    await requireProvider(tx, userId, request.kind);
     requireTopics(topicSchema.array().max(80).parse(map.topics), request.kind);
     await requireCurrentTopicSources(
       tx,
@@ -223,44 +225,55 @@ export async function enqueueStudyJobs(
       ORDER BY material.updated_at, material.note_id LIMIT 500
     `;
     let inserted = 0;
-    for (const candidate of candidates) {
-      if (inserted >= Math.min(50, 100 - active.count)) break;
-      if (options.automatic && candidate.latest_failed) continue;
-      if (options.automatic && explicitNote) {
-        const [latest] = await tx<{ state: string }[]>`
-          SELECT state FROM app.study_jobs WHERE user_id = ${userId}::uuid AND map_id = ${mapId}::uuid
-            AND kind = ${request.kind} AND note_id IS NOT DISTINCT FROM ${request.kind === "taxonomy" ? null : candidate.note_id}::uuid
-          ORDER BY created_at DESC, id DESC LIMIT 1
+    const limit = Math.min(50, 100 - active.count);
+    // locks and reads a batch of materials per round trip; the reconciler used to spend
+    // three queries on every unchanged material of every map each minute
+    for (let start = 0; start < candidates.length && inserted < limit; ) {
+      const batch: Candidate[] = [];
+      for (; start < candidates.length && batch.length < 50; start++) {
+        const candidate = candidates[start];
+        if (options.automatic && candidate.latest_failed) continue;
+        if (options.automatic && explicitNote) {
+          const [latest] = await tx<{ state: string }[]>`
+            SELECT state FROM app.study_jobs WHERE user_id = ${userId}::uuid AND map_id = ${mapId}::uuid
+              AND kind = ${request.kind} AND note_id IS NOT DISTINCT FROM ${request.kind === "taxonomy" ? null : candidate.note_id}::uuid
+            ORDER BY created_at DESC, id DESC LIMIT 1
+          `;
+          if (latest?.state === "failed") continue;
+        }
+        batch.push(candidate);
+      }
+      const ids = batch.map((candidate) => candidate.note_id);
+      await requireStudyMaterials(tx, userId, mapId, ids);
+      const sources = await lockStudySources(tx, userId, ids);
+      for (const candidate of batch) {
+        if (inserted >= limit) break;
+        const source = sources.get(candidate.note_id);
+        if (!source || source instanceof ApiError) {
+          const message =
+            source?.statusCode === 422 ? messages.size : messages.source;
+          if (explicitNote) throw new ApiError(400, message);
+          continue;
+        }
+        if (!source.text.trim()) {
+          if (explicitNote) throw new ApiError(400, messages.text);
+          continue;
+        }
+        if (
+          !explicitNote &&
+          !candidate.needed &&
+          candidate.previous_hash === source.hash &&
+          candidate.previous_note_id === source.noteId &&
+          candidate.previous_field === source.field
+        )
+          continue;
+        const rows = await tx<{ id: string }[]>`
+          INSERT INTO app.study_jobs (user_id, map_id, note_id, kind)
+          VALUES (${userId}::uuid, ${mapId}::uuid, ${request.kind === "taxonomy" ? null : candidate.note_id}::uuid, ${request.kind})
+          ON CONFLICT DO NOTHING RETURNING id
         `;
-        if (latest?.state === "failed") continue;
+        inserted += rows.length;
       }
-      await requireStudyMaterial(tx, userId, mapId, candidate.note_id);
-      let source: SourceDocument;
-      try {
-        source = await readSource(tx, userId, candidate.note_id);
-      } catch (error) {
-        if (!(error instanceof StudyJobError)) throw error;
-        if (explicitNote) throw new ApiError(400, error.message);
-        continue;
-      }
-      if (!source.text.trim()) {
-        if (explicitNote) throw new ApiError(400, messages.text);
-        continue;
-      }
-      if (
-        !explicitNote &&
-        !candidate.needed &&
-        candidate.previous_hash === source.hash &&
-        candidate.previous_note_id === source.noteId &&
-        candidate.previous_field === source.field
-      )
-        continue;
-      const rows = await tx<{ id: string }[]>`
-        INSERT INTO app.study_jobs (user_id, map_id, note_id, kind)
-        VALUES (${userId}::uuid, ${mapId}::uuid, ${request.kind === "taxonomy" ? null : candidate.note_id}::uuid, ${request.kind})
-        ON CONFLICT DO NOTHING RETURNING id
-      `;
-      inserted += rows.length;
     }
     return inserted;
   });
@@ -295,8 +308,8 @@ async function claimJob(): Promise<ClaimedJob | undefined> {
 async function readJobInput(job: ClaimedJob): Promise<JobInput> {
   return sql.begin(async (tx) => {
     const map = await lockStudyMap(tx, job.user_id, job.map_id);
+    await requireProvider(tx, job.user_id, job.kind);
     const topics = topicSchema.array().max(80).parse(map.topics);
-    requireProvider(job.kind);
     requireTopics(topics, job.kind);
     await requireCurrentTopicSources(tx, job.user_id, topics, job.kind);
     if (job.kind === "taxonomy") {
@@ -509,6 +522,7 @@ export async function processNextStudyJob(): Promise<boolean> {
                   {
                     ...preview,
                     cache: generationCache,
+                    userId: job.user_id,
                   },
                 );
               })()
@@ -518,12 +532,14 @@ export async function processNextStudyJob(): Promise<boolean> {
                   input.topics,
                   controller.signal,
                   decisionCache,
+                  job.user_id,
                 )
               : await extractStudyPaper(
                   input.source,
                   input.topics,
                   input.academicYear,
                   controller.signal,
+                  job.user_id,
                 );
         await publishJob(job, input, result, controller.signal);
         if (job.kind === "taxonomy")

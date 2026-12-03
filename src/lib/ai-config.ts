@@ -208,7 +208,10 @@ function isOpenRouterUrl(baseURL: string | undefined): boolean {
   }
 }
 
-export function createLlmProvider(env: LlmEnvironment = process.env) {
+export function createLlmProvider(
+  env: LlmEnvironment = process.env,
+  fetcher: typeof fetch = (...args) => fetch(...args),
+) {
   const apiKey = (env.LLM_API_KEY ?? "").trim();
   if (!apiKey) return null;
 
@@ -229,7 +232,7 @@ export function createLlmProvider(env: LlmEnvironment = process.env) {
       const signal = init?.signal
         ? AbortSignal.any([init.signal, timeoutSignal])
         : timeoutSignal;
-      return fetch(input, { ...init, signal });
+      return fetcher(input, { ...init, signal });
     },
   });
 }

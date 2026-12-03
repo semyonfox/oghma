@@ -57,6 +57,7 @@ async function collectAssignment(
         due_at: assignment.due_at,
         points_possible: assignment.points_possible,
       },
+      typeof assignment.html_url === "string" ? assignment.html_url : client.baseUrl,
     );
     for (const attachment of recordArray(assignment.attachments)) {
       collectFile(
@@ -208,6 +209,7 @@ async function collectQuiz(
       quiz.title ?? name,
       quiz.description,
       { due_at: quiz.due_at, points_possible: quiz.points_possible },
+      typeof quiz.html_url === "string" ? quiz.html_url : client.baseUrl,
     );
   }
   const submissions = await getPaginatedJson(

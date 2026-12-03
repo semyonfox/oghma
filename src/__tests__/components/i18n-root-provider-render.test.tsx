@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let pathname = "/about";
@@ -31,23 +31,21 @@ function TranslationProbe() {
 }
 
 describe("I18nRootProvider", () => {
-  it("renders the server-resolved locale before client reconciliation", () => {
-    render(
-      <I18nRootProvider
-        initialLocaleData={{ locale: Locale.FR_FR, dict: { Language: "Langue" } }}
-      >
-        <TranslationProbe />
-      </I18nRootProvider>,
-    );
+  it("loads the dictionary for the server-resolved locale", async () => {
+    await act(async () => {
+      render(
+        <I18nRootProvider initialLocale={Locale.FR_FR}>
+          <TranslationProbe />
+        </I18nRootProvider>,
+      );
+    });
 
-    expect(screen.getByText("fr-FR:Langue")).toBeTruthy();
+    expect(await screen.findByText("fr-FR:Langue")).toBeTruthy();
   });
 
   it("keeps the document language aligned with an immediate selector change", async () => {
     render(
-      <I18nRootProvider
-        initialLocaleData={{ locale: Locale.EN, dict: { Language: "Language" } }}
-      >
+      <I18nRootProvider>
         <TranslationProbe />
       </I18nRootProvider>,
     );
@@ -68,9 +66,8 @@ describe("I18nRootProvider server reconciliation", () => {
   });
 
   it("keeps a selected language when a stale server render is replayed", async () => {
-    const serverData = { locale: Locale.EN, dict: { Language: "Language" } };
     const { rerender } = render(
-      <I18nRootProvider initialLocaleData={serverData}>
+      <I18nRootProvider initialLocale={Locale.EN}>
         <TranslationProbe />
       </I18nRootProvider>,
     );
@@ -78,33 +75,32 @@ describe("I18nRootProvider server reconciliation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));
     await waitFor(() => expect(screen.getByText("ga:Teanga")).toBeTruthy());
 
-    // router.refresh() and prefetched payloads hand back a fresh object that
-    // still carries the locale from before the selection was persisted.
-    rerender(
-      <I18nRootProvider initialLocaleData={{ ...serverData }}>
-        <TranslationProbe />
-      </I18nRootProvider>,
-    );
+    // a prefetched route can still carry a locale from before the selection
+    await act(async () => {
+      rerender(
+        <I18nRootProvider initialLocale={Locale.FR_FR}>
+          <TranslationProbe />
+        </I18nRootProvider>,
+      );
+    });
 
-    expect(screen.getByText("ga:Teanga")).toBeTruthy();
+    expect(await screen.findByText("ga:Teanga")).toBeTruthy();
   });
 
   it("adopts a new server locale while the visitor has made no choice", async () => {
     const { rerender } = render(
-      <I18nRootProvider
-        initialLocaleData={{ locale: Locale.EN, dict: { Language: "Language" } }}
-      >
+      <I18nRootProvider initialLocale={Locale.EN}>
         <TranslationProbe />
       </I18nRootProvider>,
     );
 
-    rerender(
-      <I18nRootProvider
-        initialLocaleData={{ locale: Locale.FR_FR, dict: { Language: "Langue" } }}
-      >
-        <TranslationProbe />
-      </I18nRootProvider>,
-    );
+    await act(async () => {
+      rerender(
+        <I18nRootProvider initialLocale={Locale.FR_FR}>
+          <TranslationProbe />
+        </I18nRootProvider>,
+      );
+    });
 
     await waitFor(() => expect(screen.getByText("fr-FR:Langue")).toBeTruthy());
   });
@@ -115,12 +111,14 @@ function LocaleProbe() {
   return <output>{activeLocale}</output>;
 }
 
-function renderWithServerLocale(locale: Locale) {
-  return render(
-    <I18nRootProvider initialLocaleData={{ locale, dict: {} }}>
-      <LocaleProbe />
-    </I18nRootProvider>,
-  );
+async function renderWithServerLocale(locale: Locale) {
+  await act(async () => {
+    render(
+      <I18nRootProvider initialLocale={locale}>
+        <LocaleProbe />
+      </I18nRootProvider>,
+    );
+  });
 }
 
 function settingsPosts() {
@@ -150,7 +148,7 @@ describe("I18nRootProvider account reconciliation", () => {
       }),
     );
 
-    renderWithServerLocale(Locale.EN);
+    await renderWithServerLocale(Locale.EN);
 
     await waitFor(() =>
       expect(settingsPosts()).toEqual([
@@ -180,7 +178,7 @@ describe("I18nRootProvider account reconciliation", () => {
     );
 
     try {
-      renderWithServerLocale(Locale.EN);
+      await renderWithServerLocale(Locale.EN);
 
       // the warning is the only place a failed adoption is observable
       await waitFor(() =>
@@ -205,7 +203,7 @@ describe("I18nRootProvider account reconciliation", () => {
       }),
     );
 
-    renderWithServerLocale(Locale.EN);
+    await renderWithServerLocale(Locale.EN);
 
     await waitFor(() => expect(screen.getByText(Locale.FR_FR)).toBeTruthy());
     expect(settingsPosts()).toEqual([]);
@@ -220,7 +218,7 @@ describe("I18nRootProvider account reconciliation", () => {
       }),
     );
 
-    renderWithServerLocale(Locale.FR_FR);
+    await renderWithServerLocale(Locale.FR_FR);
 
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(settingsPosts()).toEqual([]);

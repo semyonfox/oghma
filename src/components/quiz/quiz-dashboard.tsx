@@ -14,6 +14,7 @@ import {
 import ExamStrip from "./exam-strip";
 import StatsRow from "./stats-row";
 import CourseList from "./course-list";
+import AchievementsSection from "./achievements-section";
 import { browserTimeZone, DEFAULT_TIME_ZONE } from "@/lib/quiz/time-zone";
 import type {
   QuizDashboardCourse,
@@ -189,7 +190,7 @@ export default function QuizDashboard({
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         toast.error(
-          body.error || t("Could not start quiz session. Please try again."),
+          typeof body.error === "string" ? t(body.error) : t("Could not start quiz session. Please try again."),
         );
         setStartingSession(null);
         return;
@@ -202,6 +203,7 @@ export default function QuizDashboard({
         connectionFailed();
         return;
       }
+      if (data.generationWarning) toast.error(t(data.generationWarning));
       if (data.sessionId && Array.isArray(data.cardIds)) {
         startSession(data.sessionId, data.cardIds, data.question ?? null);
       }
@@ -275,6 +277,8 @@ export default function QuizDashboard({
           onOpenManager={() => setManagerOpen(true)}
         />
       </div>
+
+      <AchievementsSection />
 
       <CourseVisibilityDialog
         open={managerOpen}

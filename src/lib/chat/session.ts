@@ -2,11 +2,35 @@ import { generateUUID, isValidUUID } from "@/lib/utils/uuid";
 import { Metrics } from "@/lib/metrics";
 import sql from "@/database/pgsql";
 import type postgres from "postgres";
+import { z } from "zod";
 import type { MessageMetadata, MessagePart } from "@/lib/chat/types";
 import { boundedChatHistory } from "@/lib/chat/request-history";
+import type { ChatSessionHistoryResponse, StoredChatMessage } from "@/lib/chat/session-history";
 
 const MAX_HISTORY_MESSAGES = 20;
 const MAX_RECENT_ACCESSES = 12;
+const TRANSCRIPT_PAGE_ROWS = 40;
+const TRANSCRIPT_PAGE_BYTES = 512 * 1024;
+
+const chatHistoryCursorSchema = z.object({
+  createdAt: z.iso.datetime({ precision: 6 }).refine((value) => !value.startsWith("0000")),
+  id: z.guid(),
+});
+
+type ChatHistoryCursor = z.infer<typeof chatHistoryCursorSchema>;
+
+export function decodeChatHistoryCursor(encoded: string): ChatHistoryCursor | null {
+  if (!/^[\w-]{1,160}$/.test(encoded)) return null;
+  try {
+    const bytes = Buffer.from(encoded, "base64url");
+    if (bytes.toString("base64url") !== encoded) return null;
+    const value: unknown = JSON.parse(bytes.toString("utf8"));
+    const result = chatHistoryCursorSchema.safeParse(value);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface ChatSessionContextItem {
   id: string;
@@ -302,6 +326,53 @@ export async function resolveSession(
   `;
   void Metrics.chatSessionCreated();
   return sessionId;
+}
+
+export async function loadChatMessagePage({
+  sessionId,
+  userId,
+  cursor,
+}: {
+  sessionId: string;
+  userId: string;
+  cursor: ChatHistoryCursor | null;
+}): Promise<Pick<ChatSessionHistoryResponse, "messages" | "nextCursor">> {
+  // budget uncompressed JSON, keeping the newest row whole even if it exceeds the budget
+  const rows = await sql<(StoredChatMessage & { has_older: boolean })[]>`
+    WITH recent AS (
+      SELECT m.id, m.role, m.content, m.parts, m.sources, m.metadata, m.created_at
+      FROM app.chat_messages m
+      JOIN app.chat_sessions s ON s.id = m.session_id
+      WHERE m.session_id = ${sessionId}::uuid AND s.user_id = ${userId}::uuid
+        AND (m.created_at, m.id) < (
+          ${cursor?.createdAt ?? "infinity"}::text::timestamptz,
+          ${cursor?.id ?? "ffffffff-ffff-ffff-ffff-ffffffffffff"}::uuid
+        )
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT ${TRANSCRIPT_PAGE_ROWS + 1}
+    ), sized AS (
+      SELECT recent.*,
+        row_number() OVER newest_first AS position,
+        sum(octet_length(row_to_json(recent)::text) + 1) OVER newest_first AS bytes,
+        lead(id) OVER newest_first IS NOT NULL AS has_older
+      FROM recent
+      WINDOW newest_first AS (ORDER BY created_at DESC, id DESC ROWS UNBOUNDED PRECEDING)
+    )
+    SELECT id, role, content, parts, sources, metadata, has_older,
+      to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+    FROM sized
+    WHERE position = 1 OR (position <= ${TRANSCRIPT_PAGE_ROWS} AND bytes <= ${TRANSCRIPT_PAGE_BYTES})
+    ORDER BY sized.created_at ASC, id ASC
+  `;
+
+  const oldest = rows[0];
+  const nextCursor = oldest?.has_older
+    ? Buffer.from(JSON.stringify({ createdAt: oldest.created_at, id: oldest.id })).toString("base64url")
+    : null;
+  return {
+    messages: rows.map(({ has_older: _, ...message }) => message),
+    nextCursor,
+  };
 }
 
 /**

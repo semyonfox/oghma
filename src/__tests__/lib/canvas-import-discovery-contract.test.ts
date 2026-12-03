@@ -13,7 +13,7 @@ vi.mock("@/database/pgsql", () => {
 
 const canvas = vi.hoisted(() => ({
   getModules: vi.fn(), getModuleItems: vi.fn(), getFile: vi.fn(),
-  getAssignments: vi.fn(), getCourseFiles: vi.fn(), getAssignment: vi.fn(),
+  getAssignments: vi.fn(), getCourseFiles: vi.fn(), getAssignment: vi.fn(), getPaginatedPath: vi.fn(),
 }));
 vi.mock("@/lib/canvas/client", () => ({
   CanvasClient: class {
@@ -24,6 +24,7 @@ vi.mock("@/lib/canvas/client", () => ({
     getAssignments = canvas.getAssignments;
     getCourseFiles = canvas.getCourseFiles;
     getAssignment = canvas.getAssignment;
+    getPaginatedPath = canvas.getPaginatedPath;
   },
 }));
 
@@ -69,7 +70,9 @@ import { CanvasFolderTrashedError, findOrCreateFolder } from "@/lib/canvas/canva
 import { fetchResource, checkAndCompleteJob } from "@/lib/canvas/import-extraction";
 import sql from "@/database/pgsql";
 import { dispatchFairCanvasFiles } from "@/lib/canvas/import-scheduler.ts";
+import { CanvasClient } from "@/lib/canvas/client";
 import {
+  estimateCanvasImports,
   parseJobCourses,
   processDiscoverJob,
 } from "@/lib/canvas/import-discovery";
@@ -291,4 +294,26 @@ describe("partial Canvas discovery", () => {
     expect(checkAndCompleteJob).not.toHaveBeenCalled();
     expect(vi.mocked(sql).mock.calls.some((call) => call.includes("Canvas course discovery failed: Invalid or expired Canvas token"))).toBe(true);
   });
+});
+
+
+it("estimates each eligible file once without publishing folders or jobs", async () => {
+  const file = (id: string) => ({ id, display_name: `${id}.pdf` });
+  canvas.getModules.mockResolvedValue({ data: [{ id: "1", name: "Module" }] });
+  canvas.getModuleItems.mockResolvedValue({ data: [{ type: "File", content_id: "101" }] });
+  canvas.getFile.mockResolvedValue({ data: file("101") });
+  canvas.getAssignments.mockResolvedValue({ data: [{ id: "1", name: "Assignment", attachments: [file("101")] }] });
+  canvas.getCourseFiles.mockResolvedValue({ data: [file("101"), file("102"), file("103"), { ...file("104"), locked_for_user: true }] });
+  canvas.getPaginatedPath.mockResolvedValue({ data: [{ url: "one" }], forbidden: false });
+  vi.mocked(sql).mockClear().mockResolvedValueOnce([{ canvas_file_id: "102" }] as never);
+  vi.mocked(findOrCreateFolder).mockClear();
+  vi.mocked(dispatchFairCanvasFiles).mockClear();
+
+  const client = new CanvasClient("canvas.example.test", "token");
+  const courses = parseJobCourses({ course_ids: ["42"] });
+  await expect(estimateCanvasImports(client, "user", courses, true)).resolves.toEqual({
+    courses: [{ id: "42", name: "42", files: 2, modules: 1, pages: 1 }], incomplete: false,
+  });
+  expect(findOrCreateFolder).not.toHaveBeenCalled();
+  expect(dispatchFairCanvasFiles).not.toHaveBeenCalled();
 });
