@@ -102,4 +102,23 @@ describe("Canvas assignment sync with PostgreSQL", () => {
       { title: "Second school", canvas_domain: "other-school.instructure.com", feedback: "Second school feedback" },
     ]);
   });
+
+  it("adopts listed legacy rows with no instance instead of duplicating them", async () => {
+    const userId = await user();
+    await sql`INSERT INTO app.assignments (user_id, canvas_course_id, canvas_assignment_id, title, status, source)
+      VALUES (${userId}::uuid, 42, 1, 'Legacy', 'in_progress', 'canvas'),
+             (${userId}::uuid, 42, 9, 'Unlisted legacy', 'todo', 'canvas')`;
+    await syncAssignmentMetadata("42", userId, "Course", client([
+      { id: "1", name: "Listed", due_at: "2030-01-01T00:00:00Z" },
+    ]));
+
+    const rows = await sql`
+      SELECT canvas_assignment_id::text AS id, canvas_domain, status FROM app.assignments
+      WHERE user_id = ${userId}::uuid ORDER BY canvas_assignment_id
+    `;
+    expect(rows).toEqual([
+      { id: "1", canvas_domain: "school.instructure.com", status: "in_progress" },
+      { id: "9", canvas_domain: null, status: "todo" },
+    ]);
+  });
 });

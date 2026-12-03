@@ -146,6 +146,21 @@ export async function syncAssignmentMetadata(
   const complete = knownAssignments ? options.complete === true : true;
   const canvasCourseId = canvasIdForBigintColumn(courseId, "Canvas course ID");
 
+  // rows from before 094 whose user was disconnected have no instance. adopt the
+  // ones this instance lists, as before 094, so a reconnect doesn't duplicate them
+  const adoptableIds = assignments.map((a) => canvasIdForBigintColumn(a.id, "Canvas assignment ID"));
+  await withCanvasPublication(() => sql`
+    UPDATE app.assignments a SET canvas_domain = ${canvasDomain}, updated_at = NOW()
+    WHERE a.user_id = ${userId}::uuid AND a.source = 'canvas' AND a.canvas_domain IS NULL
+      AND a.canvas_course_id = ${canvasCourseId}::bigint
+      AND a.canvas_assignment_id = ANY(${adoptableIds}::bigint[])
+      AND NOT EXISTS (
+        SELECT 1 FROM app.assignments b
+        WHERE b.user_id = a.user_id AND b.canvas_domain = ${canvasDomain}
+          AND b.canvas_assignment_id = a.canvas_assignment_id
+      )
+  `);
+
   const courseColor =
     COURSE_COLORS[hashString(courseTitle) % COURSE_COLORS.length];
   const limit = createAsyncLimiter(4);
