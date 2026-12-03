@@ -214,6 +214,8 @@
   "chat.disclaimer": "AI-svar baseras på dina anteckningar. Verifiera alltid viktig information.",
   "chat.new_conversation": "Ny konversation",
   "chat.history_load_failed": "Det gick inte att ladda chatthistoriken.",
+  "chat.load_earlier_messages": "Ladda tidigare meddelanden",
+  "chat.earlier_load_failed": "Det gick inte att ladda tidigare meddelanden.",
   "chat.no_conversations": "Inga konversationer ännu",
   "chat.rag_title": "Sök i mina anteckningar — RAG",
   "chat.rag_tooltip": "Låt assistenten söka i och läsa dina anteckningar vid behov. Anteckningarna genomsöks inte automatiskt före ett svar.",

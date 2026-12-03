@@ -214,6 +214,8 @@
   "chat.disclaimer": "AI उत्तर आपके नोट्स पर आधारित हैं। महत्वपूर्ण जानकारी हमेशा सत्यापित करें।",
   "chat.new_conversation": "नई बातचीत",
   "chat.history_load_failed": "चैट का इतिहास लोड नहीं हो सका।",
+  "chat.load_earlier_messages": "पिछले संदेश लोड करें",
+  "chat.earlier_load_failed": "पिछले संदेश लोड नहीं हो सके।",
   "chat.no_conversations": "अभी तक कोई बातचीत नहीं",
   "chat.rag_title": "मेरे नोट्स खोजें - RAG",
   "chat.rag_tooltip": "ज़रूरत पड़ने पर सहायक को आपके नोट्स खोजने और पढ़ने दें। जवाब देने से पहले नोट्स अपने-आप नहीं खोजे जाते।",

@@ -214,6 +214,8 @@
   "chat.disclaimer": "Tá freagraí AI bunaithe ar do nótaí. Deimhnigh faisnéis thábhachtach i gcónaí.",
   "chat.new_conversation": "Comhrá nua",
   "chat.history_load_failed": "Níorbh fhéidir stair na gcomhráite a lódáil.",
+  "chat.load_earlier_messages": "Lódáil teachtaireachtaí níos sine",
+  "chat.earlier_load_failed": "Níorbh fhéidir na teachtaireachtaí níos sine a lódáil.",
   "chat.no_conversations": "Níl aon chomhráite fós",
   "chat.rag_title": "Cuardaigh mo nótaí — RAG",
   "chat.rag_tooltip": "Lig don chúntóir do chuid nótaí a chuardach agus a léamh nuair is gá. Ní chuardaítear nótaí go huathoibríoch roimh fhreagra.",

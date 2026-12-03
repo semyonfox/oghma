@@ -7,6 +7,7 @@ import {
   useState,
   useRef,
   useEffect,
+  useLayoutEffect,
   useEffectEvent,
   KeyboardEvent,
   FormEvent,
@@ -17,7 +18,9 @@ import useNoteStore from "@/lib/notes/state/note";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useChatStream } from "@/lib/chat/hooks/use-chat-stream";
 import {
+  fetchChatSessionSnapshot,
   reconcileChatMessages,
+  type ChatTranscript,
   useChatPersistence,
 } from "@/lib/chat/hooks/use-chat-persistence";
 import type { Message } from "@/lib/chat/types";
@@ -148,7 +151,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   const ownsMessagesRef = useRef(false);
   const recoveringMessagesRef = useRef(false);
   const resumedGenerationRef = useRef<string | null>(null);
-  const appliedSnapshotRef = useRef<Message[] | null>(null);
+  const appliedSnapshotRef = useRef<ChatTranscript | null>(null);
   const appliedMessagesRef = useRef<Message[] | null>(null);
 
   const {
@@ -156,7 +159,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     toggleThinking,
     useRag,
     toggleRag,
-    restoredMessages,
+    restoredTranscript,
     restoredGenerating,
     restored,
     restoreError,
@@ -183,8 +186,8 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   };
 
   const {
-    messages,
-    setMessages,
+    transcript,
+    setTranscript,
     sessionId,
     setSessionId,
     loading,
@@ -206,6 +209,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     onStreamComplete: handleStreamComplete,
     onTerminalFailure: retryConversation,
   });
+  const { messages, nextCursor } = transcript;
   const busy = loading || backgroundLoading;
   const composerDisabled = !isChatComposerReady(
     controlledSessionId,
@@ -247,35 +251,35 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     if (
       !controlledSessionId ||
       !restored ||
-      !restoredMessages ||
-      appliedSnapshotRef.current === restoredMessages ||
+      !restoredTranscript ||
+      appliedSnapshotRef.current === restoredTranscript ||
       (ownsMessagesRef.current &&
         (!recoveringMessagesRef.current || restoredGenerating)) ||
       loading
     ) {
       return;
     }
-    const nextMessages = reconcileChatMessages(messages, restoredMessages);
+    const nextTranscript = reconcileChatMessages(transcript, restoredTranscript);
     recoveringMessagesRef.current = false;
-    appliedSnapshotRef.current = restoredMessages;
-    appliedMessagesRef.current = nextMessages;
+    appliedSnapshotRef.current = restoredTranscript;
+    appliedMessagesRef.current = nextTranscript.messages;
     setSessionId(controlledSessionId);
-    setMessages(nextMessages);
+    setTranscript(nextTranscript);
   }, [
     restoredGenerating,
-    messages,
-    restoredMessages,
+    transcript,
+    restoredTranscript,
     restored,
     controlledSessionId,
     loading,
-    setMessages,
+    setTranscript,
     setSessionId,
   ]);
 
   useEffect(() => {
     if (
       !restored ||
-      !restoredMessages ||
+      !restoredTranscript ||
       (!ownsMessagesRef.current && messages !== appliedMessagesRef.current) ||
       loading ||
       !backgroundGenerationId ||
@@ -293,7 +297,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     loading,
     messages,
     restored,
-    restoredMessages,
+    restoredTranscript,
     resume,
   ]);
 
@@ -308,6 +312,38 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const pinnedToBottomRef = useRef(true);
+  const earlierRequestRef = useRef<AbortController | null>(null);
+  const scrollAnchorRef = useRef<{ element: Element; top: number } | null>(null);
+  const [earlierStatus, setEarlierStatus] = useState<"idle" | "loading" | "error">("idle");
+
+  useLayoutEffect(() => () => {
+    earlierRequestRef.current?.abort();
+    earlierRequestRef.current = null;
+    scrollAnchorRef.current = null;
+  }, [controlledSessionId]);
+
+  const loadEarlierMessages = async () => {
+    if (!sessionId || !nextCursor || earlierRequestRef.current) return;
+    const controller = new AbortController();
+    earlierRequestRef.current = controller;
+    setEarlierStatus("loading");
+    const page = await fetchChatSessionSnapshot(sessionId, controller.signal, { cursor: nextCursor })
+      .catch(() => null);
+    if (earlierRequestRef.current !== controller) return;
+    earlierRequestRef.current = null;
+    if (!page) {
+      setEarlierStatus("error");
+      return;
+    }
+
+    const anchor = scrollRef.current?.querySelector("[data-chat-message]");
+    if (anchor) scrollAnchorRef.current = { element: anchor, top: anchor.getBoundingClientRect().top };
+    setTranscript((current) => {
+      if (current.nextCursor !== nextCursor) return current;
+      return { messages: [...page.messages, ...current.messages], nextCursor: page.nextCursor };
+    });
+    setEarlierStatus("idle");
+  };
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -316,11 +352,20 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     pinnedToBottomRef.current = distanceFromBottom <= 80;
   };
 
-  useEffect(() => {
-    if (!pinnedToBottomRef.current) return;
+  useLayoutEffect(() => {
+    if (scrollAnchorRef.current || !pinnedToBottomRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, busy]);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const anchor = scrollAnchorRef.current;
+    scrollAnchorRef.current = null;
+    if (el && anchor && el.contains(anchor.element)) {
+      el.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top;
+    }
+  });
 
   const workspaceGeneration = useNoteStore((state) => state.generation);
   const draftKey = compact && noteId ? `${workspaceGeneration}:${noteId}` : undefined;
@@ -355,6 +400,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     previousSessionId.current = controlledSessionId;
     clearInput();
     pinnedToBottomRef.current = true;
+    setEarlierStatus("idle");
   }, [controlledSessionId]);
 
   const thinkingActive = thinkingMode !== "off";
@@ -396,6 +442,24 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     }
   };
 
+  const earlierMessagesControl = nextCursor && sessionId && (!controlledSessionId || sessionId === controlledSessionId) && (
+    <div className="flex items-center justify-center gap-2">
+      {earlierStatus === "error" && (
+        <span role="alert" className="text-xs text-error-700 dark:text-error-300">
+          {t("chat.earlier_load_failed")}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => void loadEarlierMessages()}
+        disabled={earlierStatus === "loading"}
+        className="min-h-11 rounded-radius-md px-2 text-xs font-medium text-accent hover:text-accent-hover disabled:opacity-60"
+      >
+        {earlierStatus === "loading" ? t("Loading...") : t("chat.load_earlier_messages")}
+      </button>
+    </div>
+  );
+
   if (compact) {
     return (
       <div className={`flex flex-col h-full ${className}`}>
@@ -404,6 +468,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
           onScroll={handleScroll}
           className="flex-1 overflow-y-auto px-2.5 py-1.5 space-y-[5px]"
         >
+          {earlierMessagesControl}
           {messages.map((m, index) => (
             <CompactMessageBubble
               key={m.renderKey ?? m.id}
@@ -496,6 +561,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
               messages.length === 0 ? "min-h-full justify-center pb-12" : ""
             }`}
           >
+            {earlierMessagesControl}
             {controlledSessionId &&
             (!restored || sessionId !== controlledSessionId) &&
             (messages.length === 0 || sessionId !== controlledSessionId) ? (

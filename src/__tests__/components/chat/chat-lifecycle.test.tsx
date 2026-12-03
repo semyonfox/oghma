@@ -50,13 +50,14 @@ const newMessages = [
   },
 ];
 
-function snapshot(messages: unknown[], generating = false) {
+function snapshot(messages: unknown[], generating = false, nextCursor: string | null = null) {
   return Response.json({
     session: {
       generation_status: generating ? "generating" : "idle",
       active_generation_id: generating ? "generation-1" : null,
     },
     messages,
+    nextCursor,
   });
 }
 
@@ -64,6 +65,7 @@ function setupNetwork({
   existing = true,
   resuming = false,
   failTerminalRead = false,
+  paged = false,
 } = {}) {
   let completed = false;
   let accepted = false;
@@ -82,6 +84,7 @@ function setupNetwork({
         throw new TypeError("Snapshot temporarily unavailable");
       }
       const history = existing ? oldMessages : [];
+      if (paged && completed) return snapshot([newMessages[1]], false, "before-answer");
       return snapshot(
         completed
           ? [...history, ...newMessages]
@@ -89,7 +92,17 @@ function setupNetwork({
             ? [...history, newMessages[0]]
             : history,
         (resuming || accepted) && !completed,
+        paged ? "before-old" : null,
       );
+    }
+    if (paged && url === "/api/chat/sessions/session-1?cursor=before-old") {
+      return snapshot([{ id: "earliest", role: "user", content: "Earliest question" }]);
+    }
+    if (paged && url === "/api/chat/sessions/session-1?cursor=before-answer") {
+      return snapshot([newMessages[0]], false, "before-question");
+    }
+    if (paged && url === "/api/chat/sessions/session-1?cursor=before-question") {
+      return snapshot(oldMessages, false, "before-old");
     }
     if (url === "/api/chat" && options?.method === "POST") {
       accepted = true;
@@ -304,6 +317,31 @@ describe("chat session lifecycle", () => {
         .getByPlaceholderText("chat.ask_placeholder")
         .hasAttribute("disabled"),
     ).toBe(false);
+  });
+
+  it("loads earlier messages on demand and keeps them when a reply fills its own page", async () => {
+    const network = setupNetwork({ paged: true });
+    render(<ChatInterface sessionId="session-1" />);
+
+    const oldAnswer = await screen.findByText("Old answer");
+    expect(network.fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "chat.load_earlier_messages" }));
+    const earliest = await screen.findByText("Earliest question");
+    expect(screen.getByText("Old answer")).toBe(oldAnswer);
+    expect(earliest.compareDocumentPosition(oldAnswer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "chat.load_earlier_messages" })).toBeNull();
+
+    await sendQuestion();
+    await emitWorkLog(network);
+    const answer = screen.getByText("New answer");
+    await network.finish();
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop generating" })).toBeNull());
+    expect(screen.getByText("New answer")).toBe(answer);
+    expect(screen.getByText("Earliest question")).toBe(earliest);
+    expect(screen.getByText("Old answer")).toBe(oldAnswer);
+    expect(screen.getAllByText("New question")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "chat.load_earlier_messages" })).toBeNull();
   });
 
   it("recovers the saved answer and note list when replay only supplies done", async () => {

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import type { Message } from "@/lib/chat/types";
 import { normalizeMessageParts, decodeStoredChatJson } from "@/lib/chat/types";
 import { nextLlmThinkingMode, type LlmThinkingMode } from "@/lib/ai-config";
+import type { ChatSessionHistoryRequest, ChatSessionHistoryResponse } from "@/lib/chat/session-history";
 
 const THINKING_MODE_KEY = "chat-thinking-mode";
 const USE_RAG_KEY = "chat-use-rag";
@@ -38,7 +39,7 @@ interface UseChatPersistenceResult {
   /** whether note retrieval (RAG) is enabled for new messages */
   useRag: boolean;
   toggleRag: () => void;
-  restoredMessages: Message[] | null;
+  restoredTranscript: ChatTranscript | null;
   restoredGenerating: boolean;
   restored: boolean;
   restoreError: boolean;
@@ -69,21 +70,36 @@ type StoredMessage = {
   rating?: number | null;
 };
 
-export interface ChatSessionSnapshot {
+export interface ChatTranscript {
   messages: Message[];
+  nextCursor: ChatSessionHistoryResponse["nextCursor"];
+}
+
+interface ChatSessionSnapshot extends ChatTranscript {
   generating: boolean;
   activeGenerationId: string | null;
 }
 
 /** Session messages are append-only; only locally created rows need ID adoption. */
 export function reconcileChatMessages(
-  current: Message[],
-  saved: Message[],
-): Message[] {
-  const byId = new Map(current.map((message) => [message.id, message]));
-  return saved.map((message, index) => {
-    const optimistic = current[index];
-    const previous = byId.get(message.id) ??
+  current: ChatTranscript,
+  saved: ChatTranscript,
+): ChatTranscript {
+  const byId = new Map(current.messages.map((message, index) => [message.id, index]));
+  const firstSaved = saved.messages[0];
+  const prefixLength = firstSaved ? byId.get(firstSaved.id) ?? 0 : 0;
+  let offset = 0;
+  for (let index = saved.messages.length - 1; index >= 0; index--) {
+    const previousIndex = byId.get(saved.messages[index].id);
+    if (previousIndex !== undefined) {
+      offset = previousIndex - index;
+      break;
+    }
+  }
+  const reconciled = saved.messages.map((message, index) => {
+    const previousIndex = byId.get(message.id);
+    const optimistic = current.messages[index + offset];
+    const previous = previousIndex !== undefined ? current.messages[previousIndex] :
       (optimistic?.id.startsWith("local-") && optimistic.role === message.role
         ? optimistic
         : undefined);
@@ -96,6 +112,10 @@ export function reconcileChatMessages(
         }
       : message;
   });
+  return {
+    messages: [...current.messages.slice(0, prefixLength), ...reconciled],
+    nextCursor: prefixLength > 0 ? current.nextCursor : saved.nextCursor,
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -145,8 +165,10 @@ function storedMessageFrom(value: unknown): StoredMessage | null {
 export async function fetchChatSessionSnapshot(
   sessionId: string,
   signal?: AbortSignal,
+  { cursor }: ChatSessionHistoryRequest = {},
 ): Promise<ChatSessionSnapshot> {
-  const response = await fetch(`/api/chat/sessions/${sessionId}`, {
+  const query = cursor === undefined ? "" : `?${new URLSearchParams({ cursor })}`;
+  const response = await fetch(`/api/chat/sessions/${sessionId}${query}`, {
     signal,
     cache: "no-store",
   });
@@ -155,7 +177,11 @@ export async function fetchChatSessionSnapshot(
   }
 
   const data: unknown = await response.json();
-  if (!isRecord(data) || !Array.isArray(data.messages)) {
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.messages) ||
+    (data.nextCursor !== null && (typeof data.nextCursor !== "string" || !data.nextCursor))
+  ) {
     throw new Error("Invalid conversation response");
   }
 
@@ -163,12 +189,37 @@ export async function fetchChatSessionSnapshot(
   const generating = session.generation_status === "generating";
   return {
     messages: mapStoredChatMessages(data.messages),
+    nextCursor: data.nextCursor,
     generating,
     activeGenerationId:
       generating && typeof session.active_generation_id === "string"
         ? session.active_generation_id
         : null,
   };
+}
+
+export async function fetchChatSessionUpdate(
+  sessionId: string,
+  current: Message[],
+  signal: AbortSignal,
+): Promise<ChatSessionSnapshot> {
+  const latest = await fetchChatSessionSnapshot(sessionId, signal);
+  if (latest.generating || current.length === 0) return latest;
+
+  // a reply can fill a page by itself. fetch back to the last saved message
+  // so reconciliation can replace optimistic rows without leaving a gap
+  const anchor = current.findLast((message) => !/^(local|draft)-/.test(message.id));
+  const pages = [latest.messages];
+  let page = latest;
+  let count = page.messages.length;
+  while (page.nextCursor && (anchor
+    ? !page.messages.some((message) => message.id === anchor.id)
+    : count < current.length)) {
+    page = await fetchChatSessionSnapshot(sessionId, signal, { cursor: page.nextCursor });
+    pages.push(page.messages);
+    count += page.messages.length;
+  }
+  return { ...latest, messages: pages.reverse().flat(), nextCursor: page.nextCursor };
 }
 
 export function mapStoredChatMessages(messages: unknown[]): Message[] {
@@ -303,7 +354,7 @@ export function useChatPersistence(
   const [restoredSessionId, setRestoredSessionId] = useState<string | null>(
     null,
   );
-  const [restoredMessages, setRestoredMessages] = useState<Message[] | null>(
+  const [restoredTranscript, setRestoredTranscript] = useState<ChatTranscript | null>(
     null,
   );
   const [restoredGenerating, setRestoredGenerating] = useState(false);
@@ -315,7 +366,7 @@ export function useChatPersistence(
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const finishedGenerationRef = useRef<string | null>(null);
   // once the stream is attached it delivers every token and reconciles the
-  // durable session at the end, so refetching the whole history every 1.5s
+  // durable session at the end, so refetching the latest page every 1.5s
   // would only duplicate that work
   const claimedGenerationRef = useRef<string | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -338,12 +389,23 @@ export function useChatPersistence(
     setBackgroundGenerationId(null);
   };
 
+  // refs for restore and unload handlers, kept in sync by the consumer
+  const messagesRef = useRef<Message[]>([]);
+  const sessionIdRef = useRef<string | null>(null);
+  const loadingRef = useRef(false);
+
+  const updateRefs = (refs: PersistenceRefs) => {
+    messagesRef.current = refs.messages;
+    sessionIdRef.current = refs.sessionId;
+    loadingRef.current = refs.loading;
+  };
+
   useEffect(() => {
     finishedGenerationRef.current = null;
     claimedGenerationRef.current = null;
     if (!controlledSessionId) {
       setRestoredSessionId(null);
-      setRestoredMessages(null);
+      setRestoredTranscript(null);
       setBackgroundLoading(false);
       setBackgroundGenerationId(null);
       setRestoreError(false);
@@ -358,13 +420,15 @@ export function useChatPersistence(
     setRestored(false);
     setRestoredSessionId(controlledSessionId);
     setRestoreError(false);
-    setRestoredMessages(null);
+    setRestoredTranscript(null);
     setBackgroundLoading(false);
     setBackgroundGenerationId(null);
 
     const load = async () => {
-      const snapshot = await fetchChatSessionSnapshot(
+      const current = sessionIdRef.current === controlledSessionId ? messagesRef.current : [];
+      const snapshot = await fetchChatSessionUpdate(
         controlledSessionId,
+        current,
         controller.signal,
       );
       if (cancelled) return;
@@ -383,10 +447,10 @@ export function useChatPersistence(
         ? takeInterruptedDraft(controlledSessionId, snapshot.messages)
         : null;
 
-      setRestoredMessages([
-        ...snapshot.messages,
-        ...(draftMsg ? [draftMsg] : []),
-      ]);
+      setRestoredTranscript({
+        messages: draftMsg ? [...snapshot.messages, draftMsg] : snapshot.messages,
+        nextCursor: snapshot.nextCursor,
+      });
       firstLoad = false;
       if (
         snapshot.generating &&
@@ -417,17 +481,6 @@ export function useChatPersistence(
       }
     };
   }, [controlledSessionId, restoreAttempt]);
-
-  // refs for unload handlers (kept in sync by the consumer)
-  const messagesRef = useRef<Message[]>([]);
-  const sessionIdRef = useRef<string | null>(null);
-  const loadingRef = useRef(false);
-
-  const updateRefs = (refs: PersistenceRefs) => {
-    messagesRef.current = refs.messages;
-    sessionIdRef.current = refs.sessionId;
-    loadingRef.current = refs.loading;
-  };
 
   // save partial draft on unload / visibility change
   useEffect(() => {
@@ -501,7 +554,7 @@ export function useChatPersistence(
     toggleThinking,
     useRag,
     toggleRag,
-    restoredMessages: matchesRoute ? restoredMessages : null,
+    restoredTranscript: matchesRoute ? restoredTranscript : null,
     restoredGenerating: matchesRoute && restoredGenerating,
     restored: matchesRoute && restored,
     restoreError: matchesRoute && restoreError,

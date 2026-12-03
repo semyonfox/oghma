@@ -12,6 +12,7 @@ function generatingSnapshot(): Response {
         active_generation_id: "gen-1",
       },
       messages: [{ id: "m1", role: "user", content: "hi" }],
+      nextCursor: null,
     }),
     { status: 200, headers: { "Content-Type": "application/json" } },
   );
