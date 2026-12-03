@@ -10,7 +10,6 @@ import { hasSessionCookie } from "@/lib/auth/session-cookie";
 import MarketingTracker from "@/components/marketing-tracker";
 import GlobalSearchRoot from "@/components/search/global-search-root";
 import { getRequestLocale } from "@/lib/i18n/server";
-import { loadLocaleData } from "@/lib/i18n/locale-data";
 import { isRtlLocale } from "@/locales";
 import { Toaster } from "sonner";
 import { cookies } from "next/headers";
@@ -127,7 +126,6 @@ const THEME_INIT_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getRequestLocale();
   const signedIn = hasSessionCookie((await cookies()).getAll());
-  const initialLocaleData = await loadLocaleData(locale);
 
   return (
     <html
@@ -177,7 +175,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body className="font-sans antialiased bg-background text-text">
-        <I18nRootProvider initialLocaleData={initialLocaleData}>
+        <I18nRootProvider initialLocale={locale}>
           <ThemeProvider>
             <NativeAppBridge />
             <PomodoroTimerController />

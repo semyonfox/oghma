@@ -26,8 +26,21 @@ const localeLoaders: Record<Locale, () => Promise<LocaleModule>> = {
   [Locale.sv_SE]: () => import("@/locales/sv-SE.json"),
 };
 
+const localeDataPromises = new Map<Locale, Promise<LocaleData>>();
+
 /** Load one allowlisted locale dictionary; callers must normalize input first. */
-export async function loadLocaleData(locale: Locale): Promise<LocaleData> {
-  const module = await localeLoaders[locale]();
-  return { locale, dict: module.default };
+export function loadLocaleData(locale: Locale): Promise<LocaleData> {
+  const cached = localeDataPromises.get(locale);
+  if (cached) return cached;
+
+  // suspense retries need the same promise until the chunk loads
+  const pending = localeLoaders[locale]().then(
+    ({ default: dict }) => ({ locale, dict }),
+    (error: unknown) => {
+      localeDataPromises.delete(locale);
+      throw error;
+    },
+  );
+  localeDataPromises.set(locale, pending);
+  return pending;
 }
