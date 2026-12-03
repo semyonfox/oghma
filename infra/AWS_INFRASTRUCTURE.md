@@ -20,7 +20,7 @@ deleting anything.
 | Service | Current boundary |
 |---|---|
 | Route 53 | Historical DNS or emergency fallback. Cloudflare is the current edge/DNS direction. |
-| SES | Historical transactional-email fallback. Current application code sends with Cloudflare Email Sending and cannot switch to SES without an intentional implementation/configuration change. |
+| SES | Historical transactional-email fallback. Production uses Resend. See [email operations](../docs/operations/email.md). |
 | SES forwarding Lambda | Historical inbound-mail artifact, if still retained. It is not part of the app runtime. |
 
 No live credentials, account identifiers, resource ARNs, or deletion commands

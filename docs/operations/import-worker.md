@@ -275,18 +275,18 @@ SELECT status, COUNT(*)
 ## Production Import QA
 
 Use this to prove a real Canvas PDF goes all the way from Canvas to a cited
-answer. It needs `CANVAS_CONTENT_IMPORT=on` in the target environment (see the
-[content policy](../../src/lib/canvas/content-policy.ts)). As of Jenkins
-`oghma-prod` #180 and `oghma-dev` #455 on 2026-11-13, that flag is on for the
-app and the worker in both environments. Run every check read-only, apart
-from the import itself.
+answer. New content imports are paused in production as of 2026-12-03. Continue
+with search and cited chat on a PDF already owned by the QA account. A fresh
+import requires the operator to resume imports with `CANVAS_CONTENT_IMPORT=on`
+on both the app and worker. The import and chat steps write to the QA account.
+See the [launch checklist](../product/launch-checklist.md#production-canvas-check).
 
 1. In the app, connect Canvas and import one course with at least one digital
    PDF. Note the filename.
-2. In `app.canvas_imports`, find the row by filename for that user. It should
-   move through `queued`, extraction and indexing to `complete`. On `error`,
-   keep `error_message`, `execution_attempts` and `updated_at` for the
-   follow-up issue.
+2. Follow the run in `/api/canvas/status`. In `app.canvas_imports`, use the
+   QA user's job to find the file row. Expect `complete`. On failure, record
+   the job and file statuses, attempt counts and timestamps. Classify the
+   error before sharing details that may contain document or request data.
 3. In `app.chunks`, count the rows whose `document_id` is the row's `note_id`.
    Zero chunks on a `complete` row means extraction produced no text.
 4. In Qdrant, confirm the environment's collection (`QDRANT_COLLECTION`) is

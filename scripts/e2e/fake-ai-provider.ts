@@ -51,6 +51,34 @@ function streamChat(res: ServerResponse): void {
   res.end();
 }
 
+function canvasRetrieval(messages: unknown[]) {
+  const entries = messages.filter(isJsonObject);
+  const prefix = "E2E Canvas retrieval: ";
+  const prompt = entries.find((message) => message.role === "user" &&
+    typeof message.content === "string" && message.content.startsWith(prefix));
+  if (typeof prompt?.content !== "string") return;
+  const query = prompt.content.slice(prefix.length);
+  const output = entries.find((message) => message.role === "tool" && message.tool_call_id === "canvas-retrieval-1");
+  if (!output) {
+    return {
+      finish_reason: "tool_calls",
+      message: { role: "assistant", content: null, tool_calls: [{
+        id: "canvas-retrieval-1",
+        type: "function",
+        function: { name: "getChunks", arguments: JSON.stringify({ query, mode: "semantic" }) },
+      }] },
+    };
+  }
+
+  const result: unknown = typeof output.content === "string" ? JSON.parse(output.content) : null;
+  const hits = isJsonObject(result) && Array.isArray(result.results) ? result.results.filter(isJsonObject) : [];
+  const hit = hits.find((item) => typeof item.text === "string" && item.text.includes(query));
+  const content = typeof hit?.noteId === "string"
+    ? `See [the imported PDF](/notes/${hit.noteId}).`
+    : "The expected passage was not retrieved.";
+  return { finish_reason: "stop", message: { role: "assistant", content } };
+}
+
 async function streamOrderedChat(
   res: ServerResponse,
   messages: unknown[],
@@ -161,14 +189,17 @@ const server = http.createServer(async (req, res) => {
         streamChat(res);
         return;
       }
+      const fixture = Array.isArray(body.messages) ? canvasRetrieval(body.messages) : undefined;
       json(res, 200, {
         id: "e2e-chat",
         object: "chat.completion",
         choices: [
           {
             index: 0,
-            message: { role: "assistant", content: "E2E fake answer." },
-            finish_reason: "stop",
+            ...(fixture ?? {
+              message: { role: "assistant", content: "E2E fake answer." },
+              finish_reason: "stop",
+            }),
           },
         ],
       });
