@@ -40,11 +40,12 @@ export const PATCH = withErrorHandler(async (request, { params }: RouteParamsCon
     SET question_text = ${front}, correct_answer = ${back}, updated_at = now()
     FROM app.quiz_cards qc, app.notes n
     WHERE qc.id = ${cardId}::uuid AND qc.user_id = ${user.user_id}::uuid
-      AND qq.id = qc.question_id AND qq.user_id = qc.user_id AND qq.origin = 'manual'
+      AND qq.id = qc.question_id AND qq.user_id = qc.user_id AND qq.origin IN ('manual', 'anki')
+      AND qq.question_type = 'basic'
       AND n.note_id = qq.note_id AND n.user_id = qq.user_id AND n.deleted_at IS NULL
     RETURNING qq.id
   `;
-  return updated ? NextResponse.json({ success: true }) : tracedError("Manual card not found", 404);
+  return updated ? NextResponse.json({ success: true }) : tracedError("Card not found", 404);
 });
 
 export const DELETE = withErrorHandler(async (_request, { params }: RouteParamsContext<{ id: string }>) => {
@@ -56,8 +57,8 @@ export const DELETE = withErrorHandler(async (_request, { params }: RouteParamsC
   const [deleted] = await sql`
     DELETE FROM app.quiz_questions qq USING app.quiz_cards qc
     WHERE qc.id = ${cardId}::uuid AND qc.user_id = ${user.user_id}::uuid
-      AND qq.id = qc.question_id AND qq.user_id = qc.user_id AND qq.origin = 'manual'
+      AND qq.id = qc.question_id AND qq.user_id = qc.user_id AND qq.origin IN ('manual', 'anki')
     RETURNING qq.id
   `;
-  return deleted ? NextResponse.json({ success: true }) : tracedError("Manual card not found", 404);
+  return deleted ? NextResponse.json({ success: true }) : tracedError("Card not found", 404);
 });
