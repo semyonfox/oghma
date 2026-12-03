@@ -31,12 +31,13 @@
   "devDependencies": {
     "@types/node": "^24.19.2",
     "@types/react": "~19.2.2",
-    "typescript": "~6.0.3"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-7": "npm:typescript@^7.0.2"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit",
     "export:android": "expo export --platform android",
     "test": "node --experimental-strip-types --test src/lib/*.test.ts",
     "build:apk": "bash scripts/build-apk.sh"
