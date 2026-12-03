@@ -838,8 +838,7 @@ export function buildAgentOpenApiJson(
               in: "query",
               required: true,
               schema: { type: "string", maxLength: 200 },
-              description:
-                "Queries shorter than two characters return no results.",
+              description: "Queries shorter than two characters return no results.",
             },
             {
               name: "mode",
@@ -871,6 +870,7 @@ export function buildAgentOpenApiJson(
             "200": { description: "Search results" },
             "400": { description: "Invalid mode or Canvas course ID" },
             "401": { description: "Unauthorized" },
+            "503": { description: "Semantic search is unavailable" },
           },
         },
       },

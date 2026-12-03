@@ -2,7 +2,7 @@
 
 > **Status:** Historical record of the 2026-10-06 audit on branch `refactor/domain-audit-20261006` (base `df113e32` on `dev`), and of how it landed on `dev` on 2026-10-16. Context, not a runbook. The open decisions at the end are still open until someone records otherwise.
 >
-> **Last reviewed:** 2026-10-16
+> **Last reviewed:** 2026-12-03 (open decisions rechecked against `dev`)
 >
 > **Where things live now:** the per-domain map is [Domains](../engineering/domains.md). The current contracts are in the docs it links to.
 
@@ -98,7 +98,7 @@ These were left alone on purpose: they change product behaviour, cost money, tou
 - **Account recovery.** Deleted accounts are purged after 30 days (#612), and the address is free again after that. Inside the window, restoring an account is a manual support step with no tooling, and registering an existing address sends no email at all. Pick a recovery story.
 - **Cookie and privacy copy.** The cookie page describes language and theme as browser storage without naming the `ogma-locale` and `ogma-theme` cookies, and the privacy policy doesn't state the 365-day contact-lead retention.
 - **Vault import folder strategy.** Imports merge into the existing tree by folder title. Importing into a new `Imported <zip> <date>` folder would make re-imports tidy and rollback a one-folder delete. A failed import also keeps what it created so far.
-- **Canvas data in chat.** File tools hand pre-authenticated Canvas URLs to the model; `canvas_send_conversation` can message a whole course from one approval; quiz-question tools are readable during an attempt.
+- **Canvas data in chat.** `canvas_send_conversation` can message a whole course from one approval; quiz-question tools are readable during an attempt.
 
 ### Security
 
@@ -116,19 +116,18 @@ These were left alone on purpose: they change product behaviour, cost money, tou
 - **Chat recovery** can republish a generation indefinitely across lease expiries; add a maximum age.
 - **Marker.** Cancelling a Canvas import doesn't cancel the RunPod job.
 - **Migrations.** A non-transactional mode for `CREATE INDEX CONCURRENTLY`, validating the `NOT VALID` constraints from 064 and 065, and checking the live `max_connections` against 20 per process across four containers.
-- **Pipelines and repo hygiene.** The live pipelines would benefit from `disableConcurrentBuilds()` and a pinned `qdrant/qdrant` tag. Dependabot has no `github-actions` entry. `report.tex` and `report.pdf` sit in the public repo root.
+- **Pipelines and repo hygiene.** The live pipelines would benefit from `disableConcurrentBuilds()` and a pinned `qdrant/qdrant` tag. Dependabot has no `github-actions` entry.
 - Health checks don't cover Qdrant or S3; `REDIS_TLS=true` also forces cluster mode; `metrics.ts` is all no-ops.
 
 ### Product and UX
 
 - **Canvas pruning.** Assignment sync now deletes rows Canvas stopped listing after a complete read. A Canvas `200` with an empty list would therefore delete that course's tasks.
 - **Canvas:** planner sync is written but never called; a user's edits to Canvas assignment titles and dates are reverted by sync; disconnecting leaves imports running; a token decrypt failure gives a 500 on every Canvas route.
-- **Study-block dialog isn't mounted.** Only chat can create study blocks. Mount it or delete it.
-- **Calendar feed date window.** The feed includes every dated assignment, however old. Deadline events run from `due_at` to one hour later, so 23:59 deadlines spill into the next day. There's no way to turn the feed off.
-- **Editing a note retires its quiz cards.** Re-indexing mints new chunk ids, so questions point at chunks that no longer exist. Stable chunk ids in `replaceNoteEmbeddings` would fix it. Bloom levels also never go above 1, and cards already in learning restart at step 0 after migration 080.
-- **Chat:** a second message while one is generating isn't rejected; sessions load every message unpaginated; injected content can fill the 30 pending-action cap; `executing` actions never recover.
+- **Calendar feed date window.** The feed includes every dated assignment, however old. There's no way to turn the feed off.
+- **Editing a note retires its quiz cards.** Re-indexing mints new chunk ids, so questions point at chunks that no longer exist. Stable chunk ids in `replaceNoteEmbeddings` would fix it. Cards already in learning restart at step 0 after migration 080.
+- **Chat:** a second message while one is generating isn't rejected; injected content can fill the 30 pending-action cap; `executing` actions never recover.
 - **Study maps:** auto maps can't keep "no syllabus"; reconciliation visits each map about every 36 minutes at 100 users; the snapshot poll is heavy. A failure because the source changed mid-run still needs a manual retry; whether it should retry on its own needs confirming.
-- **Search:** a semantic failure returns `200 []`, indistinguishable from no matches; course-scoped search runs one Qdrant query per 500 notes.
+- **Search:** course-scoped search runs one Qdrant query per 500 notes.
 - **Storage:** no orphan sweeper for unreferenced objects; uploads use about 3x the file size in memory; no HTTP Range support, so media can't seek.
 - **Settings** are one S3 object written read-modify-write, so concurrent saves lose updates.
 - **PDF annotations API** has no client: build the UI or delete it.
@@ -142,6 +141,13 @@ These were left alone on purpose: they change product behaviour, cost money, tou
 - **Last-write-wins saves:** the editor sends `expectedUpdatedAt` and the notes route answers a stale save with 409, under the row lock since #633. Saves no longer wait on embedding; the worker reindexes from a `note-reindex` job.
 - **Migration runner timeouts:** the runner sets a 3 s default `lock_timeout` and retries lock conflicts (#623), and `prebuild-migrate.ts` gives each step five minutes.
 - **`global-error.tsx`:** added.
+- **Bloom levels stuck at 1:** quiz generation steps a chunk up through levels 2 to 4 (`src/lib/quiz/bloom.ts`).
+- **Study-block dialog not mounted:** mounted in the assignment tracker since `d2c92eca` (2026-11-13).
+- **Pre-authenticated Canvas file URLs in chat:** #822 redacts `verifier` and token query values from Canvas tool results and turns off `canvas_get_file_download_url` for students.
+- **Unpaginated chat history:** #851 loads long chats a page at a time.
+- **`report.tex` and `report.pdf` in the repo root:** moved to `docs/history/coursework/`.
+- **Deadline events spilling into the next day:** the iCal feed now ends an assignment event at its due time (DTEND equals DTSTART), as Canvas does for timed assignments.
+- **Semantic search failure read as no matches:** `GET /api/search?mode=semantic` answers 503 with `Retry-After` when embedding or Qdrant fails.
 
 ## Docs changed
 
