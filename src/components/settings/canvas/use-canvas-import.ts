@@ -474,7 +474,8 @@ export default function useCanvasImport({
       ? { courseIds: selected.map((course) => String(course.id)), estimateOnly: true }
       : pendingEstimate && {
           ...pendingEstimate.body,
-          approveLargeImport: pendingEstimate.estimate.requiresApproval,
+          // the user confirmed the preview, so the server needn't walk Canvas again
+          approveLargeImport: true,
         };
     if (!body || (choice === "estimate" && selected.length === 0)) return;
 
