@@ -1275,5 +1275,19 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "استيراد ملفات Canvas إلى OghmaNotes متوقف مؤقتًا ريثما نتفق على ذلك مع المحاضرين. لا تزال المواعيد النهائية تتزامن مع تقويمك، ويمكنك رفع ملفاتك الخاصة إلى الملاحظات.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "achievements.title": "الإنجازات",
+  "achievements.earned": "الإنجازات المكتسبة",
+  "achievements.next": "المراحل التالية",
+  "achievements.load_failed": "تعذّر تحميل الإنجازات.",
+  "achievements.unlocked": "إنجاز جديد: {name}",
+  "achievements.unlocked_many": "عدد الإنجازات الجديدة: {count}",
+  "achievements.streak": "مراجعة متواصلة لمدة {count} يوم",
+  "achievements.reviews": "عدد مراجعات البطاقات: {count}",
+  "achievements.first_canvas": "أول استيراد من Canvas",
+  "achievements.first_deck": "أول مجموعة بطاقات مولّدة",
+  "achievements.first_block": "أول فترة دراسة مخططة",
+  "achievements.blocks": "عدد فترات الدراسة المخططة: {count}",
+  "achievements.first_pomodoro": "أول جلسة بومودورو مكتملة",
+  "achievements.pomodoros": "عدد جلسات بومودورو المكتملة: {count}"
 }

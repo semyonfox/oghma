@@ -4,6 +4,7 @@ import { splitSections } from "./sections";
 import { insertNoteWithTree } from "./storage/create-note";
 import { generateUUID } from "@/lib/utils/uuid";
 import { generateSectionQuestion } from "@/lib/quiz/generate";
+import { evaluateAchievements } from "@/lib/achievements/engine";
 import { generateText } from "ai";
 import { createLlmProvider, getLlmModel } from "@/lib/ai-config";
 import type { BloomLevel } from "@/lib/quiz/types";
@@ -76,7 +77,7 @@ export async function runSectionAction(userId: string, noteId: string, key: stri
     }
     if (!questions.length) throw new ApiError(422, "No study cards could be generated from this section");
   }
-  return sql.begin(async (tx) => {
+  const result = await sql.begin(async (tx) => {
     // match tree lifecycle lock order and recheck after generation so a move,
     // edit or deletion during the provider call cannot save stale output
     await tx`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
@@ -103,4 +104,6 @@ export async function runSectionAction(userId: string, noteId: string, key: stri
     }
     return { cards };
   });
+  if (action === "cards") await evaluateAchievements(userId, "generation");
+  return result;
 }

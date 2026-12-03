@@ -1275,5 +1275,19 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "Het importeren van Canvas-bestanden in OghmaNotes is gepauzeerd terwijl we dit met docenten afstemmen. Deadlines worden nog steeds met je agenda gesynchroniseerd en je kunt je eigen bestanden uploaden naar Notities.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "achievements.title": "Prestaties",
+  "achievements.earned": "Behaalde prestaties",
+  "achievements.next": "Volgende mijlpalen",
+  "achievements.load_failed": "Kan prestaties niet laden.",
+  "achievements.unlocked": "Prestatie behaald: {name}",
+  "achievements.unlocked_many": "{count} prestaties behaald",
+  "achievements.streak": "{count} dagen op rij herhaald",
+  "achievements.reviews": "{count} kaartherhalingen",
+  "achievements.first_canvas": "Eerste Canvas-import",
+  "achievements.first_deck": "Eerste gegenereerde kaartenset",
+  "achievements.first_block": "Eerste geplande studieblok",
+  "achievements.blocks": "{count} geplande studieblokken",
+  "achievements.first_pomodoro": "Eerste voltooide pomodoro",
+  "achievements.pomodoros": "{count} voltooide pomodoro’s"
 }

@@ -1,4 +1,5 @@
 import logger from "@/lib/logger";
+import { evaluateAchievements } from "@/lib/achievements/engine";
 import { confirmChatTools } from "./actions";
 import { tool } from "ai";
 import type { ToolSet, Tool } from "ai";
@@ -565,6 +566,7 @@ export function createChatTools(
         RETURNING id, title, starts_at, ends_at, pomodoro_count
       `;
 
+      await evaluateAchievements(userId, "planning");
       return {
         blockId: row.id,
         title: row.title,

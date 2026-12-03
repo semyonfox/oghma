@@ -1275,5 +1275,19 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "在与讲师达成一致之前，将 Canvas 文件导入 OghmaNotes 的功能已暂停。截止日期仍会同步到你的日历，你也可以将自己的文件上传到笔记。",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "achievements.title": "成就",
+  "achievements.earned": "已获得的成就",
+  "achievements.next": "下一阶段目标",
+  "achievements.load_failed": "无法加载成就。",
+  "achievements.unlocked": "已获得成就：{name}",
+  "achievements.unlocked_many": "已获得 {count} 项成就",
+  "achievements.streak": "连续复习 {count} 天",
+  "achievements.reviews": "复习卡片 {count} 次",
+  "achievements.first_canvas": "首次从 Canvas 导入",
+  "achievements.first_deck": "首次生成测验卡组",
+  "achievements.first_block": "首次安排学习时段",
+  "achievements.blocks": "安排 {count} 个学习时段",
+  "achievements.first_pomodoro": "首次完成番茄钟",
+  "achievements.pomodoros": "完成 {count} 个番茄钟"
 }

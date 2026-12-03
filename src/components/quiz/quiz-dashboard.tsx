@@ -14,6 +14,7 @@ import {
 import ExamStrip from "./exam-strip";
 import StatsRow from "./stats-row";
 import CourseList from "./course-list";
+import AchievementsSection from "./achievements-section";
 import { browserTimeZone, DEFAULT_TIME_ZONE } from "@/lib/quiz/time-zone";
 import type {
   QuizDashboardCourse,
@@ -275,6 +276,8 @@ export default function QuizDashboard({
           onOpenManager={() => setManagerOpen(true)}
         />
       </div>
+
+      <AchievementsSection />
 
       <CourseVisibilityDialog
         open={managerOpen}

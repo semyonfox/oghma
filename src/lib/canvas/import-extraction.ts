@@ -33,6 +33,7 @@ import { dispatchFairCanvasFiles } from "./import-scheduler.ts";
 import { MAX_EXTRACTION_RETRIES, stageCanvasExtractionRetry } from "./extraction-retry.ts";
 
 import { runFileImportWithGuard } from "./import-file";
+import { evaluateAchievements } from "@/lib/achievements/engine";
 import {
   FILE_TIMEOUT_MS,
   errorMessage,
@@ -229,6 +230,7 @@ export async function checkAndCompleteJob(jobId: string, userId: string) {
   if (!weCompleted) return false;
 
   logger.info("canvas import job completed");
+  await evaluateAchievements(userId, "canvas");
 
   try {
     const chunks = await sql<{ id: string }[]>`

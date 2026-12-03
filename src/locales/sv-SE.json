@@ -1275,5 +1275,19 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "Import av Canvas-filer till OghmaNotes är pausad medan vi kommer överens med lärarna. Deadlines synkas fortfarande till din kalender, och du kan ladda upp dina egna filer till Anteckningar.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "achievements.title": "Prestationer",
+  "achievements.earned": "Uppnådda prestationer",
+  "achievements.next": "Nästa milstolpar",
+  "achievements.load_failed": "Det gick inte att läsa in prestationerna.",
+  "achievements.unlocked": "Prestation uppnådd: {name}",
+  "achievements.unlocked_many": "{count} prestationer uppnådda",
+  "achievements.streak": "{count} dagars repetition i rad",
+  "achievements.reviews": "{count} kortrepetitioner",
+  "achievements.first_canvas": "Första Canvas-importen",
+  "achievements.first_deck": "Första genererade kortleken",
+  "achievements.first_block": "Första planerade studieblocket",
+  "achievements.blocks": "{count} planerade studieblock",
+  "achievements.first_pomodoro": "Första avslutade pomodoron",
+  "achievements.pomodoros": "{count} avslutade pomodoror"
 }

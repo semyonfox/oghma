@@ -118,6 +118,10 @@ function renderDashboard() {
   }));
 }
 
+function emptyAchievements() {
+  return Response.json({ earned: [], next: [], newlyEarned: [] });
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("QuizDashboard archive refresh", () => {
@@ -129,6 +133,7 @@ describe("QuizDashboard archive refresh", () => {
 
   it("refetches server-backed quiz data after archiving a course", async () => {
     vi.stubGlobal("fetch", vi.fn(async (path: string) => {
+      if (path === "/api/quiz/achievements") return emptyAchievements();
       if (path === "/api/quiz/dashboard?tz=UTC") {
         return Response.json({ ...initialDashboard, reviewedToday: 4 });
       }
@@ -155,6 +160,7 @@ describe("QuizDashboard archive refresh", () => {
   it("requests archived quiz courses from the server when the toggle is enabled", async () => {
     mocks.showArchived = true;
     vi.stubGlobal("fetch", vi.fn(async (path: string) => {
+      if (path === "/api/quiz/achievements") return emptyAchievements();
       if (path === "/api/quiz/dashboard?tz=UTC") return Response.json(initialDashboard);
       if (path === "/api/quiz/dashboard/courses?includeArchived=1") {
         return Response.json({
@@ -169,21 +175,25 @@ describe("QuizDashboard archive refresh", () => {
     expect(await screen.findByText("Archived course")).toBeTruthy();
   });
 
-  it("renders server-provided dashboard data without an initial browser fetch", async () => {
-    const fetchMock = vi.fn();
+  it("uses server-provided quiz stats and courses on the initial render", async () => {
+    const fetchMock = vi.fn(async (path: string) => {
+      if (path === "/api/quiz/achievements") return emptyAchievements();
+      throw new Error(`Unexpected request: ${path}`);
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderDashboard();
 
     expect(screen.getByText("Course A")).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(["/api/quiz/achievements"]);
   });
 
   it("recounts today's reviews in the browser's zone after a UTC server render", async () => {
     mocks.timeZone = "America/New_York";
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(okJson({ ...initialDashboard, reviewedToday: 4 }));
+    const fetchMock = vi.fn(async (path: string) => {
+      if (path === "/api/quiz/achievements") return emptyAchievements();
+      return okJson({ ...initialDashboard, reviewedToday: 4 });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderDashboard();
