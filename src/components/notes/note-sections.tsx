@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { isOpenRouterKeyErrorMessage } from "@/lib/openrouter-key-status";
 import { encodeSectionKey } from "@/lib/notes/sections";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -18,7 +19,7 @@ export default function NoteSections({ noteId, revision }: { noteId: string; rev
   const { t } = useI18n();
   const [sections, setSections] = useState<z.infer<typeof sectionsSchema>["sections"]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, Result>>({});
   useEffect(() => {
     const controller = new AbortController();
@@ -27,28 +28,33 @@ export default function NoteSections({ noteId, revision }: { noteId: string; rev
         if (!response.ok) throw new Error("Unable to load sections");
         return sectionsSchema.parse(await response.json());
       })
-      .then((data) => { setSections(data.sections); setError(false); })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
+      .then((data) => { setSections(data.sections); setError(null); })
+      .catch(() => { if (!controller.signal.aborted) setError("sections.error"); });
     return () => controller.abort();
   }, [noteId, revision]);
   const generate = async (key: string, action: "summary" | "cards") => {
     if (busy) return;
     setBusy(key);
-    setError(false);
+    setError(null);
     const run = async () => {
       const response = await fetch(`/api/notes/${noteId}/sections/${encodeSectionKey(key)}/${action}`, { method: "POST" });
-      if (!response.ok) throw new Error("Section generation failed");
+      if (!response.ok) {
+        const data = z.object({ error: z.string() }).safeParse(await response.json());
+        const message = data.success ? data.data.error : null;
+        setError(isOpenRouterKeyErrorMessage(message) ? message : "sections.error");
+        return;
+      }
       const result = resultSchema.parse(await response.json());
       if (result.noteId) void useNoteTreeStore.getState().refreshChildren(result.parentId ?? null).catch(() => {});
       setResults((previous) => ({ ...previous, [key]: { ...previous[key], ...result } }));
     };
-    await run().catch(() => setError(true)).finally(() => setBusy(null));
+    await run().catch(() => setError("sections.error")).finally(() => setBusy(null));
   };
   if (!sections.length && !error) return null;
   return (
     <section className="space-y-2">
       <h4 className="text-xs font-medium text-text-tertiary">{t("sections.title")}</h4>
-      {error && <p role="alert" className="text-xs text-error-700 dark:text-error-400">{t("sections.error")}</p>}
+      {error && <p role="alert" className="text-xs text-error-700 dark:text-error-400">{t(error)}</p>}
       <ul className="space-y-2">
         {sections.map((section, index) => (
           <li key={section.key} className="rounded-radius-md border border-border-subtle p-2 text-sm text-text-secondary">

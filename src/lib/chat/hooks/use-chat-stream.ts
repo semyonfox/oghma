@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { LlmThinkingMode } from "@/lib/ai-config";
 import { toFriendlyChatError } from "@/lib/friendly-errors";
+import { isOpenRouterKeyErrorMessage } from "@/lib/openrouter-key-status";
 import {
   normalizeMessageParts,
   type Message,
@@ -523,12 +524,16 @@ export function useChatStream(
       });
       const reconciled = await reconcileDurableSession(operation);
       if (!isCurrent(operation)) return;
-      const friendlyMessage = toFriendlyChatError(errMsg);
-      setError(
-        friendlyMessage.includes("temporarily unavailable")
-          ? t("error.ai_unavailable")
-          : t("error.something_went_wrong"),
-      );
+      if (isOpenRouterKeyErrorMessage(errMsg)) {
+        setError(t(errMsg));
+      } else {
+        const friendlyMessage = toFriendlyChatError(errMsg);
+        setError(
+          friendlyMessage.includes("temporarily unavailable")
+            ? t("error.ai_unavailable")
+            : t("error.something_went_wrong"),
+        );
+      }
       const failedSessionId = sessionIdRef.current;
       if (failedSessionId) {
         if (!reconciled) {
@@ -600,7 +605,8 @@ export function useChatStream(
       ) {
         const reconciled = await reconcileDurableSession(operation);
         if (!isCurrent(operation)) return;
-        setError(t("error.something_went_wrong"));
+        const message = error instanceof Error ? error.message : null;
+        setError(t(isOpenRouterKeyErrorMessage(message) ? message : "error.something_went_wrong"));
         if (reconciled) {
           onStreamComplete?.(sessionIdRef.current, generationId);
         } else if (sessionIdRef.current) {

@@ -31,6 +31,7 @@ export const RATE_LIMITS = {
   // presence heartbeats fire every ~10s per open tab plus visibility events
   'chat-cancel':    { limit: 120, windowSeconds: 3600,  keyType: 'userId' },
   'canvas-connect': { limit: 10,  windowSeconds: 3600,  keyType: 'userId' },
+  'openrouter-key': { limit: 10, windowSeconds: 3600, keyType: 'userId', failClosedOnStoreError: true },
   // a raw export walks every course; a sync re-reads every assignment
   'canvas-download': { limit: 3,  windowSeconds: 3600, keyType: 'userId' },
   'assignments-sync': { limit: 20, windowSeconds: 3600, keyType: 'userId' },

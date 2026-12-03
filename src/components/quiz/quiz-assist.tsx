@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LightBulbIcon, SparklesIcon } from "@heroicons/react/20/solid";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { openRouterKeyErrors } from "@/lib/openrouter-key-status";
 import type { QuizAssistMode } from "@/lib/quiz/assist";
 import QuizMarkdown from "./quiz-markdown";
 
@@ -10,7 +11,7 @@ type AssistState =
   | { status: "idle" }
   | { status: "loading"; mode: QuizAssistMode }
   | { status: "done"; mode: QuizAssistMode; text: string }
-  | { status: "failed"; mode: QuizAssistMode };
+  | { status: "failed"; mode: QuizAssistMode; keyError?: 401 | 402 };
 
 const LABEL_KEYS: Record<QuizAssistMode, string> = {
   hint: "quiz.assist.hint",
@@ -50,7 +51,7 @@ export default function QuizAssist({ questionId, modes }: QuizAssistProps) {
       setState(
         typeof text === "string" && text.trim()
           ? { status: "done", mode, text }
-          : { status: "failed", mode },
+          : { status: "failed", mode, keyError: response.status === 422 ? 401 : response.status === 402 ? 402 : undefined },
       );
     } catch {
       if (!controller.signal.aborted) setState({ status: "failed", mode });
@@ -83,7 +84,7 @@ export default function QuizAssist({ questionId, modes }: QuizAssistProps) {
           <p className="text-sm text-text-tertiary">{t("quiz.assist.loading")}</p>
         )}
         {state.status === "failed" && (
-          <p className="text-sm text-text-secondary">{t("quiz.assist.failed")}</p>
+          <p className="text-sm text-text-secondary">{t(state.keyError ? openRouterKeyErrors[state.keyError] : "quiz.assist.failed")}</p>
         )}
         {state.status === "done" && (
           <div className="rounded-radius-lg bg-surface-elevated px-4 py-3 text-base leading-relaxed text-text-secondary">

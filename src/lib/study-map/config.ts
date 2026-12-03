@@ -1,4 +1,13 @@
-import { createLlmProvider } from "@/lib/ai-config";
+import { generateText } from "ai";
+import type { LanguageModelV4 } from "@ai-sdk/provider";
+import {
+  buildReasoningOptions,
+  createLlmProvider,
+  getLlmMaxTokens,
+  getLlmReasoningEffort,
+  getLlmThinkingMode,
+} from "@/lib/ai-config";
+import { readOpenRouterKeyStatus } from "@/lib/openrouter-key";
 
 export type StudyClassifier = "jev" | "generative" | "mock";
 
@@ -43,14 +52,59 @@ export function jevApiKey(): string | undefined {
   return undefined;
 }
 
-export function studyProviderStatus() {
+export async function studyProviderStatus(
+  userId: string,
+  query?: Parameters<typeof readOpenRouterKeyStatus>[1],
+) {
   const classifier = studyClassifier();
   const mock = classifier === "mock" && isStudyMock();
-  const generationReady = mock || createLlmProvider() !== null;
+  const generationReady =
+    mock || createLlmProvider() !== null || (await readOpenRouterKeyStatus(userId, query)).configured;
   return {
     classifier,
     ready:
       mock || (classifier === "jev" ? Boolean(jevApiKey()) : generationReady),
     generationReady,
   };
+}
+
+export async function generateStudyJson(
+  prompt: string,
+  model: LanguageModelV4 | null,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  signal?.throwIfAborted();
+  if (!model)
+    throw new Error(
+      "Topic and paper generation needs a configured generative provider.",
+    );
+  // background extraction keeps reasoning on even when chat runs with it off:
+  // with it off, gpt-6-luna drafts inside the JSON answer and restarts it mid-response
+  const thinkingOff = getLlmThinkingMode() === "off";
+  const reasoning = buildReasoningOptions(
+    "auto",
+    thinkingOff ? "low" : getLlmReasoningEffort(),
+  );
+  const result = await generateText({
+    model,
+    prompt,
+    maxOutputTokens: getLlmMaxTokens(),
+    abortSignal: signal,
+    maxRetries: 1,
+    providerOptions: {
+      openrouter: { reasoning, response_format: { type: "json_object" } },
+    },
+  });
+  signal?.throwIfAborted();
+  if (result.finishReason === "length")
+    throw new Error(
+      "Generation exceeded the response limit. Select a smaller source or review it manually.",
+    );
+  try {
+    return JSON.parse(result.text);
+  } catch {
+    throw new Error(
+      "Generation returned invalid JSON. Review the material manually and try again.",
+    );
+  }
 }

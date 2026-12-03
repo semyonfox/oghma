@@ -18,7 +18,7 @@ const CONFIRM_PHRASE = "delete my account";
  * Deactivates the account and keeps its data for a support-led recovery window.
  * Every credential that could reach the account or act for it is revoked here:
  * sessions (session_version), the calendar feed, pending reset and verification
- * links, and the stored Canvas token. Queued Canvas imports and study-map jobs
+ * links, and the stored Canvas and OpenRouter credentials. Queued Canvas imports and study-map jobs
  * are cancelled in the same transaction so nothing keeps running for the account.
  *
  * The import worker purges rows once deleted_at is older than
@@ -46,7 +46,10 @@ export const DELETE = withErrorHandler(async (request) => {
         verification_token = NULL,
         verification_token_expires = NULL,
         canvas_token = NULL,
-        canvas_domain = NULL
+        canvas_domain = NULL,
+        openrouter_key = NULL,
+        openrouter_key_verified_at = NULL,
+        openrouter_key_error = NULL
       WHERE user_id = ${user.user_id}::uuid
         AND deleted_at IS NULL
     `;
