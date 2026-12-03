@@ -25,7 +25,9 @@ const nextConfig = {
     },
 
     images: {
-        formats: ['image/avif', 'image/webp'],
+        // avif took 1.5s to encode one image against 0.18s for webp, for a file only
+        // about 20% smaller, and the image cache is lost on every deploy
+        formats: ['image/webp'],
         remotePatterns: [
             {
                 protocol: 'https',
