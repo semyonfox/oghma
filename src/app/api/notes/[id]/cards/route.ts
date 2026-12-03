@@ -4,19 +4,34 @@ import { parseJsonObject, requireAuth, requireValidId, withErrorHandler, tracedE
 import { manualQuizCardSchema, validateBody } from "@/lib/validations/schemas";
 import { checkRateLimit } from "@/lib/rate-limiter";
 
-export const GET = withErrorHandler(async (_request, { params }: RouteParamsContext<{ id: string }>) => {
+const PAGE_SIZE = 50;
+
+export const GET = withErrorHandler(async (request, { params }: RouteParamsContext<{ id: string }>) => {
   const user = await requireAuth();
   const noteId = requireValidId((await params).id, "note ID");
+  const page = Number(request.nextUrl.searchParams.get("page") ?? 0);
+  if (!Number.isSafeInteger(page) || page < 0 || page > 40_000_000) {
+    return tracedError("Invalid card page", 400);
+  }
   const [note] = await sql`SELECT note_id FROM app.notes WHERE note_id = ${noteId}::uuid AND user_id = ${user.user_id}::uuid AND deleted_at IS NULL`;
   if (!note) return tracedError("Note not found", 404);
-  const cards = await sql`
-    SELECT qc.id, qq.question_text AS front, qq.correct_answer AS back, qq.source_quote
+  const cards = await sql<{
+    id: string; front: string; back: string; source_quote: string | null;
+    editable: boolean; tags: string[]; total: number;
+  }[]>`
+    SELECT qc.id, qq.question_text AS front, qq.correct_answer AS back, qq.source_quote,
+           qq.question_type = 'basic' AS editable, COALESCE(qq.anki_tags, '{}') AS tags, count(*) OVER ()::int AS total
     FROM app.quiz_questions qq
     JOIN app.quiz_cards qc ON qc.question_id = qq.id AND qc.user_id = qq.user_id
-    WHERE qq.note_id = ${noteId}::uuid AND qq.user_id = ${user.user_id}::uuid AND qq.origin = 'manual'
-    ORDER BY qq.created_at DESC
+    WHERE qq.note_id = ${noteId}::uuid AND qq.user_id = ${user.user_id}::uuid AND qq.origin IN ('manual', 'anki')
+    ORDER BY qq.created_at DESC, qc.id DESC
+    LIMIT ${PAGE_SIZE} OFFSET ${page * PAGE_SIZE}
   `;
-  return NextResponse.json({ cards });
+  return NextResponse.json({
+    cards: cards.map(({ id, front, back, source_quote, editable, tags }) => ({ id, front, back, source_quote, editable, tags })),
+    total: cards[0]?.total ?? 0,
+    hasMore: page * PAGE_SIZE + cards.length < (cards[0]?.total ?? 0),
+  });
 });
 
 export const POST = withErrorHandler(async (request, { params }: RouteParamsContext<{ id: string }>) => {

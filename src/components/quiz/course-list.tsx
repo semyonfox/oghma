@@ -2,6 +2,7 @@
 
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { splitModuleCode } from "@/lib/notes/module-code";
+import AnkiExportButton from "./anki-export-button";
 
 interface Course {
   courseId: string;
@@ -29,6 +30,7 @@ interface CourseListProps {
 }
 
 function CourseButton({
+  courseId,
   courseName,
   totalCards,
   dueCount,
@@ -38,6 +40,7 @@ function CourseButton({
   isArchived,
   onClick,
 }: {
+  courseId?: string;
   courseName: string;
   totalCards: number;
   dueCount: number;
@@ -53,83 +56,88 @@ function CourseButton({
   const { code, title } = splitModuleCode(courseName);
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled || nothingDue}
-      className={`group flex min-h-11 w-full items-center gap-3 border-b border-border-subtle px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-subtle disabled:cursor-not-allowed disabled:hover:bg-transparent sm:gap-4 sm:px-5 ${disabled || nothingDue ? "opacity-60" : ""}`}
-    >
-      <span className="hidden w-16 shrink-0 truncate font-mono text-xs text-text-tertiary sm:block">
-        {code ?? ""}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            className={`truncate text-sm ${isArchived ? "text-text-secondary" : "font-medium text-text"}`}
-          >
-            {title}
+    <div className="flex items-center border-b border-border-subtle pr-2 last:border-b-0 sm:pr-3">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled || nothingDue}
+        className={`group flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:hover:bg-transparent sm:gap-4 sm:px-5 ${disabled || nothingDue ? "opacity-60" : ""}`}
+      >
+        <span className="hidden w-16 shrink-0 truncate font-mono text-xs text-text-tertiary sm:block">
+          {code ?? ""}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              className={`truncate text-sm ${isArchived ? "text-text-secondary" : "font-medium text-text"}`}
+            >
+              {title}
+            </span>
+            {isArchived && (
+              <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-text-tertiary">
+                {t("Archived")}
+              </span>
+            )}
           </span>
-          {isArchived && (
-            <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-text-tertiary">
-              {t("Archived")}
+          {code && (
+            <span className="mt-0.5 block font-mono text-xs text-text-tertiary sm:hidden">
+              {code}
             </span>
           )}
         </span>
-        {code && (
-          <span className="mt-0.5 block font-mono text-xs text-text-tertiary sm:hidden">
-            {code}
-          </span>
-        )}
-      </span>
-      {hasCards ? (
-        <span className="hidden w-40 shrink-0 items-center gap-2 md:flex">
-          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle-hover">
-            <span
-              className={`block h-full rounded-full ${isArchived ? "bg-border-strong" : "bg-success-600"}`}
-              style={{ width: `${mastery}%` }}
-            />
-          </span>
-          <span className="w-9 text-right font-mono text-xs text-text-tertiary">
-            {mastery}%
-          </span>
-        </span>
-      ) : (
-        <span className="hidden w-40 shrink-0 md:block" />
-      )}
-      <span className="flex shrink-0 items-center gap-2 text-xs sm:w-44">
-        {isLoading ? (
-          <span className="h-4 w-4 delayed-spin rounded-full border-2 border-text-tertiary border-t-transparent" />
-        ) : hasCards ? (
-          <>
-            {nothingDue ? (
-              <span className="text-text-tertiary">
-                {t("quiz.courses.all_scheduled")}
-              </span>
-            ) : (
-              <span className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent-soft-text">
-                {t("quiz.courses.due_count", { count: dueCount })}
-              </span>
-            )}
-            <span className="hidden font-mono text-text-tertiary sm:inline">
-              {t("quiz.courses.total_count", { count: totalCards })}
+        {hasCards ? (
+          <span className="hidden w-40 shrink-0 items-center gap-2 md:flex">
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle-hover">
+              <span
+                className={`block h-full rounded-full ${isArchived ? "bg-border-strong" : "bg-success-600"}`}
+                style={{ width: `${mastery}%` }}
+              />
             </span>
-          </>
-        ) : (
-          <span className="font-medium text-accent group-hover:text-accent-hover">
-            {t("quiz.courses.generate_prompt")}
+            <span className="w-9 text-right font-mono text-xs text-text-tertiary">
+              {mastery}%
+            </span>
           </span>
+        ) : (
+          <span className="hidden w-40 shrink-0 md:block" />
         )}
-      </span>
-      <span
-        aria-hidden="true"
-        className="hidden shrink-0 rounded-radius-md border border-border px-3 py-1 text-xs font-medium text-text transition-colors group-hover:bg-subtle-hover sm:inline"
-      >
-        {t("Review")}
-      </span>
-      <span aria-hidden="true" className="shrink-0 text-text-tertiary sm:hidden">
-        →
-      </span>
-    </button>
+        <span className="flex shrink-0 items-center gap-2 text-xs sm:w-44">
+          {isLoading ? (
+            <span className="h-4 w-4 delayed-spin rounded-full border-2 border-text-tertiary border-t-transparent" />
+          ) : hasCards ? (
+            <>
+              {nothingDue ? (
+                <span className="text-text-tertiary">
+                  {t("quiz.courses.all_scheduled")}
+                </span>
+              ) : (
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent-soft-text">
+                  {t("quiz.courses.due_count", { count: dueCount })}
+                </span>
+              )}
+              <span className="hidden font-mono text-text-tertiary sm:inline">
+                {t("quiz.courses.total_count", { count: totalCards })}
+              </span>
+            </>
+          ) : (
+            <span className="font-medium text-accent group-hover:text-accent-hover">
+              {t("quiz.courses.generate_prompt")}
+            </span>
+          )}
+        </span>
+        <span
+          aria-hidden="true"
+          className="hidden shrink-0 rounded-radius-md border border-border px-3 py-1 text-xs font-medium text-text transition-colors group-hover:bg-subtle-hover sm:inline"
+        >
+          {t("Review")}
+        </span>
+        <span aria-hidden="true" className="shrink-0 text-text-tertiary sm:hidden">
+          →
+        </span>
+      </button>
+      <div className="w-11 shrink-0">
+        {courseId && hasCards && <AnkiExportButton scope={{ courseId }} iconOnly />}
+      </div>
+    </div>
   );
 }
 
@@ -208,7 +216,7 @@ export default function CourseList({
           <span className="flex-1">{t("Course")}</span>
           <span className="w-40 shrink-0">{t("Mastery")}</span>
           <span className="w-44 shrink-0">{t("Due · total")}</span>
-          <span className="w-[66px] shrink-0" />
+          <span className="w-[106px] shrink-0" />
         </div>
         {/* "All My Notes" synthetic entry — always visible regardless of search */}
         {allNotesStats && (
@@ -227,6 +235,7 @@ export default function CourseList({
         {filteredActive.map((course) => (
           <CourseButton
             key={course.courseId}
+            courseId={course.courseId}
             courseName={course.courseName}
             totalCards={course.totalCards}
             dueCount={course.dueCount}
@@ -249,6 +258,7 @@ export default function CourseList({
             {filteredArchived.map((course) => (
               <CourseButton
                 key={course.courseId}
+                courseId={course.courseId}
                 courseName={course.courseName}
                 totalCards={course.totalCards}
                 dueCount={course.dueCount}
