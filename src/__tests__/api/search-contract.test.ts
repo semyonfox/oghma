@@ -175,15 +175,16 @@ describe("GET /api/search Canvas course contract", () => {
     expect(mocks.embedText).not.toHaveBeenCalled();
   });
 
-  it("returns an empty semantic list when the embedding provider fails", async () => {
+  it("reports a failed embedding provider instead of an empty result", async () => {
     mocks.embedText.mockRejectedValue(new Error("provider down"));
 
     const response = await GET(
       new NextRequest("http://localhost/api/search?q=graphs&mode=semantic"),
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ results: [] });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect(await response.json()).toMatchObject({ error: "Semantic search is unavailable" });
     expect(mocks.searchChunkVectors).not.toHaveBeenCalled();
   });
 
