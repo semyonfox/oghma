@@ -79,4 +79,18 @@ describe("iCal feed assembly", () => {
     expect(description.length).toBeLessThanOrEqual(2001);
     expect(event).toContain("STATUS:CONFIRMED");
   });
+
+  it("puts a deadline at its due time without running into the next day", () => {
+    const event = unfold(assignmentToIcalEvent({
+      id: "a2",
+      title: "Lab",
+      description: null,
+      course_name: null,
+      due_at: "2026-10-10T23:59:00Z",
+      status: "upcoming",
+    }));
+
+    expect(event).toContain("DTSTART:20261010T235900Z");
+    expect(event).toContain("DTEND:20261010T235900Z");
+  });
 });

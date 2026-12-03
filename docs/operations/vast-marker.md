@@ -332,8 +332,15 @@ leave inactive-worker storage charges, while destroying it stops billing. See
    and the complete offer query, including 80 GB allocation, disk/network
    minima, both bandwidth-price caps, and the total hourly ceiling. Do not
    assume omitted defaults.
-8. Store the endpoint-scoped key as `VAST_MARKER_ENDPOINT_API_KEY`. Do not put
-   the broad Vast account-management key in Oghma.
+8. Create a dedicated Vast API key on the Keys page with only the serverless
+   permissions the router needs, and store it as `VAST_MARKER_ENDPOINT_API_KEY`.
+   Do not put the broad Vast account-management key in Oghma. The router
+   accepts any account API key as `api_key` or a Bearer token. Avoid the
+   `api_key` that `endptjobs` reports for the endpoint: it changed several
+   times between 2026-10-07 and 2026-11-25, and each change stopped every
+   Marker job. Oghma sends this key to the rented
+   worker host with each request, so its permission list is the only limit on
+   what a compromised host could do with it.
 
 For a one-off diagnostic template, SSH mode is acceptable only if its On-start
 script is `exec /app/vast-onstart.sh`; Vast replaces the image entrypoint in
@@ -360,7 +367,7 @@ MARKER_SERVERLESS_PROVIDER=vast
 MARKER_SERVERLESS_DISPATCH_ENABLED=true
 MARKER_DISPATCH_CONSUMER_ENABLED=true
 VAST_MARKER_ENDPOINT_NAME=oghma-marker
-VAST_MARKER_ENDPOINT_API_KEY=<endpoint-scoped-secret>
+VAST_MARKER_ENDPOINT_API_KEY=<dedicated-restricted-key>
 STORAGE_PUBLIC_ENDPOINT=https://objects.example
 MARKER_PROCESS_ALL_PDFS=false
 MARKER_DISPATCH_CONCURRENCY=1
@@ -445,9 +452,12 @@ terminal failures over a 15-minute window.
 Reading the errors:
 
 - `Vast route refused: endpoint ... not found or unauthorized` means
-  `VAST_MARKER_ENDPOINT_API_KEY` is stale or belongs to another endpoint. The
+  `VAST_MARKER_ENDPOINT_API_KEY` was revoked or lacks the serverless permission,
+  or `VAST_MARKER_ENDPOINT_NAME` names the wrong endpoint. The
   router answers this with HTTP 200, so it fails at once instead of polling.
-  Put the endpoint's current key in the Jenkins env files and redeploy.
+  Put a current key in the Jenkins env files and recreate the Oghma app and
+  worker containers so they read it (step 8 explains why a dedicated API key
+  beats the endpoint's own).
 - `timed out after ...ms, last router state: ...` means the router kept
   answering without a worker. The state is Vast's own text, usually the worker
   counts while a cold worker loads, which takes about 10 minutes on a fresh host.
@@ -500,6 +510,10 @@ workergroup back at the previous template hash.
 | 2026-11-22 | 811995, hash `ba4b8d9cc5e9c8488da981291602ff2c` | `vast-d9ee6167-cu129-stockpins-20261121` | `sha256:c114c6bc0a2009a50caca36b753e6b1f26db00d9b39d5a30e1dc067b577c4e99` | `d9ee616` |
 | 2026-11-22 | 813009, hash `c38281b29c9e419e4cae463d388cf46a` | `vast-d9ee6167-cu129-torchsampler-20261122` | `sha256:719dbf257e26b61d66d90643bd4d7fe31570212f8c4dc9fdcabfb6a1dcb24537` | `d9ee616` |
 
+The 2026-11-18 image is Marker++ `main` with the course image policy
+(marker-plus-plus#37). Its template adds `MARKER_IMAGE_SELECTION_POLICY=course`
+to the previous template's env and changes nothing else.
+
 The torchsampler image is live on a 40 GB disk. The 2026-11-18 image is the
 rollback and needs `--disk 80` with `disk_space>=80`. All three are built from
 the tracked Dockerfile with `MARKER_GPU_FAMILY=nonblackwell`. The stockpins
@@ -521,7 +535,12 @@ image with `--entrypoint bash` and run the `vllm serve` line from
 `start-backend.sh` in the foreground. The serverless entrypoint sends vLLM's
 output to a file inside the worker.
 
-Switch the workergroup with the full live offer query. The current vastai CLI
+Switch the workergroup with the full live offer query. If the CLI command
+below fails with `template search_query must be a dict, got str`, as it did on
+2026-11-18, switch through `PUT /api/v0/workergroups/54215/` instead and send
+the workergroup's current `search_query` object back unchanged. When creating
+a template over REST, send `extra_filters` as an object, not a string, or the
+same error appears. The current vastai CLI
 sends `verified=True rentable=True rented=False` when `--search_params` is
 omitted, which replaces the RTX 3090 filter and price cap:
 

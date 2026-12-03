@@ -134,8 +134,11 @@ export function assignmentToIcalEvent(
   return buildIcalEvent({
     uid: `assignment-${assignment.id}@oghmanotes`,
     summary: withCourse(assignment.title, assignment.course_name),
+    // a deadline is a moment. an hour-long event pushed 23:59 deadlines into
+    // the next day. Outlook reads a missing DTEND as an hour, so end it at the
+    // start instead, as Canvas does for timed assignments
     dtstart,
-    dtend: new Date(dtstart.getTime() + 60 * 60 * 1000),
+    dtend: dtstart,
     description,
     categories: assignment.course_name,
     status: "CONFIRMED",
