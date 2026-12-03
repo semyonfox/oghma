@@ -1,3 +1,4 @@
+import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   parseJsonObject,
@@ -50,11 +51,13 @@ export const POST = withErrorHandler(
     if (!question) return tracedError("Not found", 404);
 
     try {
-      const text = await generateQuizAssist(mode, question, question.source_text);
+      const text = await generateQuizAssist(user.user_id, mode, question, question.source_text);
       // an empty reply or a hint that gave the answer away is not worth showing
       if (!text) return tracedError("No useful reply", 502);
       return NextResponse.json({ text });
     } catch (error) {
+      const keyFailure = PersonalOpenRouterKeyError.from(error);
+      if (keyFailure) throw keyFailure;
       if (error instanceof QuizAssistUnavailableError) {
         return tracedError("AI is not configured", 503);
       }

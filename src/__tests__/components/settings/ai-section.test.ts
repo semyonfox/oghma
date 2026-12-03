@@ -2,7 +2,7 @@
 
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   settings: {
@@ -39,7 +39,14 @@ vi.mock("sonner", () => ({
 import AISection from "@/components/settings/ai-section";
 
 describe("AISection server-managed model", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      configured: false,
+      lastVerifiedAt: null,
+      status: "not-configured",
+    })));
     mocks.settings = {
       ai_canvas_access: false,
       ai_model: "deepseek/deepseek-v4-flash",
@@ -47,8 +54,9 @@ describe("AISection server-managed model", () => {
     vi.clearAllMocks();
   });
 
-  it("shows the configured model as read-only", () => {
+  it("shows the configured model as read-only", async () => {
     render(React.createElement(AISection));
+    await screen.findByText("No personal key configured.");
 
     const input = screen.getByLabelText("Model") as HTMLInputElement;
 
@@ -61,7 +69,7 @@ describe("AISection server-managed model", () => {
     ).toBe(true);
   });
 
-  it("renders an unknown server-configured model without inventing choices", () => {
+  it("renders an unknown server-configured model without inventing choices", async () => {
     mocks.settings = {
       ai_canvas_access: false,
       ai_model: "provider/current-model",
@@ -69,6 +77,7 @@ describe("AISection server-managed model", () => {
 
     render(React.createElement(AISection));
 
+    await screen.findByText("No personal key configured.");
     const input = screen.getByLabelText("Model") as HTMLInputElement;
 
     expect(input.value).toBe("provider/current-model");
@@ -76,8 +85,9 @@ describe("AISection server-managed model", () => {
     expect(screen.queryByRole("option")).toBeNull();
   });
 
-  it("enables saving only after the Canvas access preference changes", () => {
+  it("enables saving only after the Canvas access preference changes", async () => {
     render(React.createElement(AISection));
+    await screen.findByText("No personal key configured.");
 
     const saveButton = screen.getByRole("button", {
       name: "Save changes",

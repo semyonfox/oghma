@@ -73,9 +73,9 @@ interface ClaimedJob {
   lease_token: string;
 }
 
-function requireProvider(kind: StudyJobKind): void {
+async function requireProvider(tx: Transaction, userId: string, kind: StudyJobKind): Promise<void> {
   try {
-    const provider = studyProviderStatus();
+    const provider = await studyProviderStatus(userId, tx);
     if (kind === "classify" ? provider.ready : provider.generationReady) return;
   } catch {
     /* configuration errors must not expose environment values */
@@ -135,7 +135,7 @@ export async function enqueueStudyJobs(
   return sql.begin(async (tx) => {
     const map = await lockStudyMap(tx, userId, mapId);
     if (options.automatic && !map.auto_classify) return 0;
-    requireProvider(request.kind);
+    await requireProvider(tx, userId, request.kind);
     requireTopics(topicSchema.array().max(80).parse(map.topics), request.kind);
     await requireCurrentTopicSources(
       tx,
@@ -308,8 +308,8 @@ async function claimJob(): Promise<ClaimedJob | undefined> {
 async function readJobInput(job: ClaimedJob): Promise<JobInput> {
   return sql.begin(async (tx) => {
     const map = await lockStudyMap(tx, job.user_id, job.map_id);
+    await requireProvider(tx, job.user_id, job.kind);
     const topics = topicSchema.array().max(80).parse(map.topics);
-    requireProvider(job.kind);
     requireTopics(topics, job.kind);
     await requireCurrentTopicSources(tx, job.user_id, topics, job.kind);
     if (job.kind === "taxonomy") {
@@ -522,6 +522,7 @@ export async function processNextStudyJob(): Promise<boolean> {
                   {
                     ...preview,
                     cache: generationCache,
+                    userId: job.user_id,
                   },
                 );
               })()
@@ -531,12 +532,14 @@ export async function processNextStudyJob(): Promise<boolean> {
                   input.topics,
                   controller.signal,
                   decisionCache,
+                  job.user_id,
                 )
               : await extractStudyPaper(
                   input.source,
                   input.topics,
                   input.academicYear,
                   controller.signal,
+                  job.user_id,
                 );
         await publishJob(job, input, result, controller.signal);
         if (job.kind === "taxonomy")

@@ -1,7 +1,8 @@
+import { createPlatformLlm, createUserLlm } from "@/lib/user-llm";
 import { createHash } from "node:crypto";
 import { generateText } from "ai";
 import { z } from "zod";
-import { createLlmProvider, getLlmModel, OPENROUTER_PRIVACY } from "@/lib/ai-config";
+import { OPENROUTER_PRIVACY } from "@/lib/ai-config";
 import { isStudyMock, jevApiKey, studyClassifier } from "./config";
 import { splitSourcePassages } from "./evidence";
 import {
@@ -466,14 +467,13 @@ async function jevBatch(
 async function generativeBatch(
   source: SourceDocument,
   tasks: Task[],
+  model: Awaited<ReturnType<typeof createUserLlm>>["model"],
   signal?: AbortSignal,
 ): Promise<BatchResult> {
-  const provider = createLlmProvider();
-  if (!provider)
+  if (!model)
     throw new Error("Study classifier generative provider is not configured.");
-  const model = getLlmModel();
   const result = await generateText({
-    model: provider(model),
+    model,
     abortSignal: requestSignal(signal),
     maxRetries: 0,
     maxOutputTokens: 4_096,
@@ -507,7 +507,7 @@ async function generativeBatch(
   return {
     answers,
     rawAnswers: parsed.data.answers,
-    model,
+    model: model.modelId,
     cost: usage.success ? (usage.data.cost ?? null) : null,
     inputTokens: result.totalUsage.inputTokens ?? 0,
   };
@@ -627,6 +627,7 @@ export async function classifyStudySource(
   topics: StudyTopic[],
   signal?: AbortSignal,
   cache?: StudyDecisionCache,
+  userId?: string,
 ): Promise<ClassificationResult> {
   signal?.throwIfAborted();
   const reviewedTopics = z
@@ -649,6 +650,9 @@ export async function classifyStudySource(
     );
   const provider = studyClassifier();
   if (provider === "mock") isStudyMock();
+  const llm =
+    provider !== "generative" ? null
+      : userId ? await createUserLlm(userId) : createPlatformLlm();
   const key = provider === "jev" ? jevApiKey() : undefined;
   if (provider === "jev" && !key)
     throw new Error("Study classifier Jev provider is not configured.");
@@ -660,8 +664,8 @@ export async function classifyStudySource(
     allTasks.map((task) => [task.id, decisionKey(provider, source, task)]),
   );
   const decided = new Map<string, CachedDecision>();
-  // mock answers are free and change with the fixtures, so they are never stored
-  if (provider === "mock") cache = undefined;
+  // share platform results only, excluding fixtures and personal-key responses
+  if (provider === "mock" || llm?.personal) cache = undefined;
   if (cache) {
     const stored = await cache.get([...new Set(keys.values())]);
     for (const task of allTasks) {
@@ -703,7 +707,7 @@ export async function classifyStudySource(
       provider === "mock"
         ? mockBatch(source, tasks)
         : provider === "generative"
-          ? await generativeBatch(source, tasks, signal)
+          ? await generativeBatch(source, tasks, llm?.model ?? null, signal)
           : await jevBatch(source, tasks, key ?? "", signal);
     cost = cost === null || result.cost === null ? null : cost + result.cost;
     inputTokens += result.inputTokens;

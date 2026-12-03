@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useSettingsStore } from "@/lib/notes/state/ui/settings";
 import * as Headless from "@headlessui/react";
+import OpenRouterKeySection from "./openrouter-key-section";
 import {
   cn,
   inputClass,
@@ -81,45 +82,35 @@ export default function AISection() {
         ) : null
       }
     >
+      <SettingsCardBody className="space-y-5">
+        <div>
+          <label
+            htmlFor="ai-model"
+            className="block text-sm/6 font-medium text-text"
+          >
+            {t("Model")}
+          </label>
+          <p className="text-xs text-text-tertiary">
+            {t("Powers chat, search, and study features.")}
+          </p>
+          <div className="mt-2">
+            <input
+              id="ai-model"
+              className={cn(inputClass, "font-mono")}
+              value={activeModel}
+              readOnly
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-text-tertiary">
+            {t("Server-managed during beta.")}
+          </p>
+        </div>
+
+        <OpenRouterKeySection />
+      </SettingsCardBody>
+
       <form onSubmit={handleSave}>
-        <SettingsCardBody className="space-y-5">
-          <div>
-            <label
-              htmlFor="ai-model"
-              className="block text-sm/6 font-medium text-text"
-            >
-              {t("Model")}
-            </label>
-            <p className="text-xs text-text-tertiary">
-              {t("Powers chat, search, and study features.")}
-            </p>
-            <div className="mt-2">
-              <input
-                id="ai-model"
-                className={cn(inputClass, "font-mono")}
-                value={activeModel}
-                readOnly
-              />
-            </div>
-            <p className="mt-1.5 text-xs text-text-tertiary">
-              {t("Server-managed during beta.")}
-            </p>
-          </div>
-
-          <div className="rounded-radius-lg border border-dashed border-border-strong px-4 py-3">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm/6 font-medium text-text">
-                {t("Bring Your Own Key")}
-              </h3>
-              <span className={neutralChipClass}>{t("Beta")}</span>
-            </div>
-            <p className="mt-0.5 text-xs text-text-tertiary">
-              {t(
-                "Bring Your Own Key and per-user model selection are not available yet for beta users.",
-              )}
-            </p>
-          </div>
-
+        <SettingsCardBody className="pt-0">
           <div className="border-t border-border-subtle pt-5">
             <div className="flex items-center gap-2">
               <h3 className="text-sm/6 font-medium text-text">
