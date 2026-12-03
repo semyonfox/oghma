@@ -1,0 +1,67 @@
+organisation: semyon-g7
+project: oghma
+contact: oghma-ops-team
+
+uptime_monitors:
+  - name: Oghma production uptime
+    url: https://oghmanotes.ie/api/health?readiness=chat
+    method: GET
+    interval: 1m
+    timeout: 10s
+    expected_status: 2xx
+    consecutive_failures: 3
+    consecutive_successes: 1
+    severity: critical
+    runbook: runtime-and-uptime
+  - name: Oghma development uptime
+    url: https://dev.oghmanotes.ie/api/health?readiness=chat
+    method: GET
+    interval: 1m
+    timeout: 10s
+    expected_status: 2xx
+    consecutive_failures: 3
+    consecutive_successes: 1
+    severity: warning
+    runbook: runtime-and-uptime
+
+alerts:
+  - name: Oghma production outage
+    source: Oghma production uptime
+    trigger: new or regressed issue
+    issue_category: outage
+    throttle: 30m
+    severity: critical
+    runbook: runtime-and-uptime
+  - name: Oghma development outage
+    source: Oghma development uptime
+    trigger: new or regressed issue
+    issue_category: outage
+    throttle: 30m
+    severity: warning
+    runbook: runtime-and-uptime
+  - name: Oghma production app error burst
+    source: project
+    environment: prod
+    trigger: event captured
+    issue_category: error
+    service: [server, edge, web]
+    event_level_at_least: error
+    events_per_issue_gt: 4
+    window: 5m
+    for: 0s
+    throttle: 30m
+    severity: warning
+    runbook: sentry-errors
+  - name: Oghma production worker error burst
+    source: project
+    environment: prod
+    trigger: event captured
+    issue_category: error
+    service: [worker]
+    event_level_at_least: error
+    events_per_issue_gt: 2
+    window: 5m
+    for: 0s
+    throttle: 30m
+    severity: warning
+    runbook: sentry-errors

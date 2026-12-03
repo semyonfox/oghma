@@ -1,0 +1,322 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Oghma runtime and dependencies
+    folder: Oghma monitoring
+    interval: 1m
+    rules:
+      - uid: oghma-app-restarts
+        title: Oghma app restart loop
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum by (container) (count_over_time({host="server",source="docker",container=~"oghma-(prod|dev)",backfill=""} |= "▲ Next.js " [10m]))
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: gt, params: [2]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: {service: oghma, severity: warning}
+        annotations:
+          summary: Three or more starts in 10 minutes for {{ $labels.container }}.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#runtime-and-uptime
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-worker-restarts
+        title: Oghma worker restart loop
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum by (container) (count_over_time({host="server",source="docker",container=~"oghma-(prod|dev)-worker",backfill=""} |= "oghmanotes@" |~ `(?m)^> oghmanotes@[^[:space:]]+ worker[[:space:]]*$` [10m]))
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: gt, params: [2]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: {service: oghma, severity: warning}
+        annotations:
+          summary: Three or more starts in 10 minutes for {{ $labels.container }}.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#worker-health
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-pg-engine-errors
+        title: Oghma PostgreSQL engine errors
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum(count_over_time({host="server",source="docker",container="oghma-postgres",backfill=""} |~ `PANIC:|No space left on device|could not (write|fsync).*(Input/output error|Read-only file system)` [5m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: gt, params: [0]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: {service: oghma, severity: critical}
+        annotations:
+          summary: PostgreSQL logged a panic, write failure or disk exhaustion.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#postgresql-health-and-disk
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-r2-errors
+        title: Oghma R2 operation failures
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum(count_over_time({host="server",source="docker",container=~"oghma-prod(-worker)?",backfill=""} |~ `s3 upload failed|failed to stream attachment from storage|direct extraction failed: storage read error` | json log_message="message" | __error__="" | log_message=~"s3 upload failed|failed to stream attachment from storage|direct extraction failed: storage read error" [5m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: gt, params: [2]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: {service: oghma, severity: warning, environment: prod}
+        annotations:
+          summary: At least three observed R2 reads or writes failed in five minutes.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#object-storage
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-resend-send
+        title: Oghma Resend send failures
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum(count_over_time({host="server",source="docker",container=~"oghma-prod(-worker)?",backfill=""} |~ `verification email failed|failed to send verification email during registration|password reset email failed|vault (import|export) notification email failed|contact notification delivery failed` | json log_message="message" | __error__="" | log_message=~"resend verification email failed|failed to send verification email during registration|password reset email failed|vault (import|export) notification email failed|contact notification delivery failed" [10m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: gt, params: [2]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels: {service: oghma, severity: warning, environment: prod}
+        annotations:
+          summary: At least three production email sends failed in ten minutes.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#transactional-email
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-worker-unhealthy-prod
+        title: Oghma worker unhealthy (prod)
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum(count_over_time({host="server",source="journal",user_unit="oghma-worker-check@oghma-prod-worker.service",backfill=""} |= "worker_health=1" [5m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: lt, params: [1]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels: {service: oghma, severity: critical, environment: prod}
+        annotations:
+          summary: The worker healthcheck has no success in five minutes.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#worker-health
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-worker-unhealthy-dev
+        title: Oghma worker unhealthy (dev)
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum(count_over_time({host="server",source="journal",user_unit="oghma-worker-check@oghma-dev-worker.service",backfill=""} |= "worker_health=1" [5m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: lt, params: [1]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels: {service: oghma, severity: warning, environment: dev}
+        annotations:
+          summary: The worker healthcheck has no success in five minutes.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#worker-health
+        notification_settings: {receiver: oghma-ops-contact}
+  - orgId: 1
+    name: Oghma backup and delivery checks
+    folder: Oghma monitoring
+    interval: 5m
+    rules:
+      - uid: oghma-backup-stale
+        title: Oghma database dump stale or unchecked
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                max(last_over_time({host="server",source="journal",user_unit="backup-freshness-check.service",backfill=""} |= "backup=dumps/oghma " | logfmt status | label_format ok=`{{ if eq .status "ok" }}1{{ else }}0{{ end }}` | unwrap ok | __error__="" [26h]) by (user_unit)) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: lt, params: [1]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: {service: oghma, severity: critical}
+        annotations:
+          summary: The latest Oghma dump check failed or no check reported in 26 hours.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#backup-freshness
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-resend-delivery
+        title: Oghma Resend delivery failures
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                max(last_over_time({host="server",source="journal",user_unit="oghma-resend-check.service",backfill=""} |= "resend_delivery_failures=" | logfmt resend_delivery_failures | unwrap resend_delivery_failures | __error__="" [20m]) by (user_unit)) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: gt, params: [2]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: {service: oghma, severity: warning, environment: prod}
+        annotations:
+          summary: At least three recent production messages report a failed, bounced or suppressed outcome.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#transactional-email
+        notification_settings: {receiver: oghma-ops-contact}
+      - uid: oghma-resend-check-missing
+        title: Oghma Resend delivery check missing
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              expr: |-
+                sum(count_over_time({host="server",source="journal",user_unit="oghma-resend-check.service",backfill=""} |= "resend_delivery_failures=" [20m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: {from: 0, to: 0}
+            model:
+              type: threshold
+              expression: A
+              refId: B
+              conditions:
+                - {evaluator: {type: lt, params: [1]}, operator: {type: and}, query: {params: [B]}, reducer: {type: last, params: []}, type: query}
+              datasource: {type: __expr__, uid: __expr__}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: {service: oghma, severity: warning, environment: prod}
+        annotations:
+          summary: No successful delivery check reported in 20 minutes.
+          runbook_url: https://github.com/semyonfox/oghma/blob/dev/docs/operations/monitoring.md#transactional-email
+        notification_settings: {receiver: oghma-ops-contact}

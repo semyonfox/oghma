@@ -1,0 +1,8 @@
+[Unit]
+Description=Count recent Resend delivery failures
+
+[Service]
+Type=oneshot
+TimeoutStartSec=40s
+# set LoadCredential=resend-api-key:/private/path and RESEND_MONITOR_FROM in a local drop-in
+ExecStart=%h/.local/bin/node %h/.local/lib/oghma-monitoring/resend-delivery.mjs
