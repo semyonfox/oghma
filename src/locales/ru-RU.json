@@ -1278,5 +1278,21 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "Импорт файлов Canvas в OghmaNotes приостановлен, пока мы согласовываем его с преподавателями. Сроки по-прежнему синхронизируются с вашим календарём, а свои файлы можно загрузить в Заметки.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "Canvas import estimate": "Оценка импорта из Canvas",
+  "{count} files estimated for import": "Примерное количество файлов для импорта: {count}",
+  "Canvas did not return every file list. The import may be larger than shown.": "Canvas вернул не все списки файлов. Файлов может оказаться больше, чем указано.",
+  "Imports over {limit} files can take a while.": "Импорт более {limit} файлов может занять некоторое время.",
+  "Canvas pages (ZIP archive)": "Страницы Canvas (ZIP-архив)",
+  "Import now": "Импортировать сейчас",
+  "Not now": "Не сейчас",
+  "Checking Canvas for files...": "Поиск файлов в Canvas...",
+  "Preparing file": "Подготовка файла",
+  "Queued for extraction": "В очереди на извлечение текста",
+  "Extracting or embedding": "Извлечение текста или создание эмбеддингов",
+  "Waiting for a shared extraction": "Ожидание результата общего извлечения",
+  "Waiting to retry": "Ожидание повторной попытки",
+  "Indexed": "Проиндексировано",
+  "Skipped": "Пропущено",
+  "Canvas files will be checked when a worker is available.": "Файлы Canvas будут проверены, когда освободится процесс обработки."
 }

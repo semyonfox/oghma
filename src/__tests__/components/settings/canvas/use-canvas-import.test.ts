@@ -74,9 +74,6 @@ function renderImporter(
   } = {},
 ) {
   return renderHook(() => {
-    const [courseErrors, setCourseErrors] = React.useState<
-      Record<string, string>
-    >({});
     const [forbiddenCourses, setForbiddenCourses] = React.useState<
       Record<string, boolean>
     >({});
@@ -88,16 +85,13 @@ function renderImporter(
     );
 
     return {
-      courseErrors,
       forbiddenCourses,
       syncedCourses,
       connectionError,
       importer: useCanvasImport({
         selectedCourseIds: options.selectedCourseIds ?? [],
         courses: options.courses ?? [],
-        courseErrors,
-        setCourseErrors,
-        forbiddenCourses,
+          forbiddenCourses,
         setForbiddenCourses,
         syncedCourses,
         setSyncedCourses,
@@ -155,14 +149,9 @@ describe("useCanvasImport shared status owner", () => {
   });
 
   it("starts an import through the shared owner", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ jobId: "job-1" }),
-      }),
-    );
+    const fetchMock = vi.fn().mockResolvedValueOnce(importEstimate("course-1", true))
+      .mockResolvedValueOnce(Response.json({ jobId: "job-1" }));
+    vi.stubGlobal("fetch", fetchMock);
     const { result } = renderImporter({
       selectedCourseIds: ["course-1"],
       courses: [
@@ -170,10 +159,15 @@ describe("useCanvasImport shared status owner", () => {
       ],
     });
 
-    await act(async () => {
-      await result.current.importer.handleImport();
-    });
+    await act(async () => result.current.importer.handleImport("estimate"));
+    expect(result.current.importer.pendingEstimate?.estimate.requiresApproval).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(owner.trackJob).not.toHaveBeenCalled();
 
+    await act(async () => result.current.importer.handleImport("start"));
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/canvas/import", expect.objectContaining({
+      body: JSON.stringify({ courseIds: ["course-1"], approveLargeImport: true }),
+    }));
     expect(owner.trackJob).toHaveBeenCalledWith("job-1", "import");
     expect(JSON.parse(localStorage.getItem("canvas_active_job") ?? "null")).toMatchObject({
       jobId: "job-1",
@@ -196,19 +190,15 @@ describe("useCanvasImport shared status owner", () => {
       courses,
     });
 
-    await act(async () => result.current.importer.handleImport());
+    await act(async () => result.current.importer.handleImport("estimate"));
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/canvas/import",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
-          courseIds: courses.map((course) => ({
-            id: course.id,
-            name: course.name,
-            course_code: course.course_code,
-            term: null,
-          })),
+          courseIds: courses.map((course) => course.id),
+          estimateOnly: true,
         }),
       }),
     );
@@ -278,12 +268,18 @@ describe("useCanvasImport shared status owner", () => {
   });
 });
 
+function importEstimate(id = "42", requiresApproval = false) {
+  const files = requiresApproval ? 81 : 1;
+  return Response.json({
+    courses: [{ id, name: "Course", files, modules: 1, pages: 1 }],
+    files, fileLimit: 50, requiresApproval, incomplete: false,
+  });
+}
+
 describe("Canvas recovery controls", () => {
   const options: Parameters<typeof useCanvasImport>[0] = {
     selectedCourseIds: ["42"],
     courses: [{ id: "42", name: "Course", course_code: "CS101" }],
-    courseErrors: {},
-    setCourseErrors: () => undefined,
     forbiddenCourses: {},
     setForbiddenCourses: () => undefined,
     syncedCourses: {},
@@ -310,6 +306,7 @@ describe("Canvas recovery controls", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init?: RequestInit) => {
+        if (String(init?.body).includes('"estimateOnly":true')) return importEstimate();
         if (init?.method !== "POST") throw new Error("Unexpected request");
         attempt += 1;
         return Response.json(
@@ -325,7 +322,8 @@ describe("Canvas recovery controls", () => {
     );
     const { result } = renderHook(() => useCanvasImport(options));
 
-    await act(async () => result.current.handleImport());
+    await act(async () => result.current.handleImport("estimate"));
+    await act(async () => result.current.handleImport("start"));
     expect(result.current.pendingReplacement?.jobId).toBe("old-job");
 
     await act(async () => result.current.confirmReplacement());
@@ -366,6 +364,7 @@ describe("Canvas recovery controls", () => {
       let imports = 0;
       const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
         if (url === "/api/canvas/import" && init?.method === "POST") {
+          if (String(init.body).includes('"estimateOnly":true')) return importEstimate();
           imports += 1;
           return imports === 1
             ? Response.json(
@@ -380,7 +379,8 @@ describe("Canvas recovery controls", () => {
       vi.stubGlobal("fetch", fetchMock);
       const { result } = renderHook(() => useCanvasImport(options));
 
-      await act(async () => result.current.handleImport());
+      await act(async () => result.current.handleImport("estimate"));
+      await act(async () => result.current.handleImport("start"));
       expect(result.current.pendingTrash?.folders).toEqual([folder]);
       expect(imports).toBe(1);
 
@@ -419,14 +419,16 @@ describe("Canvas recovery controls", () => {
     const importResponse = new Promise<Response>((resolve) => {
       finishImport = resolve;
     });
-    vi.stubGlobal("fetch", vi.fn(() => importResponse));
+    const fetchMock = vi.fn().mockResolvedValueOnce(importEstimate()).mockReturnValue(importResponse);
+    vi.stubGlobal("fetch", fetchMock);
     const { result } = renderHook(() => useCanvasImport(options));
 
+    await act(async () => result.current.handleImport("estimate"));
     let importPromise: Promise<void> | undefined;
     act(() => {
-      importPromise = result.current.handleImport();
+      importPromise = result.current.handleImport("start");
     });
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     treeState.generation += 1;
     finishImport?.(Response.json({ jobId: "stale-job", queued: true }));
     await act(async () => {
@@ -442,8 +444,9 @@ describe("Canvas recovery controls", () => {
     const requestState: { signal?: AbortSignal } = {};
     vi.stubGlobal(
       "fetch",
-      vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-        new Promise<Response>((resolve, reject) => {
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(init?.body).includes('"estimateOnly":true')) return Promise.resolve(importEstimate());
+        return new Promise<Response>((resolve, reject) => {
           finishImport = resolve;
           requestState.signal = init?.signal ?? undefined;
           requestState.signal?.addEventListener(
@@ -451,16 +454,17 @@ describe("Canvas recovery controls", () => {
             () => reject(new DOMException("Aborted", "AbortError")),
             { once: true },
           );
-        }),
-      ),
+        });
+      }),
     );
     const { result, unmount } = renderHook(() => useCanvasImport(options));
 
+    await act(async () => result.current.handleImport("estimate"));
     let importPromise: Promise<void> | undefined;
     act(() => {
-      importPromise = result.current.handleImport();
+      importPromise = result.current.handleImport("start");
     });
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     unmount();
     expect(requestState.signal?.aborted).toBe(false);
     expect(owner.checkStatus).not.toHaveBeenCalled();

@@ -1278,5 +1278,21 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "Der Import von Canvas-Dateien in OghmaNotes ist pausiert, während wir ihn mit den Lehrenden abstimmen. Fristen werden weiterhin mit deinem Kalender synchronisiert, und du kannst eigene Dateien in Notizen hochladen.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "Canvas import estimate": "Schätzung für den Canvas-Import",
+  "{count} files estimated for import": "Voraussichtlich {count} Dateien für den Import",
+  "Canvas did not return every file list. The import may be larger than shown.": "Canvas hat nicht alle Dateilisten geliefert. Der Import kann mehr Dateien umfassen als angezeigt.",
+  "Imports over {limit} files can take a while.": "Bei mehr als {limit} Dateien kann der Import eine Weile dauern.",
+  "Canvas pages (ZIP archive)": "Canvas-Seiten (ZIP-Archiv)",
+  "Import now": "Jetzt importieren",
+  "Not now": "Nicht jetzt",
+  "Checking Canvas for files...": "Canvas wird nach Dateien durchsucht...",
+  "Preparing file": "Datei wird vorbereitet",
+  "Queued for extraction": "Wartet auf Textextraktion",
+  "Extracting or embedding": "Text wird extrahiert oder Embeddings werden erstellt",
+  "Waiting for a shared extraction": "Wartet auf eine gemeinsame Extraktion",
+  "Waiting to retry": "Wartet auf einen neuen Versuch",
+  "Indexed": "Indexiert",
+  "Skipped": "Übersprungen",
+  "Canvas files will be checked when a worker is available.": "Canvas-Dateien werden geprüft, sobald ein Verarbeitungsdienst verfügbar ist."
 }

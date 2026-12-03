@@ -137,14 +137,13 @@ export default function CanvasIntegrationSettings() {
     markerColdStarting,
     estimatedSecsRemaining,
     handleImport,
+    pendingEstimate, dismissEstimate, importRequest, jobStatus,
     handleSync,
     handleCancel,
     resetStatus,
   } = useCanvasImport({
     selectedCourseIds,
     courses,
-    courseErrors,
-    setCourseErrors,
     forbiddenCourses,
     setForbiddenCourses,
     syncedCourses,
@@ -315,6 +314,7 @@ export default function CanvasIntegrationSettings() {
     setCourses([]);
     setCourseDiscoveryDegraded(false);
     setSelectedCourseIds([]);
+    dismissEstimate();
     setDomain("");
     if (tokenInputRef.current) {
       tokenInputRef.current.value = "";
@@ -500,8 +500,8 @@ export default function CanvasIntegrationSettings() {
           <CanvasCourseSelector
             courses={courses}
             selectedCourseIds={selectedCourseIds}
-            onToggleCourse={toggleCourse}
-            onToggleSelectAll={toggleSelectAll}
+            onToggleCourse={(id) => { dismissEstimate(); toggleCourse(id); }}
+            onToggleSelectAll={() => { dismissEstimate(); toggleSelectAll(); }}
             getCourseStatus={getCourseStatus}
             courseListOpen={courseListOpen}
             setCourseListOpen={setCourseListOpen}
@@ -535,8 +535,53 @@ export default function CanvasIntegrationSettings() {
               recentLogs={recentLogs}
               markerColdStarting={markerColdStarting}
               estimatedSecsRemaining={estimatedSecsRemaining}
-              discovery={discovery} terminalStatus={terminalStatus}
+              discovery={discovery} terminalStatus={terminalStatus} jobStatus={jobStatus}
             />
+          )}
+
+          {contentImport && importRequest && (
+            <p role="status" className="text-sm text-text-secondary">
+              {importRequest === "estimating" ? t("Checking Canvas for files...") : t("Starting import...")}
+            </p>
+          )}
+
+          {contentImport && pendingEstimate && (
+            <section role="region" aria-labelledby="canvas-estimate-title"
+              className="space-y-3 rounded-radius-lg border border-border bg-surface-elevated p-4">
+              <h3 id="canvas-estimate-title" className="text-sm font-semibold text-text">
+                {t("Canvas import estimate")}
+              </h3>
+              <p className="text-sm text-text-secondary">
+                {t("{count} files estimated for import", { count: pendingEstimate.estimate.files })}
+              </p>
+              {pendingEstimate.estimate.requiresApproval && (
+                <p className={`text-sm ${warningTextClass}`}>
+                  {pendingEstimate.estimate.incomplete
+                    ? t("Canvas did not return every file list. The import may be larger than shown.")
+                    : t("Imports over {limit} files can take a while.", { limit: pendingEstimate.estimate.fileLimit })}
+                </p>
+              )}
+              <ul className="max-h-52 space-y-3 overflow-y-auto text-sm">
+                {pendingEstimate.estimate.courses.map((course) => (
+                  <li key={course.id}>
+                    <h4 className="break-words font-medium text-text">{course.name}</h4>
+                    <div className="flex flex-wrap gap-x-3 text-xs text-text-secondary tabular-nums">
+                      <span>{course.files} {t("files")}</span>
+                      <span>{course.modules} {t("modules")}</span>
+                      {course.pages !== null && <span>{t("Canvas pages (ZIP archive)")} {course.pages}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" className={saveBtnClass} onClick={() => void handleImport("start")}>
+                  {t("Import now")}
+                </button>
+                <button type="button" className={ghostBtnClass} onClick={dismissEstimate}>
+                  {t("Not now")}
+                </button>
+              </div>
+            </section>
           )}
 
           {pendingTrash && (
@@ -607,8 +652,8 @@ export default function CanvasIntegrationSettings() {
           <div className="flex flex-wrap gap-3">
             {contentImport && <button
                 type="button"
-                disabled={selectedCourseCount === 0 || isSyncing}
-                onClick={handleImport}
+                disabled={selectedCourseCount === 0 || isSyncing || Boolean(importRequest) || Boolean(pendingEstimate)}
+                onClick={() => void handleImport("estimate")}
                 className={saveBtnClass}
               >
                 {`${t("Import selected courses")}${selectedCourseCount > 0 ? ` (${selectedCourseCount})` : ""}`}

@@ -1278,5 +1278,21 @@
   "Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.": "Tá iompórtáil comhad Canvas isteach in OghmaNotes ar sos fad is atáimid ag teacht ar chomhaontú le léachtóirí. Sioncronaítear spriocdhátaí le d'fhéilire fós, agus is féidir leat do chomhaid féin a uaslódáil chuig Nótaí.",
   "Files processed: {count}": "Files processed: {count}",
   "{count} courses": "{count} courses",
-  "Show finished and archived courses": "Show finished and archived courses"
+  "Show finished and archived courses": "Show finished and archived courses",
+  "Canvas import estimate": "Meastachán ar allmhairiú ó Canvas",
+  "{count} files estimated for import": "{count} comhad le hallmhairiú de réir an mheastacháin",
+  "Canvas did not return every file list. The import may be larger than shown.": "Níor sheol Canvas gach liosta comhad ar ais. Seans go mbeidh níos mó comhad le hallmhairiú ná mar atá léirithe.",
+  "Imports over {limit} files can take a while.": "Seans go dtógfaidh sé tamall níos mó ná {limit} comhad a allmhairiú.",
+  "Canvas pages (ZIP archive)": "Leathanaigh Canvas (cartlann ZIP)",
+  "Import now": "Allmhairigh anois",
+  "Not now": "Ní anois",
+  "Checking Canvas for files...": "Comhaid á lorg ar Canvas...",
+  "Preparing file": "Comhad á ullmhú",
+  "Queued for extraction": "Sa scuaine lena eastóscadh",
+  "Extracting or embedding": "Téacs á eastóscadh nó leabuithe á gcruthú",
+  "Waiting for a shared extraction": "Ag fanacht le heastóscadh comhroinnte",
+  "Waiting to retry": "Ag fanacht le hiarracht eile",
+  "Indexed": "Innéacsaithe",
+  "Skipped": "Scipeáilte",
+  "Canvas files will be checked when a worker is available.": "Seiceálfar comhaid Canvas nuair a bheidh próiseas oibre ar fáil."
 }

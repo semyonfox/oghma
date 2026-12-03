@@ -28,6 +28,20 @@ route was a second, divergent extraction path with no caller; it was deleted.
 
 Files can appear before semantic indexing completes. Product copy must distinguish visible material from search/chat-ready material.
 
+## Canvas import estimate
+
+With `CANVAS_CONTENT_IMPORT=on`, the course picker previews the import before
+queueing it. The estimate uses the worker's file discovery and counts eligible
+file IDs once per course, excluding files already imported. Modules count
+containers with eligible files. Canvas Pages are shown separately because the
+ZIP archive is where those pages are exported.
+
+Set `CANVAS_IMPORT_APPROVAL_FILE_LIMIT` to change the default of 50 files.
+The import API requires an explicit approval above that limit, or when Canvas
+returns an incomplete file inventory. The estimate can change between preview
+and worker discovery, for example if a folder is kept in Trash or Canvas
+changes what it permits the user to download.
+
 ## Canvas execution ownership
 
 Canvas discovery and file execution carry database ownership tokens. Publication
