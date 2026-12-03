@@ -1321,5 +1321,19 @@
   "Waiting to retry": "दोबारा कोशिश की प्रतीक्षा",
   "Indexed": "इंडेक्स में शामिल",
   "Skipped": "छोड़ दिया गया",
-  "Canvas files will be checked when a worker is available.": "प्रोसेसिंग वर्कर उपलब्ध होने पर Canvas फ़ाइलें जाँची जाएँगी।"
+  "Canvas files will be checked when a worker is available.": "प्रोसेसिंग वर्कर उपलब्ध होने पर Canvas फ़ाइलें जाँची जाएँगी।",
+  "achievements.title": "उपलब्धियाँ",
+  "achievements.earned": "हासिल की गई उपलब्धियाँ",
+  "achievements.next": "अगले लक्ष्य",
+  "achievements.load_failed": "उपलब्धियाँ लोड नहीं हो सकीं।",
+  "achievements.unlocked": "उपलब्धि हासिल की: {name}",
+  "achievements.unlocked_many": "{count} उपलब्धियाँ हासिल कीं",
+  "achievements.streak": "लगातार {count} दिन दोहराई",
+  "achievements.reviews": "{count} कार्ड दोहराव",
+  "achievements.first_canvas": "पहला Canvas आयात",
+  "achievements.first_deck": "पहला बनाया गया क्विज़ डेक",
+  "achievements.first_block": "पहला नियोजित अध्ययन सत्र",
+  "achievements.blocks": "{count} नियोजित अध्ययन सत्र",
+  "achievements.first_pomodoro": "पहला पोमोडोरो पूरा",
+  "achievements.pomodoros": "{count} पोमोडोरो पूरे"
 }

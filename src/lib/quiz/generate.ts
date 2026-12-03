@@ -18,6 +18,7 @@ import { z } from "zod";
 import type postgres from "postgres";
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
+import { evaluateAchievements } from "@/lib/achievements/engine";
 
 const MAX_CHUNK_CHARS = 4000;
 // the reply is one small JSON object, so nearly all of a call's output tokens
@@ -541,6 +542,7 @@ export async function generateQuestion(
       logger.info("quiz generation: source chunk changed before save", { chunkId });
       return null;
     }
+    await evaluateAchievements(userId, "generation");
     return toQuizQuestion(input, row);
   } catch (err) {
     logger.error("quiz generation: failed to save question", {

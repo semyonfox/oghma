@@ -1321,5 +1321,19 @@
   "Waiting to retry": "Esperando para reintentar",
   "Indexed": "Indexado",
   "Skipped": "Omitido",
-  "Canvas files will be checked when a worker is available.": "Los archivos de Canvas se comprobarán cuando haya un proceso de trabajo disponible."
+  "Canvas files will be checked when a worker is available.": "Los archivos de Canvas se comprobarán cuando haya un proceso de trabajo disponible.",
+  "achievements.title": "Logros",
+  "achievements.earned": "Logros obtenidos",
+  "achievements.next": "Próximas metas",
+  "achievements.load_failed": "No se pudieron cargar los logros.",
+  "achievements.unlocked": "Logro conseguido: {name}",
+  "achievements.unlocked_many": "{count} logros conseguidos",
+  "achievements.streak": "Racha de repaso de {count} días",
+  "achievements.reviews": "{count} repasos de tarjetas",
+  "achievements.first_canvas": "Primera importación de Canvas",
+  "achievements.first_deck": "Primer mazo de tarjetas generado",
+  "achievements.first_block": "Primer bloque de estudio planificado",
+  "achievements.blocks": "{count} bloques de estudio planificados",
+  "achievements.first_pomodoro": "Primer pomodoro completado",
+  "achievements.pomodoros": "{count} pomodoros completados"
 }

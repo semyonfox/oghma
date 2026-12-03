@@ -1321,5 +1321,19 @@
   "Waiting to retry": "Ag fanacht le hiarracht eile",
   "Indexed": "Innéacsaithe",
   "Skipped": "Scipeáilte",
-  "Canvas files will be checked when a worker is available.": "Seiceálfar comhaid Canvas nuair a bheidh próiseas oibre ar fáil."
+  "Canvas files will be checked when a worker is available.": "Seiceálfar comhaid Canvas nuair a bheidh próiseas oibre ar fáil.",
+  "achievements.title": "Éachtaí",
+  "achievements.earned": "Éachtaí bainte amach",
+  "achievements.next": "Na chéad spriocanna eile",
+  "achievements.load_failed": "Níorbh fhéidir na héachtaí a lódáil.",
+  "achievements.unlocked": "Éacht bainte amach: {name}",
+  "achievements.unlocked_many": "Éachtaí nua: {count}",
+  "achievements.streak": "Athbhreithniú ar feadh {count} lá as a chéile",
+  "achievements.reviews": "Athbhreithnithe ar chártaí: {count}",
+  "achievements.first_canvas": "An chéad iompórtáil ó Canvas",
+  "achievements.first_deck": "An chéad phaca cártaí ginte",
+  "achievements.first_block": "An chéad seisiún staidéir pleanáilte",
+  "achievements.blocks": "Seisiúin staidéir pleanáilte: {count}",
+  "achievements.first_pomodoro": "An chéad Pomodoro críochnaithe",
+  "achievements.pomodoros": "Pomodoros críochnaithe: {count}"
 }

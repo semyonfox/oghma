@@ -1321,5 +1321,19 @@
   "Waiting to retry": "Waiting to retry",
   "Indexed": "Indexed",
   "Skipped": "Skipped",
-  "Canvas files will be checked when a worker is available.": "Canvas files will be checked when a worker is available."
+  "Canvas files will be checked when a worker is available.": "Canvas files will be checked when a worker is available.",
+  "achievements.title": "Achievements",
+  "achievements.earned": "Earned achievements",
+  "achievements.next": "Next milestones",
+  "achievements.load_failed": "Could not load achievements.",
+  "achievements.unlocked": "Achievement earned: {name}",
+  "achievements.unlocked_many": "{count} achievements earned",
+  "achievements.streak": "{count}-day review streak",
+  "achievements.reviews": "{count} card reviews",
+  "achievements.first_canvas": "First Canvas import",
+  "achievements.first_deck": "First generated quiz deck",
+  "achievements.first_block": "First planned study block",
+  "achievements.blocks": "{count} planned study blocks",
+  "achievements.first_pomodoro": "First completed Pomodoro",
+  "achievements.pomodoros": "{count} completed Pomodoros"
 }

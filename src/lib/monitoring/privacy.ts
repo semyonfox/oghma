@@ -4,7 +4,7 @@ import type { ErrorEvent, EventHint, StreamedSpanJSON } from "@sentry/core";
 // dynamic parts become [id]. unknown segments can contain note titles, share
 // tokens or storage keys. the monitoring test fails when a new route adds one
 export const routeSegments = new Set(
-  `.well-known _not-found about actions admin agent agent-api.json agent-sitemap.xml agents.md ai ai.md
+  `.well-known _not-found about achievements actions admin agent agent-api.json agent-sitemap.xml agents.md ai ai.md
   analytics anki annotations answer api assetlinks.json assets assignments assist auth auth.md authorize avatar
   backlinks blog board calendar callback cancel canvas cards change-password chat children claim complete
   connect contact cookies course courses dashboard delete-account download downloads error events exams

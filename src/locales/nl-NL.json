@@ -1321,5 +1321,19 @@
   "Waiting to retry": "Wachten op een nieuwe poging",
   "Indexed": "Geïndexeerd",
   "Skipped": "Overgeslagen",
-  "Canvas files will be checked when a worker is available.": "Canvas-bestanden worden gecontroleerd zodra een verwerkingsproces beschikbaar is."
+  "Canvas files will be checked when a worker is available.": "Canvas-bestanden worden gecontroleerd zodra een verwerkingsproces beschikbaar is.",
+  "achievements.title": "Prestaties",
+  "achievements.earned": "Behaalde prestaties",
+  "achievements.next": "Volgende mijlpalen",
+  "achievements.load_failed": "Kan prestaties niet laden.",
+  "achievements.unlocked": "Prestatie behaald: {name}",
+  "achievements.unlocked_many": "{count} prestaties behaald",
+  "achievements.streak": "{count} dagen op rij herhaald",
+  "achievements.reviews": "{count} kaartherhalingen",
+  "achievements.first_canvas": "Eerste Canvas-import",
+  "achievements.first_deck": "Eerste gegenereerde kaartenset",
+  "achievements.first_block": "Eerste geplande studieblok",
+  "achievements.blocks": "{count} geplande studieblokken",
+  "achievements.first_pomodoro": "Eerste voltooide pomodoro",
+  "achievements.pomodoros": "{count} voltooide pomodoro’s"
 }

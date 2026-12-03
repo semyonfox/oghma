@@ -1321,5 +1321,19 @@
   "Waiting to retry": "Wartet auf einen neuen Versuch",
   "Indexed": "Indexiert",
   "Skipped": "Übersprungen",
-  "Canvas files will be checked when a worker is available.": "Canvas-Dateien werden geprüft, sobald ein Verarbeitungsdienst verfügbar ist."
+  "Canvas files will be checked when a worker is available.": "Canvas-Dateien werden geprüft, sobald ein Verarbeitungsdienst verfügbar ist.",
+  "achievements.title": "Erfolge",
+  "achievements.earned": "Erreichte Erfolge",
+  "achievements.next": "Nächste Meilensteine",
+  "achievements.load_failed": "Erfolge konnten nicht geladen werden.",
+  "achievements.unlocked": "Erfolg freigeschaltet: {name}",
+  "achievements.unlocked_many": "{count} Erfolge freigeschaltet",
+  "achievements.streak": "{count} Tage in Folge gelernt",
+  "achievements.reviews": "{count} Kartenwiederholungen",
+  "achievements.first_canvas": "Erster Canvas-Import",
+  "achievements.first_deck": "Erster erstellter Kartenstapel",
+  "achievements.first_block": "Erster geplanter Lernblock",
+  "achievements.blocks": "{count} geplante Lernblöcke",
+  "achievements.first_pomodoro": "Erster abgeschlossener Pomodoro",
+  "achievements.pomodoros": "{count} abgeschlossene Pomodoros"
 }

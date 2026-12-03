@@ -1321,5 +1321,19 @@
   "Waiting to retry": "في انتظار إعادة المحاولة",
   "Indexed": "تمت الفهرسة",
   "Skipped": "تم التخطي",
-  "Canvas files will be checked when a worker is available.": "سيتم فحص ملفات Canvas عند توفر عامل معالجة."
+  "Canvas files will be checked when a worker is available.": "سيتم فحص ملفات Canvas عند توفر عامل معالجة.",
+  "achievements.title": "الإنجازات",
+  "achievements.earned": "الإنجازات المكتسبة",
+  "achievements.next": "المراحل التالية",
+  "achievements.load_failed": "تعذّر تحميل الإنجازات.",
+  "achievements.unlocked": "إنجاز جديد: {name}",
+  "achievements.unlocked_many": "عدد الإنجازات الجديدة: {count}",
+  "achievements.streak": "مراجعة متواصلة لمدة {count} يوم",
+  "achievements.reviews": "عدد مراجعات البطاقات: {count}",
+  "achievements.first_canvas": "أول استيراد من Canvas",
+  "achievements.first_deck": "أول مجموعة بطاقات مولّدة",
+  "achievements.first_block": "أول فترة دراسة مخططة",
+  "achievements.blocks": "عدد فترات الدراسة المخططة: {count}",
+  "achievements.first_pomodoro": "أول جلسة بومودورو مكتملة",
+  "achievements.pomodoros": "عدد جلسات بومودورو المكتملة: {count}"
 }

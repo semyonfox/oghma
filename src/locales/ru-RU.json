@@ -1321,5 +1321,19 @@
   "Waiting to retry": "Ожидание повторной попытки",
   "Indexed": "Проиндексировано",
   "Skipped": "Пропущено",
-  "Canvas files will be checked when a worker is available.": "Файлы Canvas будут проверены, когда освободится процесс обработки."
+  "Canvas files will be checked when a worker is available.": "Файлы Canvas будут проверены, когда освободится процесс обработки.",
+  "achievements.title": "Достижения",
+  "achievements.earned": "Полученные достижения",
+  "achievements.next": "Следующие цели",
+  "achievements.load_failed": "Не удалось загрузить достижения.",
+  "achievements.unlocked": "Получено достижение: {name}",
+  "achievements.unlocked_many": "Новых достижений: {count}",
+  "achievements.streak": "Дней повторения подряд: {count}",
+  "achievements.reviews": "Повторений карточек: {count}",
+  "achievements.first_canvas": "Первый импорт из Canvas",
+  "achievements.first_deck": "Первая сгенерированная колода",
+  "achievements.first_block": "Первый запланированный блок занятий",
+  "achievements.blocks": "Запланировано блоков занятий: {count}",
+  "achievements.first_pomodoro": "Первый завершённый помодоро",
+  "achievements.pomodoros": "Завершено помодоро: {count}"
 }
