@@ -7,6 +7,7 @@ These records preserve decisions and provenance. They are not current runbooks, 
 
 | Record | Contents |
 |---|---|
+| [Note conflict merge assessment](2026-12-04-note-conflict-merge.md) | Test-only trial of three-way Markdown merges with `node-diff3` |
 | [October 2026 domain audit](2026-10-06-domain-audit.md) | 18-domain audit: headline fixes, the `permanentlyDeleteNotes` production bug, how it landed on `dev` on 2026-10-16, what was dropped, and the decisions still open |
 | [Sentry local verification](sentry-verification-2026-10-08.md) | Local evidence that browser, server and worker errors reach Sentry with mapped stacks; not a production rollout |
 | [Architecture history](2026-10-06-architecture-history.md) | Short sequence of infrastructure eras and lessons (formerly `architecture-evolution.md`) |

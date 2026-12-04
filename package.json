@@ -151,6 +151,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "husky": "9.1.7",
     "jsdom": "31.0.1",
+    "node-diff3": "4.0.0",
     "postcss": "8.5.34",
     "tailwindcss": "4.3.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { merge } from "node-diff3";
 import { useImperativeHandle, useRef, type Ref } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -151,6 +152,9 @@ it("writes the pending draft as soon as the page is hidden", async () => {
 
 const BASE = "2026-10-01T00:00:00Z";
 const FRESH = "2026-10-02T00:00:00Z";
+const BASE_MARKDOWN = "# Indexes\n\nSearch by title.\n\nStore the primary key.\n";
+const MINE = BASE_MARKDOWN.replace("Search by title.", "Search by title or tag.");
+const THEIRS = BASE_MARKDOWN.replace("Store the primary key.", "Store the primary key and file ID.");
 const broadcast = (content: string, updatedAt: string) => window.dispatchEvent(
   new CustomEvent("note-content-sync", { detail: { fileId: NOTE_ID, content, updatedAt } }),
 );
@@ -161,14 +165,65 @@ async function keepMine() {
   });
 }
 it("split pane changes cannot pair a dirty body with the other pane's stamp", async () => {
+  mocks.fetchNote.mockResolvedValue({ content: BASE_MARKDOWN, updatedAt: BASE });
   await open();
-  fireEvent.change(screen.getByLabelText("Note"), { target: { value: "mine" } });
-  act(() => { broadcast("theirs", FRESH); });
+  fireEvent.change(screen.getByLabelText("Note"), { target: { value: MINE } });
+  act(() => { broadcast(THEIRS, FRESH); });
   fireEvent.blur(screen.getByLabelText("Note"), { relatedTarget: document.body });
   expect(mocks.mutateNote).not.toHaveBeenCalled();
-  mocks.fetchNote.mockResolvedValue({ content: "theirs", updatedAt: FRESH });
+  mocks.fetchNote.mockResolvedValue({ content: THEIRS, updatedAt: FRESH });
   await keepMine();
-  expect(mocks.mutateNote).toHaveBeenCalledExactlyOnceWith(NOTE_ID, { content: "mine", expectedUpdatedAt: FRESH });
+  expect(mocks.mutateNote).toHaveBeenCalledExactlyOnceWith(NOTE_ID, { content: MINE, expectedUpdatedAt: FRESH });
+});
+
+function previewNoteMerge({ base, mine, theirs }: {
+  base: string | undefined;
+  mine: string;
+  theirs: string;
+}): { kind: "missing-base" } | { kind: "conflict" } | { kind: "merged"; content: string } {
+  if (base === undefined) return { kind: "missing-base" };
+  const { conflict, result } = merge(mine.split("\n"), base.split("\n"), theirs.split("\n"));
+  return conflict ? { kind: "conflict" } : { kind: "merged", content: result.join("\n") };
+}
+
+it("merge preview keeps both edits from the split pane conflict", () => {
+  expect(previewNoteMerge({ base: BASE_MARKDOWN, mine: MINE, theirs: THEIRS })).toEqual({
+    kind: "merged",
+    content: "# Indexes\n\nSearch by title or tag.\n\nStore the primary key and file ID.\n",
+  });
+});
+
+it("merge preview withholds content when edits overlap", () => {
+  const theirs = BASE_MARKDOWN.replace("Search by title.", "Search by filename.");
+  expect(previewNoteMerge({ base: BASE_MARKDOWN, mine: MINE, theirs })).toEqual({ kind: "conflict" });
+});
+
+it("merge preview distinguishes an unavailable base from an empty one", () => {
+  const versions = { mine: "# Indexes\n", theirs: "# Indexes\n" };
+  expect(previewNoteMerge({ base: undefined, ...versions })).toEqual({ kind: "missing-base" });
+  expect(previewNoteMerge({ base: "", ...versions })).toEqual({ kind: "merged", content: versions.mine });
+});
+
+it("merge preview preserves Markdown hard breaks and line endings", () => {
+  const base = "First line  \r\nSecond line\r\n\r\nLast line\r\n";
+  const mine = base.replace("First line", "New first line");
+  const theirs = base.replace("Last line", "New last line");
+  expect(previewNoteMerge({ base, mine, theirs })).toEqual({
+    kind: "merged",
+    content: "New first line  \r\nSecond line\r\n\r\nNew last line\r\n",
+  });
+});
+
+it("merge preview can put a link inside a new code fence without flagging a conflict", () => {
+  const base = "# Pointers\n\nRead the example.\nCheck the handout.\nRepeat in the lab.\n";
+  const mine = base.replace("the handout.", "[the handout](/handout).");
+  const theirs = base
+    .replace("Read the example.", "```text\nRead the example.")
+    .replace("Repeat in the lab.", "Repeat in the lab.\n```");
+  expect(previewNoteMerge({ base, mine, theirs })).toEqual({
+    kind: "merged",
+    content: "# Pointers\n\n```text\nRead the example.\nCheck [the handout](/handout).\nRepeat in the lab.\n```\n",
+  });
 });
 it("early cached edits keep their base and block a fresh conflicting load", async () => {
   mocks.notes.set(NOTE_ID, { content: "cached", updatedAt: BASE });
