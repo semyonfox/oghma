@@ -108,4 +108,4 @@ When documents disagree, prefer the implementation and configuration, then the c
 
 Don't rewrite licenses, attribution records, dependency manifests, generated PDFs or Markdown fixtures for style. Keep private material in the ignored `docs/internal/` directory and out of commits.
 
-Update `Last reviewed` only after substantively rechecking a document's claims, not for a formatting-only edit. When a handover or plan is finished, move it to `docs/history/` with a dated filename and add it to the history index. Root and `infra/` entry points keep their uppercase names; files in `docs/` topic directories use lowercase kebab-case.
+Update `Last reviewed` only after substantively rechecking a document's claims, not for a formatting-only edit. When a handover or plan is finished, move it to `docs/history/` with a dated filename and add it to the history index. Root and `infra/` entry points keep their uppercase names. `scripts/repo-layout.test.mjs` checks that this index and the history index link every document, that topic-directory files use lowercase kebab-case and that nothing under `docs/internal/` is tracked.

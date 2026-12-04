@@ -32,6 +32,29 @@ const oversizedFiles = {
   "src/lib/notes/storage/note-lifecycle.ts": 809,
 };
 
+// shared by every TypeScript file. a later block that sets no-restricted-syntax
+// replaces this list, so it spreads it back in
+const restrictedSyntax = [
+  {
+    // postgres.js binds a string cast straight to jsonb as a JSON string,
+    // which double-encodes JSON.stringify output
+    selector: "TaggedTemplateExpression TemplateElement[value.raw=/^\\s*::jsonb/]",
+    message: "Bind JSON as ${JSON.stringify(value)}::text::jsonb so it is stored as an object, not a string.",
+  },
+  {
+    // production logs keep the message, so it must be a code constant. ids and
+    // names go in metadata, where only the safe fields in logger.ts survive
+    selector: "CallExpression[callee.object.name='logger'][callee.property.name=/^(error|warn|info|debug)$/][arguments.0.type!='Literal']",
+    message: "Log a fixed string message and pass context as metadata, e.g. logger.error(\"import failed\", { jobId, error }).",
+  },
+  {
+    // the Android WebView reports no bottom inset, so the shell injects its
+    // own and --safe-bottom takes whichever is larger
+    selector: "Literal[value=/safe-area-inset-bottom/], TemplateElement[value.raw=/safe-area-inset-bottom/]",
+    message: "Use var(--safe-bottom), which includes the Android shell's gesture-bar inset.",
+  },
+];
+
 export default [
   {
     ignores: [
@@ -96,27 +119,7 @@ export default [
       "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
       "@typescript-eslint/no-explicit-any": "error",
-      "no-restricted-syntax": [
-        "error",
-        {
-          // postgres.js binds a string cast straight to jsonb as a JSON string,
-          // which double-encodes JSON.stringify output
-          selector: "TaggedTemplateExpression TemplateElement[value.raw=/^\\s*::jsonb/]",
-          message: "Bind JSON as ${JSON.stringify(value)}::text::jsonb so it is stored as an object, not a string.",
-        },
-        {
-          // production logs keep the message, so it must be a code constant. ids and
-          // names go in metadata, where only the safe fields in logger.ts survive
-          selector: "CallExpression[callee.object.name='logger'][callee.property.name=/^(error|warn|info|debug)$/][arguments.0.type!='Literal']",
-          message: "Log a fixed string message and pass context as metadata, e.g. logger.error(\"import failed\", { jobId, error }).",
-        },
-        {
-          // the Android WebView reports no bottom inset, so the shell injects its
-          // own and --safe-bottom takes whichever is larger
-          selector: "Literal[value=/safe-area-inset-bottom/], TemplateElement[value.raw=/safe-area-inset-bottom/]",
-          message: "Use var(--safe-bottom), which includes the Android shell's gesture-bar inset.",
-        },
-      ],
+      "no-restricted-syntax": ["error", ...restrictedSyntax],
       "no-console": "off",
       ...reactCompilerRules,
     },
@@ -136,6 +139,21 @@ export default [
       "max-lines": ["error", { max, skipBlankLines: true, skipComments: true }],
     },
   })),
+  {
+    // src/lib modules are imported from the file that owns the symbol, never a barrel
+    files: ["src/lib/**/index.{ts,tsx}"],
+    ignores: ["src/lib/canvas-mcp/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...restrictedSyntax,
+        {
+          selector: "ExportAllDeclaration, ExportNamedDeclaration[source]",
+          message: "Don't add an index.ts barrel. Import from the file that defines the symbol.",
+        },
+      ],
+    },
+  },
   {
     // the Expo app does not run React Compiler, so its try/finally is fine
     files: ["apps/mobile/**/*.{ts,tsx}"],

@@ -126,4 +126,18 @@ describe("rollback-safe migrations", () => {
     // split the change across releases, or add `-- rollback-safe: <why>` to the migration
     expect(breaking).toEqual([]);
   });
+
+  it("bounds lock waits in every new migration that takes a table or index lock", () => {
+    // production runs these against live data, so a blocked ALTER must fail fast instead of
+    // queueing every request behind it. 081 onwards all set it
+    const directory = new URL("../../../database/migrations/", import.meta.url);
+    const unbounded = readdirSync(directory)
+      .filter((file) => Number(migrationVersion(file)) > 80)
+      .filter((file) => {
+        const sql = readFileSync(new URL(file, directory), "utf8").replace(/--.*$/gm, "");
+        return /\b(alter\s+table|create\s+(unique\s+)?index|drop\s+index)\b/i.test(sql) && !/\block_timeout\b/i.test(sql);
+      });
+    // start the file with SET LOCAL lock_timeout = '3s';
+    expect(unbounded).toEqual([]);
+  });
 });
