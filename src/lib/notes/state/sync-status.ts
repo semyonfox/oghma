@@ -5,7 +5,6 @@ import { create } from 'zustand';
 type SyncState = 'synced' | 'modified' | 'new' | 'canvas_new';
 
 interface SyncStatusState {
-    // map of noteId -> sync state
     status: Record<string, SyncState>;
     markModified: (id: string) => void;
     markNew: (id: string) => void;
@@ -29,7 +28,6 @@ const useSyncStatusStore = create<SyncStatusState>((set, get) => ({
         }));
     },
 
-    // batch-mark notes imported from Canvas during a sync
     markCanvasNew: (ids: string[]) => {
         set((state) => {
             const next = { ...state.status };

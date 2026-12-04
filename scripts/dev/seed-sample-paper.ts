@@ -142,7 +142,6 @@ async function main(): Promise<void> {
     // attachments has no unique constraint, so clear prior rows to stay idempotent
     await sql`DELETE FROM app.attachments WHERE note_id IN (${pdfNoteId}::uuid, ${mdNoteId}::uuid)`;
 
-    // 1. upload both files to the mock bucket
     await putObject(pdfKey, pdfBuffer, "application/pdf");
     await putObject(mdKey, Buffer.from(mdText, "utf8"), "text/markdown");
     console.log(`[paper] uploaded ${fullKey(pdfKey)} and ${fullKey(mdKey)}`);
@@ -167,7 +166,6 @@ async function main(): Promise<void> {
       ON CONFLICT (user_id, note_id) DO NOTHING
     `;
 
-    // 3. markdown note about the paper
     await sql`
       INSERT INTO app.notes (note_id, user_id, title, content, s3_key, is_folder, created_at, updated_at)
       VALUES (${mdNoteId}::uuid, ${userId}::uuid, 'Notes on Attention Is All You Need',
@@ -187,7 +185,6 @@ async function main(): Promise<void> {
       ON CONFLICT (user_id, note_id) DO NOTHING
     `;
 
-    // 4. chunk the PDF text and embed each chunk for semantic search
     const oldChunkRows = await sql<{ id: string }[]>`
       SELECT id FROM app.chunks WHERE document_id = ${pdfNoteId}::uuid
     `;

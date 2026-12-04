@@ -215,7 +215,6 @@ export default function AccountSection({
       <form onSubmit={handleProfileSave}>
         <SettingsCardBody>
           <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-6">
-            {/* avatar */}
             <div className="col-span-full flex items-center gap-x-4">
               <input
                 ref={avatarInputRef}
@@ -255,7 +254,6 @@ export default function AccountSection({
                 </p>
               </div>
             </div>
-            {/* first name */}
             <div className="sm:col-span-3">
               <label
                 htmlFor="first-name"
@@ -282,7 +280,6 @@ export default function AccountSection({
               </div>
             </div>
 
-            {/* last name */}
             <div className="sm:col-span-3">
               <label
                 htmlFor="last-name"
@@ -333,7 +330,6 @@ export default function AccountSection({
               </p>
             </div>
 
-            {/* timezone */}
             <div className="col-span-full">
               <label
                 htmlFor="timezone"

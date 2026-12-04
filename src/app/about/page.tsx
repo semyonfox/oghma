@@ -75,7 +75,6 @@ export default async function About() {
       <Header />
 
       <main className="isolate">
-        {/* Hero section */}
         <div className="relative">
           <div className="overflow-hidden">
             <div className="mx-auto max-w-7xl px-6 pt-36 pb-32 sm:pt-60 lg:px-8 lg:pt-32">
@@ -158,7 +157,6 @@ export default async function About() {
           </div>
         </div>
 
-        {/* Content section */}
         <div className="mx-auto -mt-12 max-w-7xl px-6 sm:mt-0 lg:px-8 xl:-mt-8">
           <div className="mx-auto max-w-2xl lg:mx-0 lg:max-w-none">
             <h2 className="font-serif text-4xl font-semibold tracking-tight text-pretty text-text sm:text-5xl">
@@ -198,7 +196,6 @@ export default async function About() {
           </div>
         </div>
 
-        {/* Image section */}
         <div className="mt-32 sm:mt-40 xl:mx-auto xl:max-w-7xl xl:px-8">
           <Image
             alt="Stack of books on a library desk"
@@ -210,7 +207,6 @@ export default async function About() {
           />
         </div>
 
-        {/* Features section */}
         <div className="mx-auto mt-32 max-w-7xl px-6 sm:mt-40 lg:px-8">
           <div className="mx-auto max-w-2xl lg:mx-0">
             <h2 className="type-section-title text-text">
@@ -267,7 +263,6 @@ export default async function About() {
           </ol>
         </div>
 
-        {/* Logo cloud */}
         <div className="mt-32 sm:mt-48">
           <div className="mx-auto max-w-7xl px-6 lg:px-8">
             <h2 className="text-center font-serif text-xl font-semibold tracking-tight text-text">
@@ -293,7 +288,6 @@ export default async function About() {
           </div>
         </div>
 
-        {/* Team section */}
         <div className="py-24 sm:py-32">
           <div className="mx-auto max-w-7xl px-6 text-center lg:px-8">
             <div className="mx-auto max-w-2xl">
@@ -396,7 +390,6 @@ export default async function About() {
           </div>
         </div>
 
-        {/* Blog section */}
         <div
           id="blog"
           className="mx-auto mt-32 max-w-7xl px-6 sm:mt-40 lg:px-8"

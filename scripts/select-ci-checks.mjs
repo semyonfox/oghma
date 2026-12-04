@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const allChecks = ["lint", "web"];
+export const allChecks = ["lint", "web", "comments"];
 
 export function selectChecks(paths) {
   const selected = new Set();
@@ -14,6 +14,7 @@ export function selectChecks(paths) {
     if (path.startsWith("apps/mobile/")) {
       // the root ESLint configuration also checks mobile source files
       selected.add("lint");
+      selected.add("comments");
       continue;
     }
     if (
@@ -29,7 +30,7 @@ export function selectChecks(paths) {
       path === "scripts/tests/test_openai_compatible_vision.py" ||
       path === "scripts/package-marker-plus-plus.sh"
     ) {
-      // the separate Marker workflow covers these Python and packaging inputs
+      selected.add("comments");
       continue;
     }
     // web source, shared tooling and unknown paths retain every web check
@@ -152,7 +153,7 @@ if (
     const skipped = allChecks.filter((check) => !checks.includes(check));
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `## CI checks\n\n${reason}. Selection applies to web checks; mobile and Marker retain their own workflows.\n\n` +
+      `## CI checks\n\n${reason}. The comment check also covers mobile and Marker. Both retain their own workflows.\n\n` +
         `Selected: ${checks.join(", ") || "none"}.\n\n` +
         `Skipped: ${skipped.join(", ") || "none"}.\n`,
     );

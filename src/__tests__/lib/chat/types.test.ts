@@ -51,10 +51,10 @@ describe("normalizeMessageParts", () => {
   it("drops malformed entries without throwing", () => {
     const input = [
       { type: "text", text: "ok" },
-      { type: "tool", name: "x" }, // missing label
+      { type: "tool", name: "x" },
       null,
       { type: "unknown", text: "skip" },
-      { type: "text", text: 42 }, // wrong text type
+      { type: "text", text: 42 },
       { type: "tool", name: "y", label: "Doing y" },
       { type: "error", text: "keep" },
     ];

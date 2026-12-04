@@ -26,13 +26,7 @@ export function isUniqueViolation(error: unknown): boolean {
 export const STALE_VAULT_JOB_MESSAGE =
   "This job stopped responding. Please start it again.";
 
-/**
- * Workers heartbeat after every file, so a processing job that has been quiet
- * this long lost its worker (deploys replace the container). Vault jobs are
- * single-attempt and nothing else would ever move them out of processing,
- * which would block the user's next job of that type forever. Queued jobs get
- * longer because they may legitimately wait behind a busy queue.
- */
+// ADR-0001
 export async function expireStaleVaultJobs(userId?: string): Promise<number> {
   const rows = await sql<{ id: string }[]>`
     UPDATE app.canvas_import_jobs

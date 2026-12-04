@@ -16,9 +16,6 @@ export function getStorageProvider(): StoreS3 {
   return storageProvider;
 }
 
-/**
- * Reset the storage provider (mainly for testing)
- */
 export function resetStorageProvider(): void {
   storageProvider = null;
 }

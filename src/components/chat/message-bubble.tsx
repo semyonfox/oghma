@@ -198,7 +198,6 @@ const CopyMessageButton: FC<{ content: string }> = ({ content }) => {
   );
 };
 
-// full-page message bubble
 const FullMessageBubbleComponent: FC<{
   message: Message;
   sessionId?: string | null;

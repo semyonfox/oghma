@@ -240,7 +240,6 @@ export default function NoteInspectorPanel({
   const createdTimestamp = formatTimestamp(note?.createdAt);
   const updatedTimestamp = formatTimestamp(note?.updatedAt);
 
-  // inline tag editing
   const [newTag, setNewTag] = useState("");
   const [isSavingTag, setIsSavingTag] = useState(false);
   const tagInputRef = useRef<HTMLInputElement>(null);
@@ -335,9 +334,7 @@ export default function NoteInspectorPanel({
         ))}
       </div>
 
-      {/* Content */}
       <div className="min-h-0 flex-1 flex flex-col overflow-hidden">
-        {/* Meta Tab — file info + tags */}
         {activeTab === "meta" && (
           <div
             id="panel-meta"
@@ -404,7 +401,6 @@ export default function NoteInspectorPanel({
 
                 <ManualNoteCards key={activeFile.fileId} noteId={activeFile.fileId} />
 
-                {/* Tags section */}
                 <div>
                   <p className="text-xs text-text-tertiary mb-2">{t("Tags")}</p>
                   <div className="flex flex-wrap gap-1.5 mb-2">
@@ -480,7 +476,6 @@ export default function NoteInspectorPanel({
           </div>
         )}
 
-        {/* AI Tab */}
         {activeTab === "ai" && (
           <div
             id="panel-ai"
@@ -510,7 +505,6 @@ export default function NoteInspectorPanel({
           </div>
         )}
 
-        {/* Tasks Tab */}
         {activeTab === "tasks" && (
           <div id="panel-tasks" role="tabpanel" aria-labelledby="tab-tasks" className="flex min-h-0 flex-1 flex-col">
             <TodoTab surface={presentation === "drawer" ? "full" : "compact"} />

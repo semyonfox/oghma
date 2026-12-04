@@ -615,9 +615,6 @@ export class CanvasClient {
     return this.#getPaginated(`/planner/items?${params.toString()}`, isRecord);
   }
 
-  /**
-   * Returns all discussion topics for a course.
-   */
   async getDiscussionTopics(courseId: string) {
     return this.#getPaginated(`/courses/${encodeURIComponent(courseId)}/discussion_topics`, isRecord);
   }

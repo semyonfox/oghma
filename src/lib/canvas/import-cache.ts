@@ -415,10 +415,7 @@ export async function cloneImportedPdfCacheToNote(params: {
   );
   const prepared = await sql.begin<PreparedCacheReplay | null>(
     async (tx: postgres.TransactionSql) => {
-    // Match the Trash lock across the active-note check, replacement of SQL
-    // chunks, and note update. Cache replay otherwise has the same late-GPU
-    // race as a fresh extraction: it could publish a new chunk set after the
-    // user moved the target note or its folder to Trash.
+    // ADR-0002
     await tx`
       SELECT pg_advisory_xact_lock(hashtextextended(${params.userId}::text, 0))
     `;
@@ -529,10 +526,7 @@ export async function cloneImportedPdfCacheToNote(params: {
     await upsertChunkVectors(points);
   }
 
-  // The guarded SQL work and the Qdrant upsert cannot be one transaction.
-  // If Trash wins immediately afterwards, retain the vectors for restore but
-  // take them out of semantic search right away; the daily reconciler is a
-  // second safety net if Qdrant is temporarily unavailable.
+  // ADR-0002
   const [state] = await sql<{ active: boolean }[]>`
     SELECT deleted_at IS NULL AS active
     FROM app.notes
@@ -541,10 +535,7 @@ export async function cloneImportedPdfCacheToNote(params: {
   `;
   const insertedIds = inserted.map((row) => row.id);
   if (!state) {
-    // Permanent deletion can win after the database transaction commits but
-    // before Qdrant receives the cloned vectors. Remove those late vectors
-    // (and any surviving chunk rows) rather than resurrecting the note in
-    // semantic search.
+    // ADR-0002
     await deleteChunkVectors(insertedIds).catch(() => undefined);
     await sql`
       DELETE FROM app.chunks

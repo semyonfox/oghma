@@ -760,12 +760,7 @@ export async function purgeExpiredTrash(): Promise<number> {
   return purged;
 }
 
-/**
- * Repair visibility after a worker that had already started indexing races a
- * Trash transition. SQL remains the access-control boundary; this keeps
- * retained vectors from degrading semantic-search recall until their bundle
- * is restored or permanently purged.
- */
+// ADR-0002
 export async function reconcileTrashedVectorVisibility(): Promise<number> {
   const rows = (await sql`
     SELECT c.id

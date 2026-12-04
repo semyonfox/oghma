@@ -58,7 +58,6 @@ function withDraftOwner(
 }
 
 interface LayoutState {
-  // Navigation
   activeNav: NavSection;
 
   // Pane state (A is required, B is optional)
@@ -66,7 +65,6 @@ interface LayoutState {
   paneB: PaneState | null;
   activePane: "A" | "B"; // Track which pane has focus for keyboard shortcuts
 
-  // Right panel
   rightPanelOpen: boolean;
   rightPanelTab: RightPanelTab;
 
@@ -77,7 +75,6 @@ interface LayoutState {
 
   selectedNode: string | null;
 
-  // Methods
   setActiveNav: (nav: NavSection) => void;
   setPaneA: (file: FileSpec | undefined) => void;
   setPaneB: (file: FileSpec | undefined) => void;
@@ -99,7 +96,6 @@ interface LayoutState {
 const useLayoutStore = create<LayoutState>()(
   persist(
     (set) => ({
-      // Initial state
       activeNav: "notes",
       paneA: { fileId: "", fileType: "note" as FileType },
       paneB: null,
@@ -112,7 +108,6 @@ const useLayoutStore = create<LayoutState>()(
       splitPosition: 50,
       selectedNode: null,
 
-      // Navigation
       setActiveNav: (nav) => set({ activeNav: nav }),
 
       // Pane A (required)
@@ -220,7 +215,6 @@ const useLayoutStore = create<LayoutState>()(
       // Set active pane (for keyboard focus tracking)
       setActivePane: (pane) => set({ activePane: pane }),
 
-      // Swap panes
       swapPanes: () => {
         set((state) => state.paneB ? {
           paneA: { ...state.paneB, draftOwner: state.paneB.draftOwner ?? "B" },
@@ -228,7 +222,6 @@ const useLayoutStore = create<LayoutState>()(
         } : state);
       },
 
-      // Right panel
       setRightPanelOpen: (open) => set({ rightPanelOpen: open }),
       toggleRightPanel: () =>
         set((state) => ({ rightPanelOpen: !state.rightPanelOpen })),
@@ -240,7 +233,6 @@ const useLayoutStore = create<LayoutState>()(
           rightPanelTab: tab,
         })),
 
-      // Sizes
       setSizes: (tree, right, split) => {
         set({
           treeWidth: Math.max(240, Math.min(600, tree)),

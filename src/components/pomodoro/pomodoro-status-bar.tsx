@@ -60,10 +60,8 @@ export default function PomodoroStatusBar({
       ? Math.min(100, ((totalSeconds - secondsRemaining) / totalSeconds) * 100)
       : 0;
 
-  // format countdown
   const countdown = `${Math.floor(secondsRemaining / 60)}:${String(secondsRemaining % 60).padStart(2, "0")}`;
 
-  // animate in
   useEffect(() => {
     if (phase !== "idle") {
       requestAnimationFrame(() => setVisible(true));
@@ -72,14 +70,12 @@ export default function PomodoroStatusBar({
     }
   }, [phase]);
 
-  // tick interval
   useEffect(() => {
     if (phase === "idle" || phase === "complete" || paused) return;
     const interval = setInterval(() => tick(), 1000);
     return () => clearInterval(interval);
   }, [phase, paused, tick]);
 
-  // auto-hide after completion
   useEffect(() => {
     if (isComplete) {
       let innerTimer: ReturnType<typeof setTimeout>;
@@ -96,13 +92,10 @@ export default function PomodoroStatusBar({
 
   if (phase === "idle") return null;
 
-  // progress bar color
   const barColor = isFocus ? "bg-accent" : "bg-neutral-400";
 
-  // status dot
   const dotColor = isFocus ? "bg-accent" : "bg-neutral-400";
 
-  // build status text
   let statusText: React.ReactNode;
   if (isFocus) {
     statusText = (
@@ -149,7 +142,6 @@ export default function PomodoroStatusBar({
         visible ? "translate-y-0" : "translate-y-full"
       }`}
     >
-      {/* progress track */}
       <div className="h-0.5 w-full bg-subtle">
         <div
           className={`h-full w-full origin-left ${isComplete ? "bg-success-500" : barColor} transition-[scale] duration-150 ease-out rtl:origin-right`}
@@ -157,10 +149,8 @@ export default function PomodoroStatusBar({
         />
       </div>
 
-      {/* info strip */}
       <div className="flex h-8 items-center justify-between px-4 text-xs">
         <div className="flex items-center gap-2 min-w-0">
-          {/* status dot or check icon */}
           {isComplete ? (
             <CheckCircleIcon className="w-3.5 h-3.5 text-success-700 dark:text-success-400 shrink-0" />
           ) : (
@@ -172,7 +162,6 @@ export default function PomodoroStatusBar({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 ml-3">
-          {/* countdown */}
           {isActive && (
             <span className="font-mono tabular-nums text-text-tertiary">
               {countdown}
@@ -186,7 +175,6 @@ export default function PomodoroStatusBar({
             </span>
           )}
 
-          {/* pause/resume button */}
           {isActive && (
             <button
               onClick={paused ? resume : pause}
@@ -201,7 +189,6 @@ export default function PomodoroStatusBar({
             </button>
           )}
 
-          {/* skip button */}
           {isActive && (
             <button
               onClick={skip}
@@ -212,7 +199,6 @@ export default function PomodoroStatusBar({
             </button>
           )}
 
-          {/* close button */}
           <button
             onClick={() => {
               setVisible(false);

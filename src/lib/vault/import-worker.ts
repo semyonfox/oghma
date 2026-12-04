@@ -519,9 +519,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       return;
     }
 
-    // A vault archive is a backup/import contract. Keep successfully created
-    // notes, but never report a partial import as complete. Vault jobs are
-    // deliberately single-attempt until import replay is idempotent.
+    // ADR-0001
     if (failedFiles > 0) {
       throw new VaultUserError(
         `Could not import ${failedFiles} file${failedFiles === 1 ? "" : "s"}. Files processed before the error remain in your vault.`,

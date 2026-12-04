@@ -39,7 +39,6 @@ export interface DirectExtractionMessage {
   filename?: string | null;
 }
 
-// ── Direct extraction (from /api/upload) ────────────────────────────────────
 
 export async function processDirectExtraction(
   msg: DirectExtractionMessage,
@@ -173,7 +172,6 @@ export async function processDirectExtraction(
   }
 }
 
-// ── Extraction retry handler ────────────────────────────────────────────────
 
 async function storedExtractionKey(
   noteId: string,

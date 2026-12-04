@@ -72,11 +72,9 @@ export function parsePollingJobData(value: unknown): PollingJobData | null {
 }
 
 export interface PollingJobOptions {
-  /** URL to poll */
   url: string;
   /** Polling interval in ms (default 3000) */
   interval?: number;
-  /** Whether polling is active */
   enabled: boolean;
   /**
    * Called on each successful poll response. Return true to stop polling

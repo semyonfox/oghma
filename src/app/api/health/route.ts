@@ -75,11 +75,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         };
         try {
             if (!dbUrl) throw new Error('DATABASE_URL env var missing');
-            // Simple connectivity check
             await sql`SELECT 1;`;
             dbStatus.connected = true;
             dbStatus.latencyMs = Date.now() - start;
-            // Check if login table exists
             const tableCheck = await sql<{ exists: string | null }[]>`SELECT to_regclass('app.login') AS exists;`;
             dbStatus.loginTableExists = !!tableCheck?.[0]?.exists;
         } catch (dbErr) {

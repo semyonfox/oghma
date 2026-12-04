@@ -303,7 +303,6 @@ describe("qdrant collection lifecycle", () => {
 
     const { upsertChunkVectors } = await loadQdrant();
     await upsertChunkVectors([point]);
-    // the volume is wiped while the process keeps running
     exists = false;
     await expect(upsertChunkVectors([point])).rejects.toThrow("404");
     await upsertChunkVectors([point]);

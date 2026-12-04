@@ -10,7 +10,6 @@
  * `static` keeps every token emitted, including ones only read through var().
  */
 @theme static {
-  /* === TYPOGRAPHY === */
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-literata), ui-serif, Georgia, serif;
   --font-display: var(--font-literata), ui-serif, Georgia, serif;
@@ -138,7 +137,6 @@
   --color-warning-800: oklch(41.37% 0.1054 45.9);
   --color-warning-900: oklch(27.91% 0.0742 45.6);
 
-  /* === ERROR: red === */
   --color-error-50: oklch(97.05% 0.0129 17.4);
   --color-error-100: oklch(93.56% 0.0309 17.7);
   --color-error-200: oklch(88.45% 0.0593 18.3);
@@ -150,7 +148,6 @@
   --color-error-800: oklch(41.49% 0.1466 29.2);
   --color-error-900: oklch(31.64% 0.1048 28.6);
 
-  /* === NEUTRAL: Atlas greys (no tint) === */
   --color-neutral-50: oklch(98.84% 0.0013 286.4);
   --color-neutral-100: oklch(96.7% 0.0029 264.5);
   --color-neutral-200: oklch(92.12% 0.0046 258.3);
@@ -162,7 +159,6 @@
   --color-neutral-800: oklch(31.25% 0.0154 264.3);
   --color-neutral-900: oklch(20.47% 0.0104 268.2);
 
-  /* === INTERACTIVE ELEMENTS === */
   --color-input: oklch(21.36% 0.0061 271.1);
   --color-subtle: rgb(255 255 255 / 0.05);
   --color-subtle-hover: rgb(255 255 255 / 0.08);
@@ -240,7 +236,6 @@
   --color-topic-7: oklch(79.15% 0.1128 311.6);
 }
 
-/* light mode overrides */
 html.light {
   --color-topic-0: oklch(48.37% 0.1868 263.9);
   --color-topic-1: oklch(55.53% 0.1455 49);
@@ -572,7 +567,6 @@ select option:disabled {
     @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 lg:h-8 lg:w-8;
   }
 
-  /* Editor Styles */
   .editor-input {
     @apply w-full bg-surface text-text outline-none border-none rounded-lg;
     @apply transition-colors duration-200;
@@ -590,7 +584,6 @@ select option:disabled {
     @apply w-full;
   }
 
-  /* Lexical Editor Theme */
   .editor-theme-light {
     @apply bg-surface text-text;
   }
@@ -599,7 +592,6 @@ select option:disabled {
     @apply bg-surface text-text;
   }
 
-  /* Lexical Rich Text Plugin Styles */
   .lexical-editor {
     @apply font-sans text-base leading-relaxed;
   }
@@ -649,7 +641,6 @@ select option:disabled {
     @apply bg-background text-text font-mono p-4 rounded-radius-lg border border-border overflow-x-auto;
   }
 
-  /* Lexical theme classes - used by Lexical for semantic markup */
   .editor-paragraph {
     @apply my-2;
   }
@@ -694,12 +685,10 @@ select option:disabled {
     background: var(--md-quote-bg);
   }
 
-  /* Card hover effect */
   .card-hover {
     @apply transition-shadow duration-150 ease-in-out hover:shadow-lg;
   }
 
-  /* Button hover effect */
   .btn-hover {
     @apply transition-opacity duration-150 ease-in-out hover:opacity-90;
   }
@@ -1451,7 +1440,6 @@ html.light .glass-card-active {
   font-size: 1.05em;
 }
 
-/* reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

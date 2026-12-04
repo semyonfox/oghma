@@ -132,7 +132,6 @@ export default function EditorThemeSection({
       <form onSubmit={handleEditorSettingsSave}>
         <SettingsCardBody>
           <div className="grid grid-cols-1 gap-x-6 gap-y-6 md:grid-cols-2">
-            {/* theme */}
             <div>
               <p
                 id="settings-theme-label"
@@ -168,7 +167,6 @@ export default function EditorThemeSection({
               </div>
             </div>
 
-            {/* editor width */}
             <div>
               <p
                 id="settings-editor-width-label"

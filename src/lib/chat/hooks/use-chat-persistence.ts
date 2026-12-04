@@ -308,7 +308,6 @@ export function useChatPersistence(
 ): UseChatPersistenceResult {
   const { controlledSessionId } = options;
 
-  // thinking mode
   const [thinkingMode, setThinkingMode] = useState<LlmThinkingMode>("auto");
 
   // Toggle normal high-effort reasoning on or off.
@@ -323,7 +322,6 @@ export function useChatPersistence(
     setThinkingMode(saved === "off" ? "off" : "auto");
   }, []);
 
-  // persist thinking mode changes
   useEffect(() => {
     if (typeof window === "undefined") return;
     window.localStorage.setItem(THINKING_MODE_KEY, thinkingMode);
@@ -343,13 +341,11 @@ export function useChatPersistence(
     setUseRag(saved === null ? true : saved !== "false");
   }, []);
 
-  // persist RAG preference changes
   useEffect(() => {
     if (typeof window === "undefined") return;
     window.localStorage.setItem(USE_RAG_KEY, String(useRag));
   }, [useRag]);
 
-  // session restore
   const [restored, setRestored] = useState(false);
   const [restoredSessionId, setRestoredSessionId] = useState<string | null>(
     null,

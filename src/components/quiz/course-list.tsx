@@ -173,7 +173,6 @@ export default function CourseList({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3 sm:px-5">
         <div className="flex items-center gap-4">
           <h2 className="text-sm font-semibold text-text">{t("Courses")}</h2>
-          {/* show archived toggle */}
           {hasArchived && (
             <label className="flex cursor-pointer items-center gap-2">
               <input
@@ -247,7 +246,6 @@ export default function CourseList({
           />
         ))}
 
-        {/* Archived courses section */}
         {showArchived && filteredArchived.length > 0 && (
           <>
             <div className="border-b border-border-subtle px-4 pb-2 pt-4 sm:px-5">

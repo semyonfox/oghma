@@ -31,9 +31,7 @@ const CANVAS_GLOBAL_FILE_CONCURRENCY = parseEnvConcurrency(
 
 export const globalFileLimiter = createAsyncLimiter(CANVAS_GLOBAL_FILE_CONCURRENCY);
 
-// ── Note helpers ────────────────────────────────────────────────────────────
 
-// ── Import record helpers ───────────────────────────────────────────────────
 
 export async function setImportStatus(
   importRecordId: string,

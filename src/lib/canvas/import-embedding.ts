@@ -35,7 +35,6 @@ import {
   submitMarkerJob,
 } from "../marker/serverless.ts";
 
-// ── Concurrency limiters ────────────────────────────────────────────────────
 
 const CANVAS_OCR_CONCURRENCY = parseEnvConcurrency("CANVAS_OCR_CONCURRENCY", 2);
 const CANVAS_EMBED_CONCURRENCY = parseEnvConcurrency(
@@ -83,7 +82,6 @@ export type FindOrCreateNote = (
   options?: FindOrCreateNoteOptions,
 ) => Promise<{ noteId: string; created: boolean }>;
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
 
 async function replaceEmbeddings(targetNoteId: string, userId: string, chunks: string[]) {
   return embedLimiter(() =>
@@ -109,7 +107,6 @@ async function isActiveNote(noteId: string, userId: string): Promise<boolean> {
   return Boolean(note);
 }
 
-// ── RAG pipeline (extraction + embedding) ───────────────────────────────────
 
 export async function processRagPipeline(
   noteId: string,

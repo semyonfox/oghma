@@ -4,7 +4,6 @@ import { generateTraceId, getTraceId } from "@/lib/trace";
 import { canvasIdForBigintColumn } from "@/lib/canvas/id";
 import { NOTE_PINNED } from "@/lib/notes/types/meta";
 
-// ── shared schemas ──────────────────────────────────────────────────────────
 
 export const noteCreateSchema = z.object({
   id: z.string().uuid().optional(),
@@ -242,7 +241,6 @@ export const chatRequestSchema = z.object({
   clientDateTime: z.string().max(64).optional(),
 }).strict();
 
-// ── validation helpers ──────────────────────────────────────────────────────
 
 type ValidationSuccess<T> = { success: true; data: T };
 type ValidationFailure = { success: false; response: NextResponse };

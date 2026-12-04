@@ -15,10 +15,6 @@ interface PomodoroSessionRow {
   completed: boolean;
 }
 
-/**
- * POST /api/pomodoro
- * Start a new Pomodoro session.
- */
 export const POST = withErrorHandler(async (request) => {
   const user = await requireAuth();
 

@@ -59,7 +59,6 @@ function assertValidTreeParent(
   }
 }
 
-/** Persist one live item's expansion state. */
 export async function updateTreeItem(
   userId: string,
   noteId: string,
