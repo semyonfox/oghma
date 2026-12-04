@@ -95,9 +95,7 @@ to `main`.
 
 GitHub webhooks target the Jenkins GitHub webhook endpoint recorded in
 `AGENTS.md`. The local production job definition waits for the checked-out
-commit's `build` check. The local development job waits for `build`, `test`,
-and `PR Smoke E2E`. Neither definition currently requires `lint`; production
-also does not require `test` or `PR Smoke E2E`. Confirm the controller loaded
+commit's `build` check. The local development job waits only for `test`. Confirm the controller loaded
 these definitions before relying on this as the live gate.
 
 ## Jenkins Deployment

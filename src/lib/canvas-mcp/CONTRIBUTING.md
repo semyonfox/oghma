@@ -12,10 +12,10 @@ tool changes as API and security changes.
 
 ## Ground Rules
 
-- Name tools `canvas_<verb>_<noun>` in snake case.
+- Name tools `canvas_<verb>_<noun>` in snake case. `tests/tools/manifest.test.ts`
+  checks this and that `TOOL_MANIFEST.md` lists every registered tool once.
 - Keep one source file per Canvas domain under `src/tools/`.
 - Mirror each domain with tests under `tests/tools/`.
-- Update `TOOL_MANIFEST.md` in the same change.
 - Update `ATTRIBUTION.md` when new external code or design materially informs
   the implementation.
 - Never add a live token, authenticated URL, response fixture with private
@@ -138,9 +138,6 @@ Add or update exactly one row for the registered name:
 - place self-state mutations and elevated operations where their risk is
   visible;
 - name external source projects only when they materially informed the tool.
-
-After editing, compare the unique manifest names with the names in
-`src/tools/*.ts`. The sets and count should match.
 
 `TOOL_MANIFEST.md` is the human inventory. Runtime schemas and handlers remain
 the behavioral authority.

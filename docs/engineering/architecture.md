@@ -248,7 +248,7 @@ checked in `app.schema_migrations`, not inferred from files alone.
 
 ## Source layout
 
-`src/lib` groups server and shared code by domain. File names are kebab-case.
+`src/lib` groups server and shared code by domain.
 
 | Folder | Holds |
 |---|---|
@@ -266,7 +266,7 @@ checked in `app.schema_migrations`, not inferred from files alone.
 
 Shared infrastructure with one file each stays at the top of `src/lib`: `logger.ts`, `redis.ts`, `cache.ts`, `queue.ts`, `qdrant.ts`, `config.ts`, `email.ts`, `rate-limiter.ts`.
 
-When a module grows past one file, add sibling files that share its prefix, as `canvas/import-*.ts` and `canvas/raw-export-*.ts` do. Do not add an `index.ts` barrel.
+When a module grows past one file, add sibling files that share its prefix, as `canvas/import-*.ts` and `canvas/raw-export-*.ts` do. ESLint rejects `index.ts` barrels and `scripts/repo-layout.test.mjs` keeps file names kebab-case.
 
 ### API routes
 
