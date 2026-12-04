@@ -24,7 +24,7 @@ jobs:
       - name: Select web checks
         id: changes
         run: |
-          node --test scripts/select-ci-checks.test.mjs scripts/repo-layout.test.mjs
+          node --test scripts/select-ci-checks.test.mjs scripts/repo-layout.test.mjs scripts/check-token-size.test.mjs
           node scripts/select-ci-checks.mjs
 
       - name: Set up Node.js
