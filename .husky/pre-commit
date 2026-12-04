@@ -5,11 +5,15 @@ set -e
 
 echo "🔍 Running precommit checks..."
 
-# 1. Lint all code
+# 1. Block staged files over the token budget (bytes / 4)
+echo "✓ Checking staged file sizes..."
+node scripts/check-token-size.mjs
+
+# 2. Lint all code
 echo "✓ Linting TypeScript/JavaScript..."
 npm run lint:all
 
-# 2. Validate Dockerfile.marker syntax (if it exists and Docker is available).
+# 3. Validate Dockerfile.marker syntax (if it exists and Docker is available).
 # The docker CLI existing does not guarantee a usable daemon or a buildx
 # version that supports --check. Skip only those known environment failures;
 # genuine Dockerfile validation errors must still block the commit.
@@ -30,7 +34,7 @@ if [ -f Dockerfile.marker ] && command -v docker >/dev/null 2>&1; then
   fi
 fi
 
-# 3. Validate tracked shell scripts when ShellCheck is installed
+# 4. Validate tracked shell scripts when ShellCheck is installed
 if command -v shellcheck >/dev/null 2>&1; then
   echo "✓ Checking shell scripts..."
   git ls-files -z "*.sh" | xargs -0 -r shellcheck
