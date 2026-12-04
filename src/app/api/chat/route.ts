@@ -147,7 +147,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-  // ── streaming response ─────────────────────────────────────────────────────
   if (stream) {
     const chatStreamId = crypto.randomUUID();
     const startedAt = Date.now();
@@ -604,7 +603,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-  // ── non-streaming response ─────────────────────────────────────────────────
 
   const scope = await normalizeScope(
     userId,

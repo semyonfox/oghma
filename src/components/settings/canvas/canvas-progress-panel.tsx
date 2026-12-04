@@ -110,7 +110,6 @@ export default function CanvasProgressPanel({
 
   return (
     <div className="overflow-hidden rounded-radius-lg border border-border bg-surface">
-      {/* header row */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-2">
           {isImporting && (
@@ -223,7 +222,6 @@ export default function CanvasProgressPanel({
 
       {recentLogs.length > 0 && (
         <div className="border-t border-border-subtle divide-y divide-border-subtle/50">
-          {/* in-progress files */}
           {activeLogs.length > 0 && (
             <div className="font-mono text-xs bg-subtle">
               {activeLogs.map((log, i) => (
@@ -232,7 +230,6 @@ export default function CanvasProgressPanel({
             </div>
           )}
 
-          {/* failed / restricted */}
           {failedLogs.length > 0 && (
             <div>
               <button
@@ -258,7 +255,6 @@ export default function CanvasProgressPanel({
             </div>
           )}
 
-          {/* successful */}
           {successLogs.length > 0 && (
             <div>
               <button

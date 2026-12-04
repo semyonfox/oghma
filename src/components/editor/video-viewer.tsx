@@ -20,7 +20,6 @@ const VideoViewer: FC<VideoViewerProps> = ({ file }) => {
 
   return (
     <div className="h-full flex flex-col bg-surface">
-      {/* Header */}
       <div className="flex-shrink-0 px-4 py-3 bg-background border-b border-border-subtle flex items-center justify-between">
         <span className="text-xs text-text-tertiary">{file.title}</span>
         <span className="text-xs text-text-tertiary opacity-60">
@@ -28,7 +27,6 @@ const VideoViewer: FC<VideoViewerProps> = ({ file }) => {
         </span>
       </div>
 
-      {/* Video Player */}
       <div className="flex-1 flex items-center justify-center bg-surface overflow-hidden">
         <video
           ref={videoRef}

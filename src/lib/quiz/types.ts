@@ -22,7 +22,6 @@ export const BLOOM_DESCRIPTIONS: Record<BloomLevel, string> = {
     4: 'Break down information, identify patterns, evaluate evidence',
 };
 
-// question types appropriate for each bloom level
 export const BLOOM_QUESTION_TYPES: Record<BloomLevel, QuestionType[]> = {
     // repeats weight the random pick: true/false is a coin flip, so keep it rare
     1: ['mcq', 'mcq', 'mcq', 'true_false'],

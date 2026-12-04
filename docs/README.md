@@ -87,6 +87,8 @@ Dated evidence. Recheck volatile provider facts before acting.
 
 | Document | Status | Use |
 |---|---|---|
+| [Vault import failure](decisions/adr-0001-vault-import-failure.md) | Current decision | Partial publication, queue attempts and stale jobs |
+| [Import replay and Trash](decisions/adr-0002-import-replay-and-trash.md) | Current decision | SQL publication and vector visibility when replay races Trash |
 | [Payment processor decision](decisions/2026-06-11-payment-processor.md) | Current decision | Accepted Stripe Managed Payments ADR and reopen conditions |
 | [Canvas import cost study](research/2026-06-14-canvas-import-costs.md) | History (dated research) | Aggregate workload and cost-model inputs |
 | [First-user usability sessions](research/2026-11-13-first-user-sessions.md) | Target | Session kit for the first real-student sessions (#402) |

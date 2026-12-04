@@ -11,7 +11,6 @@ interface SessionResume {
 }
 
 interface QuizState {
-  // active session
   sessionId: string | null;
   cardIds: string[];
   // position of the current card in cardIds; skips move it without a review
@@ -24,7 +23,6 @@ interface QuizState {
   sessionEndTime: number;
   sessionCompleted: boolean;
 
-  // actions
   startSession: (
     sessionId: string,
     cardIds: string[],

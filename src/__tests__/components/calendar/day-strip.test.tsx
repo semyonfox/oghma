@@ -40,7 +40,6 @@ const pointer = (clientX: number, clientY = 20) => ({
 });
 
 beforeEach(() => {
-  // seven columns of 50px
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
     { width: 350, height: 56, top: 0, left: 0, right: 350, bottom: 56, x: 0, y: 0, toJSON: () => ({}) },
   );

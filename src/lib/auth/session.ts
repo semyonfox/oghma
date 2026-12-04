@@ -21,7 +21,6 @@ function isJsonObject(value: unknown): value is JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-// jwt
 
 function requireJWTSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -65,7 +64,6 @@ export function verifyJWTToken(token: string): JWTPayload | null {
   }
 }
 
-// session cookies
 
 async function createSessionCookie(
   token: string,
@@ -179,7 +177,6 @@ export async function getAuthenticatedUserId(): Promise<string | null> {
   return (await validateSession())?.user_id ?? null;
 }
 
-// response formatting
 
 function responseTraceId(): string {
   const traceId = getTraceId();
@@ -222,7 +219,6 @@ export function createValidationErrorResponse(errors: unknown): NextResponse {
   );
 }
 
-// combined auth helpers
 
 export async function createAuthSession(
   user: SessionUser,
@@ -250,7 +246,6 @@ export async function createAuthSession(
   });
 }
 
-// request parsing
 
 export async function parseJsonBody(
   request: Request,

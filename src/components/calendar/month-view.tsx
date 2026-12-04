@@ -102,7 +102,6 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
       aria-label={t("Month view")}
     >
       <div className="flex h-full min-w-[42rem] flex-col md:min-w-0">
-      {/* day headers */}
       <div className="grid grid-cols-7 gap-px border-b border-border-subtle bg-subtle text-center text-xs font-medium text-text-tertiary">
         {weekdayLabels.map((d) => (
           <div key={d} className="bg-surface py-2">
@@ -111,7 +110,6 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
         ))}
       </div>
 
-      {/* grid */}
       <div className="flex flex-1 bg-subtle text-xs text-text-tertiary">
         <div className="w-full grid grid-cols-7 grid-rows-6 gap-px">
           {days.map((day) => (
@@ -151,7 +149,6 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                 </time>
               </button>
 
-              {/* ogham streak badge */}
               {reviewDates.has(day.date) && (
                 <span className="pointer-events-none absolute top-1 right-1.5 z-10 text-xs text-text-tertiary opacity-60 leading-4">
                   ᚑ
@@ -164,7 +161,6 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                 </span>
               )}
 
-              {/* events */}
               <div className={`pointer-events-none relative z-10 space-y-0.5 ${examLoad[day.date] ? "mt-1" : "mt-7"}`}>
                 {day.assignments.slice(0, 2).map((a) => {
                   const assignment = assignments.find(item => item.id === a.id);

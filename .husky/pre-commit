@@ -1,15 +1,12 @@
 #!/bin/bash
-# precommit hook: validate code quality, tests, and infrastructure
 
 set -e
 
 echo "🔍 Running precommit checks..."
 
-# 1. Block staged files over the token budget (bytes / 4)
 echo "✓ Checking staged file sizes..."
 node scripts/check-token-size.mjs
 
-# 2. Lint all code
 echo "✓ Linting TypeScript/JavaScript..."
 npm run lint:all
 
@@ -34,7 +31,6 @@ if [ -f Dockerfile.marker ] && command -v docker >/dev/null 2>&1; then
   fi
 fi
 
-# 4. Validate tracked shell scripts when ShellCheck is installed
 if command -v shellcheck >/dev/null 2>&1; then
   echo "✓ Checking shell scripts..."
   git ls-files -z "*.sh" | xargs -0 -r shellcheck

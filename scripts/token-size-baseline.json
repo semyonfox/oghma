@@ -42,7 +42,6 @@
     "src/components/study-map/study-module-workspace.tsx",
     "src/components/study-map/study-search.tsx",
     "src/lib/canvas/client.ts",
-    "src/lib/canvas/import-cache.ts",
     "src/lib/canvas/import-discovery.ts",
     "src/lib/canvas/import-extraction.ts",
     "src/lib/canvas/import-file.ts",

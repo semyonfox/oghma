@@ -22,7 +22,6 @@ import { assertNoteLengths, MAX_NOTE_BODY_BYTES } from "@/lib/notes/note-limits"
 export const GET = withErrorHandler(async (request) => {
   const user = await requireAuth();
 
-  // Parse query parameters
   const url = new URL(request.url);
   const fieldsParam = url.searchParams.get("fields");
   const skipParam = url.searchParams.get("skip");
@@ -34,7 +33,6 @@ export const GET = withErrorHandler(async (request) => {
     ? fieldsParam.split(",").map((f) => f.trim())
     : undefined;
 
-  // Parse pagination
   const parsedSkip = skipParam ? parseInt(skipParam, 10) : 0;
   const parsedLimit = limitParam ? parseInt(limitParam, 10) : undefined;
   const skip = Number.isFinite(parsedSkip) && parsedSkip >= 0 ? parsedSkip : 0;
@@ -87,7 +85,6 @@ export const GET = withErrorHandler(async (request) => {
   const queryMs = performance.now() - queryStartedAt;
   const mapped = notes.map(mapNoteFromDB);
 
-  // Filter fields if requested
   const filtered = mapped.map((note) => filterNoteFields(note, fields));
 
   const last = notes.at(-1);
@@ -107,7 +104,6 @@ export const POST = withErrorHandler(async (request) => {
 
   const rawBody = await parseJsonObject(request, MAX_NOTE_BODY_BYTES);
 
-  // validate input shape
   const validation = validateBody(noteCreateSchema, rawBody);
   if (!validation.success) return validation.response;
   const body = validation.data;

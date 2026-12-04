@@ -96,7 +96,6 @@ export default function QuestionCard({
 
   return (
     <div className="flex flex-col gap-5 pt-6 sm:pt-10">
-      {/* tags */}
       <div className="flex gap-2 items-center">
         <span className="rounded-radius-sm bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-soft-text">
           {BLOOM_NAMES[question.bloom_level]}
@@ -108,7 +107,6 @@ export default function QuestionCard({
         )}
       </div>
 
-      {/* question text */}
       <div className="font-serif text-[22px] font-bold leading-snug tracking-tight text-text sm:text-[26px]">
         <QuizMarkdown>{question.question_text}</QuizMarkdown>
       </div>
@@ -139,7 +137,6 @@ export default function QuestionCard({
         </div>
       )}
 
-      {/* MCQ / True-False options */}
       {hasOptions && (
         <div className="flex flex-col gap-2">
           {options.map((option, i) => {
@@ -195,7 +192,6 @@ export default function QuestionCard({
         </div>
       )}
 
-      {/* Fill-in-the-blank */}
       {typed && (
         <div className="flex gap-2">
           <input

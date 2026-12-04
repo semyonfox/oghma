@@ -81,11 +81,7 @@ function positiveIntegerEnv(name: string, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-// docker stop sends SIGKILL after 10 seconds by default. Exit just before
-// that so database and Redis connections close cleanly; anything still
-// running is redelivered and fenced by its database claim
-// long enough for an in-flight chat answer to finish during a deploy; the
-// deploy's docker stop timeout must be longer than this
+// allow in-flight chat to finish during deploys. the container stop timeout must exceed this
 const SHUTDOWN_GRACE_MS = positiveIntegerEnv("WORKER_SHUTDOWN_GRACE_MS", 90_000);
 
 // On unless explicitly disabled, so an existing worker keeps consuming Marker

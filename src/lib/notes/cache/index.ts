@@ -45,7 +45,6 @@ const getDb = async (dbName: 'ui' | 'note'): Promise<IDBPDatabase> => {
     }
 };
 
-// Create cache-like interfaces that wrap idb
 const createCacheInterface = (dbName: 'ui' | 'note') => ({
     getItem: async <T = unknown>(key: string): Promise<T | undefined> => {
         const db = await getDb(dbName);

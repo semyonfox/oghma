@@ -152,7 +152,6 @@ export function useSidebarActions(deps: {
     return data.noteId;
   };
 
-  // upload files
   const handleUploadFiles = async (files: File[]) => {
     let firstNoteId: string | null = null;
 
@@ -176,12 +175,10 @@ export function useSidebarActions(deps: {
     }
   };
 
-  // collapse all tree items
   const handleCollapseAll = () => {
     collapseAllItems();
   };
 
-  // start renaming an item
   const handleRename = (id: string) => {
     setRenamingId(id);
   };
@@ -209,7 +206,6 @@ export function useSidebarActions(deps: {
     setDeleteConfirmTarget({ mode: "bulk", ids: cleanIds });
   };
 
-  // confirm and execute delete
   const handleDeleteConfirm = async () => {
     if (!deleteConfirmTarget) return;
 
@@ -312,7 +308,6 @@ export function useSidebarActions(deps: {
     }
   };
 
-  // toggle pin/unpin
   const handleTogglePin = async (id: string) => {
     const item = tree.items[id];
     if (!item?.data) return;
@@ -329,7 +324,6 @@ export function useSidebarActions(deps: {
   // create folder inside a folder (from context menu)
   const handleCreateFolder = (parentId: string) => createFolderAndStartRename(parentId);
 
-  // open in split pane
   const handleOpenInSplit = (id: string) => {
     const item = tree.items[id];
     if (!item?.data) return;
@@ -379,7 +373,6 @@ export function useSidebarActions(deps: {
       );
   };
 
-  // drag and drop handler
   const handleDrop = (
     draggedItems: ComplexTreeItem<NoteModel | undefined>[],
     target: DraggingPosition,
@@ -438,7 +431,6 @@ export function useSidebarActions(deps: {
     loadChildren,
     mutateItem,
     mutateNote,
-    // view state helpers
     handleExpandItem: (item: ComplexTreeItem<NoteModel | undefined>) => {
       const itemId = item.index;
       if (typeof itemId === "string") {
@@ -465,7 +457,6 @@ export function useSidebarActions(deps: {
         }
       }
     },
-    // CRUD actions
     handleQuickNewNote,
     handleQuickNewFolder,
     handleUploadFiles,

@@ -155,7 +155,6 @@ export const GET = withErrorHandler(
   },
 );
 
-// PATCH /api/chat/sessions/:id — rename or pin a session
 export const PATCH = withErrorHandler(
   async (
     req: NextRequest,
@@ -199,7 +198,6 @@ export const PATCH = withErrorHandler(
   },
 );
 
-// DELETE /api/chat/sessions/:id — delete a session and all its messages
 export const DELETE = withErrorHandler(
   async (
     _req: NextRequest,

@@ -131,7 +131,6 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-// ── Job course parsing ──────────────────────────────────────────────────────
 
 export function parseJobCourses(job: { course_ids: unknown }) {
   const raw =
@@ -144,7 +143,6 @@ export function parseJobCourses(job: { course_ids: unknown }) {
   return raw.map(normalizeCanvasCourseSelection);
 }
 
-// ── Pending file insertion ──────────────────────────────────────────────────
 
 // Upsert a processable file into canvas_imports as 'pending'. A file can be
 // listed in the flat Files inventory as well as a module/assignment; preserve
@@ -332,7 +330,6 @@ async function discoveryFile(
   ctx.files.set(id, modules);
 }
 
-// ── Shared discovery helpers ────────────────────────────────────────────────
 
 async function discoverModuleFiles(
   courseId: string,
@@ -729,7 +726,6 @@ export async function estimateCanvasImports(
   return { courses: estimates, incomplete };
 }
 
-// ── Two-phase discovery entry point ─────────────────────────────────────────
 
 export async function processDiscoverJob(jobId: string, _attempt = 0) {
   logger.info("canvas discovery started");

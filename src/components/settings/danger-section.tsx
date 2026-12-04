@@ -135,7 +135,6 @@ export default function DangerSection() {
         description={t("Irreversible and destructive actions.")}
       >
         <SettingsCardBody className="divide-y divide-border-subtle py-0">
-          {/* clear vault */}
           <div className="py-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
@@ -203,7 +202,6 @@ export default function DangerSection() {
             )}
           </div>
 
-          {/* delete account */}
           <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <h3 className="text-sm/6 font-medium text-text">
@@ -226,7 +224,6 @@ export default function DangerSection() {
         </SettingsCardBody>
       </SettingsCard>
 
-      {/* delete account modal */}
       {deleteAccountModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-md space-y-4 rounded-radius-xl border border-border bg-surface-overlay p-6 shadow-float">

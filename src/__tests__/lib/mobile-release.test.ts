@@ -54,7 +54,6 @@ it("returns valid metadata only when the matching artifact exists", async () => 
 });
 it.each([
   ["a malformed checksum", { ...release, sha256: "invalid" }],
-  // the in-app updater rejects a manifest without versionCode
   ["a missing versionCode", { ...release, versionCode: undefined }],
   ["a non-integer versionCode", { ...release, versionCode: 1.5 }],
 ])("rejects release metadata with %s", async (_label, manifest) => {

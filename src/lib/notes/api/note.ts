@@ -114,7 +114,6 @@ export default function useNoteAPI() {
         );
     };
 
-    // fetch note from cache or api
     const fetch = async (id: string) => {
         // reject stale nanoid IDs immediately — server will 400 them
         if (!UUID_REGEX.test(id)) {

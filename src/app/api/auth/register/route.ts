@@ -61,7 +61,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const limited = await checkRateLimit("register", getClientIp(request));
     if (limited) return limited;
 
-    // 1. Parse and validate request body
     const { data: body, error: parseError } = await parseJsonBody(request);
     if (parseError) return parseError;
 
@@ -72,7 +71,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     const { email, password, agentClaimToken, agentUserCode } = zodResult.data;
 
-    // 2. Validate credentials format and password strength
     const validation = validateAuthCredentials(email, password, true);
     if (!validation.isValid) {
       return createValidationErrorResponse(validation.errors);
@@ -92,13 +90,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       );
     }
 
-    // 4. Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // 5. Generate UUID v7 for user
     const userId = generateUUID();
 
-    // 6. Generate verification token
     const verificationToken = generateSecureToken();
     const tokenHash = hashToken(verificationToken);
     const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
@@ -106,7 +101,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const gettingStartedNoteId = generateUUID();
     const locale = await getRequestLocale();
 
-    // 7. Insert new user and seed starter note in one transaction
     const data = await sql.begin(async (tx) => {
       const createdUser = await tx<{ user_id: string; email: string }[]>`
         INSERT INTO app.login (user_id, email, hashed_password, email_verified, verification_token, verification_token_expires, locale, welcome_note_id)
@@ -144,7 +138,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     }
 
     after(async () => {
-      // 8. Send verification email
       try {
         await sendVerificationEmail(email.trim(), verificationToken, locale);
       } catch (emailErr) {

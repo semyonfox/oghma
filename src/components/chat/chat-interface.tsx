@@ -546,11 +546,9 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     );
   }
 
-  // full-page variant
   return (
     <div className={`flex h-full ${className}`}>
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* messages */}
         <div
           ref={scrollRef}
           onScroll={handleScroll}

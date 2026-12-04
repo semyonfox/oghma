@@ -1,5 +1,4 @@
 # syntax=docker/dockerfile:1
-# Stage 1: Builder
 FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS builder
 WORKDIR /app
 # Install build tools for native modules (e.g., bcrypt)
@@ -35,7 +34,6 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     --mount=type=cache,target=/app/.next/cache,id=oghma-next-cache,sharing=locked \
     npm run build
 
-# Stage 2: Runner
 FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS runner
 WORKDIR /app
 # the browser reads its sentry environment from the host and the server from

@@ -93,13 +93,11 @@ function initialSelection(allCourses: Course[]): string[] {
 export default function CanvasIntegrationSettings() {
   const { t } = useI18n();
 
-  // Connection form state
   const [domain, setDomain] = useState("");
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const tokenInputRef = useRef<HTMLInputElement>(null);
 
-  // Post-connection state
   const [isConnected, setIsConnected] = useState(false);
   const [connectedDomain, setConnectedDomain] = useState("");
   const [contentImport, setContentImport] = useState(false);
@@ -107,7 +105,6 @@ export default function CanvasIntegrationSettings() {
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const [courseErrors, setCourseErrors] = useState<Record<string, string>>({});
 
-  // Startup check
   const [isCheckingConnection, setIsCheckingConnection] = useState(true);
   const [connectionWarning, setConnectionWarning] = useState<string | null>(null);
   const [courseDiscoveryDegraded, setCourseDiscoveryDegraded] = useState(false);
@@ -115,10 +112,9 @@ export default function CanvasIntegrationSettings() {
   const [syncChecked, setSyncChecked] = useState(false);
 
   // Per-course status tracking (persisted in localStorage)
-  const [forbiddenCourses, setForbiddenCourses] = useState<Record<string, boolean>>({}); // { [courseId]: true }
-  const [syncedCourses, setSyncedCourses] = useState<Record<string, boolean>>({}); // { [courseId]: true }
+  const [forbiddenCourses, setForbiddenCourses] = useState<Record<string, boolean>>({});
+  const [syncedCourses, setSyncedCourses] = useState<Record<string, boolean>>({});
 
-  // UI state
   const [courseListOpen, setCourseListOpen] = useState(true);
   const [isDownloadingCanvasFiles, setIsDownloadingCanvasFiles] =
     useState(false);
@@ -232,14 +228,12 @@ export default function CanvasIntegrationSettings() {
       });
   });
 
-  // ── On mount: restore state + check connection ────────────────────────────
   useEffect(() => {
     setCourseErrors(readStoredFlags(LS_ERRORS, isString));
     setSyncedCourses(readStoredFlags(LS_SYNCED, isTrue));
     void checkConnection();
   }, []);
 
-  // ── Persist selected courses whenever they change ────────────────────────
   useEffect(() => {
     if (isCheckingConnection || !isConnected) return;
     localStorage.setItem(LS_SELECTED, JSON.stringify(selectedCourseIds));
@@ -452,7 +446,6 @@ export default function CanvasIntegrationSettings() {
     return { status: "idle" };
   };
 
-  // ── Render ───────────────────────────────────────────────────────────────
 
   if (isCheckingConnection) {
     return (
@@ -470,7 +463,6 @@ export default function CanvasIntegrationSettings() {
 
   return (
     <div className="grid grid-cols-1 gap-y-6">
-      {/* ── Connection status badge ────────────────────────────────── */}
       {isConnected && (
         <div className={`flex items-center gap-2 text-sm ${successTextClass}`}>
           <CheckCircleIcon className="size-4 shrink-0" />
@@ -494,7 +486,6 @@ export default function CanvasIntegrationSettings() {
         />
       )}
 
-      {/* ── Connected state — course selection ─────────────────────── */}
       {isConnected && (
         <>
           <CanvasCourseSelector
@@ -516,7 +507,6 @@ export default function CanvasIntegrationSettings() {
             </p>
           )}
 
-          {/* Import error */}
           {connectionError && (
             <div role="alert" className={`flex items-center gap-2 text-sm ${errorTextClass}`}>
               <ExclamationCircleIcon className="size-4 shrink-0" />
@@ -524,7 +514,6 @@ export default function CanvasIntegrationSettings() {
             </div>
           )}
 
-          {/* progress panel */}
           {showProgress && (
             <CanvasProgressPanel
               isImporting={isImporting}
@@ -648,7 +637,6 @@ export default function CanvasIntegrationSettings() {
               {t("Importing Canvas files into OghmaNotes is paused while we agree it with lecturers. Deadlines still sync to your calendar, and you can upload your own files to Notes.")}
             </p>
           )}
-          {/* Action buttons */}
           <div className="flex flex-wrap gap-3">
             {contentImport && <button
                 type="button"
