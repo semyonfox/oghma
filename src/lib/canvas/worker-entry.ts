@@ -81,7 +81,8 @@ function positiveIntegerEnv(name: string, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-// allow in-flight chat to finish during deploys. the container stop timeout must exceed this
+// give in-flight chat time to finish during deploys. Set the container stop
+// timeout above this grace period with time left to close Redis and Postgres.
 const SHUTDOWN_GRACE_MS = positiveIntegerEnv("WORKER_SHUTDOWN_GRACE_MS", 90_000);
 
 // On unless explicitly disabled, so an existing worker keeps consuming Marker

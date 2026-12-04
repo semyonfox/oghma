@@ -30,6 +30,7 @@ export function selectChecks(paths) {
       path === "scripts/tests/test_openai_compatible_vision.py" ||
       path === "scripts/package-marker-plus-plus.sh"
     ) {
+      // the separate Marker workflow handles CI for these paths
       selected.add("comments");
       continue;
     }
