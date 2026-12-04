@@ -6,6 +6,7 @@ import { createAsyncLimiter } from "./async-limiter";
 import { findOrCreateNote } from "./import-notes";
 import { parseEnvConcurrency } from "./import-metrics";
 import { processRagPipeline, type RagPipelineOptions, type RagPipelineResult } from "./import-embedding";
+import { TERMINAL_CANVAS_IMPORT_STATUSES, type CanvasImportStatus } from "./import-state";
 
 // shared by every import stage: the file timeout and limiter, status writes and cancellation
 
@@ -36,7 +37,7 @@ export const globalFileLimiter = createAsyncLimiter(CANVAS_GLOBAL_FILE_CONCURREN
 
 export async function setImportStatus(
   importRecordId: string,
-  status: string,
+  status: CanvasImportStatus,
   extra: ImportStatusExtra = {},
   expectedJobId: string | null = null,
 ) {
@@ -51,7 +52,7 @@ export async function setImportStatus(
       SET status = ${status}, note_id = ${extra.noteId}::uuid, updated_at = NOW()
       WHERE id = ${importRecordId}::uuid
         AND (${expectedJobId ?? null}::uuid IS NULL OR job_id = ${expectedJobId ?? null}::uuid)
-        AND status NOT IN ('cancelled', 'complete', 'forbidden', 'error')
+        AND status <> ALL(${TERMINAL_CANVAS_IMPORT_STATUSES}::text[])
     `;
   } else if (extra.message !== undefined) {
     await sql`
@@ -59,7 +60,7 @@ export async function setImportStatus(
       SET status = ${status}, error_message = ${extra.message}, updated_at = NOW()
       WHERE id = ${importRecordId}::uuid
         AND (${expectedJobId ?? null}::uuid IS NULL OR job_id = ${expectedJobId ?? null}::uuid)
-        AND status NOT IN ('cancelled', 'complete', 'forbidden', 'error')
+        AND status <> ALL(${TERMINAL_CANVAS_IMPORT_STATUSES}::text[])
     `;
   } else {
     await sql`
@@ -67,7 +68,7 @@ export async function setImportStatus(
       SET status = ${status}, updated_at = NOW()
       WHERE id = ${importRecordId}::uuid
         AND (${expectedJobId ?? null}::uuid IS NULL OR job_id = ${expectedJobId ?? null}::uuid)
-        AND status NOT IN ('cancelled', 'complete', 'forbidden', 'error')
+        AND status <> ALL(${TERMINAL_CANVAS_IMPORT_STATUSES}::text[])
     `;
   }
 
