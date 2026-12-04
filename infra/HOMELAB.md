@@ -93,8 +93,7 @@ production. Treat that as an interim accepted risk, not strong isolation.
 Changes flow from `dev` to `main` through a pull request. Do not push directly
 to `main`.
 
-GitHub webhooks target the Jenkins GitHub webhook endpoint recorded in
-`AGENTS.md`. The local production job definition waits for the checked-out
+GitHub webhooks target `https://jenkins.semyon.ie/github-webhook/`. The local production job definition waits for the checked-out
 commit's `build` check. The local development job waits only for `test`. Confirm the controller loaded
 these definitions before relying on this as the live gate.
 
