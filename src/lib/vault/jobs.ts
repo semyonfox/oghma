@@ -26,7 +26,8 @@ export function isUniqueViolation(error: unknown): boolean {
 export const STALE_VAULT_JOB_MESSAGE =
   "This job stopped responding. Please start it again.";
 
-// ADR-0001
+// expire interrupted single-attempt jobs so they stop blocking new jobs.
+// Queued jobs get longer because they can still be waiting for a worker.
 export async function expireStaleVaultJobs(userId?: string): Promise<number> {
   const rows = await sql<{ id: string }[]>`
     UPDATE app.canvas_import_jobs

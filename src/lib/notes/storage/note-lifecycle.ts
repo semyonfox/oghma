@@ -760,7 +760,8 @@ export async function purgeExpiredTrash(): Promise<number> {
   return purged;
 }
 
-// ADR-0002
+// hide retained vectors if indexing raced Trash so they cannot crowd live
+// notes out of search results. SQL remains the access-control boundary.
 export async function reconcileTrashedVectorVisibility(): Promise<number> {
   const rows = (await sql`
     SELECT c.id

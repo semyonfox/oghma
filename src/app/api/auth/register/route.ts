@@ -101,6 +101,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const gettingStartedNoteId = generateUUID();
     const locale = await getRequestLocale();
 
+    // a failed starter-note insert must roll back account creation too
     const data = await sql.begin(async (tx) => {
       const createdUser = await tx<{ user_id: string; email: string }[]>`
         INSERT INTO app.login (user_id, email, hashed_password, email_verified, verification_token, verification_token_expires, locale, welcome_note_id)

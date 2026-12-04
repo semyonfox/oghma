@@ -31,7 +31,7 @@ WORKDIR /marker
 COPY infra/marker/server.py /marker/server.py
 COPY infra/marker/converter_pool.py /marker/converter_pool.py
 
-
+# verify GPU access as an unprivileged user before dropping root in this image
 EXPOSE 8000
 
 CMD ["python3", "/marker/server.py"]

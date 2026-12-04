@@ -415,7 +415,7 @@ export async function cloneImportedPdfCacheToNote(params: {
   );
   const prepared = await sql.begin<PreparedCacheReplay | null>(
     async (tx: postgres.TransactionSql) => {
-    // ADR-0002
+    // share the Trash lock so replay cannot write SQL chunks after Trash
     await tx`
       SELECT pg_advisory_xact_lock(hashtextextended(${params.userId}::text, 0))
     `;
@@ -526,7 +526,7 @@ export async function cloneImportedPdfCacheToNote(params: {
     await upsertChunkVectors(points);
   }
 
-  // ADR-0002
+  // recheck after writing Qdrant so Trash hides vectors but keeps them for Restore
   const [state] = await sql<{ active: boolean }[]>`
     SELECT deleted_at IS NULL AS active
     FROM app.notes
@@ -535,7 +535,7 @@ export async function cloneImportedPdfCacheToNote(params: {
   `;
   const insertedIds = inserted.map((row) => row.id);
   if (!state) {
-    // ADR-0002
+    // purge may finish before Qdrant gets these vectors. See ADR-0002.
     await deleteChunkVectors(insertedIds).catch(() => undefined);
     await sql`
       DELETE FROM app.chunks
