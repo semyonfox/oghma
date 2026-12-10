@@ -8,6 +8,8 @@ import {
   isMigrationApplied,
   migrationChecksum,
   migrationVersion,
+  movesNoteSaveFence,
+  noteSaveFenceBaseline,
   readMigrationFiles,
   rollbackBreakingChanges,
   rollbackGuardBaseline,
@@ -139,5 +141,19 @@ describe("rollback-safe migrations", () => {
       });
     // start the file with SET LOCAL lock_timeout = '3s';
     expect(unbounded).toEqual([]);
+  });
+  it("keeps note backfills off the editor's save fence", () => {
+    expect(movesNoteSaveFence("UPDATE app.notes SET s3_key = 'a' WHERE s3_key IS NULL;")).toBe(true);
+    expect(movesNoteSaveFence("-- DISABLE TRIGGER update_notes_updated_at_trigger\nUPDATE app.notes SET title = 'a';")).toBe(true);
+    expect(movesNoteSaveFence("ALTER TABLE app.notes DISABLE TRIGGER update_notes_updated_at_trigger;\nUPDATE app.notes SET title = 'a';")).toBe(false);
+    expect(movesNoteSaveFence("-- save-fence-safe: only reindex_requested_at, which the trigger ignores\nUPDATE app.notes SET reindex_requested_at = NOW();")).toBe(false);
+    expect(movesNoteSaveFence("UPDATE app.notes_archive SET title = 'a';")).toBe(false);
+
+    const directory = new URL("../../../database/migrations/", import.meta.url);
+    const moving = readdirSync(directory)
+      .filter((file) => Number(migrationVersion(file)) > noteSaveFenceBaseline)
+      .filter((file) => movesNoteSaveFence(readFileSync(new URL(file, directory), "utf8")));
+    // wrap the UPDATE in DISABLE/ENABLE TRIGGER as 092 does, or add `-- save-fence-safe: <why>`
+    expect(moving).toEqual([]);
   });
 });

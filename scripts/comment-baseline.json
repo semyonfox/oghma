@@ -68,7 +68,7 @@
   "scripts/legacy-schema-contract.ts": 2,
   "scripts/marker-bench.py": 1,
   "scripts/marker-serverless-status.ts": 2,
-  "scripts/migration-catalog.ts": 16,
+  "scripts/migration-catalog.ts": 18,
   "scripts/package-marker-plus-plus.sh": 1,
   "scripts/prebuild-migrate.ts": 5,
   "scripts/process-pending-retry-local.ts": 8,
