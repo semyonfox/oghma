@@ -73,7 +73,7 @@
   "scripts/prebuild-migrate.ts": 5,
   "scripts/process-pending-retry-local.ts": 8,
   "scripts/reindex-all-notes.ts": 8,
-  "scripts/repo-layout.test.mjs": 3,
+  "scripts/repo-layout.test.mjs": 5,
   "scripts/reprocess-import-cache-revisions.mjs": 3,
   "scripts/run-migration.ts": 22,
   "scripts/select-ci-checks.mjs": 6,

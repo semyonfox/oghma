@@ -34,12 +34,12 @@ vi.mock("@/lib/api-error", () => ({
     }
   },
 }));
-vi.mock("@/lib/canvas/client.js", () => ({
+vi.mock("@/lib/canvas/client", () => ({
   CanvasClient: vi.fn(function CanvasClient() {
     return canvas;
   }),
 }));
-vi.mock("@/database/pgsql.js", () => ({ default: vi.fn() }));
+vi.mock("@/database/pgsql", () => ({ default: vi.fn() }));
 vi.mock("@/lib/canvas/credentials", () => ({
   loadCanvasCredentials: vi.fn(),
   markCanvasTokenInvalid: vi.fn(),

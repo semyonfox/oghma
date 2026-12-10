@@ -53,3 +53,27 @@ test("src/lib file names are kebab-case", () => {
     .filter((path) => !/^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9-]+)*\.tsx?$/.test(basename(path)));
   assert.deepEqual(misnamed, []);
 });
+
+test("test mocks name modules that exist", () => {
+  // vi.mock with a factory never loads the path, so a mock of a deleted or renamed
+  // module keeps passing and the test stops covering the code it was written for
+  const files = new Set(tracked);
+  const resolves = (path) =>
+    ["", ".ts", ".tsx", ".mjs", ".js", "/index.ts", "/index.tsx"].some((ext) => files.has(path + ext));
+  const stale = tracked
+    .filter((path) => /\.(test|spec)\.[cm]?[jt]sx?$|^src\/__tests__\/|^tests\//.test(path) && /\.[cm]?[jt]sx?$/.test(path))
+    .filter((path) => !path.startsWith("src/lib/canvas-mcp/"))
+    .flatMap((path) =>
+      [...read(path).matchAll(/\bvi\.(?:mock|doMock|unmock|importActual)(?:<[^>]*>)?\(\s*["'`]([^"'`]+)["'`]/g)]
+        .map((match) => match[1])
+        .filter((spec) => spec.startsWith("@/") || spec.startsWith("."))
+        .filter((spec) => {
+          const target = spec.startsWith("@/")
+            ? `src/${spec.slice(2)}`
+            : new URL(spec, new URL(path, "file:///")).pathname.slice(1);
+          return /\.[cm]?jsx?$/.test(spec) || !resolves(target);
+        })
+        .map((spec) => `${path} -> ${spec}`),
+    );
+  assert.deepEqual(stale, [], "drop the mock with the module it replaced, and use extensionless specifiers as imports do");
+});
