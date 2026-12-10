@@ -1,5 +1,6 @@
 import { canvasIdForBigintColumn } from "./id";
 import type { CanvasRecord } from "./client";
+import { isRecord } from "@/lib/utils/is-record";
 
 export type PlannableType = "assignment" | "quiz" | "discussion_topic" | "announcement" | "calendar_event" | "planner_note" | "other";
 
@@ -44,10 +45,6 @@ const TYPE_ALIASES = new Map<string, PlannableType>([
   ["CalendarEvent", "calendar_event"], ["calendar_event", "calendar_event"],
   ["PlannerNote", "planner_note"], ["planner_note", "planner_note"],
 ]);
-
-function isRecord(value: unknown): value is CanvasRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function asCanvasIdOrNull(value: unknown) {
   if (value === null || value === undefined || value === "") return null;

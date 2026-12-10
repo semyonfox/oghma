@@ -55,6 +55,14 @@ const restrictedSyntax = [
   },
 ];
 
+// app code has one copy of each small guard. scripts and canvas-mcp can't import @/ paths
+const sharedHelperSyntax = [
+  {
+    selector: "FunctionDeclaration[id.name=/^is(Record|Object)$/], VariableDeclarator[id.name=/^is(Record|Object)$/]",
+    message: "Import isRecord from @/lib/utils/is-record instead of defining another copy.",
+  },
+];
+
 export default [
   {
     ignores: [
@@ -140,6 +148,13 @@ export default [
     },
   })),
   {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/canvas-mcp/**", "src/lib/utils/is-record.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...restrictedSyntax, ...sharedHelperSyntax],
+    },
+  },
+  {
     // src/lib modules are imported from the file that owns the symbol, never a barrel
     files: ["src/lib/**/index.{ts,tsx}"],
     ignores: ["src/lib/canvas-mcp/**"],
@@ -147,6 +162,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...restrictedSyntax,
+        ...sharedHelperSyntax,
         {
           selector: "ExportAllDeclaration, ExportNamedDeclaration[source]",
           message: "Don't add an index.ts barrel. Import from the file that defines the symbol.",

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isRecord } from "@/lib/utils/is-record";
 
 interface PollingJobData {
   job?: {
@@ -12,10 +13,6 @@ interface PollingJobData {
     percent?: number;
   };
   downloadUrl?: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const INVALID = Symbol("invalid");

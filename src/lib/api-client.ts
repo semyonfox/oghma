@@ -1,3 +1,4 @@
+import { isRecord } from "@/lib/utils/is-record";
 // auth routes live on the same origin as the page. a build-time base URL would
 // break login whenever the app is reached through another hostname
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -38,10 +39,6 @@ interface RegisterResponse {
 interface AgentRegistrationClaim {
   agentClaimToken: string;
   agentUserCode: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function errorPayload(value: unknown): ErrorPayload {

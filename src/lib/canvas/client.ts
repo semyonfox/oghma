@@ -15,6 +15,7 @@ import { canvasFeedbackSubmissionSchema, type CanvasFeedbackSubmission } from ".
 import { safeCanvasFetch } from "./safe-fetch";
 import { stripHtmlToText } from "./content-formatting";
 import { BodyTooLargeError, readBoundedBody } from "@/lib/http/bounded-body";
+import { isRecord } from "@/lib/utils/is-record";
 
 // transient errors worth retrying (network blips, server hiccups)
 const RETRYABLE_CODES = new Set([
@@ -118,10 +119,6 @@ interface CanvasPaginatedResult<T> {
   forbidden: boolean;
   unauthorized?: boolean;
   error?: string;
-}
-
-function isRecord(value: unknown): value is CanvasRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isCanvasJsonValue(value: unknown): value is CanvasJsonValue {

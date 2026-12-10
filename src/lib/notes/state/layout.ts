@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { isRecord } from "@/lib/utils/is-record";
 
 export type FileType = "note" | "pdf" | "image" | "video" | "text" | "attachment";
 type NavSection =
@@ -15,10 +16,6 @@ interface PaneState {
   editMode?: boolean; // For notes only
   lastOpened?: number; // timestamp
   draftOwner?: "A" | "B";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isFileType(value: unknown): value is FileType {

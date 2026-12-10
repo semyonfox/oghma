@@ -31,10 +31,7 @@ import {
 } from "@/lib/chat/app-guide";
 import { insertNoteWithTree } from "@/lib/notes/storage/create-note";
 import { getRequestLocale } from "@/lib/i18n/server";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@/lib/utils/is-record";
 
 function databaseError(error: unknown): { code?: string; detail?: string } {
   if (!isRecord(error)) return {};

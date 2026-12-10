@@ -1,9 +1,6 @@
 import { ApiError } from "@/lib/api-error";
 import type { TreeMutationRequest } from "@/lib/notes/types/tree";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord } from "@/lib/utils/is-record";
 
 /** Parse the only two mutations the tree API persists. */
 export function parseTreeMutation(

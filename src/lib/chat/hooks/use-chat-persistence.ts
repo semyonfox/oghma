@@ -5,6 +5,7 @@ import type { Message } from "@/lib/chat/types";
 import { normalizeMessageParts, decodeStoredChatJson } from "@/lib/chat/types";
 import { nextLlmThinkingMode, type LlmThinkingMode } from "@/lib/ai-config";
 import type { ChatSessionHistoryRequest, ChatSessionHistoryResponse } from "@/lib/chat/session-history";
+import { isRecord } from "@/lib/utils/is-record";
 
 const THINKING_MODE_KEY = "chat-thinking-mode";
 const USE_RAG_KEY = "chat-use-rag";
@@ -116,10 +117,6 @@ export function reconcileChatMessages(
     messages: [...current.messages.slice(0, prefixLength), ...reconciled],
     nextCursor: prefixLength > 0 ? current.nextCursor : saved.nextCursor,
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function storedMessageFrom(value: unknown): StoredMessage | null {

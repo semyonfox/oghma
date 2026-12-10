@@ -14,6 +14,7 @@ import CodeBlock from "./components/code-block";
 import { markdownSanitizeSchema } from "./sanitize-schema";
 import { parseInternalNoteHref } from "@/lib/notes/internal-links";
 import { DocumentTextIcon, PhotoIcon } from "@heroicons/react/24/outline";
+import { isRecord } from "@/lib/utils/is-record";
 
 export type MarkdownRendererVariant = "note" | "chat" | "quiz";
 
@@ -104,10 +105,6 @@ function textFromHast(node: HastNode | undefined): string {
   if (!node) return "";
   if (typeof node.value === "string") return node.value;
   return node.children?.map(textFromHast).join("") ?? "";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function stringProperty(

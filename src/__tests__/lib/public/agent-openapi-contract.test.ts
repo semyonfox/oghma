@@ -13,6 +13,7 @@ import {
   noteUpdateSchema,
   registerSchema,
 } from "@/lib/validations/schemas";
+import { isRecord } from "@/lib/utils/is-record";
 
 // agents act on this document, so a stale path, method or field name is a
 // real failure for them rather than a cosmetic doc bug
@@ -21,10 +22,6 @@ const APP_DIR = join(process.cwd(), "src/app");
 const METHODS = ["get", "post", "put", "patch", "delete"];
 
 type JsonObject = Record<string, unknown>;
-
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function operations() {
   return Object.entries(document.paths).flatMap(([path, item]) =>
@@ -37,9 +34,9 @@ function operations() {
 function requestProperties(path: string, method: string): JsonObject {
   const operation = document.paths[path]?.[method];
   const body = operation?.requestBody;
-  if (!isObject(body) || !isObject(body.content)) throw new Error(`${method} ${path} has no body`);
+  if (!isRecord(body) || !isRecord(body.content)) throw new Error(`${method} ${path} has no body`);
   const json = body.content["application/json"];
-  if (!isObject(json) || !isObject(json.schema) || !isObject(json.schema.properties)) {
+  if (!isRecord(json) || !isRecord(json.schema) || !isRecord(json.schema.properties)) {
     throw new Error(`${method} ${path} has no JSON object schema`);
   }
   return json.schema.properties;
@@ -87,11 +84,11 @@ describe("agent OpenAPI contract", () => {
 
   it("only offers chat history roles the validator accepts", () => {
     const history = requestProperties("/api/chat", "post").history;
-    const role = isObject(history) && isObject(history.items) && isObject(history.items.properties)
+    const role = isRecord(history) && isRecord(history.items) && isRecord(history.items.properties)
       ? history.items.properties.role
       : null;
     const accepted = chatRequestSchema.shape.history.unwrap().element.shape.role.options;
-    expect(isObject(role) ? role.enum : null).toEqual([...accepted]);
+    expect(isRecord(role) ? role.enum : null).toEqual([...accepted]);
   });
 
   it("flags every private and state-changing session operation", () => {
