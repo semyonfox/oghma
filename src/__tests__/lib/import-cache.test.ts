@@ -12,7 +12,7 @@ const storage = {
   deleteObject: vi.fn(),
 };
 
-vi.mock("@/database/pgsql.js", () => {
+vi.mock("@/database/pgsql", () => {
   const sqlMock = vi.fn() as ReturnType<typeof vi.fn> & {
     begin: ReturnType<typeof vi.fn>;
   };
