@@ -25,7 +25,7 @@
   "apps/mobile/src/lib/web-session.ts": 4,
   "apps/mobile/src/ui.tsx": 1,
   "docker-compose.study-map.yml": 1,
-  "eslint.config.mjs": 24,
+  "eslint.config.mjs": 25,
   "infra/marker-worker/Dockerfile": 3,
   "infra/marker/converter_pool.py": 1,
   "infra/marker/server.py": 15,

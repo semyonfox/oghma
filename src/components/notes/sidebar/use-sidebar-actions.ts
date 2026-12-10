@@ -16,10 +16,7 @@ import type {
   DraggingPosition,
   TreeItem as ComplexTreeItem,
 } from "react-complex-tree";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@/lib/utils/is-record";
 
 export type DeleteConfirmTarget =
   | { mode: "single"; ids: [string] }

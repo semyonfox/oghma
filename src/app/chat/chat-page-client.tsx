@@ -23,6 +23,7 @@ import useMediaQuery from "@/lib/hooks/use-media-query";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { buildChatSessionHref, buildNewChatHref } from "@/lib/chat/routes";
 import { forgetSidebarChatSession } from "@/lib/chat/sidebar-session";
+import { isRecord } from "@/lib/utils/is-record";
 
 interface Conversation {
   id: string;
@@ -61,10 +62,6 @@ export function shouldApplyPendingChatNavigation(
       pending.sessionId === completedSessionId &&
       pending.originRouteSessionId === currentRouteSessionId,
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function contextItemFrom(value: unknown): ContextItem | null {

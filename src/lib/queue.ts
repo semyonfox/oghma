@@ -4,6 +4,7 @@
 import { Queue, type JobsOptions } from "bullmq";
 import IORedis from "ioredis";
 import { generateUUID } from "@/lib/utils/uuid";
+import { isRecord } from "@/lib/utils/is-record";
 
 export type QueueProvider = "bullmq" | "cloudflare";
 
@@ -590,10 +591,6 @@ export function cloudflareAttemptsMade(attempts: unknown): number {
     attempts > 0
     ? attempts - 1
     : 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function parseJsonRecord(value: string): Record<string, unknown> | null {

@@ -23,6 +23,7 @@ import { joinFrontmatter, splitFrontmatter } from "@/lib/notes/frontmatter";
 import usePortalStore from "@/lib/notes/state/portal";
 import { isPdfFile, uploadFileBeside } from "@/lib/notes/utils/upload-beside";
 import { toast } from "sonner";
+import { isRecord } from "@/lib/utils/is-record";
 
 interface MilkdownWriteEditorProps {
   flushRef?: Ref<() => void>;
@@ -38,10 +39,6 @@ interface NoteOption {
   id: string;
   title?: string;
   isFolder?: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function noteOptionFrom(value: unknown): NoteOption | null {
