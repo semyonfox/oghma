@@ -60,36 +60,41 @@ function errorInfo(error: unknown): { message: string; code: string | null } {
     return { message: String(error), code: null };
 }
 
+async function checkDatabase(dbUrl: string | null): Promise<DatabaseHealth> {
+    const dbStatus: DatabaseHealth = {
+        connected: false,
+        latencyMs: null,
+        loginTableExists: false,
+        error: null,
+        errorCode: null,
+        databaseUrlPresent: !!dbUrl,
+        databaseUrl: dbUrl ? redactDatabaseUrl(dbUrl) : null,
+    };
+    try {
+        if (!dbUrl) throw new Error('DATABASE_URL env var missing');
+        const start = Date.now();
+        const [row] = await sql<{ exists: string | null }[]>`SELECT to_regclass('app.login') AS exists;`;
+        dbStatus.connected = true;
+        dbStatus.latencyMs = Date.now() - start;
+        dbStatus.loginTableExists = !!row?.exists;
+    } catch (dbErr) {
+        const info = errorInfo(dbErr);
+        dbStatus.error = info.message;
+        dbStatus.errorCode = info.code;
+    }
+    return dbStatus;
+}
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
     try {
-        const start = Date.now();
-        const dbUrl = process.env.DATABASE_URL || null;
-        const dbStatus: DatabaseHealth = {
-            connected: false,
-            latencyMs: null,
-            loginTableExists: false,
-            error: null,
-            errorCode: null,
-            databaseUrlPresent: !!dbUrl,
-            databaseUrl: dbUrl ? redactDatabaseUrl(dbUrl) : null,
-        };
-        try {
-            if (!dbUrl) throw new Error('DATABASE_URL env var missing');
-            await sql`SELECT 1;`;
-            dbStatus.connected = true;
-            dbStatus.latencyMs = Date.now() - start;
-            const tableCheck = await sql<{ exists: string | null }[]>`SELECT to_regclass('app.login') AS exists;`;
-            dbStatus.loginTableExists = !!tableCheck?.[0]?.exists;
-        } catch (dbErr) {
-            const info = errorInfo(dbErr);
-            dbStatus.error = info.message;
-            dbStatus.errorCode = info.code;
-        }
         // This is a liveness check for the app/database, not a readiness gate
         // for Redis. Keep it 200 when the app can serve traffic, but surface a
         // degraded rate limiter so monitoring does not mistake per-process
         // fallback protection for distributed rate limiting.
-        const rateLimiterReady = await ensureRedisReady();
+        const [dbStatus, rateLimiterReady] = await Promise.all([
+            checkDatabase(process.env.DATABASE_URL || null),
+            ensureRedisReady(),
+        ]);
         const healthy = dbStatus.connected;
         const queueProvider = configuredQueueProvider();
         const chatReady = healthy && rateLimiterReady && queueProvider === 'bullmq';

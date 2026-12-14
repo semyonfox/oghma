@@ -20,6 +20,9 @@ describe("shared redis client during an outage", () => {
 
     try {
       await expect(ensureRedisReady(200)).resolves.toBe(false);
+      const started = performance.now();
+      await expect(ensureRedisReady(750)).resolves.toBe(false);
+      expect(performance.now() - started).toBeLessThan(100);
       await expect(redis.get("presence:probe")).rejects.toThrow();
     } finally {
       redis.disconnect();
