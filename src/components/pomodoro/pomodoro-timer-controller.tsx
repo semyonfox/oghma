@@ -1,9 +1,13 @@
 'use client'
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import usePomodoroStore, { restorePomodoro } from '@/lib/notes/state/pomodoro'
 import { triggerCelebration } from "@/lib/celebration";
-import PomodoroStatusBar from "./pomodoro-status-bar";
+
+const PomodoroStatusBar = dynamic(() => import("./pomodoro-status-bar"), {
+  ssr: false,
+});
 
 /**
  * Wrapper component that manages Pomodoro timer globally.

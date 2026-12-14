@@ -1,5 +1,8 @@
 "use client";
 
+import "@milkdown/crepe/theme/common/style.css";
+import "@milkdown/crepe/theme/classic.css";
+import "katex/dist/katex.min.css";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { ManualCardDialog } from "@/components/notes/manual-note-cards";

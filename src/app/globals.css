@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "@milkdown/crepe/theme/common/style.css";
-@import "@milkdown/crepe/theme/classic.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
