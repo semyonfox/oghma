@@ -15,7 +15,6 @@ import { Toaster } from "sonner";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import type { Viewport } from "next";
-import "katex/dist/katex.min.css";
 import "./globals.css";
 
 // Atlas type: Geist for the interface, Geist Mono for codes and metadata,

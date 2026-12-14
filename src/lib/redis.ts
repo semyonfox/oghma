@@ -10,6 +10,8 @@ export let redisReady = false;
 // REDIS_HOST and REDIS_PORT are not available yet. They come from .env.production at runtime.
 let _redis: RedisConnection | null = null;
 let _redisReadyWait: Promise<boolean> | null = null;
+const UNAVAILABLE_COOLDOWN_MS = 5_000;
+let _unavailableUntil = 0;
 
 function initRedis(): RedisConnection {
   if (_redis) return _redis;
@@ -40,11 +42,13 @@ function initRedis(): RedisConnection {
 
   _redis.on('ready', () => {
     redisReady = true;
+    _unavailableUntil = 0;
     logger.info('redis connection established');
   });
 
   _redis.on('error', (err) => {
     redisReady = false;
+    _unavailableUntil = Date.now() + UNAVAILABLE_COOLDOWN_MS;
     logger.error('redis connection error', { error: err });
   });
 
@@ -59,7 +63,12 @@ export function ensureRedisReady(timeoutMs = 750): Promise<boolean> {
   const instance = initRedis();
   if (redisReady || instance.status === 'ready') {
     redisReady = true;
+    _unavailableUntil = 0;
     return Promise.resolve(true);
+  }
+
+  if (Date.now() < _unavailableUntil) {
+    return Promise.resolve(false);
   }
 
   if (_redisReadyWait) return _redisReadyWait;
@@ -76,7 +85,12 @@ export function ensureRedisReady(timeoutMs = 750): Promise<boolean> {
       instance.off('error', onUnavailable);
       instance.off('close', onUnavailable);
       _redisReadyWait = null;
-      if (ready) redisReady = true;
+      if (ready) {
+        redisReady = true;
+        _unavailableUntil = 0;
+      } else {
+        _unavailableUntil = Date.now() + UNAVAILABLE_COOLDOWN_MS;
+      }
       resolve(ready);
     };
 
