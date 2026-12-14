@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isRecord } from "@/lib/utils/is-record";
 
 interface PollingJobData {
   job?: {
@@ -12,10 +13,6 @@ interface PollingJobData {
     percent?: number;
   };
   downloadUrl?: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const INVALID = Symbol("invalid");
@@ -72,11 +69,9 @@ export function parsePollingJobData(value: unknown): PollingJobData | null {
 }
 
 export interface PollingJobOptions {
-  /** URL to poll */
   url: string;
   /** Polling interval in ms (default 3000) */
   interval?: number;
-  /** Whether polling is active */
   enabled: boolean;
   /**
    * Called on each successful poll response. Return true to stop polling

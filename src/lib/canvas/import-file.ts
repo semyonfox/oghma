@@ -81,7 +81,6 @@ function assertImportableCanvasFile(file: CanvasFile): asserts file is Importabl
   }
 }
 
-// ── Concurrency limiters ────────────────────────────────────────────────────
 
 async function createAttachment(
   noteId: string,
@@ -196,7 +195,6 @@ async function hasReusableImportedPdfCacheObject(
   return exists;
 }
 
-// ── File import ─────────────────────────────────────────────────────────────
 
 async function stageCanvasExtraction(
   importRecordId: string,
@@ -684,5 +682,3 @@ export async function downloadAndStoreFile(file: CanvasFile, opts: FileImportOpt
     }
   }
 }
-
-// ── Job completion check ────────────────────────────────────────────────────

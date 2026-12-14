@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// The project test glob intentionally accepts .test.ts files only.
 
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";

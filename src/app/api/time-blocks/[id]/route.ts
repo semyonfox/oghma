@@ -16,10 +16,6 @@ interface StoredTimeRange {
   ends_at: string | Date;
 }
 
-/**
- * PATCH /api/time-blocks/:id
- * Move, resize, relink or complete a time block.
- */
 export const PATCH = withErrorHandler(async (
   request,
   { params }: RouteParamsContext<{ id: string }>,
@@ -79,9 +75,6 @@ export const PATCH = withErrorHandler(async (
   });
 });
 
-/**
- * DELETE /api/time-blocks/:id
- */
 export const DELETE = withErrorHandler(async (
   _request,
   { params }: RouteParamsContext<{ id: string }>,

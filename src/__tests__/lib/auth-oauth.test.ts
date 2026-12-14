@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({ insertNoteWithTree: vi.fn() }));
 
-// mock the database module before importing the module under test
 vi.mock("@/database/pgsql", () => {
   const mockSql = vi.fn() as ReturnType<typeof vi.fn> & {
     begin: ReturnType<typeof vi.fn>;
@@ -11,7 +10,6 @@ vi.mock("@/database/pgsql", () => {
   return { default: mockSql };
 });
 
-// mock bcrypt and crypto for findOrCreateOAuthUser
 vi.mock("bcryptjs", () => ({
   default: { hash: vi.fn().mockResolvedValue("$2a$10$hashed") },
 }));

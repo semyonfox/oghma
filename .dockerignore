@@ -26,6 +26,7 @@ pnpm-lock.yaml
 .vscode
 coverage
 benchmark*
+tools/bench
 test-results
 playwright-report
 

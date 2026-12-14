@@ -22,9 +22,7 @@ describe("GET /api/health", () => {
     process.env.QUEUE_PROVIDER = "bullmq";
     delete process.env.HEALTH_CHECK_SECRET;
     ensureRedisReady.mockResolvedValue(true);
-    vi.mocked(sql)
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ exists: "app.login" }]);
+    vi.mocked(sql).mockResolvedValueOnce([{ exists: "app.login" }]);
   });
 
   afterEach(() => {

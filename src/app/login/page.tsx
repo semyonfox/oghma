@@ -312,7 +312,6 @@ export default function LoginPage() {
             </form>
               <p role="status" aria-live="polite" className="sr-only">{loading ? t("Signing in...") : ""}</p>
 
-            {/* Social login section */}
             <div>
               <p ref={providerStatusRef} tabIndex={-1} role="status" className="mt-6 rounded-radius-md text-center text-sm text-text-tertiary focus:outline-2 focus:outline-offset-2 focus:outline-accent">
                 {!providersLoaded ? t("Loading...") :
@@ -338,7 +337,6 @@ export default function LoginPage() {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3">
-                {/* Google */}
                 <button
                   type="button"
                   disabled={isProviderDisabled("google")}
@@ -366,7 +364,6 @@ export default function LoginPage() {
                   <span className="text-sm/6 font-semibold">Google</span>
                 </button>
 
-                {/* GitHub */}
                 <button
                   type="button"
                   disabled={isProviderDisabled("github")}

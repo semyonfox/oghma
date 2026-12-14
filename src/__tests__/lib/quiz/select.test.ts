@@ -175,7 +175,6 @@ describe('search filter', () => {
 
         const [parts, ...values] = vi.mocked(sql).mock.calls[0];
         expect(Array.from(parts as TemplateStringsArray).join('')).toContain('c.text ILIKE');
-        // LIKE wildcards in the query are matched literally
         expect(values).toContain('%100\\%\\_graphs%');
     });
 

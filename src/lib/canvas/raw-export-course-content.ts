@@ -6,11 +6,11 @@ import {
   collectGenericPaginated,
   getJson,
   getPaginatedJson,
-  isRecord,
   listCanvasCoursePages,
   pathWithQuery,
   sanitizeZipPart,
 } from "./raw-export-helpers";
+import { isRecord } from "@/lib/utils/is-record";
 import type { CourseExportContext } from "./raw-export-types";
 
 function addPageEntries(

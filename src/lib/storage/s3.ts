@@ -50,11 +50,7 @@ function isMissingObjectError(error: unknown): boolean {
   );
 }
 
-/**
- * S3 storage provider configuration
- */
 export interface S3Config extends StoreProviderConfig {
-  /** S3 bucket name */
   readonly bucket: string;
   /** AWS access key ID or equivalent */
   readonly accessKey?: string;
@@ -66,7 +62,6 @@ export interface S3Config extends StoreProviderConfig {
   readonly publicEndPoint?: string;
   /** Force path-style URLs (required for MinIO) */
   readonly pathStyle?: boolean;
-  /** AWS region or equivalent */
   readonly region?: string;
 }
 
@@ -370,9 +365,6 @@ export class StoreS3 extends StoreProvider {
     } while (continuationToken);
   }
 
-  /**
-   * Copy an object and optionally update its metadata
-   */
   async copyObject(
     fromPath: string,
     toPath: string,

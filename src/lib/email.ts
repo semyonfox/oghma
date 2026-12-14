@@ -1,5 +1,6 @@
 import { Locale } from "@/locales";
 import logger from "@/lib/logger";
+import { isRecord } from "@/lib/utils/is-record";
 
 const CLOUDFLARE_EMAIL_ENDPOINT = "https://api.cloudflare.com/client/v4";
 const RESEND_EMAIL_ENDPOINT = "https://api.resend.com/emails";
@@ -70,10 +71,6 @@ function emailFailureMeta(error: unknown) {
   return error instanceof EmailSendError
     ? { reason: error.reason, httpStatus: error.httpStatus, providerCode: error.providerCode }
     : { reason: "unexpected" };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function providerErrorCode(body: unknown): number | undefined {

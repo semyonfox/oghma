@@ -9,6 +9,7 @@ import type {
   RawExportState,
   TextEntry,
 } from "./raw-export-types";
+import { isRecord } from "@/lib/utils/is-record";
 
 export function sanitizeZipPart(value: unknown, fallback: string) {
   const raw = String(value ?? "").trim() || fallback;
@@ -212,10 +213,6 @@ export async function collectFileById(
 
 export function recordArray(value: unknown): CanvasRecord[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
-}
-
-export function isRecord(value: unknown): value is CanvasRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function collectSubmissionAttachments(

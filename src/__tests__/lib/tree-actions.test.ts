@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import TreeActions, { DEFAULT_TREE } from "@/lib/notes/types/tree";
 import { NOTE_DELETED, NOTE_PINNED, NOTE_SHARED } from "@/lib/notes/types/meta";
 
-// ─── helpers ────────────────────────────────────────────────────────────────
 
 function treeWith(ids: string[]) {
   let tree = structuredClone(DEFAULT_TREE);
@@ -10,7 +9,6 @@ function treeWith(ids: string[]) {
   return tree;
 }
 
-// ─── addItem ────────────────────────────────────────────────────────────────
 
 describe("TreeActions.addItem", () => {
   it("adds a child to root", () => {
@@ -38,7 +36,6 @@ describe("TreeActions.addItem", () => {
   });
 });
 
-// ─── removeItem ─────────────────────────────────────────────────────────────
 
 describe("TreeActions.removeItem", () => {
   it("removes item from parent's children list", () => {
@@ -62,7 +59,6 @@ describe("TreeActions.removeItem", () => {
   });
 });
 
-// ─── deleteItem ─────────────────────────────────────────────────────────────
 
 describe("TreeActions.deleteItem", () => {
   it("removes the node from the items map entirely", () => {
@@ -72,7 +68,6 @@ describe("TreeActions.deleteItem", () => {
   });
 });
 
-// ─── mutateItem ─────────────────────────────────────────────────────────────
 
 describe("TreeActions.mutateItem", () => {
   const noteData = {

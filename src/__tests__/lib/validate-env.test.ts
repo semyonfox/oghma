@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-// save originals so we can clean up
 const originalEnv = { ...process.env };
 
 beforeEach(() => {
@@ -8,7 +7,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // restore full env
   for (const key of Object.keys(process.env)) {
     if (!(key in originalEnv)) {
       delete process.env[key];

@@ -7,15 +7,10 @@ import { Link } from "./link";
 // button and `plain` is the ghost button. Colours come from tokens only.
 const styles = {
   base: [
-    // Base
     "relative isolate inline-flex min-h-11 items-center justify-center gap-x-2 rounded-radius-md border text-base/6 font-medium transition-colors sm:min-h-9",
-    // Sizing
     "px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6",
-    // Focus
     "focus:not-data-focus:outline-hidden data-focus:outline-2 data-focus:outline-offset-2 data-focus:outline-accent",
-    // Disabled
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
-    // Icon
     "*:data-[slot=icon]:-mx-0.5 *:data-[slot=icon]:my-0.5 *:data-[slot=icon]:size-5 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:self-center *:data-[slot=icon]:text-(--btn-icon) sm:*:data-[slot=icon]:my-1 sm:*:data-[slot=icon]:size-4 forced-colors:[--btn-icon:ButtonText] forced-colors:data-hover:[--btn-icon:ButtonText]",
   ],
   // secondary: surface with a hairline

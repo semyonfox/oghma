@@ -376,7 +376,6 @@ export default function RegisterPage() {
               </div>
             </form>
 
-            {/* Social signup section */}
             <div>
               <div className="mt-6 flex items-center gap-x-4">
                 <div className="w-full flex-1 border-t border-border" />
@@ -387,7 +386,6 @@ export default function RegisterPage() {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3">
-                {/* Google */}
                 <button
                   type="button"
                   disabled={isProviderDisabled("google")}
@@ -415,7 +413,6 @@ export default function RegisterPage() {
                   <span className="text-sm/6 font-semibold">Google</span>
                 </button>
 
-                {/* GitHub */}
                 <button
                   type="button"
                   disabled={isProviderDisabled("github")}

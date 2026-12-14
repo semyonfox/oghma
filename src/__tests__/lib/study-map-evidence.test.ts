@@ -130,7 +130,6 @@ describe("study map source evidence", () => {
     expect(merged).toHaveLength(1);
     expect(merged[0].text).toBe(slides.text);
     expect(isCurrentAnchor(merged[0].anchor, slides)).toBe(true);
-    // merging never grows a passage past the maximum
     expect(splitSourcePassages(slides, 24, 1_200).map((p) => p.text)).toEqual([
       "Slide one.\n\nSlide two.",
       "Slide three.",

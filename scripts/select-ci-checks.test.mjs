@@ -21,12 +21,12 @@ test("mobile changes retain root lint without selecting web tests and builds", (
       "apps/mobile/src/app/(tabs)/notes/[id].tsx",
       "docs/mobile.md",
     ]),
-    ["lint"],
+    ["lint", "comments"],
   );
-  assert.deepEqual(selectChecks(["apps/mobile/package-lock.json"]), ["lint"]);
+  assert.deepEqual(selectChecks(["apps/mobile/package-lock.json"]), ["lint", "comments"]);
 });
 
-test("isolated Marker Python and packaging changes leave web checks to their owners", () => {
+test("isolated Marker Python and packaging changes select the comment check without web checks", () => {
   assert.deepEqual(
     selectChecks([
       "oghma_marker/pipeline.py",
@@ -38,15 +38,15 @@ test("isolated Marker Python and packaging changes leave web checks to their own
       "scripts/tests/test_openai_compatible_vision.py",
       "scripts/package-marker-plus-plus.sh",
     ]),
-    [],
+    ["comments"],
   );
 });
 
 test("documentation skips web checks without treating arbitrary Markdown as documentation", () => {
   assert.deepEqual(selectChecks(["README.md", "docs/deploy/README.md"]), []);
   assert.deepEqual(selectChecks([]), []);
-  assert.deepEqual(selectChecks(["src/prompts/summary.md"]), ["lint", "web"]);
-  assert.deepEqual(selectChecks(["docs/example.ts"]), ["lint", "web"]);
+  assert.deepEqual(selectChecks(["src/prompts/summary.md"]), ["lint", "web", "comments"]);
+  assert.deepEqual(selectChecks(["docs/example.ts"]), ["lint", "web", "comments"]);
 });
 
 test("shared, web and unknown changes retain all checks even alongside isolated components", () => {
@@ -72,7 +72,7 @@ test("shared, web and unknown changes retain all checks even alongside isolated 
         "oghma_marker/pipeline.py",
         path,
       ]),
-      ["lint", "web"],
+      ["lint", "web", "comments"],
       path,
     );
   }
@@ -139,7 +139,7 @@ test("a shallow PR merge includes every PR commit and excludes unrelated base ch
     sha: repo.git("rev-parse", "HEAD"),
     cwd: shallow,
   };
-  assert.deepEqual(checksForRun(run).checks, ["lint"]);
+  assert.deepEqual(checksForRun(run).checks, ["lint", "comments"]);
   assert.deepEqual(
     checksForRun({ ...run, sha: repo.git("rev-parse", "feature") }).checks,
     allChecks,
@@ -190,7 +190,7 @@ test("dev pushes compare every pushed commit and fetch a missing shallow base", 
       before,
       cwd: shallow,
     }).checks,
-    ["lint"],
+    ["lint", "comments"],
   );
   assert.doesNotThrow(() =>
     repo.git("-C", shallow, "cat-file", "-e", `${before}^{commit}`),
@@ -231,7 +231,7 @@ test("deleted mobile source with Unicode and a newline in its filename still sel
       before,
       cwd: repo.cwd,
     }).checks,
-    ["lint"],
+    ["lint", "comments"],
   );
 });
 
@@ -322,16 +322,16 @@ test("the command appends parseable Actions output and explains selected and ski
   repo.write("apps/mobile/src/changed.ts");
   repo.commit();
   const { output, summary } = runCommand(repo, JSON.stringify({ before }));
-  assert.equal(output, 'existing=value\nchecks=["lint"]\n');
-  assert.match(summary, /Selected: lint\./);
+  assert.equal(output, 'existing=value\nchecks=["lint","comments"]\n');
+  assert.match(summary, /Selected: lint, comments\./);
   assert.match(summary, /Skipped: web\./);
-  assert.match(summary, /mobile and Marker retain their own workflows/);
+  assert.match(summary, /mobile and Marker\. Both retain their own workflows/);
 });
 
 test("invalid event JSON falls back to the full suite in the command", (t) => {
   const repo = repository(t);
   const { output, summary } = runCommand(repo, "{invalid");
-  assert.equal(output, 'existing=value\nchecks=["lint","web"]\n');
+  assert.equal(output, 'existing=value\nchecks=["lint","web","comments"]\n');
   assert.match(summary, /comparison is unavailable/);
   assert.match(summary, /Skipped: none\./);
 });

@@ -15,7 +15,6 @@ import sql from "@/database/pgsql";
 export const GET = withErrorHandler(async () => {
     const user = await requireAuth();
 
-    // Check for orphaned notes
     const orphaned = await sql`
       SELECT COUNT(*) as count
       FROM app.notes n
@@ -27,7 +26,6 @@ export const GET = withErrorHandler(async () => {
         )
     `;
 
-    // Get basic stats
     const stats = await sql`
       SELECT
         COUNT(DISTINCT n.note_id) as total_notes,

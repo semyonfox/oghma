@@ -86,7 +86,7 @@ Start from [Domains](engineering/domains.md) and open the folder it names.
 
 A note change belongs in `src/lib/notes/` and the matching handler under `src/app/api/notes/`. A Canvas import change belongs in `src/lib/canvas/`. A new queue message needs a case in `src/lib/canvas/job-dispatch.ts` and a handler passed from `src/lib/canvas/worker-entry.ts`. A retrieval change belongs in `src/lib/rag/` and the Qdrant calls in `src/lib/qdrant.ts`.
 
-A new column is a new file in `database/migrations/`, numbered after the highest file already there. `AGENTS.md` says migrations `001-017` are the legacy set and later files continue from that highest number. The file has run on a database only when `app.schema_migrations` contains it.
+A new column is a new file in `database/migrations/`, numbered after the highest file already there. `scripts/migration-catalog.ts` treats `001-017` as the legacy set, and its test rejects duplicate versions and changes the previous release can't run against. The file has run on a database only when `app.schema_migrations` contains it.
 
 A new JSON route should use `withErrorHandler`, `requireAuth` and `parseJsonObject` from `src/lib/api-error.ts`, and `validateBody` from `src/lib/validations/schemas.ts`. The zod schemas live in that same file. The worked example is in [Architecture](engineering/architecture.md). Slow work belongs in a row the worker can claim. Chat does that when `stream` and `background` are both set, in `src/app/api/chat/route.ts`. A new page is covered by `src/proxy.ts` only after its path is added to `config.matcher`. Quiz and the study map show the other pattern, a `validateSession` check in the page.
 

@@ -92,7 +92,6 @@ const useCourseStore = create<CourseState>()(
         const setting = get().settings.find(
           (s) => s.canvasCourseId === courseId
         );
-        // If no setting exists, course is active by default
         return setting?.isActive ?? true;
       },
     }),

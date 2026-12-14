@@ -52,7 +52,6 @@ interface SidebarListProps {
   onOpenNote?: () => void;
 }
 
-// active note from URL
 function activeIdFromPath(pathname: string | null) {
   if (!pathname || pathname === "/") return null;
   const segs = pathname.split("/").filter(Boolean);
@@ -287,10 +286,8 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
         className="h-full flex flex-col text-[13px] bg-sidebar"
         aria-label={t("Notes list")}
       >
-        {/* Favorites */}
         <Favorites />
 
-        {/* Section header - obsidian style */}
         <div
           className="group flex min-h-16 items-center gap-2 px-3 py-2 md:min-h-11 md:px-2 md:py-1"
           role="toolbar"
@@ -299,7 +296,6 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
           <span className="hidden flex-1 text-xs font-semibold tracking-wide text-text-tertiary md:block">
             {t("Notes")}
           </span>
-          {/* action buttons - always visible */}
           <div className="flex w-full items-center gap-1 md:w-auto md:gap-0.5">
             <TreeViewMenu
               view={view}
@@ -583,7 +579,6 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
         }}
       />
 
-      {/* delete confirmation overlay */}
       {deleteConfirmTarget && (
         <div
           className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50"

@@ -552,7 +552,6 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
           }}>{t("Load theirs")}</button>
         </div>
       )}
-      {/* Content Area */}
       <div
         className="flex-1 overflow-hidden bg-app-page"
         style={

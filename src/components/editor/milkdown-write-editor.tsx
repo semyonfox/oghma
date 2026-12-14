@@ -1,5 +1,8 @@
 "use client";
 
+import "@milkdown/crepe/theme/common/style.css";
+import "@milkdown/crepe/theme/classic.css";
+import "katex/dist/katex.min.css";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { ManualCardDialog } from "@/components/notes/manual-note-cards";
@@ -23,6 +26,7 @@ import { joinFrontmatter, splitFrontmatter } from "@/lib/notes/frontmatter";
 import usePortalStore from "@/lib/notes/state/portal";
 import { isPdfFile, uploadFileBeside } from "@/lib/notes/utils/upload-beside";
 import { toast } from "sonner";
+import { isRecord } from "@/lib/utils/is-record";
 
 interface MilkdownWriteEditorProps {
   flushRef?: Ref<() => void>;
@@ -38,10 +42,6 @@ interface NoteOption {
   id: string;
   title?: string;
   isFolder?: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function noteOptionFrom(value: unknown): NoteOption | null {

@@ -90,7 +90,6 @@ export const POST = withErrorHandler(async (request) => {
     const { ai_model: _ignoredAiModel, ...persistedSettings } = currentSettings;
     const updatedSettings = { ...persistedSettings, ...sanitized };
 
-    // Save to S3
     await saveSettingsToS3(user.user_id, updatedSettings);
 
     const response = NextResponse.json({

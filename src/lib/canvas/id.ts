@@ -1,3 +1,4 @@
+import { isRecord } from "@/lib/utils/is-record";
 const BIGINT_COLUMN_MAX = BigInt("9223372036854775807");
 
 export interface CanvasCourseSelection {
@@ -6,10 +7,6 @@ export interface CanvasCourseSelection {
   name: string;
   course_code: string;
   term: { id?: string; name?: string } | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

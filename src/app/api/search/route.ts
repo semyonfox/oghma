@@ -123,7 +123,6 @@ async function semanticSearch(
     }));
 }
 
-// GET /api/search?q=query&mode=keyword|semantic&exclude=id1,id2
 export const GET = withErrorHandler(async (request: NextRequest) => {
   const user = await requireAuth();
 

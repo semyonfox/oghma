@@ -23,6 +23,7 @@ import {
 } from "@heroicons/react/24/outline";
 import useGlobalSearchStore from "@/lib/global-search/state";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { isRecord } from "@/lib/utils/is-record";
 
 type ResultType = "destination" | "note" | "chat" | "quiz";
 type ResultSource = "keyword" | "semantic" | "recent" | "destination";
@@ -188,10 +189,6 @@ function sourceLabel(source: ResultSource) {
 
 function flattenResults(results: ResultsBySection) {
   return SECTION_ORDER.flatMap((section) => results[section]);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isRemoteSearchResult(

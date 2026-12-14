@@ -52,7 +52,7 @@ export interface NoteModel {
   modulePosition?: number;
   /** a top-level folder a study map sorts into topics */
   hasStudyMap?: boolean;
-  isFolder?: boolean; // true if this note is a folder/directory
+  isFolder?: boolean;
   s3Key?: string; // S3 storage path for attached files/PDFs
   mimeType?: string; // Persisted attachment MIME type; independent of editable title
   bundle?: DocumentBundle;

@@ -87,6 +87,8 @@ Dated evidence. Recheck volatile provider facts before acting.
 
 | Document | Status | Use |
 |---|---|---|
+| [Vault import failure](decisions/adr-0001-vault-import-failure.md) | Current decision | Partial publication, queue attempts and stale jobs |
+| [Import replay and Trash](decisions/adr-0002-import-replay-and-trash.md) | Current decision | SQL publication and vector visibility when replay races Trash |
 | [Payment processor decision](decisions/2026-06-11-payment-processor.md) | Current decision | Accepted Stripe Managed Payments ADR and reopen conditions |
 | [Canvas import cost study](research/2026-06-14-canvas-import-costs.md) | History (dated research) | Aggregate workload and cost-model inputs |
 | [First-user usability sessions](research/2026-11-13-first-user-sessions.md) | Target | Session kit for the first real-student sessions (#402) |
@@ -108,4 +110,4 @@ When documents disagree, prefer the implementation and configuration, then the c
 
 Don't rewrite licenses, attribution records, dependency manifests, generated PDFs or Markdown fixtures for style. Keep private material in the ignored `docs/internal/` directory and out of commits.
 
-Update `Last reviewed` only after substantively rechecking a document's claims, not for a formatting-only edit. When a handover or plan is finished, move it to `docs/history/` with a dated filename and add it to the history index. Root and `infra/` entry points keep their uppercase names; files in `docs/` topic directories use lowercase kebab-case.
+Update `Last reviewed` only after substantively rechecking a document's claims, not for a formatting-only edit. When a handover or plan is finished, move it to `docs/history/` with a dated filename and add it to the history index. Root and `infra/` entry points keep their uppercase names. `scripts/repo-layout.test.mjs` checks that this index and the history index link every document, that topic-directory files use lowercase kebab-case and that nothing under `docs/internal/` is tracked.

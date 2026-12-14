@@ -3,23 +3,14 @@
 
 import type { Readable } from 'stream';
 
-/**
- * Configuration options for storage providers
- */
 export interface StoreProviderConfig {
   /** Optional prefix for all object paths */
   readonly prefix?: string;
 }
 
-/**
- * Options for storing objects with metadata and headers
- */
 export interface ObjectOptions {
-  /** Custom metadata tags */
   readonly meta?: Readonly<Record<string, string>>;
-  /** MIME type for the object */
   readonly contentType?: string;
-  /** HTTP cache and content headers */
   readonly headers?: Readonly<{
     cacheControl?: string;
     contentDisposition?: string;
@@ -27,9 +18,6 @@ export interface ObjectOptions {
   }>;
 }
 
-/**
- * Metadata returned when retrieving objects
- */
 export interface ObjectMetadata {
   readonly meta?: Readonly<Record<string, string>>;
   readonly contentType?: string;
@@ -74,16 +62,12 @@ export abstract class StoreProvider {
   protected readonly prefix?: string;
 
   constructor(config: StoreProviderConfig) {
-    // Remove trailing slash and add it back if prefix exists
     this.prefix = config.prefix?.replace(/\/$/, '');
     if (this.prefix) {
       this.prefix += '/';
     }
   }
 
-  /**
-   * Construct full object path with prefix
-   */
   protected getPath(...paths: string[]): string {
     return this.prefix ? this.prefix + paths.join('/') : paths.join('/');
   }
@@ -106,14 +90,8 @@ export abstract class StoreProvider {
     ifNoneMatch?: boolean
   ): Promise<string>;
 
-  /**
-   * Check if an object exists in storage
-   */
   abstract hasObject(path: string): Promise<boolean>;
 
-  /**
-   * Retrieve object content as a UTF-8 string
-   */
   abstract getObject(path: string): Promise<string | undefined>;
 
   /**
@@ -132,18 +110,12 @@ export abstract class StoreProvider {
   /** stream an object or an exact byte range without buffering it in memory */
   abstract getObjectStream(path: string, range?: ObjectByteRange): Promise<ObjectStream>;
 
-  /**
-   * Store an object with optional metadata and headers
-   */
   abstract putObject(
     path: string,
     raw: string | Buffer,
     options?: ObjectOptions
   ): Promise<void>;
 
-  /**
-   * Delete an object from storage
-   */
   abstract deleteObject(path: string, signal?: AbortSignal): Promise<void>;
 
   /**
@@ -152,9 +124,6 @@ export abstract class StoreProvider {
    */
   abstract deletePrefix(path: string): Promise<void>;
 
-  /**
-   * Copy an object and optionally update its metadata
-   */
   abstract copyObject(
     fromPath: string,
     toPath: string,

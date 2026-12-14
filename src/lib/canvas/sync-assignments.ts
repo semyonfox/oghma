@@ -20,6 +20,7 @@ import type { CanvasAssignment } from "./client";
 import { createAsyncLimiter } from "./async-limiter";
 import { canvasContentEnabled } from "@/lib/canvas/content-policy";
 import { canvasHostFromInput } from "./institution-search";
+import { isRecord } from "@/lib/utils/is-record";
 
 interface AssignmentClient {
   readonly baseUrl: string;
@@ -37,10 +38,6 @@ interface SyncAssignmentOptions {
   // set when knownAssignments is the full Canvas list for the course, not a
   // partial page set from a failed or restricted read
   complete?: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // deterministic color palette for course badges

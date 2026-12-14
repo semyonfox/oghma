@@ -98,7 +98,6 @@ describe("verifyJWTToken", () => {
   });
 
   it("returns null for expired token", async () => {
-    // sign with -1s expiry (already expired)
     const token = generateJWTToken({ user_id: "abc" }, "-1s");
     expect(verifyJWTToken(token)).toBeNull();
   });

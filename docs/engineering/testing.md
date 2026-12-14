@@ -23,9 +23,10 @@ For the fast web and Canvas MCP quality gate, run:
 npm run lint:all
 ```
 
-`lint:all` runs ESLint, the i18n audit, TypeScript 7 checks for the app and
-Canvas MCP, the root Vitest suite (including TSX tests), and the Canvas MCP
-Vitest suite. All first-party web-app tests under `src/` are TypeScript/TSX.
+`lint:all` runs ESLint, the repository layout test, the i18n audit,
+TypeScript 7 checks for the app, Canvas MCP and exam-paper scripts, the root
+Vitest suite (including TSX tests), the Canvas MCP Vitest suite and the
+exam-paper script tests. All first-party web-app tests under `src/` are TypeScript/TSX.
 ESLint rejects explicit `any`; parse untrusted data as `unknown` and narrow it
 at the boundary instead. This command does not run the separate mobile app,
 Python Marker tests, integration tests, or Playwright.
@@ -120,7 +121,8 @@ Shared files, web code and unknown paths run every web check. Unavailable Git
 comparisons also run every check, and renames include both the old and new
 paths. Pushes to `main` and manual runs retain the full scope of their
 workflows. Run the selector's Git fixture tests locally with
-`node --test scripts/select-ci-checks.test.mjs`. Superseded PR runs cancel
+`node --test scripts/select-ci-checks.test.mjs`. The same step runs
+`scripts/repo-layout.test.mjs` on every PR, including documentation-only ones. Superseded PR runs cancel
 automatically.
 
 Jenkins `oghma-dev` waits for `test` on the exact deployment commit and

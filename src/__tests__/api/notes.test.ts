@@ -1,9 +1,3 @@
-/**
- * Notes API route tests
- *
- * Strategy: mock the DB (pgsql) and auth (validateSession) at the module level,
- * then import the route handlers and call them directly with synthetic Requests.
- */
 // The route suite deliberately exercises legacy Trash bundle responses while
 // the production source is migrated to typed modules.
 // @ts-nocheck
@@ -96,7 +90,6 @@ beforeEach(() => {
   });
 });
 
-// ─── GET /api/notes ────────────────────────────────────────────────────────
 
 describe("GET /api/notes", () => {
   it("returns 401 when not authenticated", async () => {
@@ -128,7 +121,6 @@ describe("GET /api/notes", () => {
   });
 });
 
-// ─── GET /api/notes/[id] ──────────────────────────────────────────────────
 
 describe("GET /api/notes/[id]", () => {
   it("returns 401 when not authenticated", async () => {
@@ -161,7 +153,6 @@ describe("GET /api/notes/[id]", () => {
   });
 });
 
-// ─── PUT /api/notes/[id] ──────────────────────────────────────────────────
 
 describe("PUT /api/notes/[id]", () => {
   it("returns 404 when note does not exist", async () => {
@@ -333,7 +324,6 @@ describe("edited_at on save", () => {
   });
 });
 
-// ─── DELETE /api/notes/[id] ───────────────────────────────────────────────
 
 describe("DELETE /api/notes/[id]", () => {
   it("returns 404 when note does not exist", async () => {

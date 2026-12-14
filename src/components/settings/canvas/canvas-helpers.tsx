@@ -15,7 +15,6 @@ type CanvasAvailabilityStatus =
   | "inaccessible"
   | "unavailable";
 
-// localStorage keys
 export const LS_SELECTED = "canvas_selected_courses";
 export const LS_ERRORS = "canvas_course_errors";
 export const LS_ACTIVE_JOB = "canvas_active_job";
@@ -37,7 +36,6 @@ export function ChevronDownIcon({ className, open }: SVGProps<SVGSVGElement> & {
 
 const untranslated: Translate = (value) => value;
 
-/** Status badge for each course */
 export function CourseBadge({ status, errorMsg, t = untranslated }: { status: CourseStatus; errorMsg?: string; t?: Translate }) {
   const config: Record<CourseStatus, { color: string; text: string; ring: string; label: string; pulse?: boolean } | null> = {
     synced: {

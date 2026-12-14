@@ -10,11 +10,11 @@ import {
   entryName,
   getJson,
   getPaginatedJson,
-  isRecord,
   pathWithQuery,
   recordArray,
   sanitizeZipPart,
 } from "./raw-export-helpers";
+import { isRecord } from "@/lib/utils/is-record";
 import type { CourseExportContext } from "./raw-export-types";
 
 const SUBMISSION_INCLUDES = [

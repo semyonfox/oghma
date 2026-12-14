@@ -3,6 +3,7 @@ import type { ToolSet } from "ai";
 import { canvasMcpToolSchemas, canvasToolInstruction } from "@/lib/canvas/mcp";
 import { createInternalMcpToken } from "@/lib/auth/internal-mcp-token";
 import logger from "@/lib/logger";
+import { isRecord } from "@/lib/utils/is-record";
 
 function normalizeOrigin(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -43,10 +44,6 @@ export function redactCanvasCredentialUrls(value: string): string {
       new RegExp(String.raw`((?:%3F|%26)(?:${credential})%3D)(?:(?!%26)${plain})+`, "gi"),
       "$1[redacted]",
     );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // trims the text parts of an MCP tool result to one shared budget and says so,

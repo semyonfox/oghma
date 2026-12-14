@@ -9,7 +9,6 @@ import {
 } from "@/lib/api-error";
 import sql from "@/database/pgsql";
 
-// PATCH /api/chat/sessions/:id/messages/:messageId — set thumbs up/down rating
 export const PATCH = withErrorHandler(
   async (
     request: NextRequest,

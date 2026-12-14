@@ -20,10 +20,6 @@ const saveAnnotationsSchema = z.object({
   annotationData: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]),
 });
 
-/**
- * GET /api/pdf/annotations?noteId=123&attachmentId=456
- * Retrieve annotations for a note, optionally narrowed to one attachment
- */
 export const GET = withErrorHandler(async (request) => {
   const user = await requireAuth();
 
@@ -58,11 +54,6 @@ export const GET = withErrorHandler(async (request) => {
   });
 });
 
-/**
- * POST /api/pdf/annotations
- * Save or replace the annotations for a note/attachment pair
- * Body: { noteId, attachmentId?, annotationData }
- */
 export const POST = withErrorHandler(async (request) => {
   const user = await requireAuth();
 
@@ -86,10 +77,6 @@ export const POST = withErrorHandler(async (request) => {
   }
 });
 
-/**
- * DELETE /api/pdf/annotations?id=123
- * Delete specific annotation by ID
- */
 export const DELETE = withErrorHandler(async (request) => {
   const user = await requireAuth();
 

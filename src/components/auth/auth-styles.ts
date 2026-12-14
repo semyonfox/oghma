@@ -6,7 +6,6 @@ export const authPageClass =
 
 export const authColumnClass = "mx-auto w-full max-w-[420px]";
 
-/** Literata page title. */
 export const authTitleClass =
   "font-serif text-3xl font-semibold tracking-tight text-text sm:text-4xl";
 

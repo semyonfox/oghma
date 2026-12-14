@@ -122,7 +122,6 @@ function VerifyEmailContent() {
       });
   };
 
-  // verifying state
   if (verifying) {
     return (
       <div className={authPageClass}>
@@ -138,7 +137,6 @@ function VerifyEmailContent() {
     );
   }
 
-  // verified state
   if (verified) {
     return (
       <div className={authPageClass}>

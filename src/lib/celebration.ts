@@ -1,4 +1,4 @@
-import confetti from "canvas-confetti";
+import type { Options as ConfettiOptions } from "canvas-confetti";
 
 export type CelebrationType =
   | "default"
@@ -36,8 +36,9 @@ export async function triggerCelebration(
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
 
   try {
+    const { default: confetti } = await import("canvas-confetti");
     // canvas-confetti reuses the first active canvas, including its z-index
-    const fire = (options: Parameters<typeof confetti>[0]) =>
+    const fire = (options: ConfettiOptions) =>
       confetti({ zIndex: 20_000, ...options });
 
     if (type === "quiz_perfect") {

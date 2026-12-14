@@ -11,7 +11,6 @@ import {
 import { isValidUUID } from "./utils/uuid";
 import { ApiError } from "./api-errors";
 
-// ── Error classes ────────────────────────────────────────────────────────────
 
 // defined in ./api-errors so auth.ts and worker code can throw it without importing this module
 export { ApiError };
@@ -68,7 +67,6 @@ export function assertTrustedOrigin(request: Request | NextRequest): void {
   }
 }
 
-// ── Error response helpers ───────────────────────────────────────────────────
 
 function extractErrorInfo(error: unknown) {
   if (error instanceof ApiError) {
@@ -106,7 +104,6 @@ export function tracedError(message: string, status: number): NextResponse {
   );
 }
 
-// ── Route wrapper ────────────────────────────────────────────────────────────
 
 export type RouteParamsContext<
   Params extends Record<string, string> = Record<string, string>,
@@ -141,7 +138,6 @@ export function withErrorHandler<ContextArgs extends unknown[] = []>(
     }, requestTraceId(request));
 }
 
-// ── Auth + validation shortcuts ──────────────────────────────────────────────
 
 /**
  * Validate the session and return the user, or throw an ApiError(401).

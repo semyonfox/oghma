@@ -349,7 +349,6 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
 
   return (
     <div className="h-full min-h-0 w-full min-w-0 overflow-hidden flex flex-col bg-surface">
-      {/* Controls */}
       <div className="flex flex-shrink-0 items-center justify-between border-b border-border-subtle bg-background px-2 py-1 md:px-4 md:py-2">
         <div className="text-xs text-text-tertiary">
           {numPages ? (
@@ -453,7 +452,6 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
         </div>
       )}
 
-      {/* PDF canvas — scrollable */}
       <div
         ref={setScrollRoot}
         className="mobile-dock-clearance min-h-0 min-w-0 flex-1 overflow-auto bg-surface p-4"

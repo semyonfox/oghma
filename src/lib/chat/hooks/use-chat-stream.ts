@@ -36,7 +36,6 @@ function makeId(): string {
 }
 
 interface UseChatStreamOptions {
-  /** translate function from i18n */
   t: (key: string) => string;
   noteId?: string;
   noteTitle?: string;
@@ -430,7 +429,6 @@ export function useChatStream(
 
       const contentType = res.headers.get("Content-Type") || "";
 
-      // non-streaming JSON fallback
       if (contentType.includes("application/json")) {
         const data = await res.json();
         if (typeof data.generationId === "string") {

@@ -12,10 +12,7 @@ import {
   permanentlyDeleteTrashRoot,
   restoreTrashRoot,
 } from "@/lib/notes/storage/note-lifecycle";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@/lib/utils/is-record";
 
 function requestId(body: Record<string, unknown>): unknown {
   if (body.id) return body.id;

@@ -23,7 +23,6 @@ import {
 function toFavoritesTree(pinnedTree: TreeModel) {
   const result: Record<TreeItemIndex, TreeItem<NoteModel | undefined>> = {};
 
-  // Add root
   const root = pinnedTree.items["root"];
   if (root) {
     result["root"] = {

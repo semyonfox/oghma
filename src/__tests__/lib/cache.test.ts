@@ -26,7 +26,6 @@ beforeEach(() => {
   connection.ensureReady.mockResolvedValue(true);
 });
 
-// --- cacheGet ---
 
 describe("cacheGet", () => {
   it("returns parsed JSON on cache hit", async () => {
@@ -52,7 +51,6 @@ describe("cacheGet", () => {
   });
 });
 
-// --- cacheSet ---
 
 describe("cacheSet", () => {
   it("serializes and stores value with TTL", async () => {
@@ -69,7 +67,6 @@ describe("cacheSet", () => {
   });
 
   it("skips caching when value exceeds 100KB", async () => {
-    // create a string larger than 100KB
     const largeValue = "x".repeat(101 * 1024);
 
     await cacheSet("big-key", largeValue, 60);
@@ -83,7 +80,6 @@ describe("cacheSet", () => {
   });
 });
 
-// --- cacheInvalidate ---
 
 describe("cacheInvalidate", () => {
   it("connects before invalidating on the first request after a cold start", async () => {
@@ -117,7 +113,6 @@ describe("cacheInvalidate", () => {
   });
 });
 
-// --- cacheKeys builders ---
 
 describe("cacheKeys", () => {
   it("settings keeps UUID-like user IDs unchanged", () => {

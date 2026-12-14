@@ -73,14 +73,12 @@ const ImageViewer: FC<ImageViewerProps> = ({ file }) => {
 
   return (
     <div className="h-full flex flex-col bg-surface">
-      {/* Controls */}
       <div className="flex-shrink-0 px-4 py-3 bg-background border-b border-border-subtle flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-xs text-text-tertiary">{file.title}</span>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Zoom Controls */}
           <button
             type="button"
             onClick={handleZoomOut}
@@ -105,7 +103,6 @@ const ImageViewer: FC<ImageViewerProps> = ({ file }) => {
             <MagnifyingGlassPlusIcon className="w-4 h-4" />
           </button>
 
-          {/* Reset */}
           <div className="w-px h-4 bg-border mx-1" />
           <button
             type="button"
@@ -119,7 +116,6 @@ const ImageViewer: FC<ImageViewerProps> = ({ file }) => {
         </div>
       </div>
 
-      {/* Image Container */}
       <div
         ref={containerRef}
         className="flex-1 overflow-auto bg-surface flex items-center justify-center cursor-grab active:cursor-grabbing"

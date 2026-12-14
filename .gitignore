@@ -129,3 +129,6 @@ apps/mobile/ios/
 
 # local source-map upload credential
 .env.sentry-build-plugin
+
+# local benchmark outputs
+tools/bench/results/

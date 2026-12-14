@@ -82,7 +82,6 @@ interface CanvasExtractRow {
   source_s3_key: string | null;
 }
 
-// ── Constants ───────────────────────────────────────────────────────────────
 
 export const FILE_CONCURRENCY = 5;
 
@@ -251,7 +250,6 @@ export async function checkAndCompleteJob(jobId: string, userId: string) {
   return true;
 }
 
-// ── Per-file queue job handler ──────────────────────────────────────────────
 
 function isPermanentCanvasImportError(error: unknown) {
   const message = errorMessage(error);

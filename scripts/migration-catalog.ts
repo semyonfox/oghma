@@ -144,3 +144,13 @@ export function rollbackBreakingChanges(contents: string): string[] {
   }
   return [...reasons];
 }
+
+// updated_at on app.notes is the editor's save fence, so a backfill must turn its trigger
+// off as 085 and 092 do, or every open editor sees a conflict
+export const noteSaveFenceBaseline = 84;
+
+export function movesNoteSaveFence(contents: string): boolean {
+  if (/^--\s*save-fence-safe:\s*\S/im.test(contents)) return false;
+  const sql = contents.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--.*$/gm, "");
+  return /\bupdate\s+app\.notes\b/i.test(sql) && !/\bdisable\s+trigger\s+update_notes_updated_at_trigger\b/i.test(sql);
+}

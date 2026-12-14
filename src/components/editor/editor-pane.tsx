@@ -342,7 +342,6 @@ const EditorPane: FC<EditorPaneProps> = ({
           <div className="my-2 border-t border-border-subtle" />
         </MobileNoteActions>
       )}
-      {/* Pane Header */}
       <div
         className={`hidden min-h-11 flex-shrink-0 flex-wrap lg:flex items-center justify-between gap-x-3 border-b border-border-subtle px-3 py-1 lg:flex-nowrap ${
           splitInteractionsEnabled ? "cursor-move" : "cursor-default"
@@ -422,12 +421,10 @@ const EditorPane: FC<EditorPaneProps> = ({
         </div>
       </div>
 
-      {/* File Renderer */}
       <div className="min-h-0 flex-1 overflow-auto overscroll-contain bg-background">
         <FileRenderer key={file.fileId} pane={pane} file={file} />
       </div>
 
-      {/* phone action bar from the Atlas mockup */}
       <div className={`${keyboardOpen ? "hidden" : "flex"} shrink-0 items-center justify-end gap-2 border-t border-border-subtle bg-sidebar px-4 pb-[calc(0.5rem+var(--safe-bottom))] pt-2 lg:hidden`}>
         {sourceFile && (
           <button

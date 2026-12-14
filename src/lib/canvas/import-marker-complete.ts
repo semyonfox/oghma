@@ -33,7 +33,6 @@ export interface MarkerJobRow {
   imported_file_cache_id: string | null;
 }
 
-// ── Marker-complete handler ──────────────────────────────────────────────────
 
 function markerErrorMessage(error: unknown) {
   const message = errorMessage(error);

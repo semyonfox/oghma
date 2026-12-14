@@ -2,14 +2,11 @@ import { getStorageProvider } from "@/lib/storage/init";
 import { cacheGet, cacheSet, cacheInvalidate, cacheKeys } from "@/lib/cache";
 import type { StoredSettings } from "@/lib/notes/types/settings";
 import logger from "@/lib/logger";
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@/lib/utils/is-record";
 
 function parseStoredSettings(settingsJson: string): StoredSettings {
   const parsed: unknown = JSON.parse(settingsJson);
-  if (!isObject(parsed)) return {};
+  if (!isRecord(parsed)) return {};
 
   const { avatarKey, ...settings } = parsed;
   return typeof avatarKey === "string"

@@ -3,10 +3,6 @@ import { withErrorHandler, requireAuth, parseJson } from "@/lib/api-error";
 import sql from "@/database/pgsql";
 import { assignmentCreateSchema, validateBody } from "@/lib/validations/schemas";
 
-/**
- * GET /api/assignments
- * List assignments with optional status/course filters.
- */
 export const GET = withErrorHandler(async (request) => {
   const user = await requireAuth();
 
@@ -66,10 +62,6 @@ export const GET = withErrorHandler(async (request) => {
   return NextResponse.json(rows);
 });
 
-/**
- * POST /api/assignments
- * Create a manual assignment/task.
- */
 export const POST = withErrorHandler(async (request) => {
   const user = await requireAuth();
 

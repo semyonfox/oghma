@@ -46,7 +46,6 @@ describe("time block request schemas", () => {
   });
 });
 
-// ─── noteCreateSchema ─────────────────────────────────────────────────────────
 
 describe("noteCreateSchema", () => {
   it("accepts an empty object (all fields optional)", () => {
@@ -89,7 +88,6 @@ describe("noteCreateSchema", () => {
   });
 });
 
-// ─── noteUpdateSchema ─────────────────────────────────────────────────────────
 
 describe("noteUpdateSchema", () => {
   it("accepts title only", () => {
@@ -115,7 +113,6 @@ describe("noteUpdateSchema", () => {
   });
 });
 
-// ─── loginSchema ──────────────────────────────────────────────────────────────
 
 describe("loginSchema", () => {
   it("accepts valid credentials", () => {
@@ -147,7 +144,6 @@ describe("loginSchema", () => {
   });
 });
 
-// ─── registerSchema ───────────────────────────────────────────────────────────
 
 describe("registerSchema", () => {
   it("accepts valid registration payload", () => {
@@ -167,7 +163,6 @@ describe("registerSchema", () => {
   });
 });
 
-// ─── quizSessionCreateSchema ──────────────────────────────────────────────────
 
 describe("quizSessionCreateSchema", () => {
   it("accepts each filter with its matching value contract", () => {
@@ -233,7 +228,6 @@ describe("quizSessionCreateSchema", () => {
   });
 });
 
-// ─── validateBody helper ──────────────────────────────────────────────────────
 
 describe("validateBody", () => {
   it("returns success with parsed data for valid input", () => {

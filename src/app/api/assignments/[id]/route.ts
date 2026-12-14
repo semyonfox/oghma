@@ -10,9 +10,6 @@ import {
 import sql from '@/database/pgsql';
 import { assignmentUpdateSchema, validateBody } from '@/lib/validations/schemas';
 
-/**
- * GET /api/assignments/:id
- */
 export const GET = withErrorHandler(async (
   _request,
   { params }: RouteParamsContext<{ id: string }>,
@@ -47,10 +44,6 @@ export const GET = withErrorHandler(async (
   return NextResponse.json(row);
 });
 
-/**
- * PATCH /api/assignments/:id
- * Update fields: status, estimated_hours, course_color, title, description, due_at
- */
 export const PATCH = withErrorHandler(async (
   request,
   { params }: RouteParamsContext<{ id: string }>,

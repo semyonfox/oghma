@@ -25,7 +25,6 @@ interface PomodoroState {
   // display value while running, source of truth while paused
   secondsRemaining: number;
 
-  // session tracking
   sessionIndex: number;
   totalSessions: number;
   completedFocusSessions: number;
@@ -37,7 +36,6 @@ interface PomodoroState {
   // session to a later phase
   focusRun: number;
 
-  // actions
   start: (opts: {
     assignmentId?: string;
     assignmentTitle?: string;
