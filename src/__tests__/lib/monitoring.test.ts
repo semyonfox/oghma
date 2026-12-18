@@ -140,6 +140,25 @@ describe("monitoring privacy", () => {
     });
   });
 
+  it("keeps generated trace ids and drops ids that could carry user content", () => {
+    const requestId = "0123456789abcdef0123456789abcdef";
+    const shortRequestId = "0123abcd";
+    const jobId = "abcdef01";
+    const kept = sanitizeError({
+      type: undefined,
+      exception: { values: [{ type: "Error", value: "private note" }] },
+      tags: { requestId, jobId },
+    });
+    expect(kept.tags).toEqual({ requestId, jobId });
+    expect(sanitizeError({ type: undefined, tags: { requestId: shortRequestId } }).tags).toEqual({ requestId: shortRequestId });
+    const dropped = sanitizeError({
+      type: undefined,
+      tags: { requestId: "student@example.test", jobId: "Jane's notes" },
+    });
+    expect(dropped.tags).toEqual({});
+    expect(JSON.stringify(dropped)).not.toMatch(/student|Jane/);
+  });
+
   it("tags untagged library and uncaught errors with their code and Redis command", () => {
     // ioredis replies carry the rejected command and its private arguments, and no code
     const reply = Object.assign(
@@ -249,7 +268,7 @@ describe("monitored worker operations", () => {
     const errors = items.filter(([header]) => header.type === "event");
     expect(errors).toHaveLength(1);
     expect(errors[0][1]).toMatchObject({
-      tags: { service: "worker", operation: "study.classify" },
+      tags: { service: "worker", operation: "study.classify", jobId: expect.stringMatching(/^[0-9a-f]{8}$/) },
       exception: {
         values: [
           expect.objectContaining({
