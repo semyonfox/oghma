@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { config } from "@/lib/config";
+import logger from "@/lib/logger";
 
 type PostgresClient = ReturnType<typeof postgres>;
 
@@ -64,7 +65,9 @@ export async function withDatabaseTransaction<T>(
         });
     } catch (error) {
         for (const effect of cleanup.reverse()) {
-            try { await effect(); } catch { console.warn("Database rollback external cleanup failed"); }
+            try { await effect(); } catch (cleanupError) {
+                logger.error("database rollback cleanup failed", { error: cleanupError });
+            }
         }
         throw error;
     }
