@@ -1335,5 +1335,8 @@
   "achievements.first_block": "Premier créneau de révision planifié",
   "achievements.blocks": "{count} créneaux de révision planifiés",
   "achievements.first_pomodoro": "Premier pomodoro terminé",
-  "achievements.pomodoros": "{count} pomodoros terminés"
+  "achievements.pomodoros": "{count} pomodoros terminés",
+  "Couldn't load this source.": "Impossible de charger cette source.",
+  "Couldn't check your export or import.": "Impossible de vérifier l'exportation ou l'importation.",
+  "Move the image with the arrow keys.": "Déplacez l'image avec les touches fléchées."
 }

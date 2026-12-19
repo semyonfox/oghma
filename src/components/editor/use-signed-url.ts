@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { resolveStorageKey, resolveStreamUrl } from "./file-url";
 
 /** Resolve an attachment (by storage key, or by note id) to a loadable URL. */
-export function useSignedUrl(sourcePath?: string, fileId?: string) {
+export function useSignedUrl(sourcePath?: string, fileId?: string, reloadKey = 0) {
   const hasSource = Boolean(sourcePath || fileId);
   const [url, setUrl] = useState("");
   // start loading immediately if there's something to resolve
@@ -49,7 +49,7 @@ export function useSignedUrl(sourcePath?: string, fileId?: string) {
     return () => {
       cancelled = true;
     };
-  }, [sourcePath, fileId]);
+  }, [sourcePath, fileId, reloadKey]);
 
   return { url, loading, error };
 }

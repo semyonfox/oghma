@@ -1335,5 +1335,8 @@
   "achievements.first_block": "पहला नियोजित अध्ययन सत्र",
   "achievements.blocks": "{count} नियोजित अध्ययन सत्र",
   "achievements.first_pomodoro": "पहला पोमोडोरो पूरा",
-  "achievements.pomodoros": "{count} पोमोडोरो पूरे"
+  "achievements.pomodoros": "{count} पोमोडोरो पूरे",
+  "Couldn't load this source.": "यह स्रोत लोड नहीं हो सका.",
+  "Couldn't check your export or import.": "निर्यात या आयात की जाँच नहीं हो सकी.",
+  "Move the image with the arrow keys.": "तीर कुंजियों से चित्र को खिसकाएँ."
 }

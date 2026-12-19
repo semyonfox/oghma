@@ -39,6 +39,7 @@
   "components/calendar/calendar-fetch-range.test.ts": 1,
   "components/calendar/mobile-calendar.test.tsx": 1,
   "components/chat/chat-lifecycle.test.tsx": 1,
+  "components/chat/course-scope-menu.test.tsx": 1,
   "components/chat/message-bubble.test.ts": 1,
   "components/editor-pane-context.test.tsx": 1,
   "components/i18n-root-provider-render.test.tsx": 2,

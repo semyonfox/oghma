@@ -43,6 +43,8 @@ export default function DataExportSection() {
   const [exportProgress, setExportProgress] = useState<Progress | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportCancelRequested, setExportCancelRequested] = useState(false);
+  const [jobsUnavailable, setJobsUnavailable] = useState(false);
+  const [jobsAttempt, setJobsAttempt] = useState(0);
 
   useEffect(() => {
     fetch("/api/calendar/token")
@@ -373,12 +375,16 @@ export default function DataExportSection() {
   });
 
   useEffect(() => {
+    let cancelled = false;
     async function checkExistingJobs() {
+      setJobsUnavailable(false);
       const run = async () => {
         const [importRes, exportRes] = await Promise.all([
           fetch("/api/vault/status?type=vault-import"),
           fetch("/api/vault/status?type=vault-export"),
         ]);
+        if (cancelled) return;
+        if (!importRes.ok || !exportRes.ok) setJobsUnavailable(true);
         if (importRes.ok) {
           const { job, progress } = await importRes.json();
           if (job && ["queued", "processing"].includes(job.status)) {
@@ -411,11 +417,14 @@ export default function DataExportSection() {
       };
       await run()
         .catch(() => {
-
+          if (!cancelled) setJobsUnavailable(true);
         });
     }
-    checkExistingJobs();
-  }, []);
+    void checkExistingJobs();
+    return () => {
+      cancelled = true;
+    };
+  }, [jobsAttempt]);
 
   return (
     <SettingsCard
@@ -424,6 +433,18 @@ export default function DataExportSection() {
       description={t("Import or export your notes in various formats.")}
     >
       <SettingsCardBody className="divide-y divide-border-subtle py-0">
+          {jobsUnavailable && (
+            <div className="flex flex-wrap items-center gap-3 py-4" role="alert">
+              <p className={`text-sm ${errorTextClass}`}>{t("Couldn't check your export or import.")}</p>
+              <button
+                type="button"
+                onClick={() => setJobsAttempt((value) => value + 1)}
+                className="min-h-11 rounded-radius-md px-2 text-sm font-semibold text-accent hover:bg-subtle"
+              >
+                {t("Try again")}
+              </button>
+            </div>
+          )}
           <div className="py-5">
             <h3 className="text-sm/6 font-medium text-text">
               {t("Import Notes")}
@@ -440,7 +461,14 @@ export default function DataExportSection() {
                   <span>{t("Uploading...")}</span>
                   <span>{uploadProgress}%</span>
                 </div>
-                <div className="w-full bg-subtle rounded-full h-2">
+                <div
+                  className="w-full bg-subtle rounded-full h-2"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={uploadProgress}
+                  aria-label={t("Uploading...")}
+                >
                   <div
                     className="bg-accent h-2 rounded-full w-full origin-left transition-[scale] duration-150 ease-out rtl:origin-right"
                     style={{ scale: `${uploadProgress / 100} 1` }}
@@ -463,7 +491,14 @@ export default function DataExportSection() {
                     <span>{importProgress.percent}%</span>
                   )}
                 </div>
-                <div className="w-full bg-subtle rounded-full h-2">
+                <div
+                  className="w-full bg-subtle rounded-full h-2"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-label={t("Processing...")}
+                  aria-valuemax={importProgress && importProgress.total > 0 ? importProgress.total : 100}
+                  aria-valuenow={importProgress ? (importProgress.total > 0 ? importProgress.completed : (importProgress.percent ?? 0)) : 0}
+                >
                   <div
                     className="bg-accent h-2 rounded-full w-full origin-left transition-[scale] duration-150 ease-out rtl:origin-right"
                     style={{
@@ -551,7 +586,14 @@ export default function DataExportSection() {
                     <span>{exportProgress.percent}%</span>
                   )}
                 </div>
-                <div className="w-full bg-subtle rounded-full h-2">
+                <div
+                  className="w-full bg-subtle rounded-full h-2"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-label={t("Exporting")}
+                  aria-valuemax={exportProgress && exportProgress.total > 0 ? exportProgress.total : 100}
+                  aria-valuenow={exportProgress ? (exportProgress.total > 0 ? exportProgress.completed : (exportProgress.percent ?? 0)) : 0}
+                >
                   <div
                     className="bg-accent h-2 rounded-full w-full origin-left transition-[scale] duration-150 ease-out rtl:origin-right"
                     style={{

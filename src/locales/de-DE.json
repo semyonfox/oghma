@@ -1335,5 +1335,8 @@
   "achievements.first_block": "Erster geplanter Lernblock",
   "achievements.blocks": "{count} geplante Lernblöcke",
   "achievements.first_pomodoro": "Erster abgeschlossener Pomodoro",
-  "achievements.pomodoros": "{count} abgeschlossene Pomodoros"
+  "achievements.pomodoros": "{count} abgeschlossene Pomodoros",
+  "Couldn't load this source.": "Diese Quelle konnte nicht geladen werden.",
+  "Couldn't check your export or import.": "Export oder Import konnte nicht geprüft werden.",
+  "Move the image with the arrow keys.": "Verschiebe das Bild mit den Pfeiltasten."
 }
