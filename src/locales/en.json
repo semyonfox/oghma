@@ -1335,5 +1335,8 @@
   "achievements.first_block": "First planned study block",
   "achievements.blocks": "{count} planned study blocks",
   "achievements.first_pomodoro": "First completed Pomodoro",
-  "achievements.pomodoros": "{count} completed Pomodoros"
+  "achievements.pomodoros": "{count} completed Pomodoros",
+  "Couldn't load this source.": "Couldn't load this source.",
+  "Couldn't check your export or import.": "Couldn't check your export or import.",
+  "Move the image with the arrow keys.": "Move the image with the arrow keys."
 }

@@ -1335,5 +1335,8 @@
   "achievements.first_block": "Eerste geplande studieblok",
   "achievements.blocks": "{count} geplande studieblokken",
   "achievements.first_pomodoro": "Eerste voltooide pomodoro",
-  "achievements.pomodoros": "{count} voltooide pomodoro’s"
+  "achievements.pomodoros": "{count} voltooide pomodoro’s",
+  "Couldn't load this source.": "Deze bron kon niet worden geladen.",
+  "Couldn't check your export or import.": "Export of import kon niet worden gecontroleerd.",
+  "Move the image with the arrow keys.": "Verplaats de afbeelding met de pijltoetsen."
 }

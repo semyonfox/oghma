@@ -26,6 +26,7 @@ export default function ChatSourcePanel({ sources }: { sources: Source[] }) {
   const { t } = useI18n();
   const [selectedId, setSelectedId] = useState(sources[0]?.id);
   const [loaded, setLoaded] = useState<Loaded>();
+  const [attempt, setAttempt] = useState(0);
   const activeId = sources.some((source) => source.id === selectedId)
     ? selectedId
     : sources[0]?.id;
@@ -33,9 +34,11 @@ export default function ChatSourcePanel({ sources }: { sources: Source[] }) {
   useEffect(() => {
     if (!activeId) return;
     const controller = new AbortController();
+    setLoaded(undefined);
     void fetch(`/api/notes/${encodeURIComponent(activeId)}`, { signal: controller.signal })
       .then(async (response) => {
         const parsed = response.ok ? noteSchema.safeParse(await response.json()) : null;
+        if (controller.signal.aborted) return;
         setLoaded(
           parsed?.success
             ? {
@@ -51,7 +54,7 @@ export default function ChatSourcePanel({ sources }: { sources: Source[] }) {
         if (!controller.signal.aborted) setLoaded({ id: activeId, state: "error" });
       });
     return () => controller.abort();
-  }, [activeId]);
+  }, [activeId, attempt]);
 
   const current = loaded?.id === activeId ? loaded : undefined;
   const active = sources.find((source) => source.id === activeId);
@@ -93,7 +96,18 @@ export default function ChatSourcePanel({ sources }: { sources: Source[] }) {
       <div className="mx-4 mb-4 min-h-0 flex-1 overflow-y-auto rounded-radius-lg border border-border bg-surface p-5">
         {!current ? (
           <p role="status" className="text-sm text-text-tertiary">{t("Loading...")}</p>
-        ) : current.state === "error" || !current.content.trim() ? (
+        ) : current.state === "error" ? (
+          <div role="alert" className="space-y-2">
+            <p className="text-sm text-error-700 dark:text-error-300">{t("Couldn't load this source.")}</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((value) => value + 1)}
+              className="min-h-11 rounded-radius-md px-2 text-sm font-semibold text-accent hover:bg-subtle"
+            >
+              {t("Try again")}
+            </button>
+          </div>
+        ) : !current.content.trim() ? (
           <p className="text-sm text-text-tertiary">{t("No preview available for this source.")}</p>
         ) : (
           <MarkdownRenderer variant="chat">{current.content}</MarkdownRenderer>

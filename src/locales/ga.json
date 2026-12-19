@@ -1335,5 +1335,8 @@
   "achievements.first_block": "An chéad seisiún staidéir pleanáilte",
   "achievements.blocks": "Seisiúin staidéir pleanáilte: {count}",
   "achievements.first_pomodoro": "An chéad Pomodoro críochnaithe",
-  "achievements.pomodoros": "Pomodoros críochnaithe: {count}"
+  "achievements.pomodoros": "Pomodoros críochnaithe: {count}",
+  "Couldn't load this source.": "Níorbh fhéidir an fhoinse seo a lódáil.",
+  "Couldn't check your export or import.": "Níorbh fhéidir an easpórtáil ná an iompórtáil a sheiceáil.",
+  "Move the image with the arrow keys.": "Bog an íomhá leis na heochracha saighead."
 }
