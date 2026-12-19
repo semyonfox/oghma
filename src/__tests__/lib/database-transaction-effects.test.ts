@@ -40,4 +40,21 @@ describe('database transaction effects', () => {
 
     expect(order).toEqual(['second', 'first']);
   });
+
+  it('logs a failed rollback cleanup and still runs the rest', async () => {
+    const logger = (await import('@/lib/logger')).default;
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    const { withDatabaseTransaction, afterDatabaseRollback } = await import('@/database/pgsql');
+    const cleanupError = Object.assign(new Error('storage delete failed for private-note'), { code: 'ENOENT' });
+    const order: string[] = [];
+
+    await expect(withDatabaseTransaction(async () => {
+      afterDatabaseRollback(async () => { order.push('first'); });
+      afterDatabaseRollback(async () => { throw cleanupError; });
+      throw new Error('publication failed');
+    })).rejects.toThrow('publication failed');
+
+    expect(order).toEqual(['first']);
+    expect(errorSpy).toHaveBeenCalledWith('database rollback cleanup failed', { error: cleanupError });
+  });
 });

@@ -42,6 +42,8 @@ const tagPatterns = {
   errorCode: /^[A-Za-z0-9_.-]{1,40}$/,
   redisCommand: /^[A-Za-z][A-Za-z0-9_.:-]{0,39}$/,
   logMessage: /^[A-Za-z][A-Za-z0-9 ,.:;()'/_-]{0,119}$/,
+  requestId: /^(?:[0-9a-f]{8}|[0-9a-f]{32})$/,
+  jobId: /^[0-9a-f]{8}$/,
 };
 
 /**
