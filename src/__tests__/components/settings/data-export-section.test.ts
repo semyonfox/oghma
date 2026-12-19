@@ -331,4 +331,25 @@ describe("DataExportSection", () => {
       expect(document.body.textContent).toContain("Storage object was unavailable");
     });
   });
+
+  it("says when it could not check for a running import or export", async () => {
+    let statusUp = false;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input);
+      if (url === "/api/calendar/token") return jsonResponse({ token: null });
+      if (url.startsWith("/api/vault/status")) {
+        return statusUp ? jsonResponse({}) : new Response(null, { status: 503 });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    render(React.createElement(DataExportSection));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Couldn't check your export or import.",
+    );
+    statusUp = true;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
 });
