@@ -34,6 +34,7 @@ import {
   upsertChunkVectors,
 } from "@/lib/qdrant";
 import {
+  NoteChangedDuringIndexError,
   normalizeChunksForIndexing,
   replaceNoteEmbeddings,
 } from "@/lib/rag/indexing";
@@ -186,6 +187,24 @@ describe("replaceNoteEmbeddings", () => {
       (strings as TemplateStringsArray).join(" ").includes("DELETE FROM app.quiz_questions"),
     );
     expect(dropped?.slice(1)).toEqual(["user-1", ["old-chunk"]]);
+  });
+
+  it("does not publish chunks read from an older version of the note", async () => {
+    vi.mocked(embedChunks).mockResolvedValueOnce([
+      { chunk: "Version A", vector: [0.1, 0.2] },
+    ]);
+    txMock.mockResolvedValueOnce([{ note_id: "note-1", updated_at: "t2" }]);
+
+    await expect(
+      replaceNoteEmbeddings("note-1", "user-1", ["Version A"], "t1"),
+    ).rejects.toBeInstanceOf(NoteChangedDuringIndexError);
+
+    const queries = txMock.mock.calls.map(([strings]) =>
+      (strings as TemplateStringsArray).join(" "),
+    );
+    expect(queries.some((query) => query.includes("INSERT INTO app.chunks"))).toBe(false);
+    expect(queries.some((query) => query.includes("DELETE FROM app.chunks"))).toBe(false);
+    expect(upsertChunkVectors).not.toHaveBeenCalled();
   });
 
   it("does not insert chunks when Trash has locked and hidden the note", async () => {

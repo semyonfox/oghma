@@ -9,6 +9,7 @@ import {
   sanitizeMarkerAssetName,
 } from "@/lib/marker/output";
 import { deleteChunkVectors, setChunkVectorsSearchable } from "@/lib/qdrant";
+import { updateVectorVisibility } from "@/lib/notes/storage/vector-visibility";
 import { getStorageProvider } from "@/lib/storage/init";
 import { lockVaultArtifacts } from "@/lib/vault/artifacts";
 
@@ -210,32 +211,6 @@ async function cancelNoteProcessing(
   `;
 }
 
-async function updateVectorVisibility(
-  noteIds: string[],
-  searchable: boolean,
-): Promise<void> {
-  if (noteIds.length === 0) return;
-
-  const chunks = (await sql`
-    SELECT id
-    FROM app.chunks
-    WHERE document_id = ANY(${noteIds}::uuid[])
-  `) as Array<{ id: string }>;
-  const chunkIds = chunks.map((row) => row.id);
-  if (chunkIds.length === 0) return;
-
-  await setChunkVectorsSearchable(chunkIds, searchable).catch((error) => {
-    // SQL visibility remains authoritative. A retryable Qdrant issue may
-    // temporarily reduce recall, never expose trashed content.
-    logger.warn("note Trash vector visibility update failed", {
-      searchable,
-      noteCount: noteIds.length,
-      chunkCount: chunkIds.length,
-      error,
-    });
-  });
-}
-
 /** Move a note or folder and every active descendant into one Trash bundle. */
 export async function moveSubtreeToTrash(
   userId: string,
@@ -278,7 +253,7 @@ export async function moveSubtreeToTrash(
   });
 
   if (!result) return null;
-  await updateVectorVisibility(result.noteIds, false);
+  await updateVectorVisibility(userId, result.noteIds, false);
 
   return result;
 }
@@ -361,7 +336,7 @@ export async function restoreTrashRoot(
   });
 
   if (!result) return null;
-  await updateVectorVisibility(result.noteIds, true);
+  await updateVectorVisibility(userId, result.noteIds, true);
 
   return { ...result, purgeAt: new Date().toISOString() };
 }

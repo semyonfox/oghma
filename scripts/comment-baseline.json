@@ -123,7 +123,7 @@
   "src/app/api/internal/marker/[token]/[callbackId]/route.ts": 5,
   "src/app/api/marketing/events/route.ts": 1,
   "src/app/api/mcp/canvas/route.ts": 3,
-  "src/app/api/notes/[id]/assets/route.ts": 7,
+  "src/app/api/notes/[id]/assets/route.ts": 9,
   "src/app/api/notes/[id]/offline/route.ts": 2,
   "src/app/api/notes/[id]/path/route.ts": 1,
   "src/app/api/notes/[id]/route.ts": 11,

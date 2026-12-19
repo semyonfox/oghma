@@ -86,6 +86,8 @@ describe("vault serverless extraction", () => {
   });
 
   it("keeps text extraction local even with serverless enabled", async () => {
+    const updatedAt = "2026-10-10 14:00:00.123456+00";
+    mocks.sql.mockResolvedValueOnce([{ updated_at: updatedAt }]);
     await processRagPipeline("note", "user", null, Buffer.from("hello"), {
       ...options,
       filename: "note.txt",
@@ -93,9 +95,7 @@ describe("vault serverless extraction", () => {
     });
     expect(mocks.submitMarkerJob).not.toHaveBeenCalled();
     expect(mocks.extractWithMarker).not.toHaveBeenCalled();
-    expect(mocks.replaceNoteEmbeddings).toHaveBeenCalledWith("note", "user", [
-      "hello",
-    ]);
+    expect(mocks.replaceNoteEmbeddings).toHaveBeenCalledWith("note", "user", ["hello"], updatedAt);
   });
 
   it("does not queue a deleted source note", async () => {

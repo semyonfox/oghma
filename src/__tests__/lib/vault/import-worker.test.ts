@@ -35,11 +35,15 @@ vi.mock("@/lib/marker/output.ts", () => ({
     imageCount: 0,
   })),
 }));
-vi.mock("@/lib/rag/indexing.ts", () => ({ replaceNoteEmbeddings: vi.fn().mockResolvedValue(1) }));
+vi.mock("@/lib/rag/indexing.ts", async (original) => ({
+  ...await original<typeof import("@/lib/rag/indexing")>(),
+  replaceNoteEmbeddings: vi.fn().mockResolvedValue(1),
+}));
 vi.mock("@/lib/email", () => ({
   sendVaultImportCompleteEmail: mocks.sendVaultImportCompleteEmail,
 }));
 
+import { replaceNoteEmbeddings } from "@/lib/rag/indexing";
 import { processVaultImport } from "@/lib/vault/import-worker";
 
 const USER = "22222222-2222-4222-8222-222222222222";
@@ -104,6 +108,7 @@ describe("processVaultImport", () => {
         return next ? [next] : [];
       }
       if (text.includes("SELECT note_id") && text.includes("FROM app.notes")) return [{ note_id: "live" }];
+      if (text.includes("RETURNING updated_at::text")) return [{ updated_at: "2026-10-10 14:00:00.123456+00" }];
       // a same-titled note already exists; reusing it would mean overwriting it
       if (text.includes("n.is_folder = false")) return [{ note_id: "existing-user-note" }];
       if (text.includes("SET status = 'complete'")) return [{ id: JOB }];
@@ -208,6 +213,20 @@ describe("processVaultImport", () => {
     const [failed] = sqlCalls("SET status = 'failed'");
     expect(failed).toContain("Import failed. Please try again.");
     expect(failed.join(" ")).not.toContain("rustfs");
+  });
+
+  it("fails the import when embedding a text file fails and leaves it recoverable", async () => {
+    serveZip(buildZip([["notes.txt", "hello from the archive"]]));
+    vi.mocked(replaceNoteEmbeddings).mockRejectedValueOnce(new Error("embedding down"));
+
+    await expect(run()).rejects.toThrow("Could not import 1 file");
+
+    expect(sqlCalls("SET status = 'complete'")).toHaveLength(0);
+    expect(mocks.sendVaultImportCompleteEmail).not.toHaveBeenCalled();
+    const [failed] = sqlCalls("SET status = 'failed'");
+    expect(failed.join(" ")).toContain("Could not import 1 file");
+    const recovery = sqlCalls("reindex_requested_at").map((call) => call.join(" "));
+    expect(recovery.some((text) => text.includes("extracted_text = NULL"))).toBe(true);
   });
 
   it("fails the job when a folder cannot be created instead of filing notes elsewhere", async () => {
