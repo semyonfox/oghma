@@ -71,7 +71,7 @@
   "chat/generation-store.ts": 12,
   "chat/hooks/use-chat-persistence.ts": 23,
   "chat/hooks/use-chat-stream.ts": 18,
-  "chat/normalize-scope.ts": 3,
+  "chat/normalize-scope.ts": 5,
   "chat/paragraph-stream.ts": 4,
   "chat/parse-sse-frame.ts": 2,
   "chat/prepare-generation.ts": 1,

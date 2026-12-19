@@ -74,6 +74,20 @@ async function resolveScopedNoteIds(
     }
   }
 
+  // Chunks for an uploaded PDF live on its Markdown companion, not on the
+  // PDF note the sidebar can still hand us as the scope.
+  if (noteIds.length > 0) {
+    const companions = await sql<{ note_id: string }[]>`
+      SELECT note_id
+      FROM app.notes
+      WHERE user_id = ${userId}::uuid
+        AND extracted_from_note_id = ANY(${noteIds}::uuid[])
+        AND deleted_at IS NULL
+        AND is_folder = false
+    `;
+    for (const row of companions) scoped.add(row.note_id);
+  }
+
   return [...scoped];
 }
 
