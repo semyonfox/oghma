@@ -4,7 +4,7 @@
  * exactly equals its old canonical Markdown.  Divergent notes are recorded as
  * update-available and are never modified. */
 import sql from "../src/database/pgsql.ts";
-import { cloneImportedPdfCacheToNote } from "../src/lib/canvas/import-cache.ts";
+import { cloneImportedPdfCacheToNote } from "../src/lib/canvas/import-cache-replay.ts";
 
 const pipelineVersion = process.env.CACHE_REPROCESS_PIPELINE_VERSION?.trim();
 if (!pipelineVersion) throw new Error("CACHE_REPROCESS_PIPELINE_VERSION is required");
