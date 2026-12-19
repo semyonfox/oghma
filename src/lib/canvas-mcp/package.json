@@ -19,15 +19,15 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "undici": "8.14.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
-    "tsx": "4.23.15",
+    "@types/node": "22.20.8",
+    "tsx": "4.23.16",
     "typescript": "^7.0.2",
-    "vite": "8.4.1",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   },
   "overrides": {

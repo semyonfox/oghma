@@ -1,6 +1,6 @@
 import { captureException, startSpan, withIsolationScope } from "@sentry/core";
 import logger from "../logger";
-import { withJobTrace } from "../trace";
+import { getTraceContext, withJobTrace } from "../trace";
 
 export type MonitoredOperation =
   | "study.classify"
@@ -17,6 +17,8 @@ export function monitorOperation<T>(
   return withJobTrace(() =>
     withIsolationScope((scope) => {
       scope.setTag("operation", name);
+      const trace = getTraceContext();
+      if (trace?.kind === "job") scope.setTag("jobId", trace.traceId);
       return startSpan({ name, op: "queue.process" }, async () => {
         const started = performance.now();
         try {

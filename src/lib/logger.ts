@@ -81,9 +81,10 @@ function safeMessage(info: LogInfo): string | undefined {
 // capture the stack before the operational log boundary removes error metadata
 const reportError = winston.format((info) => {
   if (info.level === "error") {
-    const { task, operation, stage, errorCode, redisCommand } = safeContext(info);
-    const tags = Object.fromEntries(Object.entries({ task, operation, stage, errorCode, redisCommand, logMessage: safeMessage(info) })
-      .filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+    const { task, operation, stage, errorCode, redisCommand, requestId, jobId } = safeContext(info);
+    const tags = Object.fromEntries(Object.entries({
+      task, operation, stage, errorCode, redisCommand, requestId, jobId, logMessage: safeMessage(info),
+    }).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
     captureException(loggedError(info) ?? new Error("Application operation failed"), { tags });
   }
   return info;
