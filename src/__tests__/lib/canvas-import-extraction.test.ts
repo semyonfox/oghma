@@ -109,7 +109,7 @@ import {
   recoverPendingCanvasExtracts,
 } from "@/lib/canvas/import-extraction";
 import { downloadAndStoreFile } from "@/lib/canvas/import-file";
-import { processDirectExtraction, processExtractionRetry, recoverPendingExtractionRetries } from "@/lib/canvas/import-direct-extraction";
+import { processDirectExtraction, processExtractionRetry, recoverPendingExtractionRetries, recoverStuckDirectExtractions } from "@/lib/canvas/import-direct-extraction";
 import { processMarkerComplete } from "@/lib/canvas/import-marker-complete";
 
 function queryText(call: readonly unknown[]): string {
@@ -338,6 +338,57 @@ describe("processDirectExtraction", () => {
     });
 
     expect(processRagPipeline).not.toHaveBeenCalled();
+  });
+
+  it("requeues a row left processing by a dead worker under the upload's title", async () => {
+    vi.mocked(sql)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([{
+        id: "ingestion-job-123",
+        note_id: "note-123",
+        user_id: "user-123",
+        s3_key: "notes/note-123/lecture.pdf",
+        mime_type: "application/pdf",
+        title: "lecture.pdf",
+      }] as never);
+
+    await expect(recoverStuckDirectExtractions()).resolves.toBe(1);
+
+    expect(enqueueCanvasJob).toHaveBeenCalledWith(
+      "extract",
+      {
+        noteId: "note-123",
+        userId: "user-123",
+        s3Key: "notes/note-123/lecture.pdf",
+        mimeType: "application/pdf",
+        filename: "lecture.pdf",
+      },
+      expect.objectContaining({ jobId: "extract-recover-ingestion-job-123" }),
+    );
+  });
+
+  it("fails a file whose recovery also died before requeueing others", async () => {
+    vi.mocked(sql).mockResolvedValueOnce([] as never).mockResolvedValueOnce([] as never);
+
+    await recoverStuckDirectExtractions();
+
+    const [failQuery, requeueQuery] = vi.mocked(sql).mock.calls.map(queryText);
+    expect(failQuery).toContain("SET status = 'failed'");
+    expect(vi.mocked(sql).mock.calls[0].slice(1)).toContain("Extraction worker stopped responding");
+    expect(requeueQuery).toContain("SET status = 'pending'");
+  });
+
+  it("keeps sweeping when one requeue cannot be published", async () => {
+    vi.mocked(sql)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([
+        { id: "a", note_id: "n-a", user_id: "u", s3_key: "k-a", mime_type: null, title: "a.pdf" },
+        { id: "b", note_id: "n-b", user_id: "u", s3_key: "k-b", mime_type: null, title: "b.pdf" },
+      ] as never);
+    vi.mocked(enqueueCanvasJob).mockRejectedValueOnce(new Error("redis down"));
+
+    await expect(recoverStuckDirectExtractions()).resolves.toBe(1);
+    expect(enqueueCanvasJob).toHaveBeenCalledTimes(2);
   });
 
   it("does not read an object key that is not stored on the ingestion job", async () => {

@@ -54,6 +54,7 @@ import { drainStudyJobs, pruneInBatches } from "../worker/maintenance";
 import { beginWorkerShutdown } from "../worker/shutdown";
 import { startPeriodicTask, type PeriodicTask } from "../worker/periodic";
 import { checkAndCompleteJob } from "./import-extraction";
+import { recoverStuckDirectExtractions } from "./import-direct-extraction";
 import { recoverCanvasExecutions } from "./execution-recovery";
 import {
   processDiscoverJob,
@@ -179,6 +180,7 @@ async function repairQueues(): Promise<void> {
     // only ever picks canvas rows
     ["recover extraction retries", unlessCanvasPaused(() => recoverPendingExtractionRetries())],
     ["recover canvas extracts", unlessCanvasPaused(() => recoverPendingCanvasExtracts())],
+    ["recover direct extracts", () => recoverStuckDirectExtractions()],
     ["recover marker dispatch", async () => {
       if (MARKER_DISPATCH_CONSUMER_ENABLED) await recoverMarkerDispatchJobs();
     }],

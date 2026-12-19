@@ -6,7 +6,7 @@ import {
   CANVAS_CLAIM_SECONDS,
 } from "./execution";
 import sql from "../../database/pgsql";
-import { enqueueExtractRetryJob, getCanvasQueueAttemptLimit } from "../queue.ts";
+import { enqueueCanvasJob, enqueueExtractRetryJob, getCanvasQueueAttemptLimit } from "../queue.ts";
 import { getStorageProvider } from "../storage/init.ts";
 import logger from "../logger.ts";
 import { type ExtractionRetryMessage } from "./extraction-retry.ts";
@@ -39,6 +39,75 @@ export interface DirectExtractionMessage {
   filename?: string | null;
 }
 
+
+const WORKER_STOPPED = "Extraction worker stopped responding";
+
+/**
+ * Requeue direct uploads left in `processing` by a worker that died. Only the
+ * worker that claimed a row moves it on, so nothing else ever would.
+ */
+export async function recoverStuckDirectExtractions(limit = 50): Promise<number> {
+  // one requeue per file. a file that kills the worker again fails instead of
+  // taking the shared worker down every half hour
+  await sql`
+    UPDATE app.ingestion_jobs
+    SET status = 'failed', updated_at = NOW()
+    WHERE status = 'processing'
+      AND error = ${WORKER_STOPPED}
+      AND updated_at < NOW() - INTERVAL '30 minutes'
+  `;
+  // the pending branch picks up a requeue whose publish failed
+  const rows = await sql<{
+    id: string;
+    note_id: string;
+    user_id: string;
+    s3_key: string;
+    mime_type: string | null;
+    title: string | null;
+  }[]>`
+    WITH stale AS (
+      SELECT job.id FROM app.ingestion_jobs job
+      JOIN app.notes note
+        ON note.note_id = job.note_id AND note.user_id = job.user_id
+       AND note.deleted_at IS NULL
+      WHERE (job.status = 'processing'
+          AND job.error IS DISTINCT FROM ${WORKER_STOPPED}
+          AND job.updated_at < NOW() - INTERVAL '30 minutes')
+         OR (job.status = 'pending'
+          AND job.error = ${WORKER_STOPPED}
+          AND job.updated_at < NOW() - INTERVAL '5 minutes')
+      ORDER BY job.updated_at
+      LIMIT ${limit}
+      FOR UPDATE OF job SKIP LOCKED
+    )
+    UPDATE app.ingestion_jobs job
+    SET status = 'pending', error = ${WORKER_STOPPED}, updated_at = NOW()
+    FROM stale, app.notes note
+    WHERE job.id = stale.id AND note.note_id = job.note_id
+    RETURNING job.id, job.note_id, job.user_id, job.s3_key, job.mime_type, note.title
+  `;
+  let enqueued = 0;
+  for (const row of rows) {
+    try {
+      await enqueueCanvasJob("extract", {
+        noteId: row.note_id,
+        userId: row.user_id,
+        s3Key: row.s3_key,
+        mimeType: row.mime_type ?? "application/octet-stream",
+        // the upload names the companion from the title, so a retry must too
+        ...(row.title ? { filename: row.title } : {}),
+      }, {
+        jobId: `extract-recover-${row.id}`,
+        removeOnComplete: true,
+        removeOnFail: true,
+      });
+      enqueued += 1;
+    } catch (error) {
+      logger.warn("direct extraction recovery enqueue failed", { noteId: row.note_id, error });
+    }
+  }
+  return enqueued;
+}
 
 export async function processDirectExtraction(
   msg: DirectExtractionMessage,

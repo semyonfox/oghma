@@ -36,7 +36,7 @@
   "canvas/import-cache-replay.ts": 11,
   "canvas/import-cache-retention.ts": 26,
   "canvas/import-cache.ts": 13,
-  "canvas/import-direct-extraction.ts": 11,
+  "canvas/import-direct-extraction.ts": 16,
   "canvas/import-discovery.ts": 38,
   "canvas/import-embedding.ts": 26,
   "canvas/import-extraction.ts": 26,
