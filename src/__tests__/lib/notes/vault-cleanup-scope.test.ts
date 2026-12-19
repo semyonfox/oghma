@@ -381,6 +381,28 @@ describe("restoreTrashRoot", () => {
     expect(placement.slice(1)).toEqual([USER_ID, ROOT_ID, USER_ID]);
   });
 
+  it("marks a restored note for reindex when its vectors stay hidden", async () => {
+    mocks.sql.mockImplementation(async (...call: unknown[]) => {
+      const text = queryText(call);
+      if (text.includes("SELECT n.note_id")) {
+        return [{ note_id: ROOT_ID, title: "Lecture", is_folder: false, parent_id: null }];
+      }
+      if (text.includes("FROM app.chunks")) return [{ id: "chunk-1" }];
+      return [];
+    });
+    mocks.setChunkVectorsSearchable.mockRejectedValueOnce(new Error("qdrant down"));
+
+    await expect(restoreTrashRoot(USER_ID, ROOT_ID)).resolves.toMatchObject({
+      noteIds: [ROOT_ID],
+    });
+
+    const recovery = mocks.sql.mock.calls.find((call) =>
+      queryText(call).includes("reindex_requested_at"),
+    );
+    expect(queryText(recovery ?? [])).toContain("deleted_at IS NULL");
+    expect(recovery?.slice(1)).toContain(USER_ID);
+  });
+
   it("does not touch the tree when the bundle is no longer in Trash", async () => {
     mocks.sql.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 

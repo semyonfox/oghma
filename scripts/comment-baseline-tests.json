@@ -106,7 +106,7 @@
   "lib/quiz/select.test.ts": 4,
   "lib/quiz/streak.test.ts": 4,
   "lib/rag-indexing.test.ts": 2,
-  "lib/rag/note-reindex.test.ts": 2,
+  "lib/rag/note-reindex.test.ts": 3,
   "lib/rate-limiter.test.ts": 2,
   "lib/redis-outage.test.ts": 1,
   "lib/security-fixture.test.ts": 2,

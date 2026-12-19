@@ -3,6 +3,7 @@ import logger from "@/lib/logger";
 import { chunkText } from "@/lib/rag/chunking";
 import { NoteChangedDuringIndexError, replaceNoteEmbeddings } from "@/lib/rag/indexing";
 import { enqueueNoteReindexJob } from "@/lib/queue";
+import { setChunkVectorsSearchable } from "@/lib/qdrant";
 
 interface NoteReindexRow {
   content: string;
@@ -57,7 +58,9 @@ async function runReindex(
   const cleanedText = note.content;
   const unchanged = cleanedText === (note.extracted_text ?? "");
 
-  if (!unchanged) {
+  if (unchanged) {
+    await showLiveNoteVectors(noteId, userId);
+  } else {
     try {
       await replaceNoteEmbeddings(noteId, userId, chunkText(note.content), note.updated_at);
     } catch (error) {
@@ -82,6 +85,18 @@ async function runReindex(
   logger.info("note changed during reindex, requeueing", { noteId });
   await enqueueNoteReindexJob(noteId, userId);
   return "stale";
+}
+
+// a Restore whose Qdrant write failed leaves the vectors hidden and this job
+// queued. an unchanged body skips embedding, so show them again before the
+// stamp clears the marker. a Qdrant error throws and the marker stays
+async function showLiveNoteVectors(noteId: string, userId: string): Promise<void> {
+  const chunks = await sql<{ id: string }[]>`
+    SELECT id FROM app.chunks
+    WHERE document_id = ${noteId}::uuid AND user_id = ${userId}::uuid
+  `;
+  if (chunks.length === 0) return;
+  await setChunkVectorsSearchable(chunks.map((chunk) => chunk.id), true);
 }
 
 // the row marker survives a failed queue publish and is cleared only by a matching job
