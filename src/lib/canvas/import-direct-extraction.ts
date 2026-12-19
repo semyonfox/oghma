@@ -72,6 +72,7 @@ export async function recoverStuckDirectExtractions(limit = 50): Promise<number>
        AND note.deleted_at IS NULL
       WHERE (job.status = 'processing'
           AND job.error IS DISTINCT FROM ${WORKER_STOPPED}
+          AND job.updated_at > NOW() - INTERVAL '24 hours'
           AND job.updated_at < NOW() - INTERVAL '30 minutes')
          OR (job.status = 'pending'
           AND job.error = ${WORKER_STOPPED}

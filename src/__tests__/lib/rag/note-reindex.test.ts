@@ -11,7 +11,10 @@ vi.mock("@/lib/rag/indexing", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/rag/indexing")>();
   return { ...actual, replaceNoteEmbeddings };
 });
-vi.mock("@/lib/qdrant", () => ({ setChunkVectorsSearchable }));
+vi.mock("@/lib/qdrant", async (original) => ({
+  ...await original<typeof import("@/lib/qdrant")>(),
+  setChunkVectorsSearchable,
+}));
 vi.mock("@/lib/queue", () => ({
   enqueueNoteReindexJob: vi.fn().mockResolvedValue(undefined),
 }));
@@ -20,6 +23,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { NoteChangedDuringIndexError } from "@/lib/rag/indexing";
+import { QdrantNotFoundError } from "@/lib/qdrant";
 import { enqueueNoteReindexJob } from "@/lib/queue";
 import { reindexNote } from "@/lib/rag/note-reindex";
 
@@ -62,6 +66,17 @@ describe("reindexNote", () => {
     await expect(reindexNote("note-1", "user-1")).resolves.toBe("unchanged");
     expect(setChunkVectorsSearchable).toHaveBeenCalledWith(["chunk-1", "chunk-2"], true);
     expect(sqlMock.mock.calls[1].slice(1)).toEqual(["note-1", "user-1"]);
+  });
+
+  it("rebuilds unchanged content when a stored vector has gone missing", async () => {
+    sqlMock
+      .mockResolvedValueOnce([noteRow({ extracted_text: CONTENT })])
+      .mockResolvedValueOnce([{ id: "missing" }])
+      .mockResolvedValueOnce([{ note_id: "note-1" }]);
+    setChunkVectorsSearchable.mockRejectedValueOnce(new QdrantNotFoundError("missing point"));
+
+    await expect(reindexNote("note-1", "user-1")).resolves.toBe("indexed");
+    expect(replaceNoteEmbeddings).toHaveBeenCalledWith("note-1", "user-1", expect.any(Array), STAMP);
   });
 
   it("keeps the reindex marker when the vectors cannot be shown", async () => {

@@ -282,6 +282,9 @@ export async function processRagPipeline(
         WHERE note_id = ${noteId}::uuid
           AND user_id = ${userId}::uuid
           AND deleted_at IS NULL
+          AND (${Boolean(importRecordId || isImportCacheSource)}::boolean OR content = ${rawText}
+            OR (COALESCE(content, '') = '' AND extraction_coverage IS NULL
+              AND extracted_text IS NULL AND reindex_requested_at IS NULL))
         RETURNING note_id
       `;
       if (updated.length === 0) {
@@ -370,6 +373,7 @@ export async function processRagPipeline(
       WHERE note_id = ${mdNoteId}::uuid
         AND user_id = ${userId}::uuid
         AND deleted_at IS NULL
+        AND (${Boolean(importRecordId)}::boolean OR edited_at IS NULL OR content = ${rawText})
       RETURNING note_id
     `;
     if (updated.length === 0) {

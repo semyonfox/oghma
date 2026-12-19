@@ -11,7 +11,7 @@ import type postgres from "postgres";
 import sql from "../../database/pgsql";
 import { v4 as uuidv4 } from "uuid";
 import { chunkText } from "../rag/chunking.ts";
-import { replaceNoteEmbeddings } from "../rag/indexing.ts";
+import { NoteChangedDuringIndexError, replaceNoteEmbeddings } from "../rag/indexing.ts";
 import { stripMarkdown } from "../rag/strip-markdown.ts";
 import { decodeTextFile } from "../text-sanitize.ts";
 import { getStorageProvider } from "../storage/init.ts";
@@ -279,29 +279,7 @@ export async function processRagPipeline(
   });
 
   if (isText) {
-    const searchText = stripMarkdown(rawText);
-    await sql`
-      UPDATE app.notes
-      SET content = ${rawText}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
-      WHERE note_id = ${noteId}::uuid
-        AND user_id = ${userId}::uuid
-        AND deleted_at IS NULL
-    `;
-    try {
-      await replaceNoteEmbeddings(noteId, userId, chunks);
-    } catch (error) {
-      await markIndexRecovery(noteId, userId);
-      throw error;
-    }
-    await sql`
-      UPDATE app.notes
-      SET extracted_text = ${searchText}, reindex_requested_at = NULL, updated_at = NOW()
-      WHERE note_id = ${noteId}::uuid
-        AND user_id = ${userId}::uuid
-        AND deleted_at IS NULL
-    `;
-    logger.info("vault import text note indexed");
-    return;
+    return indexImportedNote(noteId, userId, rawText, rawText, extractionCoverage, chunks);
   }
 
   // Binary docs create an extracted .md companion; PDFs share a named bundle.
@@ -338,42 +316,43 @@ export async function processRagPipeline(
     );
     return;
   }
-  const finalMarkdown = markerAssets.markdown;
-  const searchText = stripMarkdown(finalMarkdown);
-  await sql`
+  await indexImportedNote(mdNoteId, userId, rawText, markerAssets.markdown, extractionCoverage, chunks);
+}
+
+async function indexImportedNote(
+  noteId: string,
+  userId: string,
+  original: string,
+  content: string,
+  coverage: string,
+  chunks: string[],
+): Promise<void> {
+  // the note is editable while assets and embeddings are being prepared
+  const [note] = await sql<{ updated_at: string }[]>`
     UPDATE app.notes
-    SET content = ${finalMarkdown}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
-    WHERE note_id = ${mdNoteId}::uuid
+    SET content = ${content}, extraction_coverage = ${coverage}::text::jsonb,
+        extracted_text = NULL, reindex_requested_at = NOW(), updated_at = NOW()
+    WHERE note_id = ${noteId}::uuid
       AND user_id = ${userId}::uuid
       AND deleted_at IS NULL
+      AND content = ${original}
+    RETURNING updated_at::text AS updated_at
   `;
+  if (!note) return;
   try {
-    await replaceNoteEmbeddings(mdNoteId, userId, chunks);
+    await replaceNoteEmbeddings(noteId, userId, chunks, note.updated_at);
   } catch (error) {
-    await markIndexRecovery(mdNoteId, userId);
+    if (error instanceof NoteChangedDuringIndexError) return;
     throw error;
   }
   await sql`
     UPDATE app.notes
-    SET extracted_text = ${searchText}, reindex_requested_at = NULL, updated_at = NOW()
-    WHERE note_id = ${mdNoteId}::uuid
-      AND user_id = ${userId}::uuid
-      AND deleted_at IS NULL
-  `;
-  logger.info("vault import markdown note indexed");
-}
-
-// Leave extracted_text unset until vectors exist, or a retry treats the note as indexed.
-async function markIndexRecovery(noteId: string, userId: string): Promise<void> {
-  await sql`
-    UPDATE app.notes
-    SET extracted_text = NULL, reindex_requested_at = COALESCE(reindex_requested_at, NOW())
+    SET extracted_text = ${stripMarkdown(content)}, reindex_requested_at = NULL
     WHERE note_id = ${noteId}::uuid
       AND user_id = ${userId}::uuid
       AND deleted_at IS NULL
-  `.catch((error) => {
-    logger.warn("vault import index recovery mark failed", { error, noteId });
-  });
+      AND updated_at = ${note.updated_at}::text::timestamptz
+  `;
 }
 
 interface VaultImportMessage {
