@@ -31,4 +31,27 @@ describe("internal note links", () => {
 
     expect(extractInternalNoteIds(content)).toEqual([FIRST, SECOND]);
   });
+
+  it("resolves references, HTML entities and image targets", () => {
+    const content = [
+      `[First][note]`,
+      `<a href="/notes/${FIRST.toUpperCase()}?a=1&amp;b=2">First again</a>`,
+      `![Second](/notes/${SECOND})`,
+      `[note]: /notes/${FIRST}`,
+    ].join("\n\n");
+
+    expect(extractInternalNoteIds(content)).toEqual([FIRST, SECOND]);
+  });
+
+  it("ignores links shown as code or escaped text", () => {
+    const content = [
+      `\`[First](/notes/${FIRST})\``,
+      "```html",
+      `<a href="/notes/${SECOND}">Second</a>`,
+      "```",
+      `\\[First](/notes/${FIRST})`,
+    ].join("\n");
+
+    expect(extractInternalNoteIds(content)).toEqual([]);
+  });
 });

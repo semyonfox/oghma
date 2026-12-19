@@ -1335,5 +1335,8 @@
   "achievements.first_block": "Первый запланированный блок занятий",
   "achievements.blocks": "Запланировано блоков занятий: {count}",
   "achievements.first_pomodoro": "Первый завершённый помодоро",
-  "achievements.pomodoros": "Завершено помодоро: {count}"
+  "achievements.pomodoros": "Завершено помодоро: {count}",
+  "Couldn't load this source.": "Не удалось загрузить этот источник.",
+  "Couldn't check your export or import.": "Не удалось проверить экспорт или импорт.",
+  "Move the image with the arrow keys.": "Перемещайте изображение клавишами-стрелками."
 }

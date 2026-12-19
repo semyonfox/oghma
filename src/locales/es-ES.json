@@ -1335,5 +1335,8 @@
   "achievements.first_block": "Primer bloque de estudio planificado",
   "achievements.blocks": "{count} bloques de estudio planificados",
   "achievements.first_pomodoro": "Primer pomodoro completado",
-  "achievements.pomodoros": "{count} pomodoros completados"
+  "achievements.pomodoros": "{count} pomodoros completados",
+  "Couldn't load this source.": "No se pudo cargar esta fuente.",
+  "Couldn't check your export or import.": "No se pudo comprobar la exportación o la importación.",
+  "Move the image with the arrow keys.": "Mueve la imagen con las teclas de flecha."
 }

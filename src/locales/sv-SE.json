@@ -1335,5 +1335,8 @@
   "achievements.first_block": "Första planerade studieblocket",
   "achievements.blocks": "{count} planerade studieblock",
   "achievements.first_pomodoro": "Första avslutade pomodoron",
-  "achievements.pomodoros": "{count} avslutade pomodoror"
+  "achievements.pomodoros": "{count} avslutade pomodoror",
+  "Couldn't load this source.": "Det gick inte att läsa in den här källan.",
+  "Couldn't check your export or import.": "Det gick inte att kontrollera exporten eller importen.",
+  "Move the image with the arrow keys.": "Flytta bilden med piltangenterna."
 }

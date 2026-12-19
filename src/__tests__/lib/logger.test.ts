@@ -114,6 +114,26 @@ describe("operational diagnostics privacy", () => {
     });
     expect(result).toEqual({ level: "warn", [Symbol.for("level")]: "warn", message: "operation_warning", service: "oghmanotes" });
   });
+
+  it("sends the active request id to Sentry and ignores one supplied by the caller", async () => {
+    const id = "0123456789abcdef0123456789abcdef";
+    const error = new Error("private note");
+    await withTrace(() => logged(() => logger.error("request failed", {
+      error, requestId: "student@example.test", jobId: "spoofed",
+    })), id);
+    expect(captureException).toHaveBeenLastCalledWith(error, {
+      tags: { logMessage: "request failed", requestId: id },
+    });
+  });
+
+  it("sends the active job id to Sentry and ignores one supplied by the caller", async () => {
+    const error = new Error("private note");
+    await withJobTrace(() => logged(() => logger.error("job failed", { error, jobId: "Jane's notes" })));
+    const tags = vi.mocked(captureException).mock.lastCall?.[1] as { tags: { jobId?: string; logMessage?: string } };
+    expect(tags.tags.logMessage).toBe("job failed");
+    expect(tags.tags.jobId).toMatch(/^[0-9a-f]{8}$/);
+    expect(JSON.stringify(tags)).not.toMatch(/private|Jane|spoofed/);
+  });
 });
 
 describe("production log file", () => {

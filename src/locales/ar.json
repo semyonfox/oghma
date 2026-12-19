@@ -1335,5 +1335,8 @@
   "achievements.first_block": "أول فترة دراسة مخططة",
   "achievements.blocks": "عدد فترات الدراسة المخططة: {count}",
   "achievements.first_pomodoro": "أول جلسة بومودورو مكتملة",
-  "achievements.pomodoros": "عدد جلسات بومودورو المكتملة: {count}"
+  "achievements.pomodoros": "عدد جلسات بومودورو المكتملة: {count}",
+  "Couldn't load this source.": "تعذر تحميل هذا المصدر.",
+  "Couldn't check your export or import.": "تعذر التحقق من التصدير أو الاستيراد.",
+  "Move the image with the arrow keys.": "حرّك الصورة بمفاتيح الأسهم."
 }

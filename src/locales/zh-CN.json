@@ -1335,5 +1335,8 @@
   "achievements.first_block": "首次安排学习时段",
   "achievements.blocks": "安排 {count} 个学习时段",
   "achievements.first_pomodoro": "首次完成番茄钟",
-  "achievements.pomodoros": "完成 {count} 个番茄钟"
+  "achievements.pomodoros": "完成 {count} 个番茄钟",
+  "Couldn't load this source.": "无法加载此来源。",
+  "Couldn't check your export or import.": "无法检查导出或导入。",
+  "Move the image with the arrow keys.": "使用方向键移动图片。"
 }

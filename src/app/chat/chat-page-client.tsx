@@ -506,8 +506,15 @@ export default function ChatPageClient() {
             <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-text">
               {conversationTitle}
             </h1>
-            <CourseScopeMenu current={selectedFolders.length === 1 ? selectedFolders[0] : undefined} />
+            {isDesktop !== false && (
+              <CourseScopeMenu current={selectedFolders.length === 1 ? selectedFolders[0] : undefined} />
+            )}
           </header>
+          {isDesktop === false && (
+            <div className="flex shrink-0 items-center border-b border-border-subtle px-3 py-2 lg:hidden">
+              <CourseScopeMenu current={selectedFolders.length === 1 ? selectedFolders[0] : undefined} />
+            </div>
+          )}
 
           <ChatInterface
             key={mountKey}
