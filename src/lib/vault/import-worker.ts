@@ -281,12 +281,24 @@ export async function processRagPipeline(
     const searchText = stripMarkdown(rawText);
     await sql`
       UPDATE app.notes
-      SET content = ${rawText}, extracted_text = ${searchText}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
+      SET content = ${rawText}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
       WHERE note_id = ${noteId}::uuid
         AND user_id = ${userId}::uuid
         AND deleted_at IS NULL
     `;
-    await replaceNoteEmbeddings(noteId, userId, chunks);
+    try {
+      await replaceNoteEmbeddings(noteId, userId, chunks);
+    } catch (error) {
+      await markIndexRecovery(noteId, userId);
+      throw error;
+    }
+    await sql`
+      UPDATE app.notes
+      SET extracted_text = ${searchText}, reindex_requested_at = NULL, updated_at = NOW()
+      WHERE note_id = ${noteId}::uuid
+        AND user_id = ${userId}::uuid
+        AND deleted_at IS NULL
+    `;
     logger.info("vault import text note indexed");
     return;
   }
@@ -329,13 +341,38 @@ export async function processRagPipeline(
   const searchText = stripMarkdown(finalMarkdown);
   await sql`
     UPDATE app.notes
-    SET content = ${finalMarkdown}, extracted_text = ${searchText}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
+    SET content = ${finalMarkdown}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
     WHERE note_id = ${mdNoteId}::uuid
       AND user_id = ${userId}::uuid
       AND deleted_at IS NULL
   `;
-  await replaceNoteEmbeddings(mdNoteId, userId, chunks);
+  try {
+    await replaceNoteEmbeddings(mdNoteId, userId, chunks);
+  } catch (error) {
+    await markIndexRecovery(mdNoteId, userId);
+    throw error;
+  }
+  await sql`
+    UPDATE app.notes
+    SET extracted_text = ${searchText}, reindex_requested_at = NULL, updated_at = NOW()
+    WHERE note_id = ${mdNoteId}::uuid
+      AND user_id = ${userId}::uuid
+      AND deleted_at IS NULL
+  `;
   logger.info("vault import markdown note indexed");
+}
+
+// Leave extracted_text unset until vectors exist, or a retry treats the note as indexed.
+async function markIndexRecovery(noteId: string, userId: string): Promise<void> {
+  await sql`
+    UPDATE app.notes
+    SET extracted_text = NULL, reindex_requested_at = COALESCE(reindex_requested_at, NOW())
+    WHERE note_id = ${noteId}::uuid
+      AND user_id = ${userId}::uuid
+      AND deleted_at IS NULL
+  `.catch((error) => {
+    logger.warn("vault import index recovery mark failed", { error, noteId });
+  });
 }
 
 interface VaultImportMessage {
@@ -480,7 +517,10 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
                 s3Key: s3FileKey,
               });
             } catch (ragErr) {
+              failedFiles++;
               logger.error("vault import indexing failed", { error: ragErr });
+              await stopIfNoLongerActive();
+              return;
             }
           }
 

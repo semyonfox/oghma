@@ -12,6 +12,7 @@ interface Row {
   s3_key: string | null;
   mime_type: string | null;
   has_body: boolean;
+  indexed: boolean;
   is_folder: boolean;
 }
 
@@ -23,6 +24,7 @@ function row(note_id: string, title: string | null, overrides: Partial<Row> = {}
     s3_key: null,
     mime_type: null,
     has_body: true,
+    indexed: false,
     is_folder: false,
     ...overrides,
   };
@@ -95,6 +97,11 @@ describe("buildExportPathMap", () => {
       row("pdf", "slides.md", { s3_key: "vault/u/j/k/slides.pdf" }),
       row("txt", "Checklist", { s3_key: "notes/n/checklist", mime_type: "text/plain" }),
       row("empty", "Draft.md", { s3_key: "notes/n/draft.md", has_body: false }),
+      row("cleared", "Essay.md", {
+        s3_key: "notes/n/essay.md",
+        has_body: false,
+        indexed: true,
+      }),
     ]);
 
     expect(entries).toEqual([
@@ -102,7 +109,12 @@ describe("buildExportPathMap", () => {
       { path: "slides.md.pdf", source: { kind: "object", s3Key: "vault/u/j/k/slides.pdf" } },
       { path: "Checklist.md", source: { kind: "content", noteId: "txt" } },
       { path: "Draft.md", source: { kind: "object", s3Key: "notes/n/draft.md" } },
+      { path: "Essay.md", source: { kind: "content", noteId: "cleared" } },
     ]);
+    const [strings] = vi.mocked(sql).mock.calls[0];
+    expect(Array.from(strings as TemplateStringsArray).join("")).toContain(
+      "extracted_text IS NOT NULL",
+    );
   });
 
   it("restores the file extension of a renamed upload and only adds .md to text notes", async () => {

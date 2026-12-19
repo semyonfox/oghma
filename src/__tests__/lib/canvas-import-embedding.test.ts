@@ -116,7 +116,10 @@ describe("processRagPipeline PDF bundles", () => {
       "user-1",
       "Lecture 03.md",
       "bundle-123",
-      expect.objectContaining({ content: "# Lecture notes" }),
+      expect.objectContaining({
+        content: "# Lecture notes",
+        extractedFromNoteId: "pdf-note",
+      }),
     );
   });
 
@@ -155,6 +158,50 @@ describe("processRagPipeline PDF bundles", () => {
       }),
     );
     expect(mocks.extractContentFromBuffer).not.toHaveBeenCalled();
+  });
+
+  it("ties a direct upload companion to the source file, not a same-titled note", async () => {
+    const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    await processRagPipeline(
+      "upload-note",
+      "user-1",
+      "folder-1",
+      Buffer.from("docx"),
+      { filename: "essay.docx", mimeType: docx },
+      findOrCreateNote,
+    );
+
+    expect(findOrCreateNote).toHaveBeenCalledWith(
+      "user-1",
+      "essay.md",
+      "folder-1",
+      expect.objectContaining({
+        canvasImportId: null,
+        extractedFromNoteId: "upload-note",
+      }),
+    );
+  });
+
+  it("keeps a canvas companion matched by its import id", async () => {
+    const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    await processRagPipeline(
+      "upload-note",
+      "user-1",
+      "folder-1",
+      Buffer.from("docx"),
+      { filename: "essay.docx", mimeType: docx, importRecordId: "import-1" },
+      findOrCreateNote,
+    );
+
+    expect(findOrCreateNote).toHaveBeenCalledWith(
+      "user-1",
+      "essay.md",
+      "folder-1",
+      expect.objectContaining({
+        canvasImportId: "import-1",
+        extractedFromNoteId: null,
+      }),
+    );
   });
 
   it("publishes text content before the embedding write finishes", async () => {

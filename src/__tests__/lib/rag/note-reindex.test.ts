@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { sqlMock } = vi.hoisted(() => ({ sqlMock: vi.fn() }));
-
-vi.mock("@/database/pgsql", () => ({ default: sqlMock }));
-vi.mock("@/lib/rag/indexing", () => ({
+const { sqlMock, replaceNoteEmbeddings } = vi.hoisted(() => ({
+  sqlMock: vi.fn(),
   replaceNoteEmbeddings: vi.fn().mockResolvedValue(1),
 }));
+
+vi.mock("@/database/pgsql", () => ({ default: sqlMock }));
+vi.mock("@/lib/rag/indexing", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/rag/indexing")>();
+  return { ...actual, replaceNoteEmbeddings };
+});
 vi.mock("@/lib/queue", () => ({
   enqueueNoteReindexJob: vi.fn().mockResolvedValue(undefined),
 }));
@@ -13,7 +17,7 @@ vi.mock("@/lib/logger", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { replaceNoteEmbeddings } from "@/lib/rag/indexing";
+import { NoteChangedDuringIndexError } from "@/lib/rag/indexing";
 import { enqueueNoteReindexJob } from "@/lib/queue";
 import { reindexNote } from "@/lib/rag/note-reindex";
 
@@ -54,6 +58,7 @@ describe("reindexNote", () => {
       "note-1",
       "user-1",
       expect.arrayContaining([expect.stringContaining("Some body text")]),
+      STAMP,
     );
     // the UPDATE is fenced on the exact updated_at that was read
     expect(sqlMock.mock.calls[1].slice(1)).toContain(STAMP);
@@ -81,6 +86,7 @@ describe("reindexNote", () => {
       "note-1",
       "user-1",
       expect.arrayContaining([expect.stringContaining(content)]),
+      STAMP,
     );
   });
 
@@ -100,8 +106,25 @@ describe("reindexNote", () => {
       "note-1",
       "user-1",
       expect.arrayContaining([expect.stringContaining(after)]),
+      STAMP,
     );
     expect(sqlMock.mock.calls[1].slice(1)).toContain(after);
+  });
+
+  it("requeues without stamping when the publish sees a newer version", async () => {
+    sqlMock.mockResolvedValueOnce([noteRow()]);
+    vi.mocked(replaceNoteEmbeddings).mockRejectedValueOnce(new NoteChangedDuringIndexError());
+
+    await expect(reindexNote("note-1", "user-1")).resolves.toBe("stale");
+
+    expect(replaceNoteEmbeddings).toHaveBeenCalledWith(
+      "note-1",
+      "user-1",
+      expect.any(Array),
+      STAMP,
+    );
+    expect(enqueueNoteReindexJob).toHaveBeenCalledWith("note-1", "user-1");
+    expect(sqlMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -118,6 +141,7 @@ describe("reindexNote", () => {
       "note-1",
       "user-1",
       expect.arrayContaining([expect.stringContaining(after)]),
+      STAMP,
     );
     expect(sqlMock.mock.calls[1].slice(1)).toContain(after);
   });

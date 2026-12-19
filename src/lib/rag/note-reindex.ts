@@ -1,7 +1,7 @@
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
 import { chunkText } from "@/lib/rag/chunking";
-import { replaceNoteEmbeddings } from "@/lib/rag/indexing";
+import { NoteChangedDuringIndexError, replaceNoteEmbeddings } from "@/lib/rag/indexing";
 import { enqueueNoteReindexJob } from "@/lib/queue";
 
 interface NoteReindexRow {
@@ -20,9 +20,9 @@ export type NoteReindexOutcome = "indexed" | "unchanged" | "missing" | "stale";
  * after a save; the saving request only enqueues it.
  *
  * The job carries no content, so it is safe to run late or more than once.
- * If the note changes while the embeddings are being built, the stamp check
- * fails and the job re-queues itself rather than publishing an index that
- * describes an older body.
+ * If the note changes while the embeddings are being built, the vector write
+ * sees the new version and publishes nothing. The job re-queues itself rather
+ * than leaving an index that describes an older body.
  */
 export async function reindexNote(
   noteId: string,
@@ -57,7 +57,16 @@ async function runReindex(
   const cleanedText = note.content;
   const unchanged = cleanedText === (note.extracted_text ?? "");
 
-  if (!unchanged) await replaceNoteEmbeddings(noteId, userId, chunkText(note.content));
+  if (!unchanged) {
+    try {
+      await replaceNoteEmbeddings(noteId, userId, chunkText(note.content), note.updated_at);
+    } catch (error) {
+      if (!(error instanceof NoteChangedDuringIndexError)) throw error;
+      logger.info("note changed during reindex, requeueing", { noteId });
+      await enqueueNoteReindexJob(noteId, userId);
+      return "stale";
+    }
+  }
 
   const stamped = await sql`
     UPDATE app.notes

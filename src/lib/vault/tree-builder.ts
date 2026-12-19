@@ -217,6 +217,7 @@ interface ExportTreeRow {
   s3_key: string | null;
   mime_type: string | null;
   has_body: boolean;
+  indexed: boolean;
   is_folder: boolean;
 }
 
@@ -258,8 +259,9 @@ function exportFilename(row: ExportTreeRow, source: ExportSource): string {
 }
 
 /**
- * Edited text lives in the note body. Uploads with an empty body still need
- * their original object, including text files awaiting extraction.
+ * Edited text lives in the note body. An upload that has never been indexed
+ * and still has an empty body needs its original object. A body the user
+ * cleared after indexing stays empty.
  */
 function exportSource(row: ExportTreeRow): ExportSource {
   if (row.s3_key) {
@@ -268,7 +270,9 @@ function exportSource(row: ExportTreeRow): ExportSource {
     const isText = mime && mime !== "application/octet-stream"
       ? TEXT_MIME_TYPES.has(mime)
       : ext !== null && TEXT_EXTENSIONS.has(ext);
-    if (!isText || !row.has_body) return { kind: "object", s3Key: row.s3_key };
+    if (!isText || (!row.has_body && !row.indexed)) {
+      return { kind: "object", s3Key: row.s3_key };
+    }
   }
   return { kind: "content", noteId: row.note_id };
 }
@@ -294,7 +298,8 @@ function claimName(used: Set<string>, name: string): string {
 export async function buildExportPathMap(userId: string): Promise<ExportEntry[]> {
   const rows = await sql<ExportTreeRow[]>`
     SELECT t.note_id, t.parent_id, n.title, n.s3_key, n.is_folder, a.mime_type,
-           COALESCE(octet_length(n.content) > 0, false) AS has_body
+           COALESCE(octet_length(n.content) > 0, false) AS has_body,
+           (n.extracted_text IS NOT NULL OR n.extraction_coverage IS NOT NULL) AS indexed
     FROM app.tree_items t
     JOIN app.notes n ON n.note_id = t.note_id AND n.user_id = t.user_id
     LEFT JOIN app.attachments a ON a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
