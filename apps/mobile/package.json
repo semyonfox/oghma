@@ -46,6 +46,9 @@
   "type": "module",
   "overrides": {
     "markdown-it": "15.0.3",
-    "linkify-it": "6.1.0"
+    "linkify-it": "6.1.0",
+    "@expo/fingerprint": {
+      "minimatch": "11.0.19"
+    }
   }
 }
