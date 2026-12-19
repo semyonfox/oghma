@@ -5,6 +5,7 @@ import Link from "next/link";
 import React, { FC } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import IconButton from "@/components/icon-button";
+import { DocumentIcon, DocumentTextIcon } from "@heroicons/react/24/outline";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useSyncStatusStore from "@/lib/notes/state/sync-status";
 import { splitModuleCode } from "@/lib/notes/module-code";
@@ -72,6 +73,12 @@ const SidebarListItem: FC<{
   const splitTitle = isFolder && item.title ? splitModuleCode(item.title) : null;
   const moduleCode = splitTitle?.code ? splitTitle : null;
   const emoji = emojiMatch?.length === 1 ? emojiMatch[0] : undefined;
+  const FileIcon = item.title ? DocumentTextIcon : DocumentIcon;
+  const accessibleName = [
+    item.title || t("Untitled"),
+    syncStatus === "modified" ? t("Modified") : null,
+    syncStatus === "new" ? t("New") : null,
+  ].filter((part): part is string => part !== null).join(", ");
 
   return (
     <>
@@ -84,46 +91,42 @@ const SidebarListItem: FC<{
         aria-selected={isActive}
         aria-current={isActive ? "page" : undefined}
       >
-        <Link
-          href={linkHref}
-          className="flex flex-1 items-center truncate"
-          onClick={handleClickItem}
-          onDoubleClick={handleDoubleClick}
-          aria-label={item.title || t("Untitled")}
-        >
-          {isFolder ? (
-            emoji ? (
-              <span
-                onClick={handleClickIcon}
-                className="flex-shrink-0 block p-0.5 cursor-pointer w-6 h-6 rounded-radius-sm mr-1 text-center hover:bg-subtle transition-colors"
-                role="button"
-                tabIndex={0}
-                aria-label={isExpanded ? t("Collapse") : t("Expand")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleClickIcon(e);
-                  }
-                }}
-              >
-                {emoji}
-              </span>
-            ) : (
-              <IconButton
-                className="flex-shrink-0 w-4 h-4 mr-1 transition-transform transform"
-                icon="ChevronRight"
-                iconClassName={`${isExpanded ? "rotate-90" : ""}`}
-                onClick={handleClickIcon}
-                aria-label={isExpanded ? t("Collapse") : t("Expand")}
-              ></IconButton>
-            )
+        {isFolder && (
+          emoji ? (
+            <span
+              onClick={handleClickIcon}
+              className="mr-1 block h-6 w-6 flex-shrink-0 cursor-pointer rounded-radius-sm p-0.5 text-center transition-colors hover:bg-subtle"
+              role="button"
+              tabIndex={0}
+              aria-label={isExpanded ? t("Collapse") : t("Expand")}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleClickIcon(e);
+                }
+              }}
+            >
+              {emoji}
+            </span>
           ) : (
             <IconButton
-              className="flex-shrink-0 w-4 h-4 mr-1"
-              icon={item.title ? "DocumentText" : "Document"}
-              aria-label={t("Document")}
-              onClick={(e) => e.preventDefault()}
-            ></IconButton>
+              className="mr-1 w-4 h-4 flex-shrink-0 transform transition-transform"
+              icon="ChevronRight"
+              iconClassName={`${isExpanded ? "rotate-90" : ""}`}
+              onClick={handleClickIcon}
+              aria-label={isExpanded ? t("Collapse") : t("Expand")}
+            />
+          )
+        )}
+        <Link
+          href={linkHref}
+          className="flex min-w-0 flex-1 items-center truncate"
+          onClick={handleClickItem}
+          onDoubleClick={handleDoubleClick}
+          aria-label={accessibleName}
+        >
+          {!isFolder && (
+            <FileIcon className="mr-1 h-4 w-4 flex-shrink-0" aria-hidden="true" />
           )}
 
           <span
