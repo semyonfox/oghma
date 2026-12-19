@@ -249,7 +249,7 @@
   "study-map/topic-colours.ts": 3,
   "study-map/types.ts": 17,
   "telemetry.ts": 1,
-  "text-sanitize.ts": 1,
+  "text-sanitize.ts": 4,
   "trace.ts": 4,
   "user-llm.ts": 4,
   "utils/uuid.ts": 2,

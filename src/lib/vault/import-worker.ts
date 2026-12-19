@@ -13,6 +13,7 @@ import { v4 as uuidv4 } from "uuid";
 import { chunkText } from "../rag/chunking.ts";
 import { replaceNoteEmbeddings } from "../rag/indexing.ts";
 import { stripMarkdown } from "../rag/strip-markdown.ts";
+import { decodeTextFile } from "../text-sanitize.ts";
 import { getStorageProvider } from "../storage/init.ts";
 import type { StoreProvider } from "../storage/base";
 import { insertNoteWithTree } from "../notes/storage/create-note";
@@ -258,7 +259,7 @@ export async function processRagPipeline(
   let pageRange: string | null = null;
 
   if (isText) {
-    rawText = buffer.toString("utf-8");
+    rawText = decodeTextFile(buffer);
     chunks = chunkText(rawText);
   } else {
     const marker = await extractWithMarker(buffer, filename ?? "document.pdf");
@@ -501,7 +502,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
             parentId,
             s3Key: s3FileKey,
             content: mimeType?.startsWith("text/")
-              ? buffer.toString("utf-8")
+              ? decodeTextFile(buffer)
               : "",
             mimeType: mimeType || "application/octet-stream",
             buffer,

@@ -2,6 +2,7 @@ import type { PDFParse } from "pdf-parse";
 
 import { processExtractedText } from "@/lib/canvas/text-processing";
 import { chunkText } from "@/lib/rag/chunking";
+import { decodeTextFile } from "@/lib/text-sanitize";
 import { markerOcrEnabled } from "@/lib/marker/config";
 import { extractWithMarker } from "@/lib/marker/ocr";
 import type { MarkerImages } from "@/lib/marker/output";
@@ -57,7 +58,7 @@ export async function extractContentFromBuffer({
   mimeType,
 }: ExtractContentParams): Promise<ExtractionResult> {
   if (isTextLikeFile(filename, mimeType)) {
-    const rawText = buffer.toString("utf-8");
+    const rawText = decodeTextFile(buffer);
     return { rawText, chunks: chunkText(rawText), source: "text" };
   }
 
