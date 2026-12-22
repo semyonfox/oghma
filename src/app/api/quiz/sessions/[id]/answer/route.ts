@@ -235,10 +235,11 @@ async function maybeAdvanceStreak(
   userId: string,
   answered: number,
   totalQuestions: number,
+  deckFinished: boolean,
   timeZone: string,
 ): Promise<QuizStreakResult | null> {
   const threshold = Math.min(SESSION_DEFAULTS.minStreakRound, totalQuestions);
-  if (answered < threshold) return null;
+  if (answered < threshold && !deckFinished) return null;
   try {
     const result = await advanceQuizStreak(userId, new Date(), timeZone);
     return result.advanced ? result : null;
@@ -278,20 +279,6 @@ export const POST = withErrorHandler(
     );
     if (!outcome.ok) return tracedError(outcome.message, outcome.status);
 
-    const streakResult = outcome.duplicate
-      ? null
-      : await maybeAdvanceStreak(
-          userId,
-          outcome.answered,
-          outcome.stats.total_questions,
-          timeZone,
-        );
-
-    if (!outcome.duplicate) {
-      await evaluateAchievements(userId, "reviews");
-      if (streakResult?.advanced) await evaluateAchievements(userId, "streak");
-    }
-
     const next = outcome.completed
       ? null
       : await findSessionQuestionFrom(
@@ -299,6 +286,23 @@ export const POST = withErrorHandler(
           outcome.cardIds,
           outcome.cardIds.indexOf(cardId) + 1,
         );
+
+    // skipped or vanished cards can leave the round short of the threshold, so
+    // running out of answerable cards also counts
+    const streakResult = outcome.duplicate
+      ? null
+      : await maybeAdvanceStreak(
+          userId,
+          outcome.answered,
+          outcome.stats.total_questions,
+          next === null,
+          timeZone,
+        );
+
+    if (!outcome.duplicate) {
+      await evaluateAchievements(userId, "reviews");
+      if (streakResult?.advanced) await evaluateAchievements(userId, "streak");
+    }
 
     const wrongCount = outcome.answered - outcome.stats.correct_count;
     const body: QuizAnswerResponse = {
