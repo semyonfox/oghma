@@ -8,6 +8,7 @@ import remarkMath from "remark-math";
 import remarkBreaks from "remark-breaks";
 import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
+import { isSameOriginUrl } from "./same-origin";
 import rehypeSanitize from "rehype-sanitize";
 import type { Components, ExtraProps } from "react-markdown";
 import type { Pluggable, PluggableList } from "unified";
@@ -57,18 +58,6 @@ export const markdownRendererVariants: Record<
     remoteImages: false,
   },
 };
-
-// resolve against a placeholder origin so the URL parser, not a regex, decides
-// what leaves the site (browsers read "/\host" as "//host", for example)
-const SAME_ORIGIN_PROBE = "https://same-origin.invalid";
-
-function isSameOriginUrl(url: string): boolean {
-  try {
-    return new URL(url, `${SAME_ORIGIN_PROBE}/`).origin === SAME_ORIGIN_PROBE;
-  } catch {
-    return false;
-  }
-}
 
 function RemoteImageLink({
   src,

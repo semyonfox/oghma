@@ -34,7 +34,9 @@ import { EmailSendError, sendPasswordResetEmail } from "@/lib/email";
 import { POST as requestReset } from "@/app/api/auth/password-reset/request/route";
 import { POST as verifyReset } from "@/app/api/auth/password-reset/verify/route";
 
-const mockSql = vi.mocked(sql);
+const mockSql = sql as unknown as ReturnType<typeof vi.fn> & {
+  begin: ReturnType<typeof vi.fn>;
+};
 
 function post(url: string, body: Record<string, unknown>) {
   return new NextRequest(url, {
@@ -113,5 +115,26 @@ describe("POST /api/auth/password-reset/verify", () => {
     const body = await response.json();
     expect(body.error).toEqual(expect.stringContaining("uppercase"));
     expect(sql.begin).not.toHaveBeenCalled();
+  });
+
+  it("revokes sessions and the calendar feed token with the new password", async () => {
+    const statements: string[] = [];
+    const tx = vi.fn(async (strings: TemplateStringsArray) => {
+      statements.push(strings.join("?"));
+      return [{ user_id: "00000000-0000-4000-8000-000000000001", email: "owner@example.test" }];
+    });
+    mockSql.begin.mockImplementation(async (callback: (t: typeof tx) => unknown) => callback(tx));
+
+    const response = await verifyReset(
+      post("http://localhost/api/auth/password-reset/verify", {
+        token: "a".repeat(64),
+        password: "Correct-Horse-9-Battery",
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const update = statements.find((statement) => statement.includes("UPDATE app.login"));
+    expect(update).toContain("session_version = session_version + 1");
+    expect(update).toContain("calendar_export_token = NULL");
   });
 });
