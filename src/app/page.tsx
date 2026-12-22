@@ -120,7 +120,7 @@ const homeStructuredData = [
         name: "What does Canvas import include?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "OghmaNotes can import supported courses, files, assignments, and deadlines where your institution, account permissions, and Canvas APIs allow it. It does not currently promise grades or rubric feedback.",
+          text: "Canvas can supply courses, files, assignments and deadlines. Coursework shows the grades and feedback your lecturer has released. Submission options depend on each assignment.",
         },
       },
     ],
@@ -188,7 +188,7 @@ function getHomeFAQs(t: Translate) {
     {
       question: t("What does Canvas import include?"),
       answer: t(
-        "OghmaNotes can import supported courses, files, assignments, and deadlines where your institution, account permissions, and Canvas APIs allow it. Imports and indexing may take time, and it does not currently promise grades or rubric feedback.",
+        "Canvas can supply courses, files, assignments and deadlines. Coursework shows the grades and feedback your lecturer has released. Submission options depend on each assignment.",
       ),
     },
     {

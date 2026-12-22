@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   PlayIcon,
   CalendarDaysIcon,
@@ -339,7 +340,9 @@ export default function AssignmentTracker({
     const run = async () => {
       const result = await syncFromCanvas();
       if (result?.synced) toast.success(t("Synced"));
-      else if (result?.code === "reconnect") {
+      else if (result?.code === "partial") {
+        toast.warning(t("Some Canvas tasks could not be updated. Try syncing again."));
+      } else if (result?.code === "reconnect") {
         toast.error(t("Your Canvas token is invalid or expired. Please reconnect."));
       } else if (result?.code === "not_connected") {
         toast.error(t("Connect your Canvas LMS account to import your courses and lecture materials."));
@@ -485,7 +488,8 @@ export default function AssignmentTracker({
               onClick={(event) => void handleToggleDone(assignment, event.currentTarget)}
               disabled={updatingTaskId === assignment.id}
               className={`relative z-20 flex ${completed ? "h-8 min-w-16 max-lg:h-11" : actionSize} shrink-0 items-center justify-center gap-1 rounded-radius-md px-1 text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50`}
-              aria-label={completed ? t("Undo") : t("Mark as done")}
+              aria-label={completed ? t("Undo") : assignment.source === "canvas" ? t("Mark done in OghmaNotes only") : t("Mark as done")}
+              title={assignment.source === "canvas" ? t("This only changes your task list. Open the assignment to submit.") : undefined}
               aria-pressed={completed}
             >
               {completed ? (
@@ -534,7 +538,9 @@ export default function AssignmentTracker({
               )}
               {due.text && <span className={toneClasses[due.tone]}>{due.text}</span>}
               {completed && (
-                <span className="font-medium text-success-700 dark:text-success-400">{t("Done")}</span>
+                <span className="font-medium text-success-700 dark:text-success-400">
+                  {assignment.source !== "canvas" ? t("Done") : assignment.submitted_at ? t("Submitted") : assignment.graded_at ? t("Graded") : t("Done locally")}
+                </span>
               )}
               {assignment.points_possible != null && (
                 <span className="font-mono text-text-tertiary">
@@ -608,6 +614,10 @@ export default function AssignmentTracker({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <Link href="/coursework" className="mx-3 mt-2 inline-flex min-h-11 shrink-0 items-center justify-between gap-2 rounded-radius-md px-2 text-sm font-medium text-text-secondary hover:bg-subtle hover:text-text lg:min-h-9">
+        {t("Coursework and grades")}
+        <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+      </Link>
       {!compact && showNewTaskButton && (
         <div className="px-3 pt-3">
           <button

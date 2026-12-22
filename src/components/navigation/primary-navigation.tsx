@@ -65,6 +65,8 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
     "/settings",
   )
     ? "settings"
+    : pathname?.startsWith("/coursework")
+      ? "coursework"
     : pathname?.startsWith("/study-map")
       ? "study-map"
     : pathname?.startsWith("/quiz")

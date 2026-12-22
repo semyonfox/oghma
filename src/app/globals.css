@@ -1496,52 +1496,171 @@ html.light .glass-card-active {
   fill: var(--color-accent);
 }
 
-.oghma-milkdown-editor .milkdown-top-bar {
+.oghma-milkdown-editor {
+  container-type: inline-size;
+}
+
+.oghma-milkdown-editor:dir(rtl) :is(.milkdown-top-bar, .milkdown-toolbar, .milkdown-slash-menu, [role="dialog"]) {
+  direction: rtl;
+}
+
+.oghma-milkdown-editor .ProseMirror :is(p, h1, h2, h3, h4, h5, h6) {
+  unicode-bidi: plaintext;
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar {
   border-color: var(--color-border-subtle);
   min-height: 2.75rem;
   padding-inline: 0.5rem;
   flex-wrap: nowrap;
-  /* save affordance moved to the pane filename bar, so the toolbar gets the
-     full width and scrolls edge to edge instead of being clipped short */
   width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
 }
 
-.oghma-milkdown-editor .milkdown-top-bar::-webkit-scrollbar {
-  display: none;
-}
-
-.oghma-milkdown-editor .milkdown-top-bar .top-bar-inner {
-  width: max-content;
-  min-width: max-content;
+/* let the menus extend below the bar. shortcuts collapse into the menus
+   as the pane narrows, including in a desktop split */
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-inner {
+  width: 100%;
+  min-width: 0;
   flex-wrap: nowrap;
-  padding-right: 0;
 }
 
-.oghma-milkdown-editor .milkdown-top-bar .top-bar-heading-selector {
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-selector {
   padding: 0.125rem;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
-.oghma-milkdown-editor .milkdown-top-bar .top-bar-item {
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button {
+  max-width: 100%;
+  padding-inline: 0.5rem 0.125rem;
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button .top-bar-heading-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-selector:first-child {
+  width: 7.5rem;
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button[aria-expanded="true"],
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item.active {
+  background-color: var(--color-subtle-hover);
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-dropdown {
+  left: auto;
+  inset-inline-start: 0;
+  max-height: min(45dvh, 23rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-radius-lg);
+  background: var(--color-surface-overlay);
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-selector:not(:first-child) .top-bar-heading-dropdown {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item {
   margin: 0.125rem;
 }
 
-.oghma-milkdown-editor .milkdown-top-bar .top-bar-item svg {
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item svg {
   width: 1.25rem;
   height: 1.25rem;
 }
 
-.oghma-milkdown-editor .milkdown-top-bar .top-bar-divider {
+.oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-divider {
   height: 1.4rem;
-  margin: 0.35rem;
+  margin: 0.35rem 0.25rem;
+}
+
+@container (min-width: 52rem) {
+  .oghma-milkdown-editor .milkdown .top-bar-heading-selector:has(.oghma-format-menu) {
+    display: none;
+  }
+}
+
+@container (width < 52rem) {
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item:not(
+    [data-top-bar-item="undo"], [data-top-bar-item="redo"],
+    [data-top-bar-item="bold"], [data-top-bar-item="italic"],
+    [data-top-bar-item="bullet-list"], [data-top-bar-item="note-reference"]
+  ) {
+    display: none;
+  }
+}
+
+@container (width < 39rem) {
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item:not(
+    [data-top-bar-item="undo"], [data-top-bar-item="redo"]
+  ) {
+    display: none;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar {
+    padding-inline: 0.25rem;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item,
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-divider {
+    margin-inline: 0.0625rem;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button .top-bar-chevron {
+    width: 1rem;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button {
+    padding-inline: 0.25rem;
+  }
+}
+
+@container (width < 23rem) {
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-selector:first-child {
+    width: auto;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-divider {
+    display: none;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button {
+    padding-inline: 0.125rem;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button .top-bar-heading-label {
+    font-size: 0.8125rem;
+  }
+
+  .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-heading-button .top-bar-chevron {
+    width: 0.625rem;
+  }
 }
 
 /* note text reads in Literata like the mockups; menus and toolbars keep Geist via --crepe-font-default */
 .oghma-milkdown-editor .milkdown .ProseMirror {
   min-height: 100%;
   max-width: var(--editor-write-max-width);
+  padding: clamp(1.25rem, 4%, 2.75rem) clamp(1.25rem, 8%, 7.5rem) 5rem;
+  /* Crepe positions its two block controls in the left gutter */
+  padding-left: 5.5rem;
   margin-inline: auto;
   font-family: var(--font-serif);
   font-optical-sizing: auto;
@@ -1589,11 +1708,29 @@ html.light .glass-card-active {
   line-height: 1.2;
 }
 
-@media (max-width: 1023px) {
+.oghma-milkdown-editor .milkdown .ProseMirror > :is(h1, h2, h3) {
+  margin-bottom: 0.4em;
+}
+
+.oghma-milkdown-editor .milkdown .ProseMirror > :is(h1, h2, h3):first-child {
+  margin-top: 0;
+}
+
+@container (max-width: 45rem) {
   .oghma-milkdown-editor .milkdown .ProseMirror {
-    max-width: none;
-    margin-inline: 0;
     padding: 1.5rem 1.25rem 5rem;
+  }
+
+  /* a split pane can be narrower than a phone on a wide screen */
+  @media (min-width: 721px) {
+    .oghma-milkdown-editor .milkdown .ProseMirror {
+      padding-left: 4.5rem;
+    }
+
+    .oghma-milkdown-editor .milkdown .milkdown-block-handle .operation-item {
+      width: 1.5rem;
+      padding-inline: 0;
+    }
   }
 
   .oghma-milkdown-editor .milkdown .ProseMirror h1 {
@@ -1609,8 +1746,25 @@ html.light .glass-card-active {
   .oghma-milkdown-editor .milkdown .ProseMirror h3 {
     font-size: min(var(--md-heading-3-size, 1.5rem), 1.25rem);
   }
+}
+
+@media (max-width: 720px) {
+  .oghma-milkdown-editor .milkdown .milkdown-block-handle {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .oghma-milkdown-editor .milkdown .ProseMirror {
+    max-width: none;
+    margin-inline: 0;
+  }
 
   .oghma-milkdown-editor .milkdown-top-bar .top-bar-heading-button {
+    min-height: 2.75rem;
+  }
+
+  .oghma-milkdown-editor .milkdown-top-bar .top-bar-heading-option {
     min-height: 2.75rem;
   }
 

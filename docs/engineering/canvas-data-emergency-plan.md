@@ -32,8 +32,10 @@ While it is off:
 - chat gets no Canvas tools and the internal Canvas MCP route refuses requests
 - study-map course outlines use only the public module descriptor and
   imported module names, never the Canvas syllabus or home page
-- assignment sync stores titles, dates and status but no brief. Existing
-  briefs are left as they are
+- assignment sync keeps titles, dates, status and the student's released marks
+  and feedback. It leaves existing briefs alone and stores no new brief
+- Coursework can display a live brief, feedback and attempts. A revision note
+  links back to Canvas and cannot copy feedback from the panel during the pause
 - Settings explains the pause and keeps the archive download, which streams
   to the student without being stored
 
@@ -59,7 +61,8 @@ Current persisted representations are:
 | Chunk text | PostgreSQL chunks and imported-file cache chunks | Retained so vector results can be hydrated into cited text |
 | Embeddings | Qdrant | User-scoped points plus a canonical imported-file cache set |
 | Marker image assets | S3-compatible storage | User-note assets and cache-owned shared assets may both exist |
-| Assignment data | PostgreSQL `app.assignments` | Canvas fields are fetched during import or explicit assignment sync and upserted locally. After a complete course read, rows Canvas no longer lists are deleted. A user-set done or in-progress status survives sync unless Canvas reports the work submitted |
+| Assignment data | PostgreSQL `app.assignments`, `app.assignment_feedback` | Import and explicit assignment sync update the tracker. After a complete course read, rows Canvas no longer lists are deleted. Local progress survives unless Canvas reports work complete, missing or reassigned. A confirmed submission updates an existing tracker row. |
+| Coursework | Live Canvas API, browser draft cache, Redis | Browsing does not mirror courses, briefs or attempts. Text and link drafts stay on the device. A submission claim stores an opaque student and assignment key with the attempt number for 60 seconds. Files are staged in Canvas and can remain there if the final step fails. |
 | Study calendar | PostgreSQL `app.time_blocks` | Oghma-owned blocks, optionally linked to a local assignment |
 | Canvas calendar, planner, and todo reads | Canvas API through the hosted MCP | Fetched live when a chat tool requests them; not mirrored into the Oghma calendar. The `app.canvas_planner_items` table and `/api/planner/items` exist, but nothing populates the table yet |
 | Canvas-informed chat answers | PostgreSQL chat tables | The raw MCP result is not a standalone cache, but the resulting assistant answer is durable chat content |

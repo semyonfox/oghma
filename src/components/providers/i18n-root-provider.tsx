@@ -22,6 +22,7 @@ const defaultLocaleData: LocaleData = {
 const PRIVATE_APP_PATHS = [
   "/analytics",
   "/calendar",
+  "/coursework",
   "/chat",
   "/dashboard",
   "/notes",

@@ -1,10 +1,13 @@
 import type { AssignmentFeedback } from "@/lib/canvas/assignment-feedback";
+import { isRecord } from "@/lib/utils/is-record";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { AssignmentType } from "@/lib/notes/utils/assignment-type";
 
 export interface Assignment {
   id: string;
+  user_id?: string;
+  canvas_domain?: string | null;
   canvas_course_id: string | null;
   canvas_assignment_id: string | null;
   title: string;
@@ -31,12 +34,14 @@ export type AssignmentTab = "upcoming" | "done" | "late";
 
 export type CanvasSyncResult =
   | { synced: true; count: number }
-  | { synced: false; code: "not_connected" | "reconnect" | "unavailable" };
+  | { synced: false; code: "not_connected" | "reconnect" | "unavailable" | "partial" };
 
-function parseSyncResult(value: unknown): CanvasSyncResult | null {
-  if (typeof value !== "object" || value === null) return null;
-  const body = value as Record<string, unknown>;
+function parseSyncResult(body: unknown): CanvasSyncResult | null {
+  if (!isRecord(body)) return null;
   if (body.synced === true) {
+    if (typeof body.errors === "number" && body.errors > 0) {
+      return { synced: false, code: body.count ? "partial" : "unavailable" };
+    }
     return { synced: true, count: typeof body.count === "number" ? body.count : 0 };
   }
   if (body.synced !== false) return null;

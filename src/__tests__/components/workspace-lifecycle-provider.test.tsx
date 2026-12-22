@@ -75,7 +75,8 @@ describe("WorkspaceLifecycleProvider", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
 
-  it("keeps the workspace gated with a retry when identity is inconclusive", async () => {
+  it.each(["/notes", "/coursework"])("gates drafts on %s with a retry when identity is inconclusive", async (path) => {
+    mocks.pathname = path;
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
 
     render(

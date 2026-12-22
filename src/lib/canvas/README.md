@@ -7,6 +7,36 @@ This directory contains Canvas integration and import processing.
 Canvas work, chat generations, note reindex, vault import and export, study
 jobs, marketing cleanup, and retention tasks.
 
+## Student coursework
+
+[Coursework](../../app/coursework/page.tsx) reads active and completed student
+courses directly from Canvas. The active overview covers the past fortnight,
+the next 30 days and older missing work Canvas still accepts. Open a course
+for its assignment groups, undated work, released marks and feedback.
+These reads do not populate the tracker. Estimates use the shared
+[grade calculator](../canvas-mcp/src/tools/gradebook.ts) and never write marks.
+The single-assignment target rounds up to whole points. The remaining-work
+target applies one percentage to all blank, ungraded items and rounds up to
+one decimal place. Both keep any other what-if marks in place. If the visible
+marks and rules cannot reproduce Canvas's total, only Canvas's total is shown.
+
+The tracker and Coursework both call [submit-assignment.ts](submit-assignment.ts).
+The review binds the student, assignment rules and current attempt. The server
+rechecks them at confirmation and again after staging files. Only the Canvas
+origin receives the token. A 60-second Redis claim for that student's assignment
+and attempt prevents two tabs from sending concurrently. If the check fails,
+use Canvas directly. A file upload alone does not count as a submission.
+
+The server sends the final request once. A matching receipt updates an existing
+tracker row. If confirmation is lost, check the attempt in Canvas before trying
+again. Text and URL drafts stay in the local draft cache. Files must be
+selected again after closing. Open Canvas for group work, quizzes, academic
+integrity pledges and assignments that require LockDown Browser or an external tool.
+
+The import pause disables hosted Canvas tools and material imports. The native
+page still reads live student records. Revision notes link back to Canvas and
+only quote feedback when imports are enabled and the student opts in.
+
 ## Entry points and ownership
 
 - [`/api/canvas/import`](../../app/api/canvas/import/route.ts) starts and

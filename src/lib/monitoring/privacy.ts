@@ -5,9 +5,9 @@ import type { ErrorEvent, EventHint, StreamedSpanJSON } from "@sentry/core";
 // tokens or storage keys. the monitoring test fails when a new route adds one
 export const routeSegments = new Set(
   `.well-known _not-found about achievements actions admin agent agent-api.json agent-sitemap.xml agents.md ai ai.md
-  analytics anki annotations answer api assetlinks.json assets assignments assist auth auth.md authorize avatar
+  analytics anki annotations answer api assetlinks.json assets assignment assignments assist auth auth.md authorize avatar
   backlinks blog board calendar callback cancel canvas cards change-password chat children claim complete
-  connect contact cookies course courses dashboard delete-account download downloads error events exams
+  connect contact cookies course courses coursework dashboard delete-account download downloads error events exams
   exchange export faq.md forgot-password generations global-search health ical identity image import info
   info.md ingestion-status internal items jobs llms-full.txt llms.txt login logout logs marker marketing
   materials mcp me messages mobile names notes oauth-authorization-server oauth-protected-resource offline

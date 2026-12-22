@@ -86,6 +86,7 @@ describe("assignment store archive visibility", () => {
 
   it.each([
     [{ synced: true, count: 3 }, { synced: true, count: 3 }],
+    [{ synced: true, count: 3, errors: 2 }, { synced: false, code: "partial" }],
     [{ synced: false, code: "reconnect", reason: "Invalid or expired Canvas token" }, { synced: false, code: "reconnect" }],
     [{ synced: false, reason: "No Canvas account connected", code: "not_connected" }, { synced: false, code: "not_connected" }],
     [{ synced: false, reason: "Canvas API error: 500" }, { synced: false, code: "unavailable" }],

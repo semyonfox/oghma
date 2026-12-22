@@ -2,6 +2,7 @@ const GLOBAL_SEARCH_PATH_PREFIXES = [
   "/notes",
   "/chat",
   "/calendar",
+  "/coursework",
   "/quiz",
   "/settings",
   "/study-map",

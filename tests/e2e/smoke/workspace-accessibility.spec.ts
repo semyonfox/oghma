@@ -119,6 +119,33 @@ test("keyboard retry keeps focus in the editor when its save action disappears",
   });
 });
 
+test("Enter applies the typed heading even while the slash menu is updating", async ({
+  page,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, "desktop keyboard flow");
+  if (!baseURL) throw new Error("Missing browser base URL");
+  const workspace = await mockWorkspace(page, baseURL);
+  workspace.allowSave();
+  await page.clock.install();
+  await page.goto(`/notes/${noteId}`);
+  const editor = page.getByRole("textbox", { name: "Note editor" });
+  await expect(editor).toContainText("Threads share process memory.");
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await expect(page.getByText("Heading 2", { exact: true })).toBeVisible();
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  await page.keyboard.type("heading 2");
+  await page.keyboard.press("Enter");
+  await page.clock.resume();
+  await page.keyboard.type("Scheduling");
+  await page.keyboard.press("Control+s");
+  await expect.poll(workspace.savedContent).toMatch(/^## Scheduling$/m);
+});
+
 test("all mobile destinations and empty-library content remain reachable with enlarged text", async ({
   page,
   baseURL,

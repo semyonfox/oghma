@@ -145,7 +145,6 @@ export default function SidebarNavigation({
             href={SETTINGS_ITEM.href}
             onClick={() => onNavClick(SETTINGS_ITEM)}
             aria-current={settingsActive ? "page" : undefined}
-            aria-label={t("Settings")}
             className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-radius-lg px-2 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${settingsActive ? "atlas-raised" : "hover:bg-subtle"}`}
           >
             {avatarUrl ? (
@@ -159,6 +158,7 @@ export default function SidebarNavigation({
               <span className="truncate text-sm font-semibold text-text">{accountLabel ?? t("Settings")}</span>
               {name && email && <span className="truncate text-xs text-text-tertiary">{email}</span>}
             </span>
+            {accountLabel && <span className="sr-only">{t("Settings")}</span>}
             <Cog6ToothIcon className="h-[18px] w-[18px] shrink-0 text-text-tertiary" aria-hidden="true" />
           </Link>
           {/* import status is an icon beside the account so a finished import doesn't hold a whole row */}
