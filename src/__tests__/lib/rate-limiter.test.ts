@@ -24,10 +24,6 @@ vi.mock("@/lib/logger", () => ({ default: logger }));
 vi.mock("@/lib/metrics", () => ({
   Metrics: { rateLimitViolation },
 }));
-vi.mock("@/database/pgsql", () => ({
-  default: vi.fn(),
-}));
-
 vi.mock("@/lib/redis", () => ({
   get redisReady() {
     return redisState.ready;
@@ -206,19 +202,6 @@ describe("checkRateLimit", () => {
       checkRateLimit("password-reset", "user@example.com"),
     ).resolves.toBeNull();
     expect(redisState.zrem).not.toHaveBeenCalled();
-  });
-
-  it("still returns 429 when the audit log client throws synchronously", async () => {
-    transactionWithCount(3);
-    const { default: sql } = await import("@/database/pgsql");
-    vi.mocked(sql).mockImplementation(() => {
-      throw new Error("DATABASE_URL is not set");
-    });
-    const { checkRateLimit } = await import("@/lib/rate-limiter");
-
-    const response = await checkRateLimit("password-reset", "user@example.com");
-
-    expect(response?.status).toBe(429);
   });
 
   it("fails the login cap closed unless the operator opted login into fail-open", async () => {

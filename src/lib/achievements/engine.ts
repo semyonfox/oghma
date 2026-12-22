@@ -1,6 +1,7 @@
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
-import { dateKeyInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/quiz/time-zone";
+import { DEFAULT_TIME_ZONE } from "@/lib/quiz/time-zone";
+import { visibleCurrentStreak } from "@/lib/quiz/streak";
 import type { UserStreak } from "@/lib/quiz/types";
 import { ACHIEVEMENTS, type AchievementCategory, type AchievementDefinition } from "./definitions";
 import type { AchievementDashboard } from "./dashboard-schema";
@@ -19,13 +20,10 @@ const progressReaders = {
       FROM app.user_streaks WHERE user_id = ${userId}::uuid
     `;
     if (!row) return { count: 0 };
-    const today = dateKeyInTimeZone(new Date(), timeZone);
-    const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
-    const active = row.last_review_date !== null && row.last_review_date >= yesterday;
     const streak = row.streak_milestones;
     return {
       count: Math.max(row.longest_streak, ...streak.map(({ days }) => days)),
-      current: active ? row.current_streak : 0,
+      current: visibleCurrentStreak(row, timeZone),
       streak,
     };
   },
