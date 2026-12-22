@@ -136,6 +136,22 @@ export async function loadOwnedChatGeneration(
   return normalizeGenerationRecord(rows[0] as ChatGenerationRecord | undefined);
 }
 
+export type ChatGenerationStatus = Pick<ChatGenerationRecord, "status" | "error_message">;
+
+// replay polls this while a reply streams, so it skips the request payload
+export async function loadOwnedChatGenerationStatus(
+  generationId: string,
+  userId: string,
+): Promise<ChatGenerationStatus | null> {
+  const [row] = await sql<ChatGenerationStatus[]>`
+    SELECT status, error_message
+    FROM app.chat_generations
+    WHERE id = ${generationId}::uuid AND user_id = ${userId}::uuid
+    LIMIT 1
+  `;
+  return row ?? null;
+}
+
 export async function claimChatGeneration(
   generationId: string,
 ): Promise<ChatGenerationClaim | null> {
