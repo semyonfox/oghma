@@ -96,7 +96,6 @@ export async function processCanvasJob(job: CanvasJob): Promise<void> {
       processDiscoverJob: unlessCanvasPaused(processDiscoverJob),
       processCanvasFile: unlessCanvasPaused(processCanvasFile),
       processCanvasExtract: unlessCanvasPaused(processCanvasExtract),
-      processImportJob: unlessCanvasPaused((jobId) => processDiscoverJob(jobId)),
       processDirectExtraction,
       // a canvas-bound retry carries its import row. direct-upload retries don't
       processExtractionRetry: (data) =>
