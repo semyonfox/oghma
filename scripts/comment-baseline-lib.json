@@ -216,7 +216,7 @@
   "rag/owned-note-chunks.ts": 2,
   "rag/strip-markdown.ts": 14,
   "rate-limit-config.ts": 22,
-  "rate-limiter.ts": 20,
+  "rate-limiter.ts": 22,
   "redis.ts": 10,
   "server-events/client.ts": 11,
   "server-events/hub.ts": 7,
