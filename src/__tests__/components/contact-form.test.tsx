@@ -36,7 +36,7 @@ it("styles a translated success message as success", async () => {
 
   const message = await screen.findByRole("status");
   expect(message.textContent).toBe("Message envoyé avec succès !");
-  expect(message.className).toContain("text-success-500");
+  expect(message.className).toContain("text-success-700");
   const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
   expect(body.source).toBe("home");
 });
@@ -48,5 +48,5 @@ it("treats a non-JSON gateway error as a failure", async () => {
 
   const message = await screen.findByRole("alert");
   expect(message.textContent).toBe("Erreur lors de l'envoi du message.");
-  expect(message.className).toContain("text-error-500");
+  expect(message.className).toContain("text-error-700");
 });

@@ -23,7 +23,7 @@ import {
   type ChatTranscript,
   useChatPersistence,
 } from "@/lib/chat/hooks/use-chat-persistence";
-import type { Message } from "@/lib/chat/types";
+import { CHAT_MESSAGE_MAX_CHARS, type Message } from "@/lib/chat/types";
 import { CompactMessageBubble, FullMessageBubble } from "./message-bubble";
 import ChatSplash from "./chat-splash";
 
@@ -146,7 +146,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   className = "",
   initialPrompt,
 }) => {
-  const { t } = useI18n();
+  const { activeLocale, t } = useI18n();
 
   const ownsMessagesRef = useRef(false);
   const recoveringMessagesRef = useRef(false);
@@ -216,6 +216,8 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     restored,
     busy,
   );
+  // stays editable while a reply streams so focus and the phone keyboard survive a send
+  const composerFieldDisabled = Boolean(controlledSessionId) && !restored;
 
   // Stop must reach the worker even before the background resume attaches,
   // Use this state when the hook does not know the generation ID yet.
@@ -406,9 +408,26 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   const thinkingActive = thinkingMode !== "off";
   const thinkingLabel = thinkingActive ? t("Thinking on") : t("Thinking off");
 
+  const text = input.trim();
+  const inputLength = text.length;
+  const inputTooLong = inputLength > CHAT_MESSAGE_MAX_CHARS;
+
+  const warningId = useId();
+  const lengthWarning = inputTooLong && (
+    <p
+      id={warningId}
+      role="status"
+      className="mt-1.5 text-center text-xs leading-relaxed text-error-700 dark:text-error-300"
+    >
+      {t("chat.message_too_long", {
+        count: inputLength.toLocaleString(activeLocale),
+        max: CHAT_MESSAGE_MAX_CHARS.toLocaleString(activeLocale),
+      })}
+    </p>
+  );
+
   const handleSend = () => {
-    const text = input.trim();
-    if (!text || composerDisabled) return;
+    if (!text || composerDisabled || inputTooLong) return;
     ownsMessagesRef.current = true;
 
     // sending a message always re-pins the view to the bottom
@@ -492,7 +511,11 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
               </button>
             </div>
           )}
-          {error && <p className="text-xs text-error-700 dark:text-error-300 px-1">{error}</p>}
+          {error && (
+            <p role="alert" className="text-xs text-error-700 dark:text-error-300 px-1">
+              {error}
+            </p>
+          )}
           <div ref={bottomRef} />
         </div>
 
@@ -528,19 +551,22 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
               enterKeyHint="send"
               placeholder={t("chat.ask_about_note")}
               aria-label={t("chat.ask_about_note")}
-              disabled={composerDisabled}
+              aria-invalid={inputTooLong || undefined}
+              aria-describedby={inputTooLong ? warningId : undefined}
+              disabled={composerFieldDisabled}
               className="min-w-0 flex-1 bg-transparent text-base leading-relaxed text-text-secondary placeholder:text-text-tertiary focus:outline-none disabled:opacity-50 lg:text-sm"
             />
             <button
               onPointerDown={preserveComposerFocus}
               onClick={handleSend}
-              disabled={composerDisabled || !input.trim()}
+              disabled={composerDisabled || !text || inputTooLong}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md bg-action text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 lg:h-9 lg:w-9"
               aria-label={t("Send message")}
             >
               <PaperAirplaneIcon className="h-4 w-4" />
             </button>
           </div>
+          {lengthWarning}
         </div>
       </div>
     );
@@ -597,7 +623,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
 
             {error && (
               <div className="flex justify-center">
-                <p className="text-xs text-error-700 dark:text-error-300 bg-error-500/10 border border-error-500/20 px-3 py-2 rounded-radius-lg">
+                <p role="alert" className="text-xs text-error-700 dark:text-error-300 bg-error-500/10 border border-error-500/20 px-3 py-2 rounded-radius-lg">
                   {error}
                 </p>
               </div>
@@ -712,7 +738,9 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                 enterKeyHint="send"
                 placeholder={t("chat.ask_placeholder")}
                 aria-label={t("chat.ask_placeholder")}
-                disabled={composerDisabled}
+                aria-invalid={inputTooLong || undefined}
+                aria-describedby={inputTooLong ? warningId : undefined}
+                disabled={composerFieldDisabled}
                 rows={1}
                 className="min-h-11 max-h-24 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-relaxed text-text placeholder:text-text-tertiary focus:outline-none disabled:opacity-50 lg:min-h-5 lg:py-0 lg:text-sm"
               />
@@ -732,7 +760,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                 <button
                   type="submit"
                   onPointerDown={preserveComposerFocus}
-                  disabled={composerDisabled || !input.trim()}
+                  disabled={composerDisabled || !text || inputTooLong}
                   className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-radius-md bg-action text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 lg:h-9 lg:w-9"
                   aria-label={t("Send message")}
                 >
@@ -740,6 +768,8 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                 </button>
               )}
             </form>
+
+            {lengthWarning}
 
             <p className="text-center text-xs leading-relaxed text-text-tertiary mt-1.5">
               {t("chat.disclaimer")}

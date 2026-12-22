@@ -55,7 +55,9 @@ export async function POST(request: NextRequest): Promise<Response> {
         SET hashed_password = ${hashedPassword},
             reset_token = NULL,
             reset_token_expires = NULL,
-            session_version = session_version + 1
+            session_version = session_version + 1,
+            -- an old session could have read the feed url, a new one is issued on demand
+            calendar_export_token = NULL
         WHERE user_id = ${candidate.user_id}::uuid
           AND reset_token = ${tokenHash}
         RETURNING user_id, email

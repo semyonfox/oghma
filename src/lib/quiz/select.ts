@@ -6,6 +6,7 @@ import type { quizSessionCreateSchema } from "@/lib/validations/schemas";
 import type { CardState } from "./types";
 import { QUIZ_GENERATION_MAX_FAILURES, SESSION_DEFAULTS } from "./types";
 import { searchChunkVectors } from "@/lib/qdrant";
+import { likeContains } from "@/lib/utils/like";
 
 export type QuizSessionFilter = z.infer<typeof quizSessionCreateSchema>;
 
@@ -163,7 +164,7 @@ async function liveChunkIdsForNotes(
 // the same literal match chat search falls back to, so a quiz can still start
 // while the embedding provider or Qdrant is down
 async function keywordChunkIds(userId: string, query: string): Promise<string[]> {
-  const pattern = `%${query.replace(/[\\%_]/g, (value) => `\\${value}`)}%`;
+  const pattern = likeContains(query);
   const rows = await sql<IdRow[]>`
     SELECT c.id
     FROM app.chunks c

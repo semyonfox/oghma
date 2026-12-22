@@ -176,7 +176,8 @@ export default function NotesWorkspace({
         state.setActivePane(state.activePane === "A" ? "B" : "A");
       }
 
-      if (event.key === "Escape" && state.rightPanelOpen) {
+      // a popover inside that already handled Escape keeps the inspector open
+      if (event.key === "Escape" && state.rightPanelOpen && !event.defaultPrevented) {
         state.setRightPanelOpen(false);
       }
     };

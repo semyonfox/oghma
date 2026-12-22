@@ -19,6 +19,7 @@ import { getAssignmentTypeLabel, type AssignmentType } from "@/lib/notes/utils/a
 import {
   WEEK_END_HOUR,
   WEEK_START_HOUR,
+  overlapLanes,
   weekGridBlockPosition,
   weekGridOffset,
   weekGridSlot,
@@ -64,6 +65,8 @@ interface PositionedBlock {
   top: number;
   height: number;
   col: number;
+  lane: number;
+  lanes: number;
 }
 
 interface WeekViewProps {
@@ -91,6 +94,12 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
   const weekDays = getWeekDays(anchor, activeLocale);
   const [now, setNow] = useState(() => new Date());
   const timeFormatter = new Intl.DateTimeFormat(activeLocale, { hour: "numeric" });
+  const dateFormatter = new Intl.DateTimeFormat(activeLocale, {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
 
   const handleToggleBlock = async (
     id: string,
@@ -183,8 +192,15 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
       top,
       height,
       col: colIdx,
+      lane: 0,
+      lanes: 1,
     });
   }
+  const positionedByCol = weekDays.map((_, colIdx) => {
+    const blocks = positioned.filter((block) => block.col === colIdx);
+    const lanes = overlapLanes(blocks);
+    return blocks.map((block, index) => ({ ...block, ...lanes[index] }));
+  });
 
   // due date markers
   const dueMarkers: {
@@ -260,7 +276,9 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                   setSelectedDate(day.date);
                   onSelectDate?.(day.date);
                 }}
-                aria-label={t("Select {date}", { date: day.date })}
+                aria-label={t("Select {date}", {
+                  date: dateFormatter.format(new Date(`${day.date}T12:00:00`)),
+                })}
               >
               <span>{day.label}</span>
               <span
@@ -312,73 +330,73 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                 />
               ))}
 
-              {positioned
-                .filter((block) => block.col === colIdx)
-                .map((block) => (
-                  <div
-                    key={block.id}
-                    className={`group/block absolute left-0.5 right-0.5 rounded-radius-md border px-1.5 py-1 text-xs leading-tight ${block.completed ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
-                    style={{
-                      top: block.top,
-                      height: block.height,
+              {positionedByCol[colIdx].map((block) => (
+                <div
+                  key={block.id}
+                  className={`group/block absolute rounded-radius-md border px-1.5 py-1 text-xs leading-tight ${block.completed ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
+                  style={{
+                    top: block.top,
+                    height: block.height,
+                    left: `calc(${(block.lane / block.lanes) * 100}% + 2px)`,
+                    width: `calc(${100 / block.lanes}% - 4px)`,
+                  }}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      void handleDeleteBlock(block.id);
                     }}
-                    onClick={(event) => event.stopPropagation()}
+                    className="touch-target-24 absolute right-0.5 top-0.5 rounded p-0.5 text-text-tertiary opacity-100 transition hover:bg-subtle hover:text-text-secondary md:opacity-0 md:group-hover/block:opacity-100 focus-visible:opacity-100"
+                    aria-label={t("Delete study block")}
+                    title={t("Delete study block")}
                   >
+                    <XMarkIcon className="h-3 w-3" />
+                  </button>
+                  <div className="flex items-center gap-1">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${block.completed ? "bg-success-500" : "bg-accent"}`}
+                      style={block.courseColor && !block.completed ? { backgroundColor: block.courseColor } : undefined}
+                    />
                     <button
                       type="button"
                       onClick={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        void handleDeleteBlock(block.id);
+                        void handleToggleBlock(
+                          block.id,
+                          block.completed,
+                          event.currentTarget,
+                        );
                       }}
-                      className="touch-target-24 absolute right-0.5 top-0.5 rounded p-0.5 text-text-tertiary opacity-100 transition hover:bg-subtle hover:text-text-secondary md:opacity-0 md:group-hover/block:opacity-100 focus-visible:opacity-100"
-                      aria-label={t("Delete study block")}
-                      title={t("Delete study block")}
+                      className="touch-target-44 relative shrink-0"
+                      aria-label={
+                        block.completed
+                          ? t("Mark incomplete")
+                          : t("Mark complete")
+                      }
                     >
-                      <XMarkIcon className="h-3 w-3" />
+                      {block.completed ? (
+                        <CheckCircleIcon className="h-3.5 w-3.5 text-success-500" />
+                      ) : (
+                        <CheckCircleOutline className="h-3.5 w-3.5 text-text-tertiary transition-colors hover:text-accent" />
+                      )}
                     </button>
-                    <div className="flex items-center gap-1">
-                      <span
-                        aria-hidden="true"
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${block.completed ? "bg-success-500" : "bg-accent"}`}
-                        style={block.courseColor && !block.completed ? { backgroundColor: block.courseColor } : undefined}
-                      />
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          void handleToggleBlock(
-                            block.id,
-                            block.completed,
-                            event.currentTarget,
-                          );
-                        }}
-                        className="touch-target-44 relative shrink-0"
-                        aria-label={
-                          block.completed
-                            ? t("Mark incomplete")
-                            : t("Mark complete")
-                        }
-                      >
-                        {block.completed ? (
-                          <CheckCircleIcon className="h-3.5 w-3.5 text-success-500" />
-                        ) : (
-                          <CheckCircleOutline className="h-3.5 w-3.5 text-text-tertiary transition-colors hover:text-accent" />
-                        )}
-                      </button>
-                      <p
-                        className={`truncate pr-4 font-medium ${
-                          block.completed
-                            ? "text-text-tertiary line-through"
-                            : "text-text-secondary"
-                        }`}
-                      >
-                        {block.title}
-                      </p>
-                    </div>
+                    <p
+                      className={`truncate pr-4 font-medium ${
+                        block.completed
+                          ? "text-text-tertiary line-through"
+                          : "text-text-secondary"
+                      }`}
+                    >
+                      {block.title}
+                    </p>
                   </div>
-                ))}
+                </div>
+              ))}
 
               {dueMarkers
                 .filter((marker) => marker.col === colIdx)

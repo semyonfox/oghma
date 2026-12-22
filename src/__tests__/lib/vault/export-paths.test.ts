@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/database/pgsql", () => ({ default: vi.fn() }));
 
 import sql from "@/database/pgsql";
-import { buildExportPathMap } from "@/lib/vault/tree-builder";
+import { buildExportPathMap, sanitizePath } from "@/lib/vault/tree-builder";
 
 interface Row {
   note_id: string;
@@ -89,6 +89,25 @@ describe("buildExportPathMap", () => {
       "Untitled (2).md",
       "tab_here.md",
     ]);
+  });
+
+  it("keeps long titles within the import's segment limit, extension and suffix included", async () => {
+    const long = "x".repeat(254) + "😀" + "y".repeat(200);
+    const entries = await exportPaths([
+      row("f1", long, { is_folder: true }),
+      row("f2", long, { is_folder: true }),
+      row("a", long, { parent_id: "f1" }),
+      row("b", long, { parent_id: "f1" }),
+      row("c", long, { parent_id: "f1", s3_key: "files/one.pdf", has_body: false }),
+    ]);
+
+    const paths = entries.map((entry) => entry.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    for (const path of paths) {
+      expect(sanitizePath(path)).toBe(path);
+      expect(path).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    }
+    expect(paths.filter((path) => path.endsWith(".pdf"))).toHaveLength(1);
   });
 
   it("exports edited text from content even when the original upload is kept", async () => {

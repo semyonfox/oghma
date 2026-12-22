@@ -22,6 +22,7 @@ interface FeedbackProps {
   explanation: string;
   correctAnswer: string;
   questionId?: string;
+  verdictId?: string;
 }
 
 export default function Feedback({
@@ -29,6 +30,7 @@ export default function Feedback({
   explanation,
   correctAnswer,
   questionId,
+  verdictId,
 }: FeedbackProps) {
   const { t } = useI18n();
   const [related, setRelated] = useState<RelatedChunk[]>([]);
@@ -52,6 +54,7 @@ export default function Feedback({
   return (
     <div className="rounded-radius-xl border border-border bg-surface p-4 sm:p-5">
       <div
+        id={verdictId}
         className={`mb-2 flex items-center gap-1.5 text-sm font-semibold ${wasCorrect ? "text-success-700 dark:text-success-400" : "text-error-700 dark:text-error-400"}`}
       >
         {wasCorrect ? (
@@ -62,7 +65,10 @@ export default function Feedback({
         {wasCorrect ? t("quiz.feedback.correct") : t("quiz.feedback.incorrect")}
       </div>
       {!wasCorrect && (
-        <div className="mb-3 text-sm text-text-secondary">
+        <div
+          id={verdictId ? `${verdictId}-answer` : undefined}
+          className="mb-3 text-sm text-text-secondary"
+        >
           {t("quiz.feedback.correct_answer")}{" "}
           <span className="font-medium text-text">{correctAnswer}</span>
         </div>

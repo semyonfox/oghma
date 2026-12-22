@@ -38,6 +38,7 @@ import {
 } from "@/lib/ai-config";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import type { MCPClient } from "@ai-sdk/mcp";
+import { likeContains } from "@/lib/utils/like";
 
 function inferNoteTitle(content: string): string {
   const heading = content.match(/^#\s+(.+)$/m)?.[1]?.trim();
@@ -349,7 +350,7 @@ export function createChatTools(
         WHERE user_id = ${userId}::uuid
           AND is_folder = true
           AND deleted_at IS NULL
-          AND title ILIKE ${"%" + query.replace(/%/g, "\\%").replace(/_/g, "\\_") + "%"}
+          AND title ILIKE ${likeContains(query)}
         ORDER BY title ASC
         LIMIT 10
       `;

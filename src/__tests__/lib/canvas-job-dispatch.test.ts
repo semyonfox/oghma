@@ -9,7 +9,6 @@ function handlers(): CanvasJobHandlers {
     processDiscoverJob: vi.fn().mockResolvedValue(undefined),
     processCanvasFile: vi.fn().mockResolvedValue(undefined),
     processCanvasExtract: vi.fn().mockResolvedValue(undefined),
-    processImportJob: vi.fn().mockResolvedValue(undefined),
     processDirectExtraction: vi.fn().mockResolvedValue(undefined),
     processExtractionRetry: vi.fn().mockResolvedValue(undefined),
     processMarkerComplete: vi.fn().mockResolvedValue(undefined),

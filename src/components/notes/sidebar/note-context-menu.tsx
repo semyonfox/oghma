@@ -141,7 +141,10 @@ export default function NoteContextMenuPortal({
   useEffect(() => {
     if (!openMenuId) return;
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeMenu();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeMenu();
+      }
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);

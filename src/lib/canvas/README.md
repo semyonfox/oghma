@@ -18,8 +18,8 @@ jobs, marketing cleanup, and retention tasks.
   periodic marketing cleanup, imported-file cache retention, and note lifecycle
   retention. It dispatches Canvas and vault messages through
   [`job-dispatch.ts`](job-dispatch.ts), and consumes chat work separately.
-- [`import-worker.ts`](import-worker.ts) coordinates Canvas discovery, files,
-  extraction retries, and Marker completion. [`import-cache.ts`](import-cache.ts)
+- [`import-worker.ts`](import-worker.ts) re-exports the Canvas discovery, file,
+  extraction retry and Marker completion handlers that the worker dispatches. [`import-cache.ts`](import-cache.ts)
   and [`import-cache-retention.ts`](import-cache-retention.ts) own shared
   imported-file cache reuse and cleanup.
 - [`../vault/import-worker.ts`](../vault/import-worker.ts) and

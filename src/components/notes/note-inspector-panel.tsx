@@ -294,7 +294,7 @@ export default function NoteInspectorPanel({
 
   const tagSaveFailed = (error: unknown) => {
     if (error instanceof NoteConflictError) {
-      toast.warning(t("This note was saved elsewhere. Save to keep yours, or load theirs."));
+      toast.warning(t("Could not complete that action. Please try again."));
       setReloadKey((key) => key + 1);
       return;
     }

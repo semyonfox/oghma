@@ -1,6 +1,46 @@
-import DOMPurify from "dompurify";
+import DOMPurify, { type DOMPurify as Purifier } from "dompurify";
+import { isSameOriginUrl } from "./same-origin";
 
 let diagramSequence = 0;
+
+// chat renders diagrams too and retrieved documents can steer them, so nothing
+// in one may load from another origin (an image node would beacon chat content)
+const CSS_URL = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
+
+function stripRemoteCss(css: string) {
+  return css
+    .replace(/@import[^;]*;?/gi, "")
+    .replace(/image-set\([^)]*\)/gi, "none")
+    .replace(CSS_URL, (match, _quote: string, url: string) =>
+      isSameOriginUrl(url) ? match : "none",
+    );
+}
+
+let diagramPurifier: Purifier | undefined;
+
+function purifier() {
+  if (diagramPurifier) return diagramPurifier;
+  // its own instance, so these hooks never touch DOMPurify use elsewhere
+  const instance = DOMPurify(window);
+  instance.addHook("uponSanitizeElement", (node, event) => {
+    if (event.tagName === "style" && node.textContent) {
+      node.textContent = stripRemoteCss(node.textContent);
+    }
+  });
+  instance.addHook("uponSanitizeAttribute", (node, event) => {
+    const name = event.attrName;
+    // links only navigate on a click, every other href loads on render
+    if ((name === "href" || name === "xlink:href") && node.nodeName.toLowerCase() !== "a") {
+      if (!isSameOriginUrl(event.attrValue.trim())) event.keepAttr = false;
+      return;
+    }
+    if (/url\(|image-set\(|@import/i.test(event.attrValue)) {
+      event.attrValue = stripRemoteCss(event.attrValue);
+    }
+  });
+  diagramPurifier = instance;
+  return instance;
+}
 
 // Atlas palette for diagrams, read from the live theme tokens so diagrams
 // follow light and dark mode. Fallbacks are the dark-theme values.
@@ -74,7 +114,7 @@ export async function renderMermaidElement(source: string) {
   preview.className = "oghma-mermaid-diagram";
   preview.setAttribute("role", "img");
   preview.setAttribute("aria-label", "Mermaid diagram preview");
-  preview.innerHTML = DOMPurify.sanitize(svg, {
+  preview.innerHTML = purifier().sanitize(svg, {
     ADD_TAGS: ["foreignObject"],
     ADD_ATTR: ["xmlns"],
     HTML_INTEGRATION_POINTS: { foreignobject: true },

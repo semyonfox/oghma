@@ -32,6 +32,7 @@ import {
   addDaysToDateKey,
   addMonthsToDateKey,
   localDateKeyRangeToIso,
+  parseLocalDateKey,
 } from "@/lib/notes/utils/calendar-date";
 import { getCalendarFetchRange } from "@/components/calendar/calendar-fetch-range";
 
@@ -128,10 +129,11 @@ export default function CalendarPage() {
     month: "short",
     year: "numeric",
   });
+  const weekStart = parseLocalDateKey(startDateKey) ?? current;
   const weekLabel =
     view === "week"
       ? t("Week of {date}", {
-          date: current.toLocaleDateString(activeLocale, {
+          date: weekStart.toLocaleDateString(activeLocale, {
             month: "short",
             day: "numeric",
           }),

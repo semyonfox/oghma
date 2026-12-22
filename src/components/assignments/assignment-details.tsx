@@ -22,6 +22,8 @@ function renderInstructions(html: string, canvasUrl?: string) {
   const clean = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ["style", "form", "input", "button"],
+    // inline styles or app classes (fixed inset-0) could pin it over the app
+    FORBID_ATTR: ["style", "class"],
   });
   const document = new DOMParser().parseFromString(clean, "text/html");
   for (const link of document.querySelectorAll("a[href]")) {

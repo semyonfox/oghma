@@ -50,3 +50,37 @@ export function weekGridSlot(dateKey: string, y: number, hourHeight: number): Da
   date.setMinutes(Math.min(WEEK_END_HOUR * 60, minutes));
   return date;
 }
+
+/**
+ * Side-by-side lanes for blocks that overlap on screen. Overlapping blocks
+ * share a cluster, and every block in a cluster gets the cluster's lane count
+ * so their widths line up.
+ */
+export function overlapLanes(
+  spans: readonly { top: number; height: number }[],
+): { lane: number; lanes: number }[] {
+  const result = spans.map(() => ({ lane: 0, lanes: 1 }));
+  const order = spans.map((_, index) => index).sort((a, b) => spans[a].top - spans[b].top);
+
+  let cluster: number[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -Infinity;
+  const closeCluster = () => {
+    for (const index of cluster) result[index].lanes = laneEnds.length;
+    cluster = [];
+    laneEnds = [];
+  };
+
+  for (const index of order) {
+    const { top, height } = spans[index];
+    if (top >= clusterEnd) closeCluster();
+    let lane = laneEnds.findIndex((end) => end <= top);
+    if (lane === -1) lane = laneEnds.push(0) - 1;
+    laneEnds[lane] = top + height;
+    result[index].lane = lane;
+    cluster.push(index);
+    clusterEnd = Math.max(clusterEnd, top + height);
+  }
+  closeCluster();
+  return result;
+}

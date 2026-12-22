@@ -5,8 +5,7 @@ import { randomUUID } from "node:crypto";
  * Canvas Import — Discovery Phase
  *
  * Fetches courses, modules, assignments, and files from Canvas and inserts
- * pending import records. Also handles queue fan-out of per-file jobs
- * and the legacy single-pass course processing path.
+ * pending import records. Also handles queue fan-out of per-file jobs.
  */
 
 import sql from "../../database/pgsql";
@@ -20,7 +19,6 @@ import {
 } from "./client";
 import { ApiError } from "@/lib/api-errors";
 import { listCanvasCoursePages } from "./raw-export-helpers";
-import type { StoreS3 } from "../storage/s3.ts";
 import { pooled } from "./async-limiter";
 import {
   canvasModulePosition,
@@ -47,7 +45,6 @@ import {
   checkAndCompleteJob,
 } from "./import-extraction";
 import { isJobCancelled } from "./import-status";
-import { downloadAndStoreFile } from "./import-file";
 
 // Canvas penalizes concurrent requests. Discovery deliberately defaults to a
 // single in-flight request per import; an operator can raise it only after
@@ -91,7 +88,6 @@ type ImportContext = {
 } & (
   | { kind: "estimate"; jobId?: undefined; files: Map<string, Set<string>>; incomplete: boolean }
   | { kind: "queue"; jobId: string }
-  | { kind: "legacy"; jobId: string; storage: StoreS3 }
 );
 
 interface DiscoveredCanvasFile extends CanvasFile {
@@ -310,13 +306,6 @@ async function discoveryFile(
   parentFolderId: string | null,
   s3Prefix: string,
 ) {
-  if (ctx.kind === "legacy") {
-    await downloadAndStoreFile(file, {
-      userId, courseId, moduleId, parentFolderId, s3Prefix,
-      client: ctx.client, jobId: ctx.jobId, storage: ctx.storage,
-    });
-    return;
-  }
   const mimeType = resolveMimeType(file.display_name, file.content_type);
   if (!PROCESSABLE_TYPES.has(mimeType)) return;
   if (ctx.kind === "queue") {
@@ -379,7 +368,7 @@ async function discoverModuleFiles(
           },
         );
       } catch (error) {
-        if (ctx.kind === "legacy" || !(error instanceof CanvasFolderTrashedError)) throw error;
+        if (!(error instanceof CanvasFolderTrashedError)) throw error;
         await recordSkippedFolder(ctx, `${courseTitle} / ${module.name}`, fileItems.map((item) => item.content_id));
         return;
       }
@@ -626,7 +615,7 @@ async function discoverCourse(
       courseFolderId,
       ctx,
     ));
-    if (ctx.kind !== "legacy") await timedDiscoveryStage(ctx, courseId, "files", () => discoverStandaloneCourseFiles(
+    await timedDiscoveryStage(ctx, courseId, "files", () => discoverStandaloneCourseFiles(
       courseId,
       userId,
       courseTitle,
@@ -682,14 +671,6 @@ async function syncAssignmentMetadataQuietly(
   } catch (error) {
     logger.warn("canvas assignment metadata sync failed", { error });
   }
-}
-
-export function processCourse(
-  courseInput: unknown,
-  userId: string,
-  context: Omit<Extract<ImportContext, { kind: "legacy" }>, "kind">,
-) {
-  return discoverCourse(normalizeCanvasCourseSelection(courseInput), userId, { ...context, kind: "legacy" });
 }
 
 export async function estimateCanvasImports(

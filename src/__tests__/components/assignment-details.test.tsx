@@ -52,11 +52,14 @@ describe("assignment details", () => {
     expect(close).toHaveBeenCalledOnce();
   });
   it("sanitizes imported HTML and links unsupported submission types to Canvas", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...details, types: ["online_upload"], description: '<p>Instructions</p><a href="/courses/1/files/3">Reading</a><script>alert(1)</script><a href="javascript:alert(1)">Bad link</a>' }))));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...details, types: ["online_upload"], description: '<p>Instructions</p><a href="/courses/1/files/3">Reading</a><script>alert(1)</script><a href="javascript:alert(1)">Bad link</a><div style="position:fixed;inset:0" class="fixed inset-0 z-50">Overlay</div>' }))));
     const { container } = render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
     await screen.findByText("Instructions");
     expect(container.querySelector("script")).toBeNull();
     expect(screen.getByText("Bad link").getAttribute("href")).toBeNull();
+    const overlay = screen.getByText("Overlay");
+    expect(overlay.getAttribute("style")).toBeNull();
+    expect(overlay.getAttribute("class")).toBeNull();
     expect(screen.getByRole("link", { name: "Reading" }).getAttribute("href")).toBe("https://school.instructure.com/courses/1/files/3");
     expect(screen.getByRole("link", { name: /Open in Canvas/ }).getAttribute("href")).toBe(details.url);
     expect(screen.queryByRole("button", { name: "Review submission" })).toBeNull();
