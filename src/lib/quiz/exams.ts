@@ -88,7 +88,8 @@ export async function loadExamPlans(
   const [reviewed] = await sql<{ count: number }[]>`
     SELECT count(DISTINCT card_id)::int AS count FROM app.quiz_reviews
     WHERE user_id = ${userId}::uuid
-      AND to_char(created_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') = ${today}
+      AND created_at >= (${today}::date)::timestamp AT TIME ZONE ${timeZone}
+      AND created_at < (${today}::date + 1)::timestamp AT TIME ZONE ${timeZone}
   `;
   const plans = [];
   for (const exam of exams) {
