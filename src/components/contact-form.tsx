@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { authErrorTextClass, authSuccessTextClass } from "@/components/auth/auth-styles";
 import { reportTelemetry } from "@/lib/marketing/client";
 
 // must match the source enum accepted by /api/contact
@@ -169,7 +170,7 @@ export default function ContactForm({ source = "contact", centered = false }: Co
         {result && (
           <p
             role={result.status === "error" ? "alert" : "status"}
-            className={`text-sm ${result.status === "success" ? "text-success-500" : "text-error-500"}`}
+            className={`text-sm ${result.status === "success" ? authSuccessTextClass : authErrorTextClass}`}
           >
             {result.message}
           </p>

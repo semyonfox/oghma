@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  overlapLanes,
   weekGridBlockPosition,
   weekGridOffset,
   weekGridSlot,
@@ -41,5 +42,47 @@ describe("weekGridSlot", () => {
   it("clamps to the grid and carries midnight into the following day", () => {
     expect(weekGridSlot("2026-10-06", -10, HOUR)).toEqual(new Date(2026, 9, 6, 6));
     expect(weekGridSlot("2026-10-06", 18 * HOUR, HOUR)).toEqual(new Date(2026, 9, 7));
+  });
+});
+
+describe("overlapLanes", () => {
+  it("puts overlapping blocks side by side and leaves a separate block full width", () => {
+    expect(
+      overlapLanes([
+        { top: 0, height: 100 },
+        { top: 50, height: 100 },
+        { top: 300, height: 50 },
+      ]),
+    ).toEqual([
+      { lane: 0, lanes: 2 },
+      { lane: 1, lanes: 2 },
+      { lane: 0, lanes: 1 },
+    ]);
+  });
+
+  it("reuses a free lane inside a chain of overlaps", () => {
+    expect(
+      overlapLanes([
+        { top: 100, height: 100 },
+        { top: 0, height: 150 },
+        { top: 160, height: 100 },
+      ]),
+    ).toEqual([
+      { lane: 1, lanes: 2 },
+      { lane: 0, lanes: 2 },
+      { lane: 0, lanes: 2 },
+    ]);
+  });
+
+  it("treats back-to-back blocks as not overlapping", () => {
+    expect(
+      overlapLanes([
+        { top: 0, height: 50 },
+        { top: 50, height: 50 },
+      ]),
+    ).toEqual([
+      { lane: 0, lanes: 1 },
+      { lane: 0, lanes: 1 },
+    ]);
   });
 });

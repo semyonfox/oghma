@@ -100,6 +100,9 @@ export const toFriendlyCanvasLogMessage = (value: unknown, courseSection = false
   return "This file could not be imported.";
 };
 
+export const CHAT_RATE_LIMITED_MESSAGE =
+  "You've sent a lot of messages in the last hour. Wait a few minutes and try again.";
+
 export const toFriendlyChatError = (value: unknown) => {
   const message = normalize(value).toLowerCase();
 
@@ -107,8 +110,14 @@ export const toFriendlyChatError = (value: unknown) => {
     return "Something went wrong. Please try again.";
   }
 
+  if (message.includes("too many requests") || message.includes("429")) {
+    return CHAT_RATE_LIMITED_MESSAGE;
+  }
+
   if (
     message.includes("failed to generate") ||
+    message.includes("temporarily unavailable") ||
+    message.includes("503") ||
     message.includes("llm") ||
     message.includes("api key") ||
     message.includes("timeout") ||

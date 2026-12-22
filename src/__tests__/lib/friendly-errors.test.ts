@@ -50,6 +50,15 @@ describe("friendly error helpers", () => {
     );
   });
 
+  it("tells a rate-limited or overloaded chat what happened instead of a generic error", () => {
+    expect(toFriendlyChatError("Too many requests. Please try again later.")).toContain(
+      "Wait a few minutes",
+    );
+    expect(
+      toFriendlyChatError("Service temporarily unavailable. Please try again shortly."),
+    ).toContain("AI is temporarily unavailable");
+  });
+
   it("falls back to generic friendly message for unknown errors", () => {
     expect(toFriendlyChatError("socket exploded")).toBe(
       "Something went wrong. Please try again.",
