@@ -23,7 +23,7 @@ import {
   type ChatTranscript,
   useChatPersistence,
 } from "@/lib/chat/hooks/use-chat-persistence";
-import type { Message } from "@/lib/chat/types";
+import { CHAT_MESSAGE_MAX_CHARS, type Message } from "@/lib/chat/types";
 import { CompactMessageBubble, FullMessageBubble } from "./message-bubble";
 import ChatSplash from "./chat-splash";
 
@@ -146,7 +146,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   className = "",
   initialPrompt,
 }) => {
-  const { t } = useI18n();
+  const { activeLocale, t } = useI18n();
 
   const ownsMessagesRef = useRef(false);
   const recoveringMessagesRef = useRef(false);
@@ -406,9 +406,12 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   const thinkingActive = thinkingMode !== "off";
   const thinkingLabel = thinkingActive ? t("Thinking on") : t("Thinking off");
 
+  const inputLength = input.trim().length;
+  const inputTooLong = inputLength > CHAT_MESSAGE_MAX_CHARS;
+
   const handleSend = () => {
     const text = input.trim();
-    if (!text || composerDisabled) return;
+    if (!text || composerDisabled || inputTooLong) return;
     ownsMessagesRef.current = true;
 
     // sending a message always re-pins the view to the bottom
@@ -712,6 +715,8 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                 enterKeyHint="send"
                 placeholder={t("chat.ask_placeholder")}
                 aria-label={t("chat.ask_placeholder")}
+                aria-invalid={inputTooLong || undefined}
+                aria-describedby={inputTooLong ? "chat-input-too-long" : undefined}
                 disabled={composerDisabled}
                 rows={1}
                 className="min-h-11 max-h-24 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-relaxed text-text placeholder:text-text-tertiary focus:outline-none disabled:opacity-50 lg:min-h-5 lg:py-0 lg:text-sm"
@@ -732,7 +737,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                 <button
                   type="submit"
                   onPointerDown={preserveComposerFocus}
-                  disabled={composerDisabled || !input.trim()}
+                  disabled={composerDisabled || !input.trim() || inputTooLong}
                   className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-radius-md bg-action text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 lg:h-9 lg:w-9"
                   aria-label={t("Send message")}
                 >
@@ -740,6 +745,19 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                 </button>
               )}
             </form>
+
+            {inputTooLong && (
+              <p
+                id="chat-input-too-long"
+                role="status"
+                className="mt-1.5 text-center text-xs leading-relaxed text-error-700 dark:text-error-300"
+              >
+                {t("chat.message_too_long", {
+                  count: inputLength.toLocaleString(activeLocale),
+                  max: CHAT_MESSAGE_MAX_CHARS.toLocaleString(activeLocale),
+                })}
+              </p>
+            )}
 
             <p className="text-center text-xs leading-relaxed text-text-tertiary mt-1.5">
               {t("chat.disclaimer")}

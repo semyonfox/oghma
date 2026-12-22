@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { generateTraceId, getTraceId } from "@/lib/trace";
 import { canvasIdForBigintColumn } from "@/lib/canvas/id";
 import { NOTE_PINNED } from "@/lib/notes/types/meta";
+import { CHAT_MESSAGE_MAX_CHARS } from "@/lib/chat/types";
 
 
 export const noteCreateSchema = z.object({
@@ -221,7 +222,7 @@ const chatScopeItemSchema = z.object({
 }).strict();
 
 export const chatRequestSchema = z.object({
-  message: z.string().trim().min(1).max(2000),
+  message: z.string().trim().min(1).max(CHAT_MESSAGE_MAX_CHARS),
   noteId: z.string().max(64).optional(),
   noteTitle: z.string().max(500).optional(),
   noteIds: z.array(z.string().max(64)).max(100).optional(),

@@ -1,3 +1,5 @@
+export const CHAT_MESSAGE_MAX_CHARS = 2000;
+
 export interface SearchContextData {
   query?: string;
   scopeSize: number | null; // null = searched all notes
