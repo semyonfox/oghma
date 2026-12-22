@@ -49,7 +49,6 @@ export interface CanvasJobHandlers {
     jobId: string;
     userId: string;
   }) => Promise<unknown>;
-  processImportJob: (jobId: string) => Promise<unknown>;
   processDirectExtraction: (data: DirectExtractionJobData, attempt: number, maxAttempts?: number) => Promise<unknown>;
   processExtractionRetry: (data: ExtractionRetryJobData) => Promise<unknown>;
   processMarkerComplete: (data: CanvasJobData) => Promise<unknown>;
@@ -178,11 +177,6 @@ export async function dispatchCanvasJob(
     }
     case "canvas-extract":
       await handlers.processCanvasExtract(canvasFileData(data()));
-      return true;
-    // Keep accepting already-enqueued messages from before the split import
-    // pipeline; producers no longer create this legacy shape.
-    case "canvas-import":
-      await handlers.processImportJob(requireJobString(data(), "jobId"));
       return true;
     case "extract":
       await handlers.processDirectExtraction(directExtractionData(data()), jobAttempt(job), job.opts?.attempts);

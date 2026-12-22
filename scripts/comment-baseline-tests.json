@@ -66,7 +66,6 @@
   "lib/canvas-import-extraction.test.ts": 3,
   "lib/canvas-import-notes.test.ts": 2,
   "lib/canvas-import-state.test.ts": 1,
-  "lib/canvas-import-worker.test.ts": 2,
   "lib/canvas-mcp-profile.test.ts": 2,
   "lib/canvas-raw-export.test.ts": 1,
   "lib/canvas-safe-fetch.test.ts": 5,

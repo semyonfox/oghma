@@ -40,8 +40,9 @@ should not bypass it with provider-specific calls.
 
 The Canvas queue handles `canvas-discover`, `canvas-file`, `canvas-extract`,
 `extract`, `note-reindex`, `marker-complete`, `marker-failed`, `vault-import`,
-`vault-export`, and the legacy `canvas-import` job name retained for in-flight
-compatibility.
+and `vault-export`. The queue is still named `canvas-import`, but no job of
+that type has been produced since the split pipeline and the worker no longer
+handles one, so a stray message is logged as unknown.
 `marker-dispatch` has its own queue and concurrency because cold-start plus
 conversion must not occupy the general import lane. New delayed
 extraction retries return to the Canvas queue so fresh and retried work share

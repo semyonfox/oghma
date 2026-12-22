@@ -8,6 +8,7 @@ import { canvasIdForBigintColumn } from "@/lib/canvas/id";
 import { hydrateOwnedNoteChunks } from "@/lib/rag/owned-note-chunks";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { isValidUUID } from "@/lib/utils/uuid";
+import { likeContains } from "@/lib/utils/like";
 
 // the client sends ids it already shows. anything past this is ignored rather
 // than turned into an unbounded Qdrant filter
@@ -35,7 +36,7 @@ async function keywordSearch(
   course?: string,
   limit = 20,
 ): Promise<ResultItem[]> {
-  const pattern = `%${query.replace(/[\\%_]/g, (value) => `\\${value}`)}%`;
+  const pattern = likeContains(query);
   const rows = await sql<KeywordNoteRow[]>`
         SELECT note_id, title,
                CASE

@@ -7,6 +7,7 @@ import { checkRateLimit } from "@/lib/rate-limiter";
 import { hydrateOwnedNoteChunks } from "@/lib/rag/owned-note-chunks";
 import { searchStudyMaterials } from "@/lib/study-map/search";
 import sql from "@/database/pgsql";
+import { likeContains } from "@/lib/utils/like";
 
 type SearchSource = "keyword" | "semantic" | "recent";
 
@@ -62,10 +63,6 @@ function cleanSnippet(value: string | null | undefined): string {
     .trim();
 }
 
-function likePattern(query: string): string {
-  return `%${query.replace(/[\\%_]/g, (match) => `\\${match}`)}%`;
-}
-
 async function recentNotes(
   userId: string,
   limit = 5,
@@ -96,7 +93,7 @@ async function keywordNotes(
   query: string,
   limit = 6,
 ): Promise<GlobalSearchResult[]> {
-  const pattern = likePattern(query);
+  const pattern = likeContains(query);
   const rows = await sql<KeywordNoteRow[]>`
     SELECT note_id, title,
            CASE WHEN content IS NOT NULL THEN LEFT(content, 220) ELSE '' END AS snippet
@@ -263,7 +260,7 @@ async function searchChats(
     }));
   }
 
-  const pattern = likePattern(query);
+  const pattern = likeContains(query);
   const rows = await sql<ChatSearchRow[]>`
     SELECT s.id, s.title, s.updated_at, COUNT(m.id)::int AS message_count,
            COALESCE(
@@ -320,7 +317,7 @@ async function quizCourseRows(
     ? sql`AND n.canvas_course_id = ANY(${courseIds}::bigint[])`
     : sql``;
   const nameFilter = nameQuery
-    ? sql`WHERE course_name ILIKE ${likePattern(nameQuery)} ESCAPE ${LIKE_ESCAPE}`
+    ? sql`WHERE course_name ILIKE ${likeContains(nameQuery)} ESCAPE ${LIKE_ESCAPE}`
     : sql``;
 
   return sql<QuizCourseRow[]>`

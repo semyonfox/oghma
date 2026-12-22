@@ -221,7 +221,7 @@ variable.
 | [`src/lib/worker/`](../../src/lib/worker/) | Worker helpers: `consumers.ts` (BullMQ workers and Cloudflare pull loops), `periodic.ts` (non-overlapping periodic tasks), `heartbeat.ts`, `maintenance.ts` (study-job drain and batched pruning) |
 | [`src/lib/canvas/job-dispatch.ts`](../../src/lib/canvas/job-dispatch.ts) | Queue message validation and routing to handlers |
 | [`src/lib/canvas/import-runs.ts`](../../src/lib/canvas/import-runs.ts) | Start, replace and retry runs under the per-user lock |
-| [`src/lib/canvas/import-worker.ts`](../../src/lib/canvas/import-worker.ts) | Legacy single-pass `canvas-import` handler and the handler exports the worker uses |
+| [`src/lib/canvas/import-worker.ts`](../../src/lib/canvas/import-worker.ts) | The handler exports the worker uses |
 | [`src/lib/canvas/import-discovery.ts`](../../src/lib/canvas/import-discovery.ts) | Canvas hierarchy discovery and per-file fan-out |
 | [`src/lib/canvas/import-scheduler.ts`](../../src/lib/canvas/import-scheduler.ts) | Weighted fair dispatch |
 | [`src/lib/canvas/import-extraction.ts`](../../src/lib/canvas/import-extraction.ts) | `canvas-file` and `canvas-extract` stages, extract recovery, direct `/api/upload` extraction, retries, Marker completion and job completion |
