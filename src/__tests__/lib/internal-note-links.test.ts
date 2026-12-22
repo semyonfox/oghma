@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildInternalNoteHref,
-  extractInternalNoteIds,
-  parseInternalNoteHref,
-} from "@/lib/notes/internal-links";
+import { extractInternalNoteIds } from "@/lib/notes/extract-note-links";
+import { buildInternalNoteHref, parseInternalNoteHref } from "@/lib/notes/internal-links";
 
 const FIRST = "01962eb7-3571-7a2b-9c4d-5e6f7a8b9c0d";
 const SECOND = "123e4567-e89b-42d3-a456-426614174000";

@@ -1,6 +1,4 @@
-import validatorPkg from "validator";
-
-const { isEmail } = validatorPkg;
+import isEmail from "validator/lib/isEmail";
 
 function isValidEmail(value: unknown): value is string {
   return (
