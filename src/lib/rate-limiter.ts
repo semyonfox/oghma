@@ -12,6 +12,7 @@ import {
   type RateLimitRule,
 } from "@/lib/rate-limit-config";
 import { Metrics } from "@/lib/metrics";
+import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
 
 // in-memory fallback for when redis is unavailable
@@ -122,6 +123,28 @@ function hashPii(value: string): string {
   return createHash("sha256").update(value).digest("hex").slice(0, 16);
 }
 
+function logViolation(
+  category: string,
+  identifier: string,
+  count: number,
+  limitMax: number,
+) {
+  const hashed = hashPii(identifier);
+  // async wrapper so a synchronous throw from the lazy client is caught too,
+  // the audit write must never turn a 429 into a 500
+  void (async () => {
+    await sql`
+      INSERT INTO app.rate_limit_log (category, identifier, blocked, count, limit_max)
+      VALUES (${category}, ${hashed}, true, ${count}, ${limitMax})
+    `;
+  })().catch((err: unknown) => {
+    logger.warn("rate limit audit log failed", {
+      category,
+      error: (err as Error).message,
+    });
+  });
+}
+
 function rateLimitStoreUnavailableResponse(): NextResponse {
   return NextResponse.json(
     { error: "Service temporarily unavailable. Please try again shortly." },
@@ -192,6 +215,7 @@ export async function checkRateLimit(
       category,
       identifier: hashPii(identifier),
     });
+    logViolation(category, identifier, rule.limit, rule.limit);
     void Metrics.rateLimitViolation(category);
 
     return NextResponse.json(
