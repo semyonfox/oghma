@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) =>
     Response.json(url.endsWith("/backlinks")
       ? { incoming: [], outgoing: [] }
-      : { id: NOTE_ID, title: "Lecture", content: "# Body" }),
+      : { id: NOTE_ID, title: "Lecture", content: "# Body", updatedAt: "2026-12-01T10:00:00.000Z" }),
   ));
 });
 
@@ -47,9 +47,7 @@ afterEach(() => {
 });
 
 describe("inspector tags", () => {
-  it("saves through the note store and hands the tagged content to open editors", async () => {
-    const synced = vi.fn();
-    window.addEventListener("note-content-sync", synced);
+  it("saves through the note store fenced on the version it read", async () => {
     openInspector();
 
     const input = await screen.findByRole("textbox", { name: "add tag" });
@@ -58,15 +56,12 @@ describe("inspector tags", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     await waitFor(() =>
-      expect(mocks.mutateNote).toHaveBeenCalledWith(NOTE_ID, { content: "---\ntags:\n  - exam\n---\n\n# Body" }),
+      // the server refuses the write if the note changed on another device since
+      expect(mocks.mutateNote).toHaveBeenCalledWith(NOTE_ID, {
+        content: "---\ntags:\n  - exam\n---\n\n# Body",
+        expectedUpdatedAt: "2026-12-01T10:00:00.000Z",
+      }),
     );
-    // a clean editor adopts this content, so its next save keeps the tag
-    await waitFor(() => expect(synced).toHaveBeenCalled());
-    expect((synced.mock.calls[0][0] as CustomEvent).detail).toMatchObject({
-      fileId: NOTE_ID,
-      content: "---\ntags:\n  - exam\n---\n\n# Body",
-    });
-    window.removeEventListener("note-content-sync", synced);
   });
 
   it("holds tag edits while an editor has unsaved text for the note", async () => {

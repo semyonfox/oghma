@@ -18,6 +18,7 @@ import {
 import { buildChatSessionHref, buildNewChatHref } from "@/lib/chat/routes";
 import { removeMarkdown } from "@/lib/notes/utils/markdown";
 import useNoteStore from "@/lib/notes/state/note";
+import { NoteConflictError } from "@/lib/notes/api/note";
 import useSaveIndicatorStore, { saveIndicatorKey } from "@/lib/notes/state/save-indicator";
 import { toast } from "sonner";
 import NoteStudyLabels from "@/components/study-map/note-study-labels";
@@ -181,6 +182,7 @@ export default function NoteInspectorPanel({
     outgoing: [],
   });
   const [loading, setLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   // tab state is driven by the layout store so icon-nav and file-view-pane can control it
   const activeTab = rightPanelTab;
 
@@ -192,8 +194,19 @@ export default function NoteInspectorPanel({
     }
 
     let cancelled = false;
+    let latestLoad = 0;
+    const isStale = (load: number) => cancelled || load !== latestLoad;
+
+    const loadReferences = async () => {
+      const load = latestLoad;
+      const response = await fetch(`/api/notes/${activeFile.fileId}/backlinks`).catch(() => null);
+      if (!response?.ok || isStale(load)) return;
+      const referencesData = await response.json();
+      if (!isStale(load)) setReferences(referencesData);
+    };
 
     const loadNote = async () => {
+      const load = ++latestLoad;
       setLoading(true);
       const run = async () => {
         const [response, referencesResponse] = await Promise.all([
@@ -201,7 +214,7 @@ export default function NoteInspectorPanel({
           fetch(`/api/notes/${activeFile.fileId}/backlinks`),
         ]);
         if (!response.ok) {
-          if (!cancelled) setNote(null);
+          if (!isStale(load)) setNote(null);
           return;
         }
 
@@ -209,24 +222,37 @@ export default function NoteInspectorPanel({
         const referencesData = referencesResponse.ok
           ? await referencesResponse.json()
           : { incoming: [], outgoing: [] };
-        if (!cancelled) {
+        if (!isStale(load)) {
           setNote(data);
           setReferences(referencesData);
         }
       };
       await run()
         .catch(() => {
-          if (!cancelled) setNote(null);
+          if (!isStale(load)) setNote(null);
         })
         .finally(() => {
-          if (!cancelled) setLoading(false);
+          if (!isStale(load)) setLoading(false);
         });
     };
 
     void loadNote();
     const handleNoteSave = (event: Event) => {
-      const detail = (event as CustomEvent<{ fileId?: string }>).detail;
-      if (detail?.fileId === activeFile.fileId) void loadNote();
+      const detail = (event as CustomEvent<{ fileId?: string; content?: unknown; updatedAt?: unknown }>).detail;
+      if (detail?.fileId !== activeFile.fileId) return;
+      const { content, updatedAt } = detail;
+      if (typeof content !== "string") {
+        void loadNote();
+        return;
+      }
+      // saves broadcast the stored body and stamp, so only backlinks need a refetch
+      latestLoad++;
+      setNote((prev) =>
+        prev && prev.id === detail.fileId
+          ? { ...prev, content, ...(typeof updatedAt === "string" ? { updatedAt } : {}) }
+          : prev,
+      );
+      void loadReferences();
     };
     window.addEventListener("note-content-sync", handleNoteSave);
 
@@ -234,7 +260,7 @@ export default function NoteInspectorPanel({
       cancelled = true;
       window.removeEventListener("note-content-sync", handleNoteSave);
     };
-  }, [activeFile?.fileId]);
+  }, [activeFile?.fileId, reloadKey]);
 
   const tags = readTags(note?.content);
   const createdTimestamp = formatTimestamp(note?.createdAt);
@@ -256,15 +282,22 @@ export default function NoteInspectorPanel({
   const tagNote = note && note.id === activeFileId ? note : null;
   const canEditTags = Boolean(tagNote) && !editorHasUnsavedChanges && !isSavingTag;
 
-  const saveTaggedContent = async (fileId: string, content: string) => {
-    await useNoteStore.getState().mutateNote(fileId, { content });
-    setNote((prev) => (prev && prev.id === fileId ? { ...prev, content } : prev));
-    // clean editors showing this note adopt the tagged content
-    window.dispatchEvent(
-      new CustomEvent("note-content-sync", {
-        detail: { fileId, content, sourceId: "note-inspector" },
-      }),
-    );
+  // mutateNote broadcasts the saved body and stamp, which clean editors and this
+  // panel adopt. the fence stops a stale panel overwriting edits made elsewhere
+  const saveTaggedContent = async (fileId: string, content: string, expectedUpdatedAt?: string) => {
+    await useNoteStore.getState().mutateNote(fileId, {
+      content,
+      ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+    });
+  };
+
+  const tagSaveFailed = (error: unknown) => {
+    if (error instanceof NoteConflictError) {
+      toast.warning(t("This note was saved elsewhere. Save to keep yours, or load theirs."));
+      setReloadKey((key) => key + 1);
+      return;
+    }
+    toast.error(t("Failed to save note"));
   };
 
   const addTag = async () => {
@@ -272,13 +305,11 @@ export default function NoteInspectorPanel({
     if (!tag || !tagNote || !canEditTags) return;
     setIsSavingTag(true);
     const run = async () => {
-      await saveTaggedContent(tagNote.id, withTag(tagNote.content ?? "", tag));
+      await saveTaggedContent(tagNote.id, withTag(tagNote.content ?? "", tag), tagNote.updatedAt);
       setNewTag("");
     };
     await run()
-      .catch(() => {
-        toast.error(t("Failed to save note"));
-      })
+      .catch(tagSaveFailed)
       .finally(() => {
         setIsSavingTag(false);
       });
@@ -286,15 +317,13 @@ export default function NoteInspectorPanel({
 
   const removeTag = async (tagToRemove: string) => {
     if (!tagNote?.content || !canEditTags) return;
-    const { id: noteId, content } = tagNote;
+    const { id: noteId, content, updatedAt } = tagNote;
     setIsSavingTag(true);
     const run = async () => {
-      await saveTaggedContent(noteId, withoutTag(content, tagToRemove));
+      await saveTaggedContent(noteId, withoutTag(content, tagToRemove), updatedAt);
     };
     await run()
-      .catch(() => {
-        toast.error(t("Failed to save note"));
-      })
+      .catch(tagSaveFailed)
       .finally(() => {
         setIsSavingTag(false);
       });
