@@ -426,12 +426,22 @@ export default function MilkdownWriteEditor({
     onChange(full, false);
   };
 
+  const uploadWithToast = async (file: File) => {
+    if (!currentNoteId) return null;
+    const toastId = toast.loading(`Uploading ${file.name}…`);
+    const uploaded = await uploadFileBeside(file, currentNoteId).catch(() => null);
+    if (uploaded) toast.success(`Added ${file.name}`, { id: toastId });
+    else toast.error(`Couldn't upload ${file.name}`, { id: toastId });
+    return uploaded;
+  };
+
   // Milkdown callbacks registered once at mount reach the latest props through
   // these effect events
   const openPicker = useEffectEvent((from: number, to: number) => {
     pickerSelectionRef.current = { from, to };
     setPickerOpen(true);
   });
+  const uploadImage = useEffectEvent(async (file: File) => (await uploadWithToast(file))?.url ?? "");
   const openSelectedCard = useEffectEvent(() => makeCard());
   const publishIfCurrent = useEffectEvent((markdown: string) => {
     if (markdown === crepeRef.current?.getMarkdown()) publishCurrentMarkdown(markdown);
@@ -483,6 +493,8 @@ export default function MilkdownWriteEditor({
             });
           },
         },
+        // the default is a blob: URL, which stops working on reload
+        [CrepeFeature.ImageBlock]: { onUpload: (file) => uploadImage(file) },
         [CrepeFeature.Placeholder]: { text: placeholderText },
         [CrepeFeature.TopBar]: {
           buildTopBar: (builder) => {
@@ -637,19 +649,12 @@ export default function MilkdownWriteEditor({
     const docAtDrop = crepe.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
 
     for (const file of files) {
-      const toastId = toast.loading(`Uploading ${file.name}…`);
-      const uploaded = await uploadFileBeside(file, currentNoteId).catch(
-        () => null,
-      );
-      if (!uploaded) {
-        toast.error(`Couldn't upload ${file.name}`, { id: toastId });
-        continue;
-      }
+      const uploaded = await uploadWithToast(file);
+      if (!uploaded) continue;
       const current = crepeRef.current;
       if (!current) return;
       insertUploadedLink(current, uploaded, dropPos, docAtDrop);
       dropPos = null;
-      toast.success(`Added ${file.name}`, { id: toastId });
     }
   };
 
