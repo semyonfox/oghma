@@ -138,7 +138,6 @@ export async function loadOwnedChatGeneration(
 
 export type ChatGenerationStatus = Pick<ChatGenerationRecord, "status" | "error_message">;
 
-// replay polls this while a reply streams, so it skips the request payload
 export async function loadOwnedChatGenerationStatus(
   generationId: string,
   userId: string,

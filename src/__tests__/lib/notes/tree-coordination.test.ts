@@ -277,7 +277,6 @@ describe("tree operation coordination", () => {
     expect(state().tree.items.target.children).toEqual(["moved"]);
     expect(state().tree.items.moved.data?.pid).toBe("target");
     expect(state().movingIds.size).toBe(0);
-    // a confirmed move reads only its two parents, never every loaded folder
     expect(fetch).not.toHaveBeenCalled();
     expect(fetchChildren.mock.calls.map(([parentId]) => parentId).sort()).toEqual([null, "target"]);
   });

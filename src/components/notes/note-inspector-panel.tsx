@@ -194,11 +194,11 @@ export default function NoteInspectorPanel({
     }
 
     let cancelled = false;
-    let latestLoad = 0;
-    const isStale = (load: number) => cancelled || load !== latestLoad;
+    const loads = { latest: 0 };
+    const isStale = (load: number) => cancelled || load !== loads.latest;
 
     const loadReferences = async () => {
-      const load = latestLoad;
+      const load = loads.latest;
       const response = await fetch(`/api/notes/${activeFile.fileId}/backlinks`).catch(() => null);
       if (!response?.ok || isStale(load)) return;
       const referencesData = await response.json();
@@ -206,7 +206,8 @@ export default function NoteInspectorPanel({
     };
 
     const loadNote = async () => {
-      const load = ++latestLoad;
+      loads.latest += 1;
+      const load = loads.latest;
       setLoading(true);
       const run = async () => {
         const [response, referencesResponse] = await Promise.all([
@@ -246,7 +247,7 @@ export default function NoteInspectorPanel({
         return;
       }
       // saves broadcast the stored body and stamp, so only backlinks need a refetch
-      latestLoad++;
+      loads.latest += 1;
       setNote((prev) =>
         prev && prev.id === detail.fileId
           ? { ...prev, content, ...(typeof updatedAt === "string" ? { updatedAt } : {}) }
