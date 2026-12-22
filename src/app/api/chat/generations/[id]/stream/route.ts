@@ -8,8 +8,9 @@ import {
 } from "@/lib/api-error";
 import {
   loadOwnedChatGeneration,
+  loadOwnedChatGenerationStatus,
   readChatGenerationEvents,
-  type ChatGenerationRecord,
+  type ChatGenerationStatus,
   type StoredChatEvent,
 } from "@/lib/chat/generation-store";
 import {
@@ -32,7 +33,7 @@ function isTerminalEvent(sse: string): boolean {
   return /^event:\s*(?:done|error)\s*$/m.test(sse);
 }
 
-function isDurablyTerminal(generation: ChatGenerationRecord): boolean {
+function isDurablyTerminal(generation: ChatGenerationStatus): boolean {
   return (
     generation.status === "completed" ||
     generation.status === "cancelled" ||
@@ -40,7 +41,7 @@ function isDurablyTerminal(generation: ChatGenerationRecord): boolean {
   );
 }
 
-function durableTerminalEvent(generation: ChatGenerationRecord): string {
+function durableTerminalEvent(generation: ChatGenerationStatus): string {
   if (generation.status === "failed") {
     return toSseEvent("error", {
       message: generation.error_message || "Failed to generate response",
@@ -73,7 +74,7 @@ export const GET = withErrorHandler(
         start(controller) {
           void (async () => {
             let afterId = initialAfter;
-            let latest = generation;
+            let latest: ChatGenerationStatus = generation;
             let replayAvailable = true;
             try {
               reader = createBlockingRedisConnection();
@@ -115,7 +116,7 @@ export const GET = withErrorHandler(
                   break;
                 }
 
-                const refreshed = await loadOwnedChatGeneration(id, user.user_id);
+                const refreshed = await loadOwnedChatGenerationStatus(id, user.user_id);
                 if (!refreshed) {
                   break;
                 }

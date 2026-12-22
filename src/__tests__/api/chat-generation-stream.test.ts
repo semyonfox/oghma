@@ -19,6 +19,7 @@ vi.mock("@/lib/api-error", () => ({
 
 vi.mock("@/lib/chat/generation-store", () => ({
   loadOwnedChatGeneration: mocks.loadGeneration,
+  loadOwnedChatGenerationStatus: mocks.loadGeneration,
   readChatGenerationEvents: mocks.readEvents,
 }));
 

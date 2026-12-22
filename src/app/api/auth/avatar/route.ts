@@ -24,6 +24,13 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 // room for multipart boundaries and headers around the file
 const MAX_BODY_BYTES = MAX_BYTES + 64 * 1024;
 
+// the image route serves whatever is current, so the URL changes with the key
+// or browsers keep showing the replaced picture from cache
+function avatarImageUrl(avatarKey: string): string {
+  const version = avatarKey.split("/").pop()?.split(".")[0] ?? "";
+  return `/api/auth/avatar/image?v=${encodeURIComponent(version)}`;
+}
+
 export async function GET() {
   try {
     const userId = await getAuthenticatedUserId();
@@ -47,7 +54,7 @@ export async function GET() {
       return NextResponse.json({ avatarUrl: null });
     }
 
-    return NextResponse.json({ avatarUrl: "/api/auth/avatar/image" });
+    return NextResponse.json({ avatarUrl: avatarImageUrl(avatarKey) });
   } catch (error) {
     logger.error("error fetching avatar", { error });
     return NextResponse.json(
@@ -106,12 +113,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const currentSettings = await getSettingsFromS3(userId, { fresh: true });
-    const { avatarKey: previousAvatarKey } = currentSettings;
-    const timestamp = Date.now();
-    const avatarKey = `avatars/${userId}/${timestamp}.${ext}`;
+    const avatarKey = `avatars/${userId}/${Date.now()}.${ext}`;
     const storage = getStorageProvider();
     await storage.putObject(avatarKey, buffer, { contentType: detectedMime });
+    // read after the upload so a settings save made meanwhile is not overwritten
+    const currentSettings = await getSettingsFromS3(userId, { fresh: true });
+    const { avatarKey: previousAvatarKey } = currentSettings;
 
     await saveSettingsToS3(userId, { ...currentSettings, avatarKey });
 
@@ -123,7 +130,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, avatarUrl: "/api/auth/avatar/image" });
+    return NextResponse.json({ success: true, avatarUrl: avatarImageUrl(avatarKey) });
   } catch (error) {
     if (error instanceof ApiError) {
       return NextResponse.json({ error: error.userMessage }, { status: error.statusCode });

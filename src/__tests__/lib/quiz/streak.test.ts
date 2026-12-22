@@ -14,7 +14,7 @@ vi.mock("@/database/pgsql", () => {
 });
 
 import sql from "@/database/pgsql";
-import { advanceQuizStreak } from "@/lib/quiz/streak";
+import { advanceQuizStreak, visibleCurrentStreak } from "@/lib/quiz/streak";
 
 type MockSql = ReturnType<typeof vi.fn> & {
   begin: ReturnType<typeof vi.fn>;
@@ -234,5 +234,14 @@ describe("advanceQuizStreak", () => {
       advanced: true,
       current_streak: 1,
     });
+  });
+});
+
+describe("visibleCurrentStreak", () => {
+  it("shows a streak broken by a missed day as zero before the next answer resets it", () => {
+    const row = { current_streak: 6 };
+    expect(visibleCurrentStreak({ ...row, last_review_date: "2026-08-11" }, "Europe/Dublin", TODAY)).toBe(6);
+    expect(visibleCurrentStreak({ ...row, last_review_date: "2026-08-10" }, "Europe/Dublin", TODAY)).toBe(0);
+    expect(visibleCurrentStreak({ ...row, last_review_date: null }, "Europe/Dublin", TODAY)).toBe(0);
   });
 });

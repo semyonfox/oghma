@@ -204,8 +204,8 @@ describe("tree operation coordination", () => {
       const expansion = state().mutateItem("folder", { isExpanded: true });
       await Promise.all([settled, expansion]);
 
-      const branchRead = action === "refresh" || action === "move" ? fetch : fetchChildren;
-      if (action === "publication") {
+      const branchRead = action === "refresh" ? fetch : fetchChildren;
+      if (action === "publication" || action === "move") {
         expect(fetchChildren.mock.calls.filter(([parentId]) => parentId === null)).toHaveLength(3);
         expect(fetchChildren.mock.calls.filter(([parentId]) => parentId === "folder")).toHaveLength(3);
       } else {
@@ -262,7 +262,8 @@ describe("tree operation coordination", () => {
   it("waits for canonical move success and refreshes an unloaded destination", async () => {
     const write = deferred<TreeMoveResult>();
     const fetch = vi.fn().mockResolvedValue({ items: [folder("target")] });
-    const fetchChildren = vi.fn().mockResolvedValue({ items: [note("moved")] });
+    const fetchChildren = vi.fn(async (parentId: string | null) =>
+      ({ items: parentId === "target" ? [note("moved")] : [folder("target")] }));
     const mutate = vi.fn().mockReturnValue(write.promise);
     state().setDependencies({ fetch, fetchChildren, mutate }, vi.fn());
     state().addItem({ deleted: 0, shared: 0, pinned: 0, id: "moved", title: "moved" });
@@ -276,6 +277,8 @@ describe("tree operation coordination", () => {
     expect(state().tree.items.target.children).toEqual(["moved"]);
     expect(state().tree.items.moved.data?.pid).toBe("target");
     expect(state().movingIds.size).toBe(0);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(fetchChildren.mock.calls.map(([parentId]) => parentId).sort()).toEqual([null, "target"]);
   });
 
   it("reconciles ambiguous move failure without erasing newer note state", async () => {

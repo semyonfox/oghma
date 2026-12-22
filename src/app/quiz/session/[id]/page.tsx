@@ -131,6 +131,7 @@ function QuestionView({
     answer: string;
     wasCorrect: boolean;
     rating?: 1 | 2 | 3 | 4;
+    responseTimeMs: number;
   } | null>(null);
   const [isLeech, setIsLeech] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
@@ -144,14 +145,15 @@ function QuestionView({
 
   const handleAnswer = (answer: string, wasCorrect: boolean, rating?: 1 | 2 | 3 | 4) => {
     setAnswered(true);
-    setLastAnswer({ answer, wasCorrect, rating });
+    // timed at answer, so reading the feedback does not count towards the FSRS rating
+    const responseTimeMs = Date.now() - (startTimeRef.current ?? Date.now());
+    setLastAnswer({ answer, wasCorrect, rating, responseTimeMs });
   };
 
   const handleContinue = async () => {
     if (!lastAnswer || !startAdvance()) return;
     setSubmitFailed(false);
 
-    const startTime = startTimeRef.current ?? Date.now();
     const run = async () => {
       const res = await fetch(`/api/quiz/sessions/${sessionId}/answer`, {
         method: "POST",
@@ -160,7 +162,7 @@ function QuestionView({
           cardId: question.card_id,
           userAnswer: lastAnswer.answer,
           rating: lastAnswer.rating,
-          responseTimeMs: Date.now() - startTime,
+          responseTimeMs: lastAnswer.responseTimeMs,
           timeZone: browserTimeZone(),
         }),
       });

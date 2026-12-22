@@ -1,4 +1,5 @@
 import sql from "@/database/pgsql";
+import { visibleCurrentStreak } from "./streak";
 import { DEFAULT_TIME_ZONE } from "./time-zone";
 import type { QuizDashboardCourse, QuizDashboardSummary } from "./types";
 
@@ -20,6 +21,7 @@ interface ReviewCountsRow {
 interface StreakRow {
   current_streak: number;
   longest_streak: number;
+  last_review_date: string | null;
 }
 
 interface ContentRow {
@@ -78,7 +80,7 @@ export async function getQuizDashboardSummary(
         AND qr.created_at >= LEAST(b.day_start, b.week_start)
     `,
     sql<StreakRow[]>`
-      SELECT current_streak, longest_streak
+      SELECT current_streak, longest_streak, last_review_date::text
       FROM app.user_streaks WHERE user_id = ${userId}::uuid
     `,
     sql<ContentRow[]>`
@@ -94,7 +96,7 @@ export async function getQuizDashboardSummary(
     mastery: percent(cards.mastered_count, cards.total_cards),
     reviewedToday: reviews.reviewed_today,
     weekAccuracy: percent(reviews.week_correct, reviews.week_total),
-    currentStreak: streak?.current_streak ?? 0,
+    currentStreak: streak ? visibleCurrentStreak(streak, timeZone) : 0,
     longestStreak: streak?.longest_streak ?? 0,
     hasContent: content.has_content || cards.total_cards > 0,
   };

@@ -15,6 +15,7 @@ import { validateSession, type SessionUser } from "@/lib/auth/session";
 import { GET as getDashboard } from "@/app/api/quiz/dashboard/route";
 import { GET as getDashboardCourses } from "@/app/api/quiz/dashboard/courses/route";
 import { NextRequest } from "next/server";
+import { dateKeyInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/quiz/time-zone";
 
 describe("GET /api/quiz/dashboard", () => {
   beforeEach(() => {
@@ -31,7 +32,9 @@ describe("GET /api/quiz/dashboard", () => {
       .mockResolvedValueOnce([
         { reviewed_today: 2, week_total: 4, week_correct: 3 },
       ] as never)
-      .mockResolvedValueOnce([{ current_streak: 1, longest_streak: 2 }] as never)
+      .mockResolvedValueOnce([
+        { current_streak: 1, longest_streak: 2, last_review_date: dateKeyInTimeZone(new Date(), DEFAULT_TIME_ZONE) },
+      ] as never)
       .mockResolvedValueOnce([{ has_content: true }] as never);
   });
 

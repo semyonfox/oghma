@@ -349,6 +349,14 @@ describe("POST /api/quiz/sessions/[id]/answer", () => {
     expect(advanceQuizStreak).toHaveBeenCalledOnce();
   });
 
+  it("advances the streak when skipped cards leave nothing else to answer", async () => {
+    seed({ answered: 3, total: 10 });
+    db.session?.card_ids.pop();
+    const body = await (await answer({ cardId: CARD_ID, userAnswer: "x" })).json();
+    expect(body.nextQuestion).toBeNull();
+    expect(advanceQuizStreak).toHaveBeenCalledOnce();
+  });
+
   it("does not advance the streak before the round is complete", async () => {
     seed({ answered: 3 });
     const body = await (await answer({ cardId: CARD_ID, userAnswer: "x" })).json();

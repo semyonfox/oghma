@@ -10,7 +10,8 @@ export async function updateVectorVisibility(
   if (noteIds.length === 0) return;
 
   const chunks = (await sql`
-    SELECT id FROM app.chunks WHERE document_id = ANY(${noteIds}::uuid[])
+    SELECT id FROM app.chunks
+    WHERE user_id = ${userId}::uuid AND document_id = ANY(${noteIds}::uuid[])
   `) as Array<{ id: string }>;
   const chunkIds = chunks.map((row) => row.id);
   if (chunkIds.length === 0) return;
