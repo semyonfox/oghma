@@ -47,6 +47,17 @@ function daysBetween(from: string, to: string): number {
   );
 }
 
+/** The stored streak only resets on the next answer, so a gap past yesterday reads as broken. */
+export function visibleCurrentStreak(
+  row: { current_streak: number; last_review_date: string | null },
+  timeZone: string,
+  now = new Date(),
+): number {
+  if (row.last_review_date === null) return 0;
+  const gap = daysBetween(normalizeDateKey(row.last_review_date), dateKeyInTimeZone(now, timeZone));
+  return gap <= 1 ? row.current_streak : 0;
+}
+
 /**
  * Advances a user's quiz streak at most once per calendar day in the student's
  * time zone. Day keys are plain dates, so DST transitions never shorten or

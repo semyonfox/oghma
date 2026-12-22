@@ -16,6 +16,22 @@ interface ChunkRow {
 
 interface NoteRow {
   note_id: string;
+  updated_at: string;
+}
+
+export class NoteChangedDuringIndexError extends Error {
+  constructor() {
+    super("Note changed during indexing");
+    this.name = "NoteChangedDuringIndexError";
+  }
+}
+
+function assertIndexedVersion(row: NoteRow, expectedUpdatedAt?: string): void {
+  // Embedding finishes before this lock. Publishing that older body would
+  // stick, because the retry then sees extracted_text already matching.
+  if (expectedUpdatedAt !== undefined && row.updated_at !== expectedUpdatedAt) {
+    throw new NoteChangedDuringIndexError();
+  }
 }
 
 interface InsertedChunkSet {
@@ -120,11 +136,12 @@ export async function replaceNoteEmbeddings(
   noteId: string,
   userId: string,
   chunks: string[],
+  expectedUpdatedAt?: string,
 ): Promise<number> {
   const normalizedChunks = normalizeChunksForIndexing(chunks);
 
   if (normalizedChunks.length === 0) {
-    const oldChunkIds = await getActiveNoteChunkIds(noteId, userId);
+    const oldChunkIds = await getActiveNoteChunkIds(noteId, userId, expectedUpdatedAt);
     if (!oldChunkIds) return 0;
     await deleteChunkSet(oldChunkIds, userId);
     return 0;
@@ -148,7 +165,7 @@ export async function replaceNoteEmbeddings(
       // deletion takes the same fence, so it cannot leave a newly published
       // vector attached to a note it has already removed.
       const activeNotes = await tx<NoteRow[]>`
-        SELECT note_id
+        SELECT note_id, updated_at::text AS updated_at
         FROM app.notes
         WHERE note_id = ${noteId}::uuid
           AND user_id = ${userId}::uuid
@@ -156,6 +173,7 @@ export async function replaceNoteEmbeddings(
         FOR UPDATE
       `;
       if (activeNotes.length === 0) return null;
+      assertIndexedVersion(activeNotes[0], expectedUpdatedAt);
 
       const oldChunks = await tx<ChunkRow[]>`
         SELECT id
@@ -247,10 +265,11 @@ export async function replaceNoteEmbeddings(
 async function getActiveNoteChunkIds(
   noteId: string,
   userId: string,
+  expectedUpdatedAt?: string,
 ): Promise<string[] | null> {
   return sql.begin(async (tx) => {
     const activeNotes = await tx<NoteRow[]>`
-      SELECT note_id
+      SELECT note_id, updated_at::text AS updated_at
       FROM app.notes
       WHERE note_id = ${noteId}::uuid
         AND user_id = ${userId}::uuid
@@ -258,6 +277,7 @@ async function getActiveNoteChunkIds(
       FOR UPDATE
     `;
     if (activeNotes.length === 0) return null;
+    assertIndexedVersion(activeNotes[0], expectedUpdatedAt);
 
     const chunks = await tx<ChunkRow[]>`
       SELECT id

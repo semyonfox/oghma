@@ -23,8 +23,8 @@ import { type RagPipelineResult } from "./import-embedding";
 
 import logger from "../logger.ts";
 
+import { cloneImportedPdfCacheToNote } from "./import-cache-replay.ts";
 import {
-  cloneImportedPdfCacheToNote,
   canvasFileSource,
   ensureImportedFileCacheRow,
   getImportedFileCacheBySha,

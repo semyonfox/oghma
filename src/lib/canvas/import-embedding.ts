@@ -66,6 +66,7 @@ interface FindOrCreateNoteOptions {
   canvasModuleId?: string | number | null;
   canvasAssignmentId?: string | number | null;
   canvasImportId?: string | null;
+  extractedFromNoteId?: string | null;
 }
 
 export interface RagPipelineResult {
@@ -281,6 +282,9 @@ export async function processRagPipeline(
         WHERE note_id = ${noteId}::uuid
           AND user_id = ${userId}::uuid
           AND deleted_at IS NULL
+          AND (${Boolean(importRecordId || isImportCacheSource)}::boolean OR content = ${rawText}
+            OR (COALESCE(content, '') = '' AND extraction_coverage IS NULL
+              AND extracted_text IS NULL AND reindex_requested_at IS NULL))
         RETURNING note_id
       `;
       if (updated.length === 0) {
@@ -343,7 +347,10 @@ export async function processRagPipeline(
       mdTitle,
       markdownParentFolderId,
       { content: rawText, canvasCourseId, canvasModuleId, canvasAssignmentId,
-        canvasImportId: importRecordId },
+        canvasImportId: importRecordId,
+        // Canvas rows already share an import id. A direct upload does not,
+        // so the companion has to be the note extracted from this file.
+        extractedFromNoteId: importRecordId ? null : noteId },
     );
     const storage = getStorageProvider();
     const markerAssets = await persistMarkerAssetsForNote({
@@ -366,6 +373,7 @@ export async function processRagPipeline(
       WHERE note_id = ${mdNoteId}::uuid
         AND user_id = ${userId}::uuid
         AND deleted_at IS NULL
+        AND (${Boolean(importRecordId)}::boolean OR edited_at IS NULL OR content = ${rawText})
       RETURNING note_id
     `;
     if (updated.length === 0) {

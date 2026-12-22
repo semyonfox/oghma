@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/database/pgsql", () => ({ default: vi.fn() }));
 
 import sql from "@/database/pgsql";
-import { buildExportPathMap } from "@/lib/vault/tree-builder";
+import { buildExportPathMap, sanitizePath } from "@/lib/vault/tree-builder";
 
 interface Row {
   note_id: string;
@@ -12,6 +12,7 @@ interface Row {
   s3_key: string | null;
   mime_type: string | null;
   has_body: boolean;
+  indexed: boolean;
   is_folder: boolean;
 }
 
@@ -23,6 +24,7 @@ function row(note_id: string, title: string | null, overrides: Partial<Row> = {}
     s3_key: null,
     mime_type: null,
     has_body: true,
+    indexed: false,
     is_folder: false,
     ...overrides,
   };
@@ -89,12 +91,36 @@ describe("buildExportPathMap", () => {
     ]);
   });
 
+  it("keeps long titles within the import's segment limit, extension and suffix included", async () => {
+    const long = "x".repeat(254) + "😀" + "y".repeat(200);
+    const entries = await exportPaths([
+      row("f1", long, { is_folder: true }),
+      row("f2", long, { is_folder: true }),
+      row("a", long, { parent_id: "f1" }),
+      row("b", long, { parent_id: "f1" }),
+      row("c", long, { parent_id: "f1", s3_key: "files/one.pdf", has_body: false }),
+    ]);
+
+    const paths = entries.map((entry) => entry.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    for (const path of paths) {
+      expect(sanitizePath(path)).toBe(path);
+      expect(path).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    }
+    expect(paths.filter((path) => path.endsWith(".pdf"))).toHaveLength(1);
+  });
+
   it("exports edited text from content even when the original upload is kept", async () => {
     const entries = await exportPaths([
       row("md", "Notes", { s3_key: "vault/u/j/k/notes.md" }),
       row("pdf", "slides.md", { s3_key: "vault/u/j/k/slides.pdf" }),
       row("txt", "Checklist", { s3_key: "notes/n/checklist", mime_type: "text/plain" }),
       row("empty", "Draft.md", { s3_key: "notes/n/draft.md", has_body: false }),
+      row("cleared", "Essay.md", {
+        s3_key: "notes/n/essay.md",
+        has_body: false,
+        indexed: true,
+      }),
     ]);
 
     expect(entries).toEqual([
@@ -102,7 +128,12 @@ describe("buildExportPathMap", () => {
       { path: "slides.md.pdf", source: { kind: "object", s3Key: "vault/u/j/k/slides.pdf" } },
       { path: "Checklist.md", source: { kind: "content", noteId: "txt" } },
       { path: "Draft.md", source: { kind: "object", s3Key: "notes/n/draft.md" } },
+      { path: "Essay.md", source: { kind: "content", noteId: "cleared" } },
     ]);
+    const [strings] = vi.mocked(sql).mock.calls[0];
+    expect(Array.from(strings as TemplateStringsArray).join("")).toContain(
+      "extracted_text IS NOT NULL",
+    );
   });
 
   it("restores the file extension of a renamed upload and only adds .md to text notes", async () => {

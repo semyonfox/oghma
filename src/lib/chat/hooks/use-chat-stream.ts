@@ -10,7 +10,7 @@ import {
   useEffectEvent,
 } from "react";
 import type { LlmThinkingMode } from "@/lib/ai-config";
-import { toFriendlyChatError } from "@/lib/friendly-errors";
+import { CHAT_RATE_LIMITED_MESSAGE, toFriendlyChatError } from "@/lib/friendly-errors";
 import { isOpenRouterKeyErrorMessage } from "@/lib/openrouter-key-status";
 import {
   normalizeMessageParts,
@@ -537,9 +537,11 @@ export function useChatStream(
       } else {
         const friendlyMessage = toFriendlyChatError(errMsg);
         setError(
-          friendlyMessage.includes("temporarily unavailable")
-            ? t("error.ai_unavailable")
-            : t("error.something_went_wrong"),
+          friendlyMessage === CHAT_RATE_LIMITED_MESSAGE
+            ? t("error.chat_rate_limited")
+            : friendlyMessage.includes("temporarily unavailable")
+              ? t("error.ai_unavailable")
+              : t("error.something_went_wrong"),
         );
       }
       const failedSessionId = sessionIdRef.current;

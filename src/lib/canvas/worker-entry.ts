@@ -54,6 +54,7 @@ import { drainStudyJobs, pruneInBatches } from "../worker/maintenance";
 import { beginWorkerShutdown } from "../worker/shutdown";
 import { startPeriodicTask, type PeriodicTask } from "../worker/periodic";
 import { checkAndCompleteJob } from "./import-extraction";
+import { recoverStuckDirectExtractions } from "./import-direct-extraction";
 import { recoverCanvasExecutions } from "./execution-recovery";
 import {
   processDiscoverJob,
@@ -95,7 +96,6 @@ export async function processCanvasJob(job: CanvasJob): Promise<void> {
       processDiscoverJob: unlessCanvasPaused(processDiscoverJob),
       processCanvasFile: unlessCanvasPaused(processCanvasFile),
       processCanvasExtract: unlessCanvasPaused(processCanvasExtract),
-      processImportJob: unlessCanvasPaused((jobId) => processDiscoverJob(jobId)),
       processDirectExtraction,
       // a canvas-bound retry carries its import row. direct-upload retries don't
       processExtractionRetry: (data) =>
@@ -179,6 +179,7 @@ async function repairQueues(): Promise<void> {
     // only ever picks canvas rows
     ["recover extraction retries", unlessCanvasPaused(() => recoverPendingExtractionRetries())],
     ["recover canvas extracts", unlessCanvasPaused(() => recoverPendingCanvasExtracts())],
+    ["recover direct extracts", () => recoverStuckDirectExtractions()],
     ["recover marker dispatch", async () => {
       if (MARKER_DISPATCH_CONSUMER_ENABLED) await recoverMarkerDispatchJobs();
     }],

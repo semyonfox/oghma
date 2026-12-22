@@ -19,8 +19,22 @@ export function joinFrontmatter(frontmatter: string, body: string): string {
   return rest ? `${head}\n${rest}` : head;
 }
 
+// the inverse of yamlTag, or a quote or backslash gains an escape on every save
+function unquote(value: string): string {
+  if (/^".*"$/.test(value)) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return typeof parsed === "string" ? parsed : value.slice(1, -1);
+    } catch {
+      return value.slice(1, -1);
+    }
+  }
+  if (/^'.*'$/.test(value)) return value.slice(1, -1).replaceAll("''", "'");
+  return value;
+}
+
 function cleanTag(raw: string): string {
-  return raw.trim().replace(/^(["'])(.*)\1$/, "$2").trim().replace(/^#/, "");
+  return unquote(raw.trim()).trim().replace(/^#/, "");
 }
 
 /** where the tags key sits in the frontmatter's lines, and what it holds */

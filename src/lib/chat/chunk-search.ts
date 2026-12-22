@@ -4,6 +4,7 @@ import { searchChunkVectors } from "@/lib/qdrant";
 import { getChatMaxDistance } from "@/lib/ai-config";
 import { Metrics } from "@/lib/metrics";
 import { hydrateOwnedNoteChunks } from "@/lib/rag/owned-note-chunks";
+import { likeContains } from "@/lib/utils/like";
 
 const MAX_RESULTS = 12;
 const QUERY_LIMIT = 10;
@@ -102,8 +103,7 @@ export async function searchChatChunks({
 
   if (mode === "exact" || mode === "both") {
     const exactSearchStartedAt = Date.now();
-    const safe = query.replace(/[\\%_]/g, (value) => `\\${value}`);
-    const pattern = `%${safe}%`;
+    const pattern = likeContains(query);
 
     const chunkRows = (scoped
       ? await sql`

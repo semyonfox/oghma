@@ -406,7 +406,10 @@ function TagEditorPanel({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -452,7 +455,7 @@ function TagEditorPanel({
       for (const noteId of noteIds) {
         const content = update(contents[noteId] ?? "", noteId);
         if (content === null || content === contents[noteId]) continue;
-        await writeNoteContent(noteId, content, "tag-editor");
+        await writeNoteContent(noteId, content);
         next[noteId] = content;
         changed.push(...targets.filter((target) => target.noteId === noteId));
       }

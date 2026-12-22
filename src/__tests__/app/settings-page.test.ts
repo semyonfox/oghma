@@ -234,9 +234,11 @@ describe("SettingsPage", () => {
       if (!section) throw new Error(`Expected a section for ${name}`);
       return within(section);
     };
-    expect(sectionOf("Algorithms").getAllByText("Active")).toHaveLength(2);
+    expect(sectionOf("Algorithms").getByText("Active")).toBeTruthy();
+    expect(sectionOf("Algorithms").getByText("Archive")).toBeTruthy();
     expect(sectionOf("Algorithms").queryByText("Databases")).toBeNull();
-    expect(sectionOf("Databases").getAllByText("Archived")).toHaveLength(2);
+    expect(sectionOf("Databases").getByText("Archived")).toBeTruthy();
+    expect(sectionOf("Databases").getByText("Restore")).toBeTruthy();
   });
 
   it("renders every settings section, including export and account deletion", async () => {

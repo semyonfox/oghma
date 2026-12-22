@@ -341,7 +341,8 @@ const useNoteTreeStore = create<NoteTreeState>((set, get) => {
             await reconcile(operation, [[ROOT_ID], [data.expectedParentId ?? ROOT_ID, data.parentId ?? ROOT_ID]], true);
             throw error;
           }
-          await reconcile(operation, [[ROOT_ID], [data.expectedParentId ?? ROOT_ID, data.parentId ?? ROOT_ID]], true);
+          // the server confirmed the move, so only the two parents changed
+          await reconcile(operation, [[data.expectedParentId ?? ROOT_ID, data.parentId ?? ROOT_ID]]);
         });
       } catch { report(generation, "Failed to move item. Refresh notes to check its location."); }
       finally {

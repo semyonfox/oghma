@@ -11,8 +11,9 @@ import type postgres from "postgres";
 import sql from "../../database/pgsql";
 import { v4 as uuidv4 } from "uuid";
 import { chunkText } from "../rag/chunking.ts";
-import { replaceNoteEmbeddings } from "../rag/indexing.ts";
+import { NoteChangedDuringIndexError, replaceNoteEmbeddings } from "../rag/indexing.ts";
 import { stripMarkdown } from "../rag/strip-markdown.ts";
+import { decodeTextFile } from "../text-sanitize.ts";
 import { getStorageProvider } from "../storage/init.ts";
 import type { StoreProvider } from "../storage/base";
 import { insertNoteWithTree } from "../notes/storage/create-note";
@@ -258,7 +259,7 @@ export async function processRagPipeline(
   let pageRange: string | null = null;
 
   if (isText) {
-    rawText = buffer.toString("utf-8");
+    rawText = decodeTextFile(buffer);
     chunks = chunkText(rawText);
   } else {
     const marker = await extractWithMarker(buffer, filename ?? "document.pdf");
@@ -278,17 +279,7 @@ export async function processRagPipeline(
   });
 
   if (isText) {
-    const searchText = stripMarkdown(rawText);
-    await sql`
-      UPDATE app.notes
-      SET content = ${rawText}, extracted_text = ${searchText}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
-      WHERE note_id = ${noteId}::uuid
-        AND user_id = ${userId}::uuid
-        AND deleted_at IS NULL
-    `;
-    await replaceNoteEmbeddings(noteId, userId, chunks);
-    logger.info("vault import text note indexed");
-    return;
+    return indexImportedNote(noteId, userId, rawText, rawText, extractionCoverage, chunks);
   }
 
   // Binary docs create an extracted .md companion; PDFs share a named bundle.
@@ -325,17 +316,43 @@ export async function processRagPipeline(
     );
     return;
   }
-  const finalMarkdown = markerAssets.markdown;
-  const searchText = stripMarkdown(finalMarkdown);
-  await sql`
+  await indexImportedNote(mdNoteId, userId, rawText, markerAssets.markdown, extractionCoverage, chunks);
+}
+
+async function indexImportedNote(
+  noteId: string,
+  userId: string,
+  original: string,
+  content: string,
+  coverage: string,
+  chunks: string[],
+): Promise<void> {
+  // the note is editable while assets and embeddings are being prepared
+  const [note] = await sql<{ updated_at: string }[]>`
     UPDATE app.notes
-    SET content = ${finalMarkdown}, extracted_text = ${searchText}, extraction_coverage = ${extractionCoverage}::text::jsonb, updated_at = NOW()
-    WHERE note_id = ${mdNoteId}::uuid
+    SET content = ${content}, extraction_coverage = ${coverage}::text::jsonb,
+        extracted_text = NULL, reindex_requested_at = NOW(), updated_at = NOW()
+    WHERE note_id = ${noteId}::uuid
       AND user_id = ${userId}::uuid
       AND deleted_at IS NULL
+      AND content = ${original}
+    RETURNING updated_at::text AS updated_at
   `;
-  await replaceNoteEmbeddings(mdNoteId, userId, chunks);
-  logger.info("vault import markdown note indexed");
+  if (!note) return;
+  try {
+    await replaceNoteEmbeddings(noteId, userId, chunks, note.updated_at);
+  } catch (error) {
+    if (error instanceof NoteChangedDuringIndexError) return;
+    throw error;
+  }
+  await sql`
+    UPDATE app.notes
+    SET extracted_text = ${stripMarkdown(content)}, reindex_requested_at = NULL
+    WHERE note_id = ${noteId}::uuid
+      AND user_id = ${userId}::uuid
+      AND deleted_at IS NULL
+      AND updated_at = ${note.updated_at}::text::timestamptz
+  `;
 }
 
 interface VaultImportMessage {
@@ -464,7 +481,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
             parentId,
             s3Key: s3FileKey,
             content: mimeType?.startsWith("text/")
-              ? buffer.toString("utf-8")
+              ? decodeTextFile(buffer)
               : "",
             mimeType: mimeType || "application/octet-stream",
             buffer,
@@ -480,7 +497,10 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
                 s3Key: s3FileKey,
               });
             } catch (ragErr) {
+              failedFiles++;
               logger.error("vault import indexing failed", { error: ragErr });
+              await stopIfNoLongerActive();
+              return;
             }
           }
 

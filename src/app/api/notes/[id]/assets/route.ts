@@ -8,6 +8,7 @@ import {
   type RouteParamsContext,
   withErrorHandler,
 } from "@/lib/api-error";
+import { isSharedImportedFileKey } from "@/lib/canvas/import-cache";
 import { markerAssetKey, sanitizeMarkerAssetName } from "@/lib/marker/output";
 import { ObjectNotFoundError, type ObjectStream } from "@/lib/storage/base";
 import { getStorageProvider } from "@/lib/storage/init";
@@ -95,7 +96,11 @@ export const GET = withErrorHandler(
     } else {
       candidates.add(`notes/${noteId}/${assetName}`);
       candidates.add(`notes/${noteId}/assets/${assetName}`);
-      const baseDir = note.s3_key ? dirname(note.s3_key) : "";
+      // a cached PDF's directory holds every user's cached files, so it is no
+      // place to look for this note's assets. those resolve through the cache above
+      const baseDir = note.s3_key && !isSharedImportedFileKey(note.s3_key)
+        ? dirname(note.s3_key)
+        : "";
       if (baseDir) {
         candidates.add(`${baseDir}/${assetName}`);
         candidates.add(`${baseDir}/assets/${assetName}`);

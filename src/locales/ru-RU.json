@@ -243,6 +243,7 @@
   "chat.history_load_failed": "Не удалось загрузить историю чатов.",
   "chat.load_earlier_messages": "Загрузить предыдущие сообщения",
   "chat.earlier_load_failed": "Не удалось загрузить предыдущие сообщения.",
+  "chat.message_too_long": "{count}/{max} символов. Сократите сообщение, чтобы отправить его.",
   "chat.no_conversations": "Пока нет разговоров",
   "chat.rag_title": "Поиск в моих заметках — RAG",
   "chat.rag_tooltip": "Разрешить помощнику искать и читать ваши заметки при необходимости. Автоматический поиск перед ответом не выполняется.",
@@ -388,6 +389,7 @@
   "Error sending message. Please try again.": "Ошибка отправки сообщения. Пожалуйста, попробуйте еще раз.",
   "error.404": "404",
   "error.ai_unavailable": "AI временно недоступен. Пожалуйста, повторите попытку через минуту.",
+  "error.chat_rate_limited": "За последний час вы отправили много сообщений. Подождите несколько минут и попробуйте снова.",
   "error.editor_error": "Ошибка редактора",
   "error.go_back": "Назад",
   "error.go_home": "На главную",
@@ -1004,6 +1006,9 @@
   "Moved {deletedCount} items to Trash. Failed to move {failedCount} items.": "{deletedCount} элементов перемещено в корзину. Не удалось переместить {failedCount} элементов.",
   "Permanently deleted in {days} days": "Будет удалено навсегда через {days} дней",
   "Restore": "Восстановить",
+  "Archive": "Архивировать",
+  "Archive {course}": "Архивировать {course}",
+  "Restore {course}": "Восстановить {course}",
   "Selected folders and their contents will be moved to Trash.": "Выбранные папки и их содержимое будут перемещены в корзину.",
   "The selected notes will be moved to Trash.": "Выбранные заметки будут перемещены в корзину.",
   "This folder and all its contents will be moved to Trash.": "Эта папка и всё её содержимое будут перемещены в корзину.",
@@ -1335,5 +1340,8 @@
   "achievements.first_block": "Первый запланированный блок занятий",
   "achievements.blocks": "Запланировано блоков занятий: {count}",
   "achievements.first_pomodoro": "Первый завершённый помодоро",
-  "achievements.pomodoros": "Завершено помодоро: {count}"
+  "achievements.pomodoros": "Завершено помодоро: {count}",
+  "Couldn't load this source.": "Не удалось загрузить этот источник.",
+  "Couldn't check your export or import.": "Не удалось проверить экспорт или импорт.",
+  "Move the image with the arrow keys.": "Перемещайте изображение клавишами-стрелками."
 }

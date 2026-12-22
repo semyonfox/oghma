@@ -107,7 +107,7 @@ describe("POST /api/auth/avatar", () => {
     expect(response.status).toBe(200);
     expect(getSettingsFromS3).toHaveBeenCalledWith("user-1");
     await expect(response.json()).resolves.toEqual({
-      avatarUrl: "/api/auth/avatar/image",
+      avatarUrl: "/api/auth/avatar/image?v=old",
     });
   });
 });

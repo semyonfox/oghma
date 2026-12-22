@@ -43,6 +43,7 @@ interface CourseVisibilitySectionProps {
   label: string;
   emptyLabel: string;
   actionLabel: string;
+  actionAriaLabel: (courseName: string) => string;
   actionClassName: string;
   nextActive: boolean;
   busyCourseId: string | null;
@@ -116,6 +117,7 @@ function CourseVisibilitySection({
   label,
   emptyLabel,
   actionLabel,
+  actionAriaLabel,
   actionClassName,
   nextActive,
   busyCourseId,
@@ -154,6 +156,7 @@ function CourseVisibilitySection({
                 onClick={() => onToggle(item, nextActive)}
                 disabled={busyCourseId === item.courseId || bulkBusy !== false}
                 className={actionClassName}
+                aria-label={actionAriaLabel(item.courseName)}
               >
                 {busyCourseId === item.courseId ? savingLabel : actionLabel}
               </button>
@@ -266,7 +269,8 @@ function CourseVisibilityManager({
         sectionCardClass={sectionCardClass}
         label={t("Active")}
         emptyLabel={t("No active courses match this search.")}
-        actionLabel={t("Active")}
+        actionLabel={t("Archive")}
+        actionAriaLabel={(course) => t("Archive {course}", { course })}
         actionClassName="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-soft-text transition-colors hover:bg-subtle-hover disabled:cursor-not-allowed disabled:opacity-50"
         nextActive={false}
         busyCourseId={busyCourseId}
@@ -280,7 +284,8 @@ function CourseVisibilityManager({
         sectionCardClass={sectionCardClass}
         label={t("Archived")}
         emptyLabel={t("No archived courses match this search.")}
-        actionLabel={t("Archived")}
+        actionLabel={t("Restore")}
+        actionAriaLabel={(course) => t("Restore {course}", { course })}
         actionClassName="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-text-secondary transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"
         nextActive
         busyCourseId={busyCourseId}

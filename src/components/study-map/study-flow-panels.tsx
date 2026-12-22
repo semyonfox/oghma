@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -7,7 +8,6 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { z } from "zod";
-import PreviewRenderer from "@/components/editor/preview-renderer";
 import type { FlowItem, FlowLink, TopicBridge } from "@/lib/study-map/flow";
 import type { StudyMaterial, StudyTopic } from "@/lib/study-map/types";
 import {
@@ -17,6 +17,9 @@ import {
   readableExcerpt,
   weekLabel,
 } from "./study-board-card";
+
+// markdown, KaTeX and their CSS load only once a note preview opens
+const PreviewRenderer = dynamic(() => import("@/components/editor/preview-renderer"));
 
 export type ColouredTopic = StudyTopic & {
   colour: string;

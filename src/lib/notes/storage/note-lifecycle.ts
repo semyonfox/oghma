@@ -2,13 +2,9 @@ import type postgres from "postgres";
 import sql from "@/database/pgsql";
 import { isSharedImportedFileKey } from "@/lib/canvas/import-cache";
 import logger from "@/lib/logger";
-import {
-  markerAssetKey,
-  markerAssetPrefix,
-  markerMetadataKey,
-  sanitizeMarkerAssetName,
-} from "@/lib/marker/output";
+import { markerAssetPrefix } from "@/lib/marker/output";
 import { deleteChunkVectors, setChunkVectorsSearchable } from "@/lib/qdrant";
+import { updateVectorVisibility } from "@/lib/notes/storage/vector-visibility";
 import { getStorageProvider } from "@/lib/storage/init";
 import { lockVaultArtifacts } from "@/lib/vault/artifacts";
 
@@ -16,7 +12,7 @@ const DEFAULT_TRASH_RETENTION_DAYS = 30;
 const MAX_TRASH_RETENTION_DAYS = 365;
 const DEFAULT_RETENTION_BATCH_SIZE = 50;
 const MAX_RETENTION_BATCH_SIZE = 250;
-const MARKER_ASSET_RE = /\/api\/notes\/([0-9a-f-]{36})\/assets\?name=([^\s)]+)/gi;
+const STORAGE_DELETE_CONCURRENCY = 8;
 
 type TransactionSql = postgres.TransactionSql;
 
@@ -100,6 +96,15 @@ function retentionBatchSize(): number {
 
 function uniqueStrings(values: Array<string | null | undefined>): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))];
+}
+
+async function runInChunks(
+  values: string[],
+  run: (value: string) => Promise<void>,
+): Promise<void> {
+  for (let i = 0; i < values.length; i += STORAGE_DELETE_CONCURRENCY) {
+    await Promise.all(values.slice(i, i + STORAGE_DELETE_CONCURRENCY).map(run));
+  }
 }
 
 function isSafeCleanupPrefix(userId: string, prefix: string): boolean {
@@ -210,32 +215,6 @@ async function cancelNoteProcessing(
   `;
 }
 
-async function updateVectorVisibility(
-  noteIds: string[],
-  searchable: boolean,
-): Promise<void> {
-  if (noteIds.length === 0) return;
-
-  const chunks = (await sql`
-    SELECT id
-    FROM app.chunks
-    WHERE document_id = ANY(${noteIds}::uuid[])
-  `) as Array<{ id: string }>;
-  const chunkIds = chunks.map((row) => row.id);
-  if (chunkIds.length === 0) return;
-
-  await setChunkVectorsSearchable(chunkIds, searchable).catch((error) => {
-    // SQL visibility remains authoritative. A retryable Qdrant issue may
-    // temporarily reduce recall, never expose trashed content.
-    logger.warn("note Trash vector visibility update failed", {
-      searchable,
-      noteCount: noteIds.length,
-      chunkCount: chunkIds.length,
-      error,
-    });
-  });
-}
-
 /** Move a note or folder and every active descendant into one Trash bundle. */
 export async function moveSubtreeToTrash(
   userId: string,
@@ -278,7 +257,7 @@ export async function moveSubtreeToTrash(
   });
 
   if (!result) return null;
-  await updateVectorVisibility(result.noteIds, false);
+  await updateVectorVisibility(userId, result.noteIds, false);
 
   return result;
 }
@@ -361,34 +340,9 @@ export async function restoreTrashRoot(
   });
 
   if (!result) return null;
-  await updateVectorVisibility(result.noteIds, true);
+  await updateVectorVisibility(userId, result.noteIds, true);
 
   return { ...result, purgeAt: new Date().toISOString() };
-}
-
-function markerObjectKeys(
-  userId: string,
-  noteRows: Array<{ note_id: string; content: string | null }>,
-): string[] {
-  const keys = new Set<string>();
-  for (const row of noteRows) {
-    const noteId = String(row.note_id);
-    keys.add(markerMetadataKey(userId, noteId));
-    for (const match of String(row.content ?? "").matchAll(MARKER_ASSET_RE)) {
-      if (String(match[1]).toLowerCase() !== noteId.toLowerCase()) continue;
-      let decodedName: string;
-      try {
-        decodedName = decodeURIComponent(match[2]);
-      } catch {
-        // Notes are user-editable. A malformed URL-like string must not make
-        // a permanent-delete transaction fail or broaden the storage key.
-        continue;
-      }
-      const name = sanitizeMarkerAssetName(decodedName);
-      if (name) keys.add(markerAssetKey(userId, noteId, name));
-    }
-  }
-  return [...keys];
 }
 
 async function removeNoteRowsPermanently(
@@ -399,12 +353,12 @@ async function removeNoteRowsPermanently(
   if (noteIds.length === 0) return { cleanupTaskId: null, objectKeys: 0 };
 
   const noteRows = (await tx`
-    SELECT note_id, s3_key, content
+    SELECT note_id, s3_key
     FROM app.notes
     WHERE user_id = ${userId}::uuid
       AND note_id = ANY(${noteIds}::uuid[])
     FOR UPDATE
-  `) as Array<{ note_id: string; s3_key: string | null; content: string | null }>;
+  `) as Array<{ note_id: string; s3_key: string | null }>;
   const ownedIds = noteRows.map((row) => String(row.note_id));
   if (ownedIds.length === 0) return { cleanupTaskId: null, objectKeys: 0 };
 
@@ -433,7 +387,6 @@ async function removeNoteRowsPermanently(
     ...noteRows.map((row) => row.s3_key),
     ...attachmentRows.map((row) => row.s3_key),
     ...markerRows.map((row) => row.result_key),
-    ...markerObjectKeys(userId, noteRows),
   ]).filter((key) => !isSharedImportedFileKey(key));
   const chunkIds = uniqueStrings(
     chunkRows.map((row) => row.id),
@@ -766,9 +719,9 @@ export async function reconcileTrashedVectorVisibility(): Promise<number> {
   const rows = (await sql`
     SELECT c.id
     FROM app.chunks c
-    JOIN app.notes n ON n.note_id = c.document_id
+    JOIN app.notes n ON n.note_id = c.document_id AND n.user_id = c.user_id
     WHERE n.deleted_at IS NOT NULL
-    ORDER BY c.created_at ASC
+    ORDER BY n.deleted_at DESC
     LIMIT ${retentionBatchSize() * 20}
   `) as Array<{ id: string }>;
   const chunkIds = uniqueStrings(rows.map((row) => row.id));
@@ -804,11 +757,13 @@ async function processNoteDeletionCleanupTask(taskId: string): Promise<boolean> 
       .filter((key) => !isSharedImportedFileKey(key));
     if (objectKeys.length || prefixes.length || task.note_ids?.length) {
       const storage = getStorageProvider();
-      for (const key of objectKeys) await storage.deleteObject(key);
-      for (const prefix of prefixes) await storage.deletePrefix(prefix);
-      for (const noteId of uniqueStrings(task.note_ids ?? [])) {
-        await storage.deletePrefix(markerAssetPrefix(task.user_id, noteId));
-      }
+      // per-note marker prefixes also remove _metadata.json and extracted assets
+      const markerPrefixes = uniqueStrings(task.note_ids ?? [])
+        .map((noteId) => markerAssetPrefix(task.user_id, noteId));
+      await runInChunks(objectKeys, (key) => storage.deleteObject(key));
+      await runInChunks([...prefixes, ...markerPrefixes], (prefix) =>
+        storage.deletePrefix(prefix),
+      );
     }
     const removed = await sql`
       DELETE FROM app.note_deletion_cleanup_tasks

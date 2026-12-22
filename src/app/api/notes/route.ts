@@ -18,6 +18,7 @@ import {
   type CreatedNote,
 } from "@/lib/notes/storage/create-note";
 import { assertNoteLengths, MAX_NOTE_BODY_BYTES } from "@/lib/notes/note-limits";
+import { likeContains } from "@/lib/utils/like";
 
 export const GET = withErrorHandler(async (request) => {
   const user = await requireAuth();
@@ -62,7 +63,7 @@ export const GET = withErrorHandler(async (request) => {
   // Get user's notes from PostgreSQL with SQL-level pagination
   // content is excluded from the list query — fetch individual notes for full content
   const sqlLimit = query ? 50 : (limit ?? 200);
-  const searchPattern = query ? `%${query.replace(/[\\%_]/g, (value) => `\\${value}`)}%` : null;
+  const searchPattern = query ? likeContains(query) : null;
   const queryStartedAt = performance.now();
   const notes = await sql<(DatabaseNoteRow & { cursor_created_at: string })[]>`
     SELECT n.note_id, n.title, n.is_folder, n.s3_key, n.shared, n.pinned,

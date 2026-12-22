@@ -26,7 +26,6 @@ const oversizedFiles = {
   "src/lib/canvas/import-discovery.ts": 874,
   "src/lib/study-map/repository.ts": 874,
   "src/lib/study-map/flow.ts": 868,
-  "src/components/editor/milkdown-write-editor.tsx": 843,
   "src/components/notes/mobile-library.tsx": 824,
   "src/components/study-map/study-inspector.tsx": 816,
   "src/lib/notes/storage/note-lifecycle.ts": 809,

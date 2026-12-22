@@ -6,6 +6,7 @@ import useLayoutStore from "@/lib/notes/state/layout";
 import useContextMenuStore from "@/lib/notes/state/context-menu";
 import { buildFileSpec, inferFileType } from "@/lib/notes/utils/file-spec";
 import React, { useEffect, useState, useRef } from "react";
+import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
 import { OPEN_UPLOAD_EVENT } from "@/lib/notes/upload-events";
 import { useRouter, usePathname } from "next/navigation";
 import useMediaQuery from "@/lib/hooks/use-media-query";
@@ -86,6 +87,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
   }, []);
   const [deleteConfirmTarget, setDeleteConfirmTarget] =
     useState<DeleteConfirmTarget>(null);
+  const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(
     null,
   );
@@ -580,15 +582,20 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
       />
 
       {deleteConfirmTarget && (
-        <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50"
-          onClick={() => setDeleteConfirmTarget(null)}
+        <Dialog
+          open
+          onClose={() => setDeleteConfirmTarget(null)}
+          role="alertdialog"
+          initialFocus={deleteCancelRef}
+          aria-labelledby="sidebar-delete-confirm-text"
+          className="relative z-[10000]"
         >
-          <div
+          <DialogBackdrop className="fixed inset-0 bg-black/50" />
+          <div className="fixed inset-0 flex items-center justify-center">
+          <DialogPanel
             className="bg-surface-overlay rounded-radius-xl shadow-float ring-1 ring-border p-5 w-[calc(100%-2rem)] max-w-sm space-y-4"
-            onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-sm text-text-secondary">
+            <p id="sidebar-delete-confirm-text" className="text-sm text-text-secondary">
               {deleteConfirmTarget.mode === "bulk" ? (
                 <>
                   <span className="font-medium text-text">
@@ -623,20 +630,24 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
             </p>
             <div className="flex justify-end gap-2">
               <button
+                ref={deleteCancelRef}
+                type="button"
                 onClick={() => setDeleteConfirmTarget(null)}
                 className="min-h-11 px-3 py-2 text-sm font-medium rounded-radius-md text-text-secondary hover:bg-subtle transition-colors"
               >
                 {t("Cancel")}
               </button>
               <button
+                type="button"
                 onClick={handleDeleteConfirm}
                 className="min-h-11 px-3 py-2 text-sm font-medium rounded-radius-md bg-error-600 text-text-on-primary hover:bg-error-700 transition-colors"
               >
                 {t("Move to Trash")}
               </button>
             </div>
+          </DialogPanel>
           </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

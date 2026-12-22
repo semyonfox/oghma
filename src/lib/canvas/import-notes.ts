@@ -9,6 +9,9 @@ export interface NoteOptions {
   isFolder?: boolean;
   s3Key?: string | null;
   canvasImportId?: string | null;
+  // Set for a direct upload, which has no canvas import id. Title matching
+  // alone would overwrite a note the user already wrote in that folder.
+  extractedFromNoteId?: string | null;
   canvasCourseId?: string | number | null;
   canvasModuleId?: string | number | null;
   canvasAssignmentId?: string | number | null;
@@ -41,6 +44,7 @@ export async function createNote(
   const canvasAssignmentId = opts.canvasAssignmentId ?? null;
   const canvasAcademicYear = opts.canvasAcademicYear ?? null;
   const canvasImportId = opts.canvasImportId ?? null;
+  const extractedFromNoteId = opts.extractedFromNoteId ?? null;
   await sql.begin(async (tx) => {
     // Match the lock held by a Trash transition. A file worker that loses the
     // race cannot create a fresh binary/markdown pair inside a deleted folder.
@@ -61,12 +65,12 @@ export async function createNote(
       INSERT INTO app.notes (
         note_id, user_id, title, content, s3_key, is_folder,
         canvas_course_id, canvas_module_id, canvas_assignment_id, canvas_academic_year, canvas_import_id,
-        created_at, updated_at
+        extracted_from_note_id, created_at, updated_at
       )
       VALUES (
         ${noteId}::uuid, ${userId}::uuid, ${title}, ${content}, ${s3Key}, ${isFolder},
         ${canvasCourseId}, ${canvasModuleId}, ${canvasAssignmentId}, ${canvasAcademicYear}, ${canvasImportId}::uuid,
-        NOW(), NOW()
+        ${extractedFromNoteId}::uuid, NOW(), NOW()
       )
     `;
     await tx`
@@ -99,6 +103,8 @@ export async function findOrCreateNote(
           AND n.title = ${title}
           AND n.is_folder = false
           AND n.canvas_import_id IS NOT DISTINCT FROM ${opts.canvasImportId ?? null}::uuid
+          AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
+            OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
           AND n.deleted_at IS NULL
           AND t.parent_id = ${parentId}::uuid
         LIMIT 1
@@ -111,6 +117,8 @@ export async function findOrCreateNote(
           AND n.title = ${title}
           AND n.is_folder = false
           AND n.canvas_import_id IS NOT DISTINCT FROM ${opts.canvasImportId ?? null}::uuid
+          AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
+            OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
           AND n.deleted_at IS NULL
           AND t.parent_id IS NULL
         LIMIT 1
@@ -145,6 +153,8 @@ export async function findOrCreateNote(
               AND n.title = ${title}
               AND n.is_folder = false
               AND n.canvas_import_id IS NOT DISTINCT FROM ${opts.canvasImportId ?? null}::uuid
+              AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
+                OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
               AND n.deleted_at IS NULL
               AND t.parent_id = ${parentId}::uuid
             LIMIT 1
@@ -157,6 +167,8 @@ export async function findOrCreateNote(
               AND n.title = ${title}
               AND n.is_folder = false
               AND n.canvas_import_id IS NOT DISTINCT FROM ${opts.canvasImportId ?? null}::uuid
+              AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
+                OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
               AND n.deleted_at IS NULL
               AND t.parent_id IS NULL
             LIMIT 1

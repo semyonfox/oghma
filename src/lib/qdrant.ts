@@ -114,6 +114,8 @@ function requestSignal(signal?: AbortSignal | null): AbortSignal {
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
+export class QdrantNotFoundError extends Error {}
+
 async function qdrantFetch<T>(
   path: string,
   init: RequestInit = {},
@@ -132,7 +134,8 @@ async function qdrantFetch<T>(
     // a collection that no longer exists until the next restart
     if (res.status === 404) ensuredCollectionSize = null;
     const body = await res.text().catch(() => "");
-    throw new Error(
+    const RequestError = res.status === 404 ? QdrantNotFoundError : Error;
+    throw new RequestError(
       `Qdrant ${init.method || "GET"} ${path} failed: ${res.status} ${body}`,
     );
   }

@@ -136,7 +136,6 @@ export default function PomodoroStatusBar({
 
   return (
     <div
-      aria-live="polite"
       data-focus-bar
       className={`fixed bottom-0 left-0 right-0 z-40 bg-background/95 pb-[var(--safe-bottom)] backdrop-blur-sm transition-transform duration-200 ease-out ${
         visible ? "translate-y-0" : "translate-y-full"
@@ -150,7 +149,7 @@ export default function PomodoroStatusBar({
       </div>
 
       <div className="flex h-8 items-center justify-between px-4 text-xs">
-        <div className="flex items-center gap-2 min-w-0">
+        <div aria-live="polite" className="flex items-center gap-2 min-w-0">
           {isComplete ? (
             <CheckCircleIcon className="w-3.5 h-3.5 text-success-700 dark:text-success-400 shrink-0" />
           ) : (
@@ -178,7 +177,7 @@ export default function PomodoroStatusBar({
           {isActive && (
             <button
               onClick={paused ? resume : pause}
-              className="text-text-tertiary hover:text-text p-0.5"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-radius-sm text-text-tertiary hover:bg-subtle hover:text-text"
               aria-label={paused ? t("Resume") : t("Pause")}
             >
               {paused ? (
@@ -192,7 +191,7 @@ export default function PomodoroStatusBar({
           {isActive && (
             <button
               onClick={skip}
-              className="text-text-tertiary hover:text-text p-0.5"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-radius-sm text-text-tertiary hover:bg-subtle hover:text-text"
               aria-label={t("Skip")}
             >
               <ForwardIcon className="w-3.5 h-3.5" />
@@ -204,7 +203,7 @@ export default function PomodoroStatusBar({
               setVisible(false);
               setTimeout(stop, 300);
             }}
-            className="text-text-tertiary hover:text-text p-0.5"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-radius-sm text-text-tertiary hover:bg-subtle hover:text-text"
             aria-label={t("Close")}
           >
             <XMarkIcon className="w-3.5 h-3.5" />

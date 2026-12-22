@@ -42,6 +42,8 @@ export interface ScopeMaterialRow {
   kind: string;
 }
 
+// only the leading frontmatter holds tags, and left() lets postgres stop detoasting there
+const FRONTMATTER_READ_CHARS = 4096;
 const MAX_SCOPE_NOTES = 5_000;
 const topicNamesSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 const associationsSchema = z
@@ -283,8 +285,8 @@ export async function readTagsView(userId: string, rootIds: readonly string[]): 
          WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
          ORDER BY a.id LIMIT 1) AS mime_type,
         CASE WHEN NOT n.is_folder
-          AND n.content LIKE '---%'
-          THEN n.content END AS tag_content
+          AND left(n.content, 3) = '---'
+          THEN left(n.content, ${FRONTMATTER_READ_CHARS}) END AS tag_content
       FROM scope
       JOIN app.notes n ON n.note_id = scope.note_id AND n.user_id = ${userId}::uuid
       WHERE n.deleted_at IS NULL AND n.is_import_cache_source = FALSE
@@ -337,11 +339,11 @@ const MAX_TAGGED_NOTES = 2_000;
 /** every frontmatter tag the user has, with how many notes use it, for autocomplete */
 export async function readTagNames(userId: string): Promise<Array<{ tag: string; count: number }>> {
   const rows = await sql<Array<{ content: string }>>`
-    SELECT n.content
+    SELECT left(n.content, ${FRONTMATTER_READ_CHARS}) AS content
     FROM app.notes n
     WHERE n.user_id = ${userId}::uuid AND n.deleted_at IS NULL AND NOT n.is_folder
       AND NOT n.is_import_cache_source
-      AND n.content LIKE '---%'
+      AND left(n.content, 3) = '---'
     ORDER BY n.updated_at DESC
     LIMIT ${MAX_TAGGED_NOTES}
   `;

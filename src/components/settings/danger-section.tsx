@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { toast } from "sonner";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
@@ -40,6 +41,13 @@ export default function DangerSection() {
   const [deleteAccountModal, setDeleteAccountModal] = useState(false);
   const [deleteAccountInput, setDeleteAccountInput] = useState("");
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const deleteAccountInputRef = useRef<HTMLInputElement>(null);
+
+  const closeDeleteAccountModal = () => {
+    if (isDeletingAccount) return;
+    setDeleteAccountModal(false);
+    setDeleteAccountInput("");
+  };
 
   const handleClearVault = async () => {
     const mutationOwner = userId;
@@ -159,15 +167,17 @@ export default function DangerSection() {
             </div>
             {clearVaultConfirm && (
               <div className="mt-4 space-y-3 rounded-radius-lg border border-error-500/30 p-4">
-                <p className="text-xs text-text-secondary">
+                <p id="clear-vault-instructions" className="text-xs text-text-secondary">
                   {t("To confirm, type the following phrase exactly:")}
                 </p>
-                <p className="select-none pointer-events-none rounded-radius-md border border-border bg-subtle p-3 font-mono text-xs leading-relaxed text-error-700 dark:text-error-300">
+                <p id="clear-vault-phrase" className="select-none pointer-events-none rounded-radius-md border border-border bg-subtle p-3 font-mono text-xs leading-relaxed text-error-700 dark:text-error-300">
                   {VAULT_CONFIRM_PHRASE}
                 </p>
                 <textarea
                   rows={4}
                   placeholder={t("Type the phrase above...")}
+                  aria-labelledby="clear-vault-instructions"
+                  aria-describedby="clear-vault-phrase"
                   value={clearVaultInput}
                   onChange={(e) => setClearVaultInput(e.target.value)}
                   onPaste={(e) => e.preventDefault()}
@@ -224,18 +234,25 @@ export default function DangerSection() {
         </SettingsCardBody>
       </SettingsCard>
 
-      {deleteAccountModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md space-y-4 rounded-radius-xl border border-border bg-surface-overlay p-6 shadow-float">
-            <h2 className="text-base font-semibold text-error-700 dark:text-error-400">
+      <Dialog
+        open={deleteAccountModal}
+        onClose={closeDeleteAccountModal}
+        role="alertdialog"
+        initialFocus={deleteAccountInputRef}
+        className="relative z-50"
+      >
+        <DialogBackdrop className="fixed inset-0 bg-black/60" />
+        <div className="fixed inset-0 flex items-center justify-center p-4">
+          <DialogPanel className="w-full max-w-md space-y-4 rounded-radius-xl border border-border bg-surface-overlay p-6 shadow-float">
+            <DialogTitle className="text-base font-semibold text-error-700 dark:text-error-400">
               {t("Delete your account?")}
-            </h2>
-            <p className="text-sm text-text-secondary">
+            </DialogTitle>
+            <Description className="text-sm text-text-secondary">
               {t(
                 "Your account will be deactivated immediately and scheduled for permanent deletion after 30 days. To cancel, contact support within that window.",
               )}
-            </p>
-            <p className="text-xs text-text-tertiary">
+            </Description>
+            <p id="delete-account-instructions" className="text-xs text-text-tertiary">
               {t("To confirm, type")}{" "}
               <span className="font-mono text-error-700 dark:text-error-300">
                 {DELETE_ACCOUNT_PHRASE}
@@ -243,9 +260,10 @@ export default function DangerSection() {
               {t("below:")}
             </p>
             <input
+              ref={deleteAccountInputRef}
               type="text"
-              autoFocus
               placeholder={DELETE_ACCOUNT_PHRASE}
+              aria-labelledby="delete-account-instructions"
               value={deleteAccountInput}
               onChange={(e) => setDeleteAccountInput(e.target.value)}
               className={dangerInputClass}
@@ -255,10 +273,7 @@ export default function DangerSection() {
                 type="button"
                 disabled={isDeletingAccount}
                 className={secondaryBtnClass}
-                onClick={() => {
-                  setDeleteAccountModal(false);
-                  setDeleteAccountInput("");
-                }}
+                onClick={closeDeleteAccountModal}
               >
                 {t("Cancel")}
               </button>
@@ -274,9 +289,9 @@ export default function DangerSection() {
                 {isDeletingAccount ? t("Deleting...") : t("Delete my account")}
               </button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
-      )}
+      </Dialog>
     </>
   );
 }

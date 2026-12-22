@@ -157,7 +157,7 @@ export async function rebaseTopicChoices(before: readonly LinkedMap[], noteId: s
 
 /** strip a leading # and spaces the way the inspector's tag field does */
 export function normaliseTagInput(value: string): string {
-  return value.replace(/^#/, "").replace(/\s/g, "-");
+  return value.replace(/^#+/, "").replace(/\s/g, "-");
 }
 
 export async function readNoteContent(noteId: string, signal?: AbortSignal): Promise<string> {
@@ -167,12 +167,9 @@ export async function readNoteContent(noteId: string, signal?: AbortSignal): Pro
   return body.content ?? "";
 }
 
-export async function writeNoteContent(noteId: string, content: string, sourceId: string): Promise<void> {
+// mutateNote broadcasts the saved body with its stamp, which clean editors adopt
+export async function writeNoteContent(noteId: string, content: string): Promise<void> {
   await useNoteStore.getState().mutateNote(noteId, { content });
-  // clean editors showing this note adopt the new content
-  window.dispatchEvent(
-    new CustomEvent("note-content-sync", { detail: { fileId: noteId, content, sourceId } }),
-  );
 }
 
 export const tagNamesSchema = z.object({

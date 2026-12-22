@@ -35,7 +35,7 @@ vi.mock("@/lib/marker/output", () => ({
   sanitizeMarkerAssetName: vi.fn(),
 }));
 
-import { cloneImportedPdfCacheToNote } from "@/lib/canvas/import-cache";
+import { cloneImportedPdfCacheToNote } from "@/lib/canvas/import-cache-replay";
 
 const params = {
   cacheId: "cache-1",
@@ -114,11 +114,40 @@ describe("cloning an imported PDF cache", () => {
     expect(mocks.deleteChunkVectors).toHaveBeenCalledWith(["old-chunk"]);
     expect(mocks.upsertChunkVectors).toHaveBeenCalledWith([
       expect.objectContaining({
-        chunkId: "new-chunk",
         documentId: "note-1",
         userId: "user-1",
+        vector: [0.25, 0.75],
       }),
     ]);
+  });
+
+  it("does not report stored chunks when the canonical vectors are missing", async () => {
+    const tx = vi.fn((parts: TemplateStringsArray) => {
+      const query = Array.from(parts).join("");
+      if (query.includes("SELECT content")) return Promise.resolve([{ content: "" }]);
+      if (query.includes("FROM app.imported_file_cache_chunks")) {
+        return Promise.resolve([
+          { id: "cached-a", text: "Alpha", ordinal: 0 },
+          { id: "cached-b", text: "Beta", ordinal: 1 },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+    mocks.sql.begin.mockImplementation(
+      async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
+    );
+    mocks.sql
+      .mockResolvedValueOnce([{ extracted_markdown: "# Cached", extracted_text: "Cached" }])
+      .mockResolvedValueOnce([{ active: true }]);
+    mocks.getChunkVectors.mockResolvedValue([]);
+
+    await expect(cloneImportedPdfCacheToNote(params)).resolves.toBe(0);
+
+    expect(mocks.upsertChunkVectors).not.toHaveBeenCalled();
+    const recovery = mocks.sql.mock.calls.map(queryText).find((query) =>
+      query.includes("reindex_requested_at"),
+    );
+    expect(recovery).toContain("extracted_text = NULL");
   });
 
   it("removes a late vector when permanent deletion wins after commit", async () => {
@@ -145,7 +174,10 @@ describe("cloning an imported PDF cache", () => {
 
     await expect(cloneImportedPdfCacheToNote(params)).resolves.toBe(0);
 
-    expect(mocks.deleteChunkVectors).toHaveBeenLastCalledWith(["new-chunk"]);
+    const [points] = mocks.upsertChunkVectors.mock.calls[0] as [Array<{ chunkId: string }>];
+    expect(mocks.deleteChunkVectors).toHaveBeenLastCalledWith(
+      points.map((point) => point.chunkId),
+    );
     expect(queryText(mocks.sql.mock.calls.at(-1) ?? [])).toContain(
       "id = ANY(",
     );

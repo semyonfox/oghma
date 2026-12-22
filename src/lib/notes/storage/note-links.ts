@@ -1,5 +1,5 @@
 import sql from "@/database/pgsql";
-import { extractInternalNoteIds } from "@/lib/notes/internal-links";
+import { extractInternalNoteIds } from "@/lib/notes/extract-note-links";
 
 export async function replaceNoteLinks(
   userId: string,
@@ -25,16 +25,15 @@ export async function replaceNoteLinks(
         AND source_note_id = ${sourceNoteId}::uuid
     `;
 
-    for (const targetId of targetIds) {
-      await transaction`
-        INSERT INTO app.note_links (user_id, source_note_id, target_note_id)
-        SELECT ${userId}::uuid, ${sourceNoteId}::uuid, target.note_id
-        FROM app.notes target
-        WHERE target.note_id = ${targetId}::uuid
-          AND target.user_id = ${userId}::uuid
-          AND target.deleted_at IS NULL
-        ON CONFLICT DO NOTHING
-      `;
-    }
+    if (targetIds.length === 0) return;
+    await transaction`
+      INSERT INTO app.note_links (user_id, source_note_id, target_note_id)
+      SELECT ${userId}::uuid, ${sourceNoteId}::uuid, target.note_id
+      FROM app.notes target
+      WHERE target.note_id = ANY(${targetIds}::uuid[])
+        AND target.user_id = ${userId}::uuid
+        AND target.deleted_at IS NULL
+      ON CONFLICT DO NOTHING
+    `;
   });
 }

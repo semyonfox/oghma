@@ -243,6 +243,7 @@
   "chat.history_load_failed": "Couldn't load chat history.",
   "chat.load_earlier_messages": "Load earlier messages",
   "chat.earlier_load_failed": "Couldn't load earlier messages.",
+  "chat.message_too_long": "{count}/{max} characters. Shorten your message to send it.",
   "chat.no_conversations": "No conversations yet",
   "chat.rag_title": "Search my notes — RAG",
   "chat.rag_tooltip": "Let the assistant search and read your notes when needed. Notes are not searched automatically before a reply.",
@@ -388,6 +389,7 @@
   "Error sending message. Please try again.": "Error sending message. Please try again.",
   "error.404": "404",
   "error.ai_unavailable": "AI is temporarily unavailable. Please try again in a moment.",
+  "error.chat_rate_limited": "You've sent a lot of messages in the last hour. Wait a few minutes and try again.",
   "error.editor_error": "Editor error",
   "error.go_back": "Go back",
   "error.go_home": "Go home",
@@ -1004,6 +1006,9 @@
   "Moved {deletedCount} items to Trash. Failed to move {failedCount} items.": "Moved {deletedCount} items to Trash. Failed to move {failedCount} items.",
   "Permanently deleted in {days} days": "Permanently deleted in {days} days",
   "Restore": "Restore",
+  "Archive": "Archive",
+  "Archive {course}": "Archive {course}",
+  "Restore {course}": "Restore {course}",
   "Selected folders and their contents will be moved to Trash.": "Selected folders and their contents will be moved to Trash.",
   "The selected notes will be moved to Trash.": "The selected notes will be moved to Trash.",
   "This folder and all its contents will be moved to Trash.": "This folder and all its contents will be moved to Trash.",
@@ -1335,5 +1340,8 @@
   "achievements.first_block": "First planned study block",
   "achievements.blocks": "{count} planned study blocks",
   "achievements.first_pomodoro": "First completed Pomodoro",
-  "achievements.pomodoros": "{count} completed Pomodoros"
+  "achievements.pomodoros": "{count} completed Pomodoros",
+  "Couldn't load this source.": "Couldn't load this source.",
+  "Couldn't check your export or import.": "Couldn't check your export or import.",
+  "Move the image with the arrow keys.": "Move the image with the arrow keys."
 }

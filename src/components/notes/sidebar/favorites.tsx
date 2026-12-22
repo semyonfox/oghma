@@ -1,5 +1,5 @@
 // rewritten for react-complex-tree + Tailwind
-import IconButton from "@/components/icon-button";
+import { ChevronUpDownIcon } from "@heroicons/react/24/outline";
 import { ROOT_ID, type TreeModel } from "@/lib/notes/types/tree";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useNoteTreeStore from "@/lib/notes/state/tree";
@@ -90,12 +90,16 @@ export function Favorites() {
         <span className="flex-1 text-xs font-semibold uppercase tracking-wider text-text-tertiary select-none">
           {t("Favorites")}
         </span>
-        <IconButton
-          icon="Selector"
+        <button
+          type="button"
           onClick={() => setFold((prev) => !prev)}
-          className="text-text-tertiary invisible group-hover:visible"
-          title={t("Fold Favorites")}
-        />
+          aria-expanded={!isFold}
+          aria-label={isFold ? t("Expand") : t("Fold Favorites")}
+          title={isFold ? t("Expand") : t("Fold Favorites")}
+          className="touch-target-44 flex h-7 w-7 items-center justify-center rounded-radius-sm text-text-tertiary hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-coarse:opacity-100"
+        >
+          <ChevronUpDownIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
       {!isFold ? (
         <div>
