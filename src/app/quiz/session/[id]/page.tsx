@@ -135,6 +135,8 @@ function QuestionView({
   const [isLeech, setIsLeech] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
   const startTimeRef = useRef<number | null>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const verdictId = `quiz-verdict-${question.id}`;
 
   useEffect(() => {
     startTimeRef.current = Date.now();
@@ -190,6 +192,13 @@ function QuestionView({
   useEffect(() => {
     if (!answered || !lastAnswer) return;
     const handler = (e: KeyboardEvent) => {
+      // a focused control such as Continue or Back handles its own keys
+      if (
+        e.target instanceof Element &&
+        e.target.closest("button, a, input, textarea, select, [role=button]")
+      ) {
+        return;
+      }
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         continueFromKeyboard();
@@ -198,6 +207,11 @@ function QuestionView({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [answered, lastAnswer]);
+
+  // answering disables the focused option and drops focus to <body>
+  useEffect(() => {
+    if (answered) continueRef.current?.focus();
+  }, [answered]);
 
   return (
     <>
@@ -224,8 +238,10 @@ function QuestionView({
                 </p>
               )}
               <button
+                ref={continueRef}
                 onClick={() => void handleContinue()}
                 disabled={advancing}
+                aria-describedby={`${verdictId} ${verdictId}-answer`}
                 className="min-h-11 rounded-radius-lg bg-action px-6 py-2.5 text-sm font-semibold text-on-action transition-colors hover:bg-action-hover disabled:opacity-50"
               >
                 {t("quiz.session.continue")}
@@ -241,6 +257,7 @@ function QuestionView({
               explanation={question.explanation}
               correctAnswer={question.correct_answer}
               questionId={question.id}
+              verdictId={verdictId}
             />
           </div>
         )}

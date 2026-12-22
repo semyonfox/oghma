@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { ManualCardDialog } from "@/components/notes/manual-note-cards";
+import NoteReferencePicker, { type NoteOption } from "./note-reference-picker";
 import { createPortal } from "react-dom";
 import { Crepe, CrepeFeature } from "@milkdown/crepe";
 import { editorViewCtx, parserCtx } from "@milkdown/kit/core";
@@ -26,7 +27,6 @@ import { joinFrontmatter, splitFrontmatter } from "@/lib/notes/frontmatter";
 import usePortalStore from "@/lib/notes/state/portal";
 import { isPdfFile, uploadFileBeside } from "@/lib/notes/utils/upload-beside";
 import { toast } from "sonner";
-import { isRecord } from "@/lib/utils/is-record";
 
 interface MilkdownWriteEditorProps {
   flushRef?: Ref<() => void>;
@@ -36,28 +36,6 @@ interface MilkdownWriteEditorProps {
   placeholder?: string;
   currentNoteId?: string;
   onOpenNote?: (noteId: string) => void;
-}
-
-interface NoteOption {
-  id: string;
-  title?: string;
-  isFolder?: boolean;
-}
-
-function noteOptionFrom(value: unknown): NoteOption | null {
-  if (!isRecord(value) || typeof value.id !== "string") return null;
-  return {
-    id: value.id,
-    title: typeof value.title === "string" ? value.title : undefined,
-    isFolder: value.isFolder === true,
-  };
-}
-
-function noteOptionsFrom(value: unknown): NoteOption[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map(noteOptionFrom)
-    .filter((note): note is NoteOption => note !== null);
 }
 
 export interface MermaidPortal {
@@ -426,7 +404,6 @@ export default function MilkdownWriteEditor({
     setCardDraft({ noteId: currentNoteId, quote });
   };
   const rootRef = useRef<HTMLDivElement>(null);
-  const pickerListRef = useRef<HTMLDivElement>(null);
   const crepeRef = useRef<Crepe | null>(null);
   const latestValueRef = useRef(value);
   // Milkdown would turn frontmatter into a rule and a paragraph, so it only
@@ -436,10 +413,6 @@ export default function MilkdownWriteEditor({
   const lastDocumentMarkdownRef = useRef<string | null>(null);
   const pickerSelectionRef = useRef({ from: 0, to: 0 });
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerQuery, setPickerQuery] = useState("");
-  const [noteOptions, setNoteOptions] = useState<NoteOption[]>([]);
-  const [pickerLoading, setPickerLoading] = useState(false);
-  const [selectedOption, setSelectedOption] = useState(0);
   const [expandedMermaid, setExpandedMermaid] = useState<string | null>(null);
   const [mermaidPortals, setMermaidPortals] = useState<MermaidPortal[]>([]);
   const preview = usePortalStore((state) => state.preview);
@@ -457,8 +430,6 @@ export default function MilkdownWriteEditor({
   // these effect events
   const openPicker = useEffectEvent((from: number, to: number) => {
     pickerSelectionRef.current = { from, to };
-    setPickerQuery("");
-    setSelectedOption(0);
     setPickerOpen(true);
   });
   const openSelectedCard = useEffectEvent(() => makeCard());
@@ -471,60 +442,6 @@ export default function MilkdownWriteEditor({
     makeCardLabel: t("cards.shortcut"),
   }));
 
-  const pickerSearch = pickerQuery.trim().toLocaleLowerCase();
-  const filteredNotes = noteOptions
-    .filter((note) => !note.isFolder && note.id !== currentNoteId)
-    .filter(
-      (note) =>
-        !pickerSearch ||
-        (note.title || "Untitled").toLocaleLowerCase().includes(pickerSearch),
-    )
-    .slice(0, 12);
-
-  useEffect(() => {
-    if (!pickerOpen) return;
-    pickerListRef.current
-      ?.querySelector<HTMLElement>(`[data-option-index="${selectedOption}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [pickerOpen, selectedOption]);
-
-  useEffect(() => {
-    if (!pickerOpen) return;
-    let cancelled = false;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setPickerLoading(true);
-      const query = pickerQuery.trim();
-      const params = query
-        ? `q=${encodeURIComponent(query)}`
-        : "limit=200";
-      fetch(`/api/notes?${params}`, { signal: controller.signal })
-        .then(async (response) => {
-          if (!response.ok) throw new Error("Unable to load notes");
-          const data: unknown = await response.json();
-          return data;
-        })
-        .then((notes) => {
-          if (!cancelled) setNoteOptions(noteOptionsFrom(notes));
-        })
-        .catch((error: unknown) => {
-          if (
-            !cancelled &&
-            (!isRecord(error) || error.name !== "AbortError")
-          ) {
-            setNoteOptions([]);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setPickerLoading(false);
-        });
-    }, pickerQuery ? 150 : 0);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [pickerOpen, pickerQuery]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -679,6 +596,12 @@ export default function MilkdownWriteEditor({
     lastDocumentMarkdownRef.current = crepe.getMarkdown();
   }, [value]);
 
+  // the picker's input unmounts on close, so focus goes back to the caret
+  const closePicker = () => {
+    setPickerOpen(false);
+    crepeRef.current?.editor.action((ctx) => ctx.get(editorViewCtx).focus());
+  };
+
   const insertNoteReference = (note: NoteOption) => {
     const crepe = crepeRef.current;
     if (!crepe) return;
@@ -825,91 +748,11 @@ export default function MilkdownWriteEditor({
         onClose={() => setExpandedMermaid(null)}
       />
       {pickerOpen && (
-        <div
-          className="sticky bottom-4 z-50 mx-auto w-[min(28rem,calc(100%-2rem))] rounded-radius-lg border border-border bg-surface-elevated p-2 shadow-float"
-          role="dialog"
-          aria-label="Reference a note"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setPickerOpen(false);
-          }}
-        >
-          <div className="flex items-center gap-1.5">
-            <input
-              autoFocus
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded="true"
-              aria-controls="note-reference-options"
-              value={pickerQuery}
-              onChange={(event) => {
-                setPickerQuery(event.target.value);
-                setSelectedOption(0);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  if (!filteredNotes.length) return;
-                  setSelectedOption((index) =>
-                    Math.min(index + 1, filteredNotes.length - 1),
-                  );
-                }
-                if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  setSelectedOption((index) => Math.max(index - 1, 0));
-                }
-                if (event.key === "Enter" && filteredNotes[selectedOption]) {
-                  event.preventDefault();
-                  insertNoteReference(filteredNotes[selectedOption]);
-                }
-              }}
-              placeholder="Search notes…"
-              className="min-w-0 flex-1 rounded-radius-md border border-border-subtle bg-background px-3 py-2 text-sm text-text outline-none focus:border-accent"
-            />
-            <button
-              type="button"
-              onClick={() => setPickerOpen(false)}
-              className="flex h-9 w-9 items-center justify-center rounded-radius-md text-lg text-text-tertiary hover:bg-subtle hover:text-text"
-              aria-label="Close note picker"
-            >
-              ×
-            </button>
-          </div>
-          <div
-            ref={pickerListRef}
-            id="note-reference-options"
-            className="mt-1 max-h-64 overflow-y-auto"
-            role="listbox"
-          >
-            {pickerLoading ? (
-              <p className="px-3 py-4 text-sm text-text-tertiary">
-                Loading notes…
-              </p>
-            ) : filteredNotes.length ? (
-              filteredNotes.map((note, index) => (
-                <button
-                  key={note.id}
-                  type="button"
-                  role="option"
-                  aria-selected={index === selectedOption}
-                  data-option-index={index}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => insertNoteReference(note)}
-                  className={`block w-full rounded-radius-sm px-3 py-2 text-left text-sm ${
-                    index === selectedOption
-                      ? "atlas-raised text-text"
-                      : "text-text-secondary hover:bg-subtle hover:text-text"
-                  }`}
-                >
-                  {note.title || "Untitled"}
-                </button>
-              ))
-            ) : (
-              <p className="px-3 py-4 text-sm text-text-tertiary">
-                No matching notes
-              </p>
-            )}
-          </div>
-        </div>
+        <NoteReferencePicker
+          currentNoteId={currentNoteId}
+          onPick={insertNoteReference}
+          onClose={closePicker}
+        />
       )}
     </div>
   );

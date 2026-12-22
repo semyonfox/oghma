@@ -168,9 +168,15 @@ export default function QuestionCard({
                   className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border font-mono text-xs ${markerClass}`}
                 >
                   {isCorrect ? (
-                    <CheckIcon aria-hidden="true" className="h-4 w-4" />
+                    <>
+                      <CheckIcon aria-hidden="true" className="h-4 w-4" />
+                      <span className="sr-only">{t("quiz.feedback.correct")}</span>
+                    </>
                   ) : isWrongPick ? (
-                    <XMarkIcon aria-hidden="true" className="h-4 w-4" />
+                    <>
+                      <XMarkIcon aria-hidden="true" className="h-4 w-4" />
+                      <span className="sr-only">{t("quiz.feedback.incorrect")}</span>
+                    </>
                   ) : (
                     letter
                   )}
@@ -200,6 +206,7 @@ export default function QuestionCard({
             onChange={(e) => setFillInAnswer(e.target.value)}
             disabled={submitted}
             placeholder={t("quiz.question.type_answer")}
+            aria-label={t("quiz.question.type_answer")}
             className="flex-1 rounded-radius-lg border border-border bg-input px-4 py-3 text-base text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 sm:text-sm"
             onKeyDown={(e) =>
               e.key === "Enter" &&

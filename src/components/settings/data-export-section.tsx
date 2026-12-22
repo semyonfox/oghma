@@ -510,7 +510,7 @@ export default function DataExportSection() {
             )}
 
             {importStatus === "complete" && (
-              <div className={`mb-4 ${successNoticeClass}`}>
+              <div role="status" className={`mb-4 ${successNoticeClass}`}>
                 {t("Import complete!")}
                 {importProgress &&
                   ` ${t("Files processed: {count}", { count: importProgress.completed })}`}
@@ -518,7 +518,7 @@ export default function DataExportSection() {
             )}
 
             {importStatus === "failed" && (
-              <div className={`mb-4 ${errorNoticeClass}`}>
+              <div role="alert" className={`mb-4 ${errorNoticeClass}`}>
                 {importError || t("Import failed. Please try again.")}
               </div>
             )}
@@ -531,14 +531,15 @@ export default function DataExportSection() {
                 disabled={
                   importStatus === "uploading" || importStatus === "processing"
                 }
-                className="hidden"
+                // sr-only rather than hidden keeps the input in the tab order
+                className="peer sr-only"
                 id="vault-import-file"
               />
               <label
                 htmlFor="vault-import-file"
                 className={cn(
                   secondaryBtnClass,
-                  "cursor-pointer",
+                  "cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-accent/50",
                   importStatus === "uploading" || importStatus === "processing"
                     ? "opacity-50 cursor-not-allowed"
                     : "",

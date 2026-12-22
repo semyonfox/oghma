@@ -147,8 +147,8 @@ describe("QuizDashboard archive refresh", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     const manager = screen.getByRole("dialog");
-    fireEvent.click(within(manager).getByRole("button", { name: "Active" }));
-    await within(manager).findByRole("button", { name: "Archived" });
+    fireEvent.click(within(manager).getByRole("button", { name: "Archive {course}" }));
+    await within(manager).findByRole("button", { name: "Restore {course}" });
     expect(mocks.archiveCourse).toHaveBeenCalledWith("42", "Course A");
 
     fireEvent.click(within(manager).getByRole("button", { name: "Close" }));

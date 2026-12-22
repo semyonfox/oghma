@@ -193,7 +193,7 @@ function urgencyLabel(
 }
 
 const toneClasses = {
-  red: "rounded-full bg-error-500/10 px-1.5 font-medium text-error-700 dark:text-error-700 dark:text-error-300",
+  red: "rounded-full bg-error-500/10 px-1.5 font-medium text-error-700 dark:text-error-300",
   amber: "rounded-full bg-warning-500/15 px-1.5 font-medium text-warning-700 dark:text-warning-400",
   muted: "text-text-tertiary",
   none: "text-text-tertiary",
@@ -432,7 +432,7 @@ export default function AssignmentTracker({
     if (error && assignments.length === 0) {
       return (
         <div role="alert" className="flex flex-col items-center gap-3 px-3 py-8 text-center">
-          <p className="text-xs text-error-700 dark:text-error-700 dark:text-error-300">{t("Couldn’t load your tasks. Try again in a moment.")}</p>
+          <p className="text-xs text-error-700 dark:text-error-300">{t("Couldn’t load your tasks. Try again in a moment.")}</p>
           <button
             type="button"
             onClick={() => void retry()}
@@ -726,7 +726,7 @@ export default function AssignmentTracker({
           role="alert"
           className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-radius-md border border-error-500/20 bg-error-500/10 px-2.5 py-2"
         >
-          <span className="text-xs text-error-700 dark:text-error-700 dark:text-error-300">{t("Couldn’t load your tasks. Try again in a moment.")}</span>
+          <span className="text-xs text-error-700 dark:text-error-300">{t("Couldn’t load your tasks. Try again in a moment.")}</span>
           <button
             type="button"
             onClick={() => void retry()}

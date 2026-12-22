@@ -201,6 +201,22 @@ describe("chat session lifecycle", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([false, true])("keeps oversized drafts editable and explains why send is disabled, compact=%s", (compact) => {
+    setupNetwork({ existing: false });
+    render(<ChatInterface compact={compact} />);
+    const input = screen.getByRole("textbox");
+    const button = screen.getByRole("button", { name: "Send message" });
+    const draft = "a".repeat(2001);
+    fireEvent.change(input, { target: { value: draft } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByDisplayValue(draft)).toBe(input);
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(input.getAttribute("aria-describedby")).toBe(screen.getByText("chat.message_too_long").id);
+    fireEvent.change(input, { target: { value: draft.slice(1) } });
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByText("chat.message_too_long")).toBeNull();
+  });
+
   it.each([false, true])("sends once from a focused composer, compact=%s", async (compact) => {
     const network = setupNetwork({ existing: false });
     render(<ChatInterface compact={compact} />);
@@ -419,7 +435,8 @@ describe("chat session lifecycle", () => {
     const network = setupNetwork({ resuming: true });
     render(<ChatInterface sessionId="session-1" />);
     await screen.findByRole("button", { name: "Stop generating" });
-    expect(screen.getByPlaceholderText("chat.ask_placeholder").hasAttribute("disabled")).toBe(true);
+    expect(screen.getByPlaceholderText("chat.ask_placeholder").hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
     await emitWorkLog(network);
     await network.finish();
     expect(screen.getByText("New answer")).toBeTruthy();
