@@ -157,7 +157,7 @@ export async function rebaseTopicChoices(before: readonly LinkedMap[], noteId: s
 
 /** strip a leading # and spaces the way the inspector's tag field does */
 export function normaliseTagInput(value: string): string {
-  return value.replace(/^#/, "").replace(/\s/g, "-");
+  return value.replace(/^#+/, "").replace(/\s/g, "-");
 }
 
 export async function readNoteContent(noteId: string, signal?: AbortSignal): Promise<string> {
