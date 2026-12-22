@@ -244,7 +244,15 @@ function safeSegment(title: string | null): string {
     .replace(/[\x00-\x1f\x7f/\\]/g, "_")
     .trim();
   if (cleaned === "" || cleaned === "." || cleaned === "..") return "Untitled";
-  return cleaned.slice(0, MAX_SEGMENT_LENGTH);
+  return cleaned;
+}
+
+// sanitizePath drops longer segments on import, so the stem gives way to the extension and suffix
+function fitSegment(stem: string, tail: string): string {
+  const room = MAX_SEGMENT_LENGTH - tail.length;
+  if (stem.length <= room) return `${stem}${tail}`;
+  const cut = /[\uD800-\uDBFF]/.test(stem[room - 1]) ? room - 1 : room;
+  return `${stem.slice(0, cut).trimEnd()}${tail}`;
 }
 
 function exportFilename(row: ExportTreeRow, source: ExportSource): string {
@@ -281,9 +289,10 @@ function exportSource(row: ExportTreeRow): ExportSource {
 function claimName(used: Set<string>, name: string): string {
   const ext = extensionOf(name);
   const stem = ext ? name.slice(0, -(ext.length + 1)) : name;
-  let candidate = name;
+  const dotExt = ext ? `.${ext}` : "";
+  let candidate = fitSegment(stem, dotExt);
   for (let n = 2; used.has(candidate.toLowerCase()); n++) {
-    candidate = ext ? `${stem} (${n}).${ext}` : `${stem} (${n})`;
+    candidate = fitSegment(stem, ` (${n})${dotExt}`);
   }
   used.add(candidate.toLowerCase());
   return candidate;

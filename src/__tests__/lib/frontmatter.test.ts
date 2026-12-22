@@ -45,6 +45,20 @@ describe("frontmatter tags", () => {
   });
 });
 
+describe("quoted tags", () => {
+  it("reads a quoted tag back as typed, however many other tags are added", () => {
+    let note = addTag("body\n", 'a"b');
+    note = addTag(addTag(note, "c:\\path"), "t1");
+    note = addTag(note, "t2");
+    expect(readTags(note)).toEqual(['a"b', "c:\\path", "t1", "t2"]);
+    expect(readTags(removeTag(note, 'a"b'))).toEqual(["c:\\path", "t1", "t2"]);
+  });
+
+  it("unescapes the YAML quoting Obsidian writes", () => {
+    expect(readTags(["---", "tags:", '  - "a\\"b"', "  - 'it''s'", "---", ""].join("\n"))).toEqual(['a"b', "it's"]);
+  });
+});
+
 describe("splitting frontmatter for the editor", () => {
   it("round-trips the editor's split and join", () => {
     const { frontmatter, body } = splitFrontmatter(imported);
