@@ -1,194 +1,177 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { XMarkIcon } from "@heroicons/react/24/outline";
+import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { isRecord } from "@/lib/utils/is-record";
 
-export interface NoteOption {
-  id: string;
-  title?: string;
-  isFolder?: boolean;
-}
-
-function noteOptionFrom(value: unknown): NoteOption | null {
-  if (!isRecord(value) || typeof value.id !== "string") return null;
-  return {
-    id: value.id,
-    title: typeof value.title === "string" ? value.title : undefined,
-    isFolder: value.isFolder === true,
-  };
-}
-
-function noteOptionsFrom(value: unknown): NoteOption[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map(noteOptionFrom)
-    .filter((note): note is NoteOption => note !== null);
-}
-
-interface NoteReferencePickerProps {
-  currentNoteId?: string;
-  onPick: (note: NoteOption) => void;
-  onClose: () => void;
-}
+const noteOption = z.object({
+  id: z.uuid(),
+  title: z.string().nullish(),
+  isFolder: z.boolean(),
+  s3Key: z.string().nullish(),
+});
+export type NoteOption = z.infer<typeof noteOption>;
 
 export default function NoteReferencePicker({
   currentNoteId,
+  textOnly,
   onPick,
   onClose,
-}: NoteReferencePickerProps) {
+}: {
+  currentNoteId?: string;
+  textOnly?: boolean;
+  onPick: (note: NoteOption, signal: AbortSignal) => void | Promise<void>;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
-  const listRef = useRef<HTMLDivElement>(null);
+  const id = useId();
   const [query, setQuery] = useState("");
-  const [noteOptions, setNoteOptions] = useState<NoteOption[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedOption, setSelectedOption] = useState(0);
-
-  const search = query.trim().toLocaleLowerCase();
-  const filteredNotes = noteOptions
-    .filter((note) => !note.isFolder && note.id !== currentNoteId)
-    .filter(
-      (note) =>
-        !search ||
-        (note.title || "Untitled").toLocaleLowerCase().includes(search),
-    )
-    .slice(0, 12);
-  const activeOption = filteredNotes[selectedOption];
+  const [notes, setNotes] = useState<NoteOption[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const selection = useRef<AbortController | null>(null);
+  const options = notes?.filter(
+    (note) => !note.isFolder && note.id !== currentNoteId && (!textOnly || !note.s3Key),
+  );
+  const active = options?.[index];
 
   useEffect(() => {
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-option-index="${selectedOption}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [selectedOption]);
-
-  useEffect(() => {
-    let cancelled = false;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setLoading(true);
-      const trimmed = query.trim();
-      const params = trimmed
-        ? `q=${encodeURIComponent(trimmed)}`
-        : "limit=200";
-      fetch(`/api/notes?${params}`, { signal: controller.signal })
-        .then(async (response) => {
-          if (!response.ok) throw new Error("Unable to load notes");
-          const data: unknown = await response.json();
-          return data;
-        })
-        .then((notes) => {
-          if (!cancelled) setNoteOptions(noteOptionsFrom(notes));
-        })
-        .catch((error: unknown) => {
-          if (
-            !cancelled &&
-            (!isRecord(error) || error.name !== "AbortError")
-          ) {
-            setNoteOptions([]);
+    const timer = setTimeout(
+      async () => {
+        try {
+          const params = new URLSearchParams({
+            fields: "id,title,isFolder,s3Key",
+            limit: "200",
+            q: query.trim(),
+          });
+          const response = await fetch(`/api/notes?${params}`, { signal: controller.signal });
+          if (!response.ok) {
+            if (!controller.signal.aborted) setFailed(true);
+            return;
           }
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }, query ? 150 : 0);
+          const results = noteOption.array().parse(await response.json());
+          if (!controller.signal.aborted) setNotes(results);
+        } catch {
+          if (!controller.signal.aborted) setFailed(true);
+        }
+      },
+      query ? 150 : 0,
+    );
     return () => {
-      cancelled = true;
       clearTimeout(timer);
       controller.abort();
     };
   }, [query]);
 
+  useEffect(() => () => selection.current?.abort(), []);
+  useEffect(() => {
+    if (active) document.getElementById(`${id}-${index}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, id, index]);
+
+  async function select(note: NoteOption) {
+    if (selection.current) return;
+    const controller = new AbortController();
+    selection.current = controller;
+    setSelecting(true);
+    setFailed(false);
+    try {
+      await onPick(note, controller.signal);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    }
+    if (!controller.signal.aborted) setSelecting(false);
+    selection.current = null;
+  }
+
   return (
     <div
-      className="sticky bottom-4 z-50 mx-auto w-[min(28rem,calc(100%-2rem))] rounded-radius-lg border border-border bg-surface-elevated p-2 shadow-float"
-      role="dialog"
-      aria-label="Reference a note"
+      className="rounded-radius-lg border border-border bg-surface-elevated p-2"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
+          event.stopPropagation();
           onClose();
         }
       }}
     >
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <input
           autoFocus
           role="combobox"
+          aria-label={t("exam.search_notes")}
+          placeholder={t("exam.search_notes")}
           aria-autocomplete="list"
           aria-expanded="true"
-          aria-controls="note-reference-options"
-          aria-activedescendant={
-            activeOption ? `note-reference-option-${selectedOption}` : undefined
-          }
+          aria-controls={id}
+          aria-activedescendant={active ? `${id}-${index}` : undefined}
           value={query}
+          readOnly={selecting}
           onChange={(event) => {
             setQuery(event.target.value);
-            setSelectedOption(0);
+            setIndex(0);
+            setNotes(null);
+            setFailed(false);
           }}
           onKeyDown={(event) => {
-            if (event.key === "ArrowDown") {
+            if (event.nativeEvent.isComposing || selecting) return;
+            if (event.key === "Enter") {
               event.preventDefault();
-              if (!filteredNotes.length) return;
-              setSelectedOption((index) =>
-                Math.min(index + 1, filteredNotes.length - 1),
+              if (active) void select(active);
+            }
+            if (options?.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+              event.preventDefault();
+              setIndex(
+                Math.max(0, Math.min(options.length - 1, index + (event.key === "ArrowDown" ? 1 : -1))),
               );
             }
-            if (event.key === "ArrowUp") {
-              event.preventDefault();
-              setSelectedOption((index) => Math.max(index - 1, 0));
-            }
-            if (event.key === "Enter" && activeOption) {
-              event.preventDefault();
-              onPick(activeOption);
-            }
           }}
-          placeholder="Search notes…"
-          className="min-w-0 flex-1 rounded-radius-md border border-border-subtle bg-background px-3 py-2 text-sm text-text outline-none focus:border-accent"
+          className="min-h-11 min-w-0 flex-1 rounded-radius-md border border-border bg-background px-3 text-base text-text outline-none focus:border-accent md:text-sm"
         />
         <button
           type="button"
+          className="grid size-11 shrink-0 place-items-center rounded-radius-md text-text-secondary hover:bg-subtle hover:text-text"
           onClick={onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-radius-md text-lg text-text-tertiary hover:bg-subtle hover:text-text"
-          aria-label={t("Close")}
+          aria-label={t("Close menu")}
         >
-          ×
+          <XMarkIcon className="size-5" />
         </button>
       </div>
+      {failed ? (
+        <p role="alert" className="px-3 py-2 text-sm text-error-700 dark:text-error-300">
+          {t("Could not read the note. Try again.")}
+        </p>
+      ) : selecting || !options ? (
+        <p role="status" className="px-3 py-2 text-sm">
+          {t("Loading...")}
+        </p>
+      ) : (
+        !options.length && <p className="px-3 py-2 text-sm text-text-secondary">{t("No matching notes")}</p>
+      )}
       <div
-        ref={listRef}
-        id="note-reference-options"
-        className="mt-1 max-h-64 overflow-y-auto"
+        id={id}
         role="listbox"
+        aria-label={t("exam.search_notes")}
+        className="mt-1 max-h-[min(16rem,35dvh)] overflow-y-auto overscroll-contain"
       >
-        {loading ? (
-          <p role="status" className="px-3 py-4 text-sm text-text-tertiary">
-            {t("Loading...")}
-          </p>
-        ) : filteredNotes.length ? (
-          filteredNotes.map((note, index) => (
-            <button
-              key={note.id}
-              id={`note-reference-option-${index}`}
-              type="button"
-              role="option"
-              aria-selected={index === selectedOption}
-              data-option-index={index}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onPick(note)}
-              className={`block w-full rounded-radius-sm px-3 py-2 text-left text-sm ${
-                index === selectedOption
-                  ? "atlas-raised text-text"
-                  : "text-text-secondary hover:bg-subtle hover:text-text"
-              }`}
-            >
-              {note.title || t("Untitled")}
-            </button>
-          ))
-        ) : (
-          <p className="px-3 py-4 text-sm text-text-tertiary">
-            {t("No matching notes")}
-          </p>
-        )}
+        {options?.map((note, i) => (
+          <button
+            type="button"
+            role="option"
+            key={note.id}
+            id={`${id}-${i}`}
+            aria-selected={i === index}
+            tabIndex={-1}
+            disabled={selecting}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => void select(note)}
+            className="block min-h-11 w-full truncate rounded-radius-md px-3 text-start text-sm text-text-secondary hover:bg-subtle aria-selected:bg-subtle-hover aria-selected:text-text"
+          >
+            {note.title || t("Untitled")}
+          </button>
+        ))}
       </div>
     </div>
   );

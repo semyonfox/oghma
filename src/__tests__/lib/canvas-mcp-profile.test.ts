@@ -68,9 +68,9 @@ describe("canvas MCP student profile", () => {
     expect(readOnly.length).toBeGreaterThan(50);
 
     for (const tool of readOnly) {
-      const fetch = vi.fn(
-        async () => new Response("[]", { status: 200 }),
-      );
+      const fetch = vi.fn(async (url: string) => Response.json(
+        new URL(url).pathname === "/api/v1/courses/1" ? { id: "1", name: "Example" } : [],
+      ));
       const canvas = new CanvasClient({
         domain: "school.instructure.com",
         token: "t",

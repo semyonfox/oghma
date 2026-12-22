@@ -2,192 +2,334 @@
 
 import { useEffect, useState } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
-import DOMPurify from "dompurify";
-import AssignmentMaterials from "./assignment-materials";
+import { CheckCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import CanvasProse from "./canvas-prose";
 import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-conflict";
-import { assignmentFeedbackSchema } from "@/lib/canvas/assignment-feedback";
-import { z } from "zod";
+import { assignmentFeedbackSchema, type AssignmentFeedback } from "@/lib/canvas/assignment-feedback";
+import { submissionDetails, type SubmissionDetails, type SubmissionReceipt } from "@/lib/canvas/submission";
+import type { StudentAssignment } from "@/lib/canvas-mcp/src/tools/coursework";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { isRtlLocale } from "@/locales";
+import AssignmentMaterials from "./assignment-materials";
+import SubmissionForm from "./submission-form";
+import { AssignmentPanel, AttemptRecord, FeedbackRecord } from "./assignment-record";
+import { formatDate, WorkStatus } from "./coursework-labels";
 
-const detailsSchema = z.object({
-  url: z.url().refine(value => value.startsWith("https://")),
-  description: z.string().nullable(), types: z.array(z.string()),
-  locked: z.boolean(), submittedAt: z.string().nullable(),
-});
-
-function renderInstructions(html: string, canvasUrl?: string) {
-  if (typeof window === "undefined") return "";
-  const clean = DOMPurify.sanitize(html, {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ["style", "form", "input", "button"],
-    // inline styles or app classes (fixed inset-0) could pin it over the app
-    FORBID_ATTR: ["style", "class"],
-  });
-  const document = new DOMParser().parseFromString(clean, "text/html");
-  for (const link of document.querySelectorAll("a[href]")) {
-    try {
-      const url = new URL(link.getAttribute("href") ?? "", canvasUrl);
-      if (!["https:", "http:", "mailto:"].includes(url.protocol)) throw new Error();
-      link.setAttribute("href", url.href);
-      link.setAttribute("target", "_blank");
-      link.setAttribute("rel", "noopener noreferrer");
-    } catch {
-      link.removeAttribute("href");
-    }
-  }
-  for (const image of document.querySelectorAll("img[src]")) {
-    try {
-      const url = new URL(image.getAttribute("src") ?? "", canvasUrl);
-      if (url.protocol !== "https:") throw new Error();
-      image.setAttribute("src", url.href);
-      image.removeAttribute("srcset");
-    } catch {
-      image.remove();
-    }
-  }
-  return document.body.innerHTML;
+export interface CourseworkSelection {
+  source: "coursework";
+  domain: string;
+  courseId: string;
+  course_name: string;
+  item: StudentAssignment;
+  feedback?: AssignmentFeedback | null;
 }
 
-export default function AssignmentDetails({ assignment, onClose }: { assignment: Assignment; onClose: () => void }) {
+type Section = "brief" | "submit" | "feedback" | "history";
+
+function assignmentEndpoint(assignment: Assignment | CourseworkSelection) {
+  if (assignment.source !== "coursework") {
+    return assignment.source === "canvas" ? `/api/assignments/${assignment.id}/canvas` : null;
+  }
+  const params = new URLSearchParams({
+    domain: assignment.domain,
+    courseId: assignment.courseId,
+    assignmentId: assignment.item.id,
+  });
+  return `/api/canvas/coursework/assignment?${params}`;
+}
+
+function Restriction({ reason }: { reason: NonNullable<SubmissionDetails["restriction"]> }) {
   const { t } = useI18n();
-  const [details, setDetails] = useState<z.infer<typeof detailsSchema> | null>(null);
+  const reasons = {
+    locked: t("This assignment is locked in Canvas."),
+    closed: t("The submission window has closed."),
+    excused: t("You are excused from this assignment."),
+    attempts: t("You have used all available attempts."),
+    group: t("Submit group work in Canvas so you can check who it covers."),
+    pledge: t("Complete the academic integrity pledge in Canvas."),
+    external: t("Open Canvas to use the required submission tool."),
+    unsupported: t("This assignment does not accept a file, text or website submission here."),
+    unavailable: t("Check submission availability in Canvas."),
+  };
+  return <p className="text-sm leading-relaxed text-text-secondary">{reasons[reason]}</p>;
+}
+
+export default function AssignmentDetails({
+  assignment,
+  onClose,
+  initialSection = "brief",
+  onSubmitted,
+}: {
+  assignment: Assignment | CourseworkSelection;
+  onClose: () => void;
+  initialSection?: Section;
+  onSubmitted?: () => void;
+}) {
+  const { t, activeLocale } = useI18n();
+  const endpoint = assignmentEndpoint(assignment);
+  const [details, setDetails] = useState<SubmissionDetails | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(assignment.source === "canvas");
-  const [attempt, setAttempt] = useState(0);
-  const [type, setType] = useState("online_text_entry");
-  const [content, setContent] = useState("");
+  const [reload, setReload] = useState(0);
+  const [section, setSection] = useState<Section>(initialSection);
   const [saving, setSaving] = useState(false);
-  const swipe = useSwipeDismiss({ open: !saving, onClose });
-  const [submitted, setSubmitted] = useState(false);
-  const [review, setReview] = useState(false);
+  const [sent, setSent] = useState<SubmissionReceipt | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const loading = !!endpoint && !details && !error;
+
+  function close() {
+    if (saving) return;
+    onClose();
+    if (sent) {
+      // a submitted row can leave the tracker and unmount its dialog
+      void useAssignmentStore.getState().fetchAssignments();
+      onSubmitted?.();
+    }
+  }
+  const swipe = useSwipeDismiss({ open: !saving, onClose: close });
+  function recheck() {
+    setSection("history");
+    setDetails(null);
+    setError("");
+    setReload((value) => value + 1);
+  }
 
   useEffect(() => {
-    if (assignment.source !== "canvas") return;
+    if (!endpoint) return;
     const controller = new AbortController();
-    async function load() {
-      setLoading(true);
-      setDetails(null);
-      setError("");
-      const run = async () => {
-        const response = await fetch(`/api/assignments/${assignment.id}/canvas`, { signal: controller.signal });
+    async function load(path: string) {
+      try {
+        const response = await fetch(path, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) {
           const conflict = await readCanvasAssignmentInstanceConflict(response);
-          if (!conflict) throw new Error();
-          if (!controller.signal.aborted) setError(conflict);
+          if (!controller.signal.aborted) setError(conflict ?? "Could not load Canvas details. Try again.");
           return;
         }
-        const result = detailsSchema.parse(await response.json());
+        const data = submissionDetails.parse(await response.json());
         if (controller.signal.aborted) return;
-        setDetails(result);
-        setType(result.types.includes("online_text_entry") ? "online_text_entry" : "online_url");
-      };
-      await run()
-        .catch(() => {
-          if (!controller.signal.aborted) setError("Could not load Canvas details. Try again.");
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
-        });
-    }
-    void load();
-    return () => controller.abort();
-  }, [assignment.id, assignment.source, attempt]);
-
-  const feedback = assignmentFeedbackSchema.safeParse(assignment.feedback);
-  const description = details?.description ?? assignment.description;
-  const canSubmit = details && !details.locked && details.types.some(value => value === "online_text_entry" || value === "online_url");
-  const inputClass = "w-full rounded-radius-md border border-border-subtle bg-surface p-3 text-sm text-text-secondary";
-
-  async function submit() {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    const run = async () => {
-      const response = await fetch(`/api/assignments/${assignment.id}/canvas`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, content }),
-      });
-      if (!response.ok) {
-        const conflict = await readCanvasAssignmentInstanceConflict(response);
-        if (!conflict) throw new Error();
-        setDetails(null);
-        setError(conflict);
-        return;
+        setDetails(data);
+        setNow(Date.now());
+      } catch {
+        if (!controller.signal.aborted) setError("Could not load Canvas details. Try again.");
       }
-      setSubmitted(true);
-      setReview(false);
-      // the server marks the task done, so pull that into the tracker
-      void useAssignmentStore.getState().fetchAssignments();
-    };
-    await run()
-      .catch(() => {
-        setError("Submission could not be confirmed. Check Canvas before trying again.");
-      })
-      .finally(() => {
-        setSaving(false);
-      });
+    }
+    void load(endpoint);
+    return () => controller.abort();
+  }, [endpoint, reload]);
+
+  useEffect(() => {
+    if (!details || sent) return;
+    const { due_at, lock_at } = details.assignment;
+    const next = Math.min(
+      ...[due_at, lock_at].map((date) => (date ? Date.parse(date) : 0)).filter((time) => time >= now),
+    );
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(next - Date.now() + 1, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [details, now, sent]);
+
+  const live = assignment.source === "coursework";
+  const item: StudentAssignment =
+    details?.assignment ??
+    (live
+      ? assignment.item
+      : {
+          id: assignment.canvas_assignment_id ?? assignment.id,
+          name: assignment.title,
+          due_at: assignment.due_at,
+          points_possible: assignment.points_possible,
+          submission: {
+            submitted_at: assignment.submitted_at,
+            score: assignment.score,
+            grade: assignment.grade,
+            graded_at: assignment.graded_at,
+          },
+        });
+  const description = details ? details.description : live || error ? null : assignment.description;
+  const stored = assignmentFeedbackSchema.safeParse(assignment.feedback);
+  const feedback = details?.feedback ?? (stored.success ? stored.data : null);
+  const count = (details?.history.length ?? 0) + (sent ? 1 : 0);
+  const sections = {
+    brief: t("Instructions"),
+    submit: sent ? t("Receipt") : t("Submit"),
+    feedback: t("Feedback"),
+    history: t("Attempts"),
+  };
+  const showForm = details && endpoint && !details.restriction && !sent;
+
+  function dateLabel(label: string, value: string | null | undefined, empty?: string) {
+    if (!value) return empty && <span>{empty}</span>;
+    return (
+      <span>
+        <span className="text-text-tertiary">{label}</span>{" "}
+        <time dateTime={value}>{formatDate(value, activeLocale)}</time>
+      </span>
+    );
   }
 
   return (
-    <Dialog open onClose={() => { if (!saving) onClose(); }} className="relative z-[70]">
-      <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
+    <Dialog open onClose={close} dir={isRtlLocale(activeLocale) ? "rtl" : "ltr"} className="relative z-[70]">
+      <DialogBackdrop className="fixed inset-0 bg-black/45" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel {...swipe} className="max-h-[90dvh] w-full overflow-y-auto rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:max-w-2xl sm:rounded-radius-lg">
-          <div className="flex items-start justify-between gap-4 border-b border-border-subtle p-5">
-            <div>
-              <p className="text-xs text-text-tertiary">{assignment.course_name ?? t("Tasks")}</p>
-              <DialogTitle className="mt-1 font-serif text-xl font-semibold tracking-tight text-text">{assignment.title}</DialogTitle>
-              <p className="mt-2 font-mono text-sm text-text-secondary">{assignment.due_at ? new Date(assignment.due_at).toLocaleString() : t("No due date")}</p>
+        <DialogPanel
+          {...swipe}
+          className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-radius-xl border border-border bg-surface-overlay text-text shadow-float sm:max-h-[90dvh] sm:max-w-2xl sm:rounded-radius-xl"
+        >
+          <div className="flex max-h-[34dvh] shrink-0 items-start gap-3 overflow-y-auto px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="max-w-full truncate text-xs text-text-secondary">
+                  {assignment.course_name ?? t("Tasks")}
+                </p>
+                {details && !sent && <WorkStatus item={item} now={now} dateShown />}
+              </div>
+              <DialogTitle className="mt-1 line-clamp-3 font-serif text-xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
+                {item.name}
+              </DialogTitle>
+              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs tabular-nums text-text-secondary sm:text-sm">
+                {dateLabel(t("Due"), item.due_at, t("No due date"))}
+                {dateLabel(t("Available from"), item.unlock_at)}
+                {details && dateLabel(t("Available until"), item.lock_at, t("No closing date"))}
+              </div>
             </div>
-            <button disabled={saving} onClick={onClose} className="min-h-11 px-2 text-sm text-text-secondary">{t("Close")}</button>
+            <button
+              type="button"
+              aria-label={t("Close")}
+              disabled={saving}
+              onClick={close}
+              className="-me-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-radius-md text-text-secondary hover:bg-subtle disabled:opacity-40"
+            >
+              <XMarkIcon className="size-5" />
+            </button>
           </div>
-          <div className="space-y-5 p-5">
-            {assignment.graded_at && <section className="space-y-3 rounded-radius-md border border-border-subtle p-4">
-              <h3 className="font-medium text-text">{t("Feedback")}</h3>
-              <p className="text-sm tabular-nums text-text-secondary">{assignment.score != null ? `${assignment.score}${assignment.points_possible != null ? ` / ${assignment.points_possible}` : ""}` : assignment.grade ?? t("Graded")} · {t("Graded")} {new Date(assignment.graded_at).toLocaleString()}</p>
-              {feedback.success && feedback.data.comments.length ? feedback.data.comments.map((comment, index) => <div key={index}>
-                <p className="text-xs text-text-tertiary">{comment.author_name}{comment.created_at && ` · ${new Date(comment.created_at).toLocaleString()}`}</p>
-                <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">{comment.comment}</p>
-              </div>) : <p className="text-sm text-text-tertiary">{t("No written feedback")}</p>}
-              {feedback.success && !!feedback.data.rubric?.length && <div className="space-y-2">
-                <h4 className="text-sm font-medium text-text">{t("Rubric")}</h4>
-                {feedback.data.rubric.map(criterion => <div key={criterion.id} className="border-t border-border-subtle pt-2 text-sm text-text-secondary">
-                  <p>{criterion.description}{criterion.points != null && <span className="ml-2 tabular-nums">{criterion.points}{criterion.possible != null && ` / ${criterion.possible}`}</span>}</p>
-                  {criterion.comment && <p className="whitespace-pre-wrap break-words">{criterion.comment}</p>}
-                </div>)}
-              </div>}
-            </section>}
-            {description ? assignment.source === "canvas" ? (
-              <div className="prose prose-sm max-w-none text-text-secondary [&_a]:text-accent [&_a]:underline" dangerouslySetInnerHTML={{ __html: renderInstructions(description, details?.url) }} />
-            ) : <p className="whitespace-pre-wrap text-sm text-text-secondary">{description}</p> : <p className="text-sm text-text-tertiary">{t("No description")}</p>}
-            {loading && <p role="status" className="text-sm text-text-tertiary">{t("Loading...")}</p>}
-            {details && <a href={details.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-radius-md border border-border bg-surface px-4 text-sm text-text hover:bg-subtle">{t("Open in Canvas")} ↗</a>}
-            {details?.locked && <p className="text-sm text-text-secondary">{t("This assignment is locked in Canvas.")}</p>}
-            {details && <AssignmentMaterials assignmentId={assignment.id} />}
-            {(details?.submittedAt || assignment.submitted_at) && <p className="text-sm text-text-secondary">{t("Previously submitted")} · {new Date(details?.submittedAt ?? assignment.submitted_at!).toLocaleString()}</p>}
-            {submitted ? <p role="status" className="text-sm text-success-700 dark:text-success-400">{t("Submitted to Canvas. Open Canvas to view your submission.")}</p> : canSubmit ? (
-              <form className="space-y-3 border-t border-border-subtle pt-5" onSubmit={event => { event.preventDefault(); setReview(true); }}>
-                <h3 className="font-medium text-text">{t("Submit to Canvas")}</h3>
-                <label className="block text-sm text-text-secondary">{t("Submission type")}
-                  <select value={type} disabled={saving || review} onChange={event => setType(event.target.value)} className={`${inputClass} mt-1`}>
-                    {details.types.includes("online_text_entry") && <option value="online_text_entry">{t("Text entry")}</option>}
-                    {details.types.includes("online_url") && <option value="online_url">{t("Website URL")}</option>}
-                  </select>
-                </label>
-                <label className="block text-sm text-text-secondary">{type === "online_url" ? t("Website URL") : t("Your submission")}
-                  {type === "online_url" ? <input type="url" required pattern="https?://.*" maxLength={4000} value={content} disabled={saving || review} onChange={event => setContent(event.target.value)} className={`${inputClass} mt-1`} /> : <textarea required rows={7} maxLength={100000} value={content} disabled={saving || review} onChange={event => setContent(event.target.value)} className={`${inputClass} mt-1`} />}
-                </label>
-                {review ? <div className="space-y-3">
-                  <p className="text-sm text-text-secondary">{t("This sends your work to your lecturer in Canvas. Check the content above before submitting.")}</p>
-                  <button type="button" disabled={saving} onClick={() => void submit()} className="min-h-11 rounded-radius-md bg-action px-4 text-sm text-on-action hover:bg-action-hover">{saving ? t("Submitting...") : t("Confirm submission")}</button>
-                  <button type="button" disabled={saving} onClick={() => setReview(false)} className="min-h-11 px-4 text-sm text-text-secondary">{t("Back to editing")}</button>
-                </div> : <button type="submit" disabled={!content.trim()} className="min-h-11 rounded-radius-md bg-action px-4 text-sm text-on-action hover:bg-action-hover disabled:opacity-50">{t("Review submission")}</button>}
-              </form>
-            ) : details && !details.locked && <p className="text-sm text-text-secondary">{t("Complete this assignment in Canvas. File uploads, quizzes and external tools open there.")}</p>}
-            {error && <div role="alert" className="text-sm text-error-700 dark:text-error-300"><p>{t(error)}</p>{!details && !loading && <button onClick={() => setAttempt(value => value + 1)} className="min-h-11 underline">{t("Try again")}</button>}</div>}
-            <p className="text-xs text-text-tertiary">{t("Marking a task done only updates your tracker. It does not submit work to Canvas.")}</p>
-          </div>
+          {details && (
+            <div className="flex shrink-0 border-b border-border-subtle px-2 sm:gap-4 sm:px-5">
+              {(["brief", "submit", "feedback", "history"] as const).map((key) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={section === key}
+                  disabled={saving}
+                  onClick={() => setSection(key)}
+                  className="min-h-11 min-w-0 flex-auto border-b-2 border-transparent px-1 text-[13px] font-medium text-text-secondary [overflow-wrap:anywhere] hover:text-text aria-pressed:border-accent aria-pressed:text-text sm:flex-none sm:px-1.5 sm:text-sm"
+                >
+                  {sections[key]}
+                  {key === "history" && count > 0 && <span className="hidden sm:inline"> ({count})</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {showForm && (
+            <div
+              hidden={section !== "submit"}
+              className={section === "submit" ? "flex min-h-0 flex-col" : "hidden"}
+            >
+              <SubmissionForm
+                key={details.reviewKey}
+                details={details}
+                now={now}
+                endpoint={endpoint}
+                saving={saving}
+                setSaving={setSaving}
+                onReceipt={setSent}
+                onRecheck={recheck}
+              />
+            </div>
+          )}
+          {(!showForm || section !== "submit") && (
+            <AssignmentPanel
+              url={details?.url}
+              action={
+                section !== "submit" &&
+                details &&
+                !details.restriction && (
+                  <button
+                    type="button"
+                    onClick={() => setSection("submit")}
+                    className="min-h-11 rounded-radius-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover"
+                  >
+                    {sent ? t("Receipt") : details.attempt ? t("New attempt") : t("Submit to Canvas")}
+                  </button>
+                )
+              }
+            >
+              {loading && (
+                <p role="status" className="text-sm text-text-secondary">
+                  {t("Loading...")}
+                </p>
+              )}
+              {error && (
+                <div role="alert" className="space-y-2 text-sm text-error-700 dark:text-error-300">
+                  <p>{t(error)}</p>
+                  <button
+                    onClick={() => {
+                      setError("");
+                      setReload((value) => value + 1);
+                    }}
+                    className="min-h-11 text-accent underline"
+                  >
+                    {t("Try again")}
+                  </button>
+                </div>
+              )}
+              {section === "brief" && !loading && (
+                <section className="space-y-4">
+                  {description ? (
+                    endpoint ? (
+                      <CanvasProse html={description} canvasUrl={details?.url} />
+                    ) : (
+                      <p className="whitespace-pre-wrap text-sm text-text-secondary">{description}</p>
+                    )
+                  ) : (
+                    !error && <p className="text-sm text-text-tertiary">{t("No description")}</p>
+                  )}
+                  {details?.restriction && <Restriction reason={details.restriction} />}
+                  {details?.trackerId && (
+                    <AssignmentMaterials assignmentId={details.trackerId} canImport={details.contentImport} />
+                  )}
+                  {details && (
+                    <p className="text-xs leading-relaxed text-text-tertiary">
+                      {t("Marking a task done only updates your tracker. It does not submit work to Canvas.")}
+                    </p>
+                  )}
+                </section>
+              )}
+              {section === "submit" &&
+                details &&
+                (sent ? (
+                  <div className="space-y-3">
+                    <p
+                      role="status"
+                      className="flex items-center gap-2 font-medium text-success-700 dark:text-success-400"
+                    >
+                      <CheckCircleIcon className="size-5" />
+                      {t("Submitted to Canvas")}
+                    </p>
+                    <AttemptRecord record={sent.receipt} possible={item.points_possible} />
+                    <p className="text-xs tabular-nums text-text-secondary">
+                      {t("Submission ID")} · {sent.id}
+                    </p>
+                  </div>
+                ) : (
+                  details.restriction && <Restriction reason={details.restriction} />
+                ))}
+              {section === "feedback" && !loading && (
+                <FeedbackRecord item={item} details={details} feedback={feedback} />
+              )}
+              {section === "history" && details && (
+                <section className="space-y-3">
+                  {sent && <AttemptRecord record={sent.receipt} possible={item.points_possible} />}
+                  {details.history.map((entry) => (
+                    <AttemptRecord key={entry.attempt} record={entry} possible={item.points_possible} />
+                  ))}
+                  {!sent && !count && (
+                    <p className="text-sm text-text-secondary">{t("No attempts recorded")}</p>
+                  )}
+                </section>
+              )}
+            </AssignmentPanel>
+          )}
         </DialogPanel>
       </div>
     </Dialog>

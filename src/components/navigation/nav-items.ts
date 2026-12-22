@@ -3,6 +3,7 @@ import {
   DocumentTextIcon,
   MagnifyingGlassIcon,
   CalendarIcon,
+  ClipboardDocumentCheckIcon,
   SparklesIcon,
   Cog6ToothIcon,
   AcademicCapIcon,
@@ -14,7 +15,7 @@ export interface NavItem {
   labelKey: string;
   icon: FC<{ className?: string }>;
   href: string;
-  section: "notes" | "search" | "calendar" | "settings" | "chat" | "quiz" | "study-map";
+  section: "notes" | "search" | "calendar" | "coursework" | "settings" | "chat" | "quiz" | "study-map";
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -26,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
     section: "notes",
   },
   { id: "study-map", labelKey: "Study map", icon: Square3Stack3DIcon, href: "/study-map", section: "study-map" },
+  { id: "coursework", labelKey: "Coursework", icon: ClipboardDocumentCheckIcon, href: "/coursework", section: "coursework" },
   {
     id: "search",
     labelKey: "Search OghmaNotes",

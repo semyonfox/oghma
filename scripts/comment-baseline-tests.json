@@ -34,7 +34,6 @@
   "api/vault-status.test.ts": 1,
   "app/agent-content-routes.test.ts": 2,
   "auth.config.test.ts": 3,
-  "components/assignment-details.test.tsx": 1,
   "components/calendar/assignment-opening.test.tsx": 1,
   "components/calendar/calendar-fetch-range.test.ts": 1,
   "components/calendar/mobile-calendar.test.tsx": 1,

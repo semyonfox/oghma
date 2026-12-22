@@ -30,6 +30,8 @@ describe("app guide", () => {
 
   it.each([
     ["How do I import a Canvas course?", "canvas"],
+    ["How do I submit an assignment to Canvas?", "coursework"],
+    ["What grade do I need to reach 70%?", "coursework"],
     ["What does Use notes mean in chat?", "ai-chat"],
     ["My PDF is missing from search", "search-and-sources"],
     ["Help me schedule a Pomodoro", "calendar-and-focus"],

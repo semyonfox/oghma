@@ -230,6 +230,24 @@ describe("graded feedback sync", () => {
   } }];
   beforeEach(() => vi.mocked(sql).mockReset().mockResolvedValue([]));
 
+  it("keeps missing and reassigned work open and never stores a withheld mark", async () => {
+    const marked = { ...assignments[0].submission, submitted_at: "2026-10-28T15:00:00Z" };
+    const client = { baseUrl, getAssignments: vi.fn() };
+    await syncAssignmentMetadata("42", userId, "Course", client, [
+      { id: "7", name: "Essay", due_at: "2020-01-01T10:00:00Z", submission: { ...marked, missing: true } },
+      { id: "8", name: "Design", due_at: "2099-01-01T10:00:00Z", submission: { ...marked, redo_request: true } },
+      { id: "9", name: "Lab", submission: { ...marked, posted_at: null } },
+    ]);
+
+    const values = (name: string) => writes().find(call => call.includes(name));
+    expect(values("Essay")).toContain("late");
+    expect(values("Design")).toContain("upcoming");
+    expect(values("Lab")).toContain("done");
+    expect(values("Lab")).not.toContain("F");
+    expect(values("Lab")).not.toContain(0);
+    expect(values("Lab")).not.toContain(marked.graded_at);
+  });
+
   it("upserts scores and sanitised lecturer feedback with content import off and no rubric", async () => {
     vi.stubEnv("CANVAS_CONTENT_IMPORT", "off");
     try {

@@ -213,8 +213,8 @@ for native-language review of translated copy.
 
 ## Canvas MCP boundary
 
-The vendored standalone Canvas MCP defines **126 tools across 15 domains**.
-OghmaNotes exposes a curated **83-tool hosted profile** (43 educator and admin
+The vendored standalone Canvas MCP defines **128 tools across 15 domains**.
+OghmaNotes exposes a curated **84-tool hosted profile** (44 educator and admin
 tools are disabled) through
 [`src/lib/canvas/mcp.ts`](../../src/lib/canvas/mcp.ts). The profile removes many
 instructor, grading, and administrative operations, but it still includes

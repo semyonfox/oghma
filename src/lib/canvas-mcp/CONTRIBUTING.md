@@ -6,7 +6,7 @@
 >
 > Last verified: 2026-10-06
 
-The package is intentionally small, but its impact is not: all 126 tool objects
+The package is intentionally small, but its impact is not: all 128 tool objects
 are registered, including mutating and elevated-permission operations. Treat
 tool changes as API and security changes.
 

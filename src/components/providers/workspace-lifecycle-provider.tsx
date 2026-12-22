@@ -49,6 +49,7 @@ function isWorkspacePath(pathname: string): boolean {
   return (
     pathname === "/notes" ||
     pathname.startsWith("/notes/") ||
+    pathname === "/coursework" ||
     pathname === "/settings" ||
     pathname.startsWith("/settings/")
   );

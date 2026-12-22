@@ -1,5 +1,22 @@
 import { fromHtml } from "hast-util-from-html";
 import type { Element, RootContent } from "hast";
+import type { AssignmentFeedback, CanvasFeedbackSubmission } from "./assignment-feedback";
+
+export function assignmentFeedback(item: CanvasFeedbackSubmission): AssignmentFeedback {
+  const comments = (item.submission_comments ?? [])
+    .filter(c => c.comment && (item.user_id === undefined || c.author_id === undefined || String(c.author_id) !== String(item.user_id)))
+    .map(c => ({ author_name: stripHtmlToText(c.author_name), comment: stripHtmlToText(c.comment), created_at: c.created_at ?? null }));
+  const rubric = item.rubric_assessment && item.posted_at !== null
+    ? Object.entries(item.rubric_assessment).map(([id, assessment]) => {
+      const criterion = item.assignment?.rubric?.find(c => c.id === id);
+      return {
+        id, description: stripHtmlToText(criterion?.description) || id,
+        points: assessment.points ?? null, possible: criterion?.points ?? null,
+        comment: stripHtmlToText(assessment.comments),
+      };
+    }) : null;
+  return { comments, rubric };
+}
 
 /**
  * Shared Canvas content naming and text-formatting utilities.

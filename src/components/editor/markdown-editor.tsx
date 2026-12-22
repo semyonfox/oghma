@@ -578,7 +578,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
                 }
               }}
               onSave={() => void handleSave(true)}
-              placeholder={t("Start writing...")}
+              placeholder={t("Start writing, or type / for blocks and [[ for notes")}
               currentNoteId={file.fileId}
               onOpenNote={openLinkedNote}
             />

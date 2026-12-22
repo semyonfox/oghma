@@ -23,6 +23,7 @@ export const canvasFeedbackSubmissionSchema = z.object({
   assignment_id: id,
   user_id: id.optional(),
   graded_at: timestamp,
+  posted_at: timestamp,
   submission_comments: z.array(z.object({
     author_id: id.optional(),
     author_name: z.string().nullish(),
