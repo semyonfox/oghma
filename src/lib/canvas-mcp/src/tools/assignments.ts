@@ -2,8 +2,38 @@ import { z } from "zod";
 import { canvasIdSchema } from "./canvas-id.ts";
 import type { ToolDef } from "./types.ts";
 import { defineTool, jsonResult } from "./types.ts";
+import { courseworkWindow, mergeCoursework, workStatus } from "./coursework.ts";
 
 export const assignmentTools: ToolDef[] = [
+    defineTool({
+        name: "canvas_list_my_coursework",
+        description:
+            "Show outstanding planner work from the last 14 days and next 30 days, plus older missing work Canvas still accepts. Pass status=all for submitted, graded and excused work. A planner tick is not proof of submission.",
+        inputSchema: z.object({
+            course_ids: z.array(canvasIdSchema).max(100).optional(),
+            days_back: z.number().int().min(0).max(365).optional(),
+            days_ahead: z.number().int().min(0).max(365).optional(),
+            status: z.enum(["todo", "all"]).default("todo"),
+        }),
+        handler: async (args, { canvas }) => {
+            const now = Date.now();
+            const window = courseworkWindow(now, args.days_ahead, args.days_back);
+            const courses = args.course_ids;
+            const [planner, missing] = await Promise.all([
+                canvas.collectPaginated("/api/v1/planner/items", {
+                    ...window, per_page: 100, context_codes: courses?.map(id => `course_${id}`),
+                }),
+                canvas.collectPaginated("/api/v1/users/self/missing_submissions", {
+                    include: ["course"], filter: ["submittable"], per_page: 100, course_ids: courses,
+                }),
+            ]);
+            const items = mergeCoursework(planner, missing)
+                .filter(item => !courses || courses.includes(item.course_id))
+                .map(item => ({ ...item, status: workStatus(item, now) }))
+                .filter(item => args.status === "all" || ["missing", "redo", "overdue", "upcoming", "undated"].includes(item.status));
+            return jsonResult({ ...window, items });
+        },
+    }),
     defineTool({
         name: "canvas_list_assignments",
         description:

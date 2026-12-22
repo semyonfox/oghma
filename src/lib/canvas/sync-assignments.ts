@@ -15,12 +15,14 @@ import sql from "@/database/pgsql";
 import { withCanvasPublication } from "./execution";
 import { canvasIdForBigintColumn } from "./id";
 import type { CanvasFeedbackSubmission } from "./assignment-feedback";
-import { stripHtmlToText } from "./content-formatting";
+import { assignmentFeedback } from "./content-formatting";
 import type { CanvasAssignment } from "./client";
 import { createAsyncLimiter } from "./async-limiter";
 import { canvasContentEnabled } from "@/lib/canvas/content-policy";
 import { canvasHostFromInput } from "./institution-search";
 import { isRecord } from "@/lib/utils/is-record";
+import { submissionMark } from "@/lib/canvas-mcp/src/tools/coursework";
+import { getEffectiveAssignmentStatus } from "@/lib/notes/utils/assignment-status";
 
 interface AssignmentClient {
   readonly baseUrl: string;
@@ -62,22 +64,11 @@ function hashString(str: string) {
   return Math.abs(hash);
 }
 
-function deriveStatus(assignment: CanvasAssignment) {
-  const submission = assignment.submission;
-  const ws = submission?.workflow_state;
-  if (submission?.submitted_at || ws === "submitted" || ws === "graded") {
-    return "done";
-  }
-  if (assignment.due_at && new Date(assignment.due_at) < new Date()) {
-    return "late";
-  }
-  return "upcoming";
-}
-
-function isSubmitted(assignment: Record<string, unknown>) {
-  const submission = isRecord(assignment.submission) ? assignment.submission : undefined;
-  const ws = submission?.workflow_state;
-  return !!(submission?.submitted_at || ws === "submitted" || ws === "graded");
+function hasAttempt(submission: unknown) {
+  if (!isRecord(submission)) return false;
+  const state = submission.workflow_state;
+  return Boolean(submission.submitted_at || submission.excused || state === "submitted" ||
+    state === "pending_review" || state === "graded");
 }
 
 export function deriveAssignmentType(assignment: unknown) {
@@ -101,7 +92,7 @@ export function shouldSyncAssignment(assignment: unknown) {
   if (!isRecord(assignment)) return false;
   if (assignment.locked_for_user === true) return false;
   if (assignment.published === false) return false;
-  if (!assignment.due_at && !isSubmitted(assignment)) return false;
+  if (!assignment.due_at && !hasAttempt(assignment.submission)) return false;
   return true;
 }
 
@@ -163,12 +154,14 @@ export async function syncAssignmentMetadata(
   const limit = createAsyncLimiter(4);
   const results = await Promise.all(assignments.filter(shouldSyncAssignment).map((a) => limit(async () => {
     try {
-      const status = deriveStatus(a);
+      const submission = a.submission && submissionMark.parse(a.submission);
+      const needsWork = !submission?.excused && Boolean(submission?.missing || submission?.redo_request);
+      const status = hasAttempt(submission) && !needsWork
+        ? "done"
+        : getEffectiveAssignmentStatus({ status: "upcoming", due_at: a.due_at ?? null });
       const assignmentType = deriveAssignmentType(a);
-      const submission = a.submission;
 
-      // tracker progress the user set (in progress, or done for work handed
-      // in outside Canvas) survives a sync unless Canvas itself says done
+      // preserve local progress unless Canvas explicitly reopens or completes the task
       await withCanvasPublication(() => sql`
         INSERT INTO app.assignments (
           user_id, canvas_domain, canvas_course_id, canvas_assignment_id,
@@ -193,6 +186,7 @@ export async function syncAssignmentMetadata(
           due_at = EXCLUDED.due_at,
           status = CASE
             WHEN EXCLUDED.status = 'done' THEN EXCLUDED.status
+            WHEN ${needsWork} AND app.assignments.status = 'done' THEN EXCLUDED.status
             WHEN app.assignments.status IN ('in_progress', 'done') THEN app.assignments.status
             ELSE EXCLUDED.status
           END,
@@ -207,15 +201,7 @@ export async function syncAssignmentMetadata(
       const item = feedback.get(String(a.id));
       if (item && (item.submission_comments != null || item.rubric_assessment != null)) {
         try {
-          const comments = (item.submission_comments ?? [])
-            .filter(c => c.comment && (item.user_id === undefined || c.author_id === undefined || String(c.author_id) !== String(item.user_id)))
-            .map(c => ({ author_name: stripHtmlToText(c.author_name), comment: stripHtmlToText(c.comment), created_at: c.created_at ?? null }));
-          const rubric = item.rubric_assessment ? Object.entries(item.rubric_assessment).map(([id, assessment]) => {
-            const criterion = item.assignment?.rubric?.find(c => c.id === id);
-            return { id, description: stripHtmlToText(criterion?.description) || id,
-              points: assessment.points ?? null, possible: criterion?.points ?? null,
-              comment: stripHtmlToText(assessment.comments) };
-          }) : null;
+          const { comments, rubric } = assignmentFeedback(item);
           await withCanvasPublication(() => sql`
             INSERT INTO app.assignment_feedback (assignment_id, user_id, comments, rubric, fetched_at)
             SELECT id, user_id, ${JSON.stringify(comments)}::text::jsonb, ${rubric === null ? null : JSON.stringify(rubric)}::text::jsonb, NOW()

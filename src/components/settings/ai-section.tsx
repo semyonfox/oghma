@@ -120,7 +120,7 @@ export default function AISection() {
             </div>
             <p className="mt-0.5 text-xs text-text-tertiary">
               {t(
-                "Allow AI chat to read your connected Canvas courses, modules, assignments, and file metadata through server-side tools.",
+                "Allow AI chat to read your Canvas courses, modules, assignments, file details, grades and feedback.",
               )}
             </p>
             <Headless.Field className="mt-3 flex items-start justify-between gap-4">

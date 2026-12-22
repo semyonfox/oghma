@@ -6,7 +6,7 @@
 >
 > Last verified: 2026-10-06 against `src/tools/*.ts`
 
-The server registers all 126 standalone tool objects across 15 Canvas domains.
+The server registers all 128 standalone tool objects across 15 Canvas domains.
 That count includes reads, self-state updates, creates, submissions, grading,
 messaging, and destructive educator/admin operations. Every listed tool is
 visible in `tools/list`; section placement does not disable it.
@@ -67,6 +67,7 @@ a tool; it is provenance context, not a license conclusion.
 | canvas_get_assignment | GET /api/v1/courses/:course_id/assignments/:id | course_id, assignment_id, include[]? | r-huijts, DMontgomery40 | include[] supports `submission`, `rubric`, `assignment_visibility` |
 | canvas_list_assignment_groups | GET /api/v1/courses/:course_id/assignment_groups | course_id, include[]? | r-huijts, ahnopologetic, DMontgomery40 | include[] supports `assignments`, `submission` |
 | canvas_list_missing_assignments | GET /api/v1/users/self/missing_submissions | course_ids[]?, include[]?, filter[]? | mtgibbs | student-facing; filter[] supports `submittable`, `current_grading_period` |
+| canvas_list_my_coursework | GET /api/v1/planner/items and /api/v1/users/self/missing_submissions | course_ids[]?, status?, days_back?, days_ahead? | Canvas REST API | deduplicates assignments using their course and assignment IDs. Includes the previous fortnight and up to 90 days ahead. |
 
 ### Mutating or elevated-permission tools (registered)
 
@@ -108,6 +109,7 @@ a tool; it is provenance context, not a license conclusion.
 | Tool | Endpoint | Inputs | Sources | Notes |
 |------|----------|--------|---------|-------|
 | canvas_get_my_grades | GET /api/v1/users/self/enrollments | course_id?, state[]?, limit? | vishalsachdev, DMontgomery40, mtgibbs | returns enrollment objects with current_score, final_score, current_grade, final_grade, and grading-period fields. state defaults to active+invited. limit is client-side |
+| canvas_get_my_grade_breakdown | GET /api/v1/courses/:id and /api/v1/courses/:id/assignment_groups | course_id, what_if[]?, target_percent?, target_assignment_id? | Canvas REST API | reads released marks and estimates single-assignment or remaining-work targets locally. Never writes to the gradebook. |
 | canvas_get_assignment_feedback | GET /api/v1/courses/:course_id/assignments/:id/submissions/self | course_id, assignment_id, include[]? | mtgibbs | wraps grading comments + rubric assessment |
 | canvas_get_grading_standards | GET /api/v1/courses/:course_id/grading_standards | course_id | r-huijts | letter-grade thresholds for the course |
 

@@ -47,6 +47,7 @@ interface ResultsBySection {
 }
 
 const DESTINATIONS: SearchResult[] = [
+  { id: "coursework", type: "destination", title: "Coursework", subtitle: "Assignments, grades and feedback", href: "/coursework", source: "destination", keywords: ["assignments", "grades", "feedback", "marks", "submit", "canvas", "rubric"] },
   { id: "study-map", type: "destination", title: "Study map", subtitle: "Find topics, labels, and materials across modules", href: "/study-map", source: "destination", keywords: ["syllabus", "topics", "labels", "tags", "modules", "exams", "canvas"] },
   {
     id: "notes",
@@ -167,7 +168,7 @@ function detailIcon(type: ResultType) {
 
 function matchesDestination(result: SearchResult, query: string) {
   if (!query) {
-    return ["notes", "chat", "quiz", "study-map", "settings"].includes(result.id);
+    return ["notes", "chat", "quiz", "study-map", "coursework", "settings"].includes(result.id);
   }
 
   const haystack = [

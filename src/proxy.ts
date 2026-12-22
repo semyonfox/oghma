@@ -90,6 +90,7 @@ export const config = {
         "/pricing",
         "/dashboard/:path*",
         "/notes/:path*",
+        "/coursework/:path*",
         "/upload/:path*",
         "/settings/:path*",
         "/trash/:path*",

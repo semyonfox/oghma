@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import type { LookupFunction } from "node:net";
-import { Agent, fetch as undiciFetch } from "undici";
+import { Agent, fetch as undiciFetch, type FormData } from "undici";
 import { canvasHostFromInput } from "./institution-search";
 
 const MAX_FILE_REDIRECTS = 3;
@@ -129,7 +129,7 @@ export async function safeCanvasFetch(
   value: string,
   headers: Record<string, string>,
   followFileRedirects = false,
-  request?: { method?: string; body?: string; signal?: AbortSignal },
+  request?: { method?: string; body?: string | FormData; signal?: AbortSignal },
 ) {
   let url = safeHttpsUrl(value);
   let requestHeaders = headers;

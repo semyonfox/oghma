@@ -13,6 +13,44 @@ function fakeCanvas(overrides: Partial<CanvasClient>): CanvasClient {
 }
 
 describe("assignment tools", () => {
+    it("merges missing work with the underlying quiz assignment, ignoring planner ticks and unrelated events", async () => {
+        const tool = findTool("canvas_list_my_coursework");
+        const item = {
+            course_id: "42", plannable_type: "quiz", plannable_id: 11,
+            plannable: { title: "Quiz", assignment_id: "9223372036854775807" },
+            planner_override: { marked_complete: true }, submissions: { graded: true, missing: true },
+        };
+        const canvas = fakeCanvas({ collectPaginated: vi.fn()
+            .mockResolvedValueOnce([
+                item, { ...item, plannable_type: "announcement" },
+                { ...item, plannable_type: "assignment", plannable_id: 12, submissions: { submitted: true, graded: true, redo_request: true } },
+                { ...item, plannable_type: "assignment", plannable_id: 13, submissions: { excused: true, missing: true } },
+            ])
+            .mockResolvedValueOnce([{ id: item.plannable.assignment_id, course_id: 42, name: "Quiz" }]),
+        });
+        const result = await tool.handler(tool.inputSchema.parse({ status: "all" }), { canvas });
+        expect(JSON.parse(result.content[0].text).items).toEqual([
+            expect.objectContaining({ id: "9223372036854775807", kind: "quiz", status: "missing" }),
+            expect.objectContaining({ id: "12", status: "redo" }),
+            expect.objectContaining({ id: "13", status: "excused" }),
+        ]);
+    });
+
+    it("shows outstanding work by default and scopes missing assignments to the requested courses", async () => {
+        const tool = findTool("canvas_list_my_coursework");
+        const canvas = fakeCanvas({ collectPaginated: vi.fn()
+            .mockResolvedValueOnce([{
+                course_id: "42", plannable_type: "assignment", plannable_id: 9,
+                plannable: { title: "Complete" }, submissions: { submitted: true },
+            }])
+            .mockResolvedValueOnce([{ id: 10, course_id: "42", name: "Report" }, { id: 11, course_id: "99", name: "Other" }]),
+        });
+        const args = tool.inputSchema.parse({ course_ids: ["42"], days_back: 2, days_ahead: 3 });
+        const result = JSON.parse((await tool.handler(args, { canvas })).content[0].text);
+        expect(result.items.map((row: { id: string }) => row.id)).toEqual(["10"]);
+        expect(Date.parse(result.end_date) - Date.parse(result.start_date)).toBe(5 * 86400000);
+    });
+
     it("canvas_list_assignments calls collectPaginated with course and bucket filter", async () => {
         const collect = vi.fn().mockResolvedValue([{ id: 10, name: "Essay 1" }]);
         const tool = findTool("canvas_list_assignments");

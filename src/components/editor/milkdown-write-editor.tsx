@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type 
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { ManualCardDialog } from "@/components/notes/manual-note-cards";
 import NoteReferencePicker, { type NoteOption } from "./note-reference-picker";
+import { milkdownLocale, milkdownMenus } from "./milkdown-menus";
 import { createPortal } from "react-dom";
 import { Crepe, CrepeFeature } from "@milkdown/crepe";
 import { editorViewCtx, parserCtx } from "@milkdown/kit/core";
@@ -59,14 +60,6 @@ export function collectMermaidPortals(
       portals.push({ id, host, source });
     });
   return portals;
-}
-
-const NOTE_LINK_ICON = `<svg class="oghma-note-link-icon" viewBox="0 0 24 24" role="img"><title>Reference note</title><path d="M7 3.75h7l3 3v5.5M14 3.75v3h3M9.5 14.5l-1 1a2.12 2.12 0 0 0 3 3l1.25-1.25m1.75-2.75 1-1a2.12 2.12 0 0 0-3-3l-1.25 1.25m-.75 4.25 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-function enhanceNoteReferenceButton(root: HTMLElement) {
-  const button = root.querySelector(".oghma-note-link-icon")?.closest("button");
-  button?.setAttribute("title", "Reference note");
-  button?.setAttribute("aria-label", "Reference note");
 }
 
 function replaceExternalMarkdown(crepe: Crepe, markdown: string) {
@@ -253,7 +246,6 @@ function removeControlText(button: HTMLButtonElement) {
   textNodes.forEach((node) => node.remove());
 }
 
-/** Adds the spike-only T3-style controls without changing serialized Markdown. */
 export function enhanceMilkdownCodeBlocks(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>(".milkdown-code-block").forEach((block) => {
     const languageButton = block.querySelector<HTMLButtonElement>(".language-button");
@@ -450,15 +442,21 @@ export default function MilkdownWriteEditor({
     defaultValue: splitFrontmatter(value).body,
     placeholderText: placeholder,
     makeCardLabel: t("cards.shortcut"),
+    translate: t,
   }));
-
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const mermaidSources = new Map<string, string>();
 
-    const syncMermaidPreviews = () => {
+    const syncBlocks = () => {
+      enhanceMilkdownCodeBlocks(root);
+      // Crepe wraps each li in a div. expose one item directly under the list
+      for (const item of root.querySelectorAll(".milkdown-list-item-block > li:not([role])")) {
+        item.parentElement?.setAttribute("role", "listitem");
+        item.setAttribute("role", "none");
+      }
       const next = collectMermaidPortals(root, mermaidSources);
 
       setMermaidPortals((current) => {
@@ -474,15 +472,18 @@ export default function MilkdownWriteEditor({
       });
     };
 
-    const { defaultValue, placeholderText, makeCardLabel } = readMountOptions();
+    const { defaultValue, placeholderText, makeCardLabel, translate } = readMountOptions();
     const crepe = new Crepe({
       root,
+      ariaLabel: translate("Note editor"),
+      locale: milkdownLocale(translate),
       defaultValue,
       features: {
         [CrepeFeature.AI]: false,
         [CrepeFeature.TopBar]: true,
       },
       featureConfigs: {
+        ...milkdownMenus(translate, (from, to) => openPicker(from, to)),
         [CrepeFeature.Toolbar]: {
           buildToolbar: (builder) => {
             builder.addGroup("cards", makeCardLabel).addItem("make-card", {
@@ -496,18 +497,6 @@ export default function MilkdownWriteEditor({
         // the default is a blob: URL, which stops working on reload
         [CrepeFeature.ImageBlock]: { onUpload: (file) => uploadImage(file) },
         [CrepeFeature.Placeholder]: { text: placeholderText },
-        [CrepeFeature.TopBar]: {
-          buildTopBar: (builder) => {
-            builder.getGroup("insert").addItem("note-reference", {
-              icon: NOTE_LINK_ICON,
-              active: () => false,
-              onRun: (ctx) => {
-                const { from, to } = ctx.get(editorViewCtx).state.selection;
-                openPicker(from, to);
-              },
-            });
-          },
-        },
         [CrepeFeature.CodeMirror]: {
           copyIcon: COPY_ICON,
           copyText: "",
@@ -564,18 +553,14 @@ export default function MilkdownWriteEditor({
         replaceExternalMarkdown(crepe, latest.body);
       }
       lastDocumentMarkdownRef.current = crepe.getMarkdown();
-      enhanceMilkdownCodeBlocks(root);
-      enhanceNoteReferenceButton(root);
-      syncMermaidPreviews();
+      syncBlocks();
       // ProseMirror mutates the DOM on most keystrokes and every pass walks
       // all code blocks, so run at most one pass per frame
       observer = new MutationObserver(() => {
         if (enhanceFrame) return;
         enhanceFrame = requestAnimationFrame(() => {
           enhanceFrame = 0;
-          enhanceMilkdownCodeBlocks(root);
-          enhanceNoteReferenceButton(root);
-          syncMermaidPreviews();
+          syncBlocks();
         });
       });
       observer.observe(root, { childList: true, subtree: true });
@@ -623,7 +608,7 @@ export default function MilkdownWriteEditor({
       const { from, to } = pickerSelectionRef.current;
       const safeFrom = Math.min(from, view.state.doc.content.size);
       const safeTo = Math.min(to, view.state.doc.content.size);
-      const label = note.title || "Untitled";
+      const label = note.title || t("Untitled");
       const mark = linkSchema.type(ctx).create({
         href: buildInternalNoteHref(note.id),
         title: null,
@@ -664,6 +649,22 @@ export default function MilkdownWriteEditor({
       className="oghma-milkdown-editor mobile-dock-clearance relative h-full min-h-0 overflow-auto bg-app-page"
       onBlurCapture={() => publishCurrentMarkdown()}
       onKeyDownCapture={(event) => {
+        // opening a menu with a pointer leaves focus in the document
+        if (
+          event.key === "Escape" &&
+          event.target instanceof Element &&
+          event.target.matches(".ProseMirror")
+        ) {
+          const menu = rootRef.current?.querySelector<HTMLButtonElement>(
+            '.milkdown-top-bar button[aria-expanded="true"]',
+          );
+          if (menu) {
+            event.preventDefault();
+            event.stopPropagation();
+            menu.click();
+            return;
+          }
+        }
         if (event.target instanceof Element && rootRef.current?.contains(event.target) && (event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "k" && !cardDraft) {
           event.preventDefault();
           event.stopPropagation();
@@ -753,11 +754,14 @@ export default function MilkdownWriteEditor({
         onClose={() => setExpandedMermaid(null)}
       />
       {pickerOpen && (
-        <NoteReferencePicker
-          currentNoteId={currentNoteId}
-          onPick={insertNoteReference}
-          onClose={closePicker}
-        />
+        <div className="sticky bottom-4 z-50 mx-auto w-[min(28rem,calc(100%-2rem))] rounded-radius-lg shadow-float"
+          role="dialog" aria-label={t("Reference note")}>
+          <NoteReferencePicker
+            currentNoteId={currentNoteId}
+            onPick={insertNoteReference}
+            onClose={closePicker}
+          />
+        </div>
       )}
     </div>
   );

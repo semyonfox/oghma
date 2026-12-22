@@ -5,6 +5,7 @@ export const APP_GUIDE_TOPIC_IDS = [
   "getting-started",
   "notes-and-folders",
   "canvas",
+  "coursework",
   "ai-chat",
   "search-and-sources",
   "quizzes-and-flashcards",
@@ -58,7 +59,7 @@ export const APP_GUIDE_TOPICS: readonly AppGuideTopic[] = [
     keywords: ["note", "folder", "markdown", "editor", "write", "rename", "move", "organise", "organize", "syntax"],
     steps: [
       "Open Notes and use the sidebar controls to create a note or folder.",
-      "Select a note to edit it; changes are saved by the app.",
+      "Select a note to edit it. Use the heading menu for structure, / for blocks and [[ to link a note. In a narrow pane, open Format or Insert for more tools.",
       "Use folders to group related lectures, readings, and imported course files.",
       "Open the Markdown syntax guide when you need formatting examples.",
     ],
@@ -70,7 +71,7 @@ export const APP_GUIDE_TOPICS: readonly AppGuideTopic[] = [
     title: "Canvas connection and import",
     summary: canvasContentEnabled() ? "Connect Canvas from Settings, choose courses, and import supported course material." : "Connect Canvas from Settings to sync deadlines. Content import is paused.",
     routes: ["/settings#canvas"],
-    keywords: ["canvas", "import", "sync", "course", "module", "assignment", "token", "lecture slides", "lms"],
+    keywords: ["canvas", "import", "sync", "course", "module", "token", "lecture slides", "lms"],
     steps: [
       "Open Settings → Canvas.",
       "Enter your Canvas URL and API token using the on-screen token instructions.",
@@ -81,6 +82,25 @@ export const APP_GUIDE_TOPICS: readonly AppGuideTopic[] = [
     limitations: [
       "Never paste a Canvas API token into chat; enter it only in the Canvas connection form.",
       "Canvas permissions and course restrictions still apply, and some files may require OCR or may fail extraction.",
+    ],
+  },
+  {
+    id: "coursework",
+    title: "Assignments, grades and feedback",
+    summary: "Check deadlines and released marks, try different scores and submit work to Canvas.",
+    routes: ["/coursework", "/coursework?tab=grades", "/coursework?tab=feedback"],
+    keywords: ["coursework", "assignment", "submit", "submission", "hand in", "resubmit", "grade", "mark", "score", "what-if", "feedback", "rubric"],
+    steps: [
+      "Open Coursework from the sidebar or More on mobile. Select a course to see all its assignments, including those without a due date.",
+      "Open an assignment and check Due and Available until. Choose Submit, prepare your files, text or website link, then select Review submission.",
+      "Check the content before choosing Confirm submission. Keep the Canvas receipt. If confirmation is missing, check Attempts and Canvas before trying again.",
+      "In Grades, select a course and Try what-if scores. Set a target for one assignment or All remaining work. Canvas stays unchanged.",
+      "Open Feedback for comments, rubric marks and a linked revision note.",
+    ],
+    tips: ["Text and link drafts stay on the current device. Choose files again after closing the assignment."],
+    limitations: [
+      "Marking a task done updates the tracker only. Use Canvas directly for quizzes, group work, pledges and external tools.",
+      "Canvas controls which marks are visible. Check Canvas for the total when the grading rules prevent a reliable estimate.",
     ],
   },
   {
@@ -177,10 +197,11 @@ export const APP_GUIDE_TOPICS: readonly AppGuideTopic[] = [
     id: "capabilities-and-limits",
     title: "Capabilities and limits",
     summary: "What OghmaNotes can do today and where human verification is required.",
-    routes: ["/notes", "/chat", "/quiz", "/calendar", "/settings"],
+    routes: ["/notes", "/chat", "/coursework", "/quiz", "/calendar", "/settings"],
     keywords: ["can you", "can it", "capability", "feature", "limit", "supported", "do you have", "what can"],
     steps: [
       "Use Notes for writing, folders, imports, and source material.",
+      "Use Coursework for assignments, grades, feedback and Canvas submissions.",
       "Use AI Chat for cited questions, summaries, note actions, planning actions, and permitted Canvas actions.",
       "Use Quizzes and flashcards for practice, and Calendar for coursework planning and focus sessions.",
     ],

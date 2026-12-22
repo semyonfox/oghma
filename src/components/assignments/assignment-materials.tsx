@@ -12,7 +12,7 @@ const responseSchema = z.object({ materials: z.array(z.object({
 })) });
 const importSchema = z.object({ queued: z.boolean(), jobId: z.string().uuid().optional() });
 
-export default function AssignmentMaterials({ assignmentId }: { assignmentId: string }) {
+export default function AssignmentMaterials({ assignmentId, canImport }: { assignmentId: string; canImport: boolean }) {
   const { t } = useI18n();
   const [materials, setMaterials] = useState<z.infer<typeof responseSchema>["materials"]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,7 +79,7 @@ export default function AssignmentMaterials({ assignmentId }: { assignmentId: st
   }
 
   const labels = {
-    available: t("Ready to import"), imported: t("Imported"), importing: t("Importing..."),
+    available: canImport ? t("Ready to import") : t("Open this file in Canvas"), imported: t("Imported"), importing: t("Importing..."),
     unsupported: t("Open this file in Canvas"), unavailable: t("Unavailable in Canvas"), trashed: t("Restore from Trash to open"),
   };
   return (
@@ -96,7 +96,7 @@ export default function AssignmentMaterials({ assignmentId }: { assignmentId: st
           <a href={material.noteId ? `/notes/${material.noteId}` : material.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">{material.noteId ? t("Open in OghmaNotes") : t("Open in Canvas")}</a>
         </li>)}
       </ul>
-      {materials.some(material => material.status === "available") && !queued && <button type="button" disabled={saving || loading} onClick={() => void importMaterials()} className="min-h-11 rounded-radius-md bg-action px-4 text-sm text-on-action hover:bg-action-hover disabled:opacity-50">{saving ? t("Starting import...") : t("Import materials")}</button>}
+      {canImport && materials.some(material => material.status === "available") && !queued && <button type="button" disabled={saving || loading} onClick={() => void importMaterials()} className="min-h-11 rounded-radius-md bg-action px-4 text-sm text-on-action hover:bg-action-hover disabled:opacity-50">{saving ? t("Starting import...") : t("Import materials")}</button>}
       {queued && <p role="status" className="text-sm text-text-secondary">{t("Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.")}</p>}
       {error && <p role="alert" className="text-sm text-error-700 dark:text-error-300">{t(error)}</p>}
     </section>

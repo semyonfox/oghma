@@ -568,9 +568,10 @@ export class CanvasClient {
    * Returns one assignment. include[]=submission pulls in the student's own
    * submission attachments.
    */
-  async getAssignment(courseId: string, assignmentId: string) {
+  async getAssignment(courseId: string, assignmentId: string, checkSubmission = false) {
+    const eligibility = checkSubmission ? "&include[]=can_submit&include[]=academic_integrity_pledge" : "";
     const result = await this.#get(
-      `/courses/${encodeURIComponent(courseId)}/assignments/${encodeURIComponent(assignmentId)}?include[]=submission`,
+      `/courses/${encodeURIComponent(courseId)}/assignments/${encodeURIComponent(assignmentId)}?include[]=submission${eligibility}`,
       isCanvasAssignment,
     );
     return {

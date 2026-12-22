@@ -7,13 +7,13 @@
 > Last verified: 2026-10-06 against the registered tool arrays and server entry
 
 `canvas-mcp` is a TypeScript Streamable HTTP MCP server over the Canvas LMS
-REST API. It exposes 126 registered tools across 15 domains.
+REST API. It exposes 128 registered tools across 15 domains.
 
 OghmaNotes does not deploy this server. The app imports `src/tools` and
 `src/canvas/client.ts` and serves a filtered, confirmation-gated student
 profile from `/api/mcp/canvas` (see `src/lib/canvas/mcp.ts` in the app).
 
-**All 126 tools are registered by default.** The surface includes reads,
+**All 128 tools are registered by default.** The surface includes reads,
 self-state updates, creates, grading, messaging, and destructive
 educator/admin operations. Canvas permissions limit what a token can do, but
 they do not replace caller authentication, least privilege, human
@@ -251,7 +251,7 @@ npm run build
 ```
 
 `npm run verify-tools` (after `npm run build`) is a representative,
-read-focused live smoke script, not exhaustive verification of all 126 tools.
+read-focused live smoke script, not exhaustive verification of all 128 tools.
 It skips the self-state tools and redacts `verifier`/token query parameters
 from previews, but it still prints real course data, so only run it against a
 test account and keep the output private.

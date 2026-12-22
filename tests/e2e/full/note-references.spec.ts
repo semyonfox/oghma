@@ -20,8 +20,8 @@ test("a toolbar user can reference a note and create a backlink", async ({
   await expect(editor.getByRole("button", { name: "Reference note" })).toBeVisible();
 
   await editor.getByRole("button", { name: "Reference note" }).click();
-  const picker = editor.getByRole("dialog", { name: "Reference a note" });
-  await picker.getByPlaceholder("Search notes…").fill(target.title);
+  const picker = editor.getByRole("dialog", { name: "Reference note" });
+  await picker.getByRole("combobox", { name: "Search notes" }).fill(target.title);
   await picker.getByRole("option", { name: target.title }).click();
 
   const content = editor
@@ -55,10 +55,9 @@ test("a toolbar user can reference a note and create a backlink", async ({
   await content.focus();
   await page.keyboard.press("End");
   await page.keyboard.type("[[");
-  await expect(
-    editor.getByRole("dialog", { name: "Reference a note" }),
-  ).toBeVisible();
+  await expect(picker).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(content).toBeFocused();
 
   const deleteResponse = await page.request.delete(`/api/notes/${target.id}`, {
     headers: { origin: new URL(page.url()).origin },

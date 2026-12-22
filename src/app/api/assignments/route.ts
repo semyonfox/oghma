@@ -42,7 +42,7 @@ export const GET = withErrorHandler(async (request) => {
 
   const where = conditions.reduce((a, c) => sql`${a} AND ${c}`);
   const rows = await sql`
-    SELECT a.id, a.user_id,
+    SELECT a.id, a.user_id, a.canvas_domain,
            a.canvas_course_id::text AS canvas_course_id,
            a.canvas_assignment_id::text AS canvas_assignment_id,
            a.title, a.description, a.course_name, a.course_color,
