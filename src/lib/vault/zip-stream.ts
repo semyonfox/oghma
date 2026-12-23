@@ -2,6 +2,7 @@
  * use central directory offsets so embedded ZIP signatures never start entries
  */
 
+import { createHash } from "node:crypto";
 import { closeSync, mkdtempSync, openSync, writeSync } from "node:fs";
 import { readFile, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -327,9 +328,26 @@ async function inflateEntry(
   if (size !== entry.uncompressed || crc !== entry.crc) throw damagedZip();
 }
 
+/** Where a file sits in one archive. The same ZIP uploaded again gives the same values. */
+export interface VaultArchiveEntry {
+  archive: string;
+  index: number;
+}
+
+// timestamps are left out, so zipping an unchanged folder again usually matches too
+function archiveFingerprint(entries: ZipEntry[]): string {
+  const hash = createHash("sha256");
+  for (const entry of entries) {
+    hash.update(
+      `${entry.offset}:${entry.nameLength}:${entry.nameCrc}:${entry.crc}:${entry.compressed}:${entry.uncompressed}\n`,
+    );
+  }
+  return hash.digest("hex");
+}
+
 export async function processVaultZipStream(
   source: VaultZipSource,
-  processEntry: (entryPath: string, buffer: Buffer) => Promise<void>,
+  processEntry: (entryPath: string, buffer: Buffer, entry: VaultArchiveEntry) => Promise<void>,
   requestedLimits: Partial<VaultZipLimits> = {},
   isCancelled: () => boolean = () => false,
 ): Promise<number> {
@@ -349,9 +367,10 @@ export async function processVaultZipStream(
   }
   const entries = await readDirectory(source, directory, checkActive);
   if (entries.length === 0) return 0;
+  const archive = archiveFingerprint(entries);
 
   const stagingDir = mkdtempSync(join(tmpdir(), "oghma-vault-import-"));
-  const pending: Array<{ name: string; path: string }> = [];
+  const pending: Array<{ name: string; path: string; index: number }> = [];
   let entryCount = 0;
   let totalSize = 0;
   let stagedBytes = 0;
@@ -360,9 +379,9 @@ export async function processVaultZipStream(
     if (pending.length === 0) return;
     checkActive();
     // settle every active callback before cleanup or reporting a failure
-    const results = await Promise.allSettled(pending.map(async ({ name, path }) => {
+    const results = await Promise.allSettled(pending.map(async ({ name, path, index }) => {
       try {
-        await processEntry(name, await readFile(path));
+        await processEntry(name, await readFile(path), { archive, index });
       } finally {
         await unlink(path);
       }
@@ -418,7 +437,7 @@ export async function processVaultZipStream(
         }
         totalSize += entry.uncompressed;
         if (name) {
-          pending.push({ name, path });
+          pending.push({ name, path, index });
           stagedBytes += entry.uncompressed;
           entryCount++;
         }

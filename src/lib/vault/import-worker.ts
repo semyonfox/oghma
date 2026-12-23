@@ -28,11 +28,17 @@ import {
   shouldIgnore,
   sanitizePath,
   ensureFolderPath,
+  lockUserTree,
   assertVaultImportJobActive,
   VaultImportCancelledError,
   VaultTreeParentUnavailableError,
+  type VaultImportClaim,
 } from "./tree-builder";
-import { processVaultZipStream, VaultUserError } from "./zip-stream";
+import {
+  processVaultZipStream,
+  VaultUserError,
+  type VaultArchiveEntry,
+} from "./zip-stream";
 import {
   heartbeatVaultJob,
   markVaultJobCancelled,
@@ -100,20 +106,86 @@ async function isActiveNote(userId: string, noteId: string): Promise<boolean> {
   return Boolean(note);
 }
 
+interface PublishedEntry {
+  noteId: string;
+  parentId: string | null;
+  s3Key: string;
+  finished: boolean;
+}
+
 /**
- * Always a new note. Reusing a same-titled note here would overwrite a note
- * the user already had (or another file from the same ZIP) with OCR output.
+ * The live note an earlier, interrupted run published for this archive entry.
+ * A note the user has since moved to Trash does not count, so importing the
+ * archive again brings that file back.
  */
-async function createCompanionNote(
+async function findPublishedEntry(
+  tx: postgres.TransactionSql,
   userId: string,
+  entry: VaultArchiveEntry,
+): Promise<PublishedEntry | null> {
+  const [row] = await tx<{
+    note_id: string;
+    parent_id: string | null;
+    s3_key: string;
+    finished: boolean;
+  }[]>`
+    SELECT entry.note_id, tree.parent_id, note.s3_key, entry.finished_at IS NOT NULL AS finished
+    FROM app.vault_import_entries entry
+    JOIN app.notes note
+      ON note.note_id = entry.note_id AND note.user_id = entry.user_id
+     AND note.deleted_at IS NULL AND note.s3_key IS NOT NULL
+    LEFT JOIN app.tree_items tree
+      ON tree.note_id = note.note_id AND tree.user_id = note.user_id
+    WHERE entry.user_id = ${userId}::uuid
+      AND entry.archive_fingerprint = ${entry.archive}
+      AND entry.entry_index = ${entry.index}
+  `;
+  return row
+    ? { noteId: row.note_id, parentId: row.parent_id, s3Key: row.s3_key, finished: row.finished }
+    : null;
+}
+
+async function finishEntry(userId: string, entry: VaultArchiveEntry): Promise<void> {
+  await sql`
+    UPDATE app.vault_import_entries SET finished_at = NOW()
+    WHERE user_id = ${userId}::uuid
+      AND archive_fingerprint = ${entry.archive}
+      AND entry_index = ${entry.index}
+  `;
+}
+
+/**
+ * The extracted note for one source file, matched by that source and never by
+ * title. Matching a title would overwrite a note the user already had (or
+ * another file from the same ZIP) with OCR output. Returns the stored text the
+ * caller may replace, or null once the user has edited it.
+ */
+async function ensureCompanionNote(
+  userId: string,
+  sourceNoteId: string,
   title: string,
   parentId: string | null,
   content: string,
-  jobId: string,
-): Promise<string> {
+  claim: VaultImportClaim,
+): Promise<{ noteId: string; content: string } | null> {
   const noteId = uuidv4();
-  await sql.begin(async (tx: postgres.TransactionSql) => {
-    await assertVaultImportJobActive(tx, userId, jobId);
+  return sql.begin(async (tx: postgres.TransactionSql) => {
+    await lockUserTree(tx, userId);
+    await assertVaultImportJobActive(tx, userId, claim);
+    const [existing] = await tx<{ note_id: string; content: string | null; edited: boolean }[]>`
+      SELECT note_id, content, edited_at IS NOT NULL AS edited
+      FROM app.notes
+      WHERE user_id = ${userId}::uuid
+        AND extracted_from_note_id = ${sourceNoteId}::uuid
+        AND deleted_at IS NULL
+      ORDER BY created_at
+      LIMIT 1
+    `;
+    if (existing) {
+      return existing.edited
+        ? null
+        : { noteId: existing.note_id, content: existing.content ?? "" };
+    }
     await insertNoteWithTree(tx, {
       noteId,
       userId,
@@ -124,8 +196,12 @@ async function createCompanionNote(
       // the import indexes its notes itself, marker pdfs with page numbers
       requestReindex: false,
     });
+    await tx`
+      UPDATE app.notes SET extracted_from_note_id = ${sourceNoteId}::uuid
+      WHERE note_id = ${noteId}::uuid AND user_id = ${userId}::uuid
+    `;
+    return { noteId, content };
   });
-  return noteId;
 }
 
 interface PersistVaultSourceFileInput {
@@ -137,10 +213,14 @@ interface PersistVaultSourceFileInput {
   content: string;
   mimeType: string;
   buffer: Buffer;
-  jobId?: string;
+  claim: VaultImportClaim;
+  entry: VaultArchiveEntry;
 }
 
-/** Write bytes first, then atomically attach their note/tree ownership. */
+/**
+ * Write bytes first, then atomically attach their note/tree ownership and
+ * record which archive entry they came from.
+ */
 export async function persistVaultSourceFile({
   storage,
   userId,
@@ -150,14 +230,20 @@ export async function persistVaultSourceFile({
   content,
   mimeType,
   buffer,
-  jobId,
-}: PersistVaultSourceFileInput): Promise<string> {
+  claim,
+  entry,
+}: PersistVaultSourceFileInput): Promise<PublishedEntry> {
   await storage.putObject(s3Key, buffer, { contentType: mimeType });
 
   const noteId = uuidv4();
+  let published: PublishedEntry | null;
   try {
-    await sql.begin(async (tx: postgres.TransactionSql) => {
-      await assertVaultImportJobActive(tx, userId, jobId);
+    published = await sql.begin(async (tx: postgres.TransactionSql) => {
+      // lock first: a worker that just lost this job may be mid-commit on this entry
+      await lockUserTree(tx, userId);
+      await assertVaultImportJobActive(tx, userId, claim);
+      const existing = await findPublishedEntry(tx, userId, entry);
+      if (existing) return existing;
       await insertNoteWithTree(tx, {
         noteId,
         userId,
@@ -181,6 +267,17 @@ export async function persistVaultSourceFile({
           ${buffer.length}
         )
       `;
+      // a conflict means the earlier note is in Trash, so this one replaces it
+      await tx`
+        INSERT INTO app.vault_import_entries (
+          user_id, archive_fingerprint, entry_index, note_id
+        ) VALUES (
+          ${userId}::uuid, ${entry.archive}, ${entry.index}, ${noteId}::uuid
+        )
+        ON CONFLICT (user_id, archive_fingerprint, entry_index)
+        DO UPDATE SET note_id = EXCLUDED.note_id, finished_at = NULL
+      `;
+      return null;
     });
   } catch (relationalError) {
     try {
@@ -197,7 +294,11 @@ export async function persistVaultSourceFile({
   // The source note is now durable even though OCR/embeddings may still be
   // running. Publish its branch only after the transaction succeeds so the
   // sidebar can show meaningful import progress without exposing rollbacks.
-  return noteId;
+  if (!published) return { noteId, parentId, s3Key, finished: false };
+  await storage.deleteObject(s3Key).catch((cleanupError) => {
+    logger.warn("vault import duplicate object cleanup failed", { error: cleanupError });
+  });
+  return published;
 }
 
 export async function processRagPipeline(
@@ -205,7 +306,7 @@ export async function processRagPipeline(
   userId: string,
   parentFolderId: string | null,
   buffer: Buffer,
-  opts: { filename: string; mimeType: string | null; jobId: string; s3Key?: string },
+  opts: { filename: string; mimeType: string | null; claim: VaultImportClaim; s3Key?: string },
 ): Promise<void> {
   const { filename, mimeType } = opts;
   const isText = mimeType?.startsWith("text/");
@@ -213,9 +314,9 @@ export async function processRagPipeline(
   if (!isText && markerQueueEnabled()) {
     const sourceKey = opts.s3Key;
     if (!sourceKey) throw new Error("Vault extraction requires a stored source file");
-    await sql.begin(async (tx: postgres.TransactionSql) => {
-      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
-      await assertVaultImportJobActive(tx, userId, opts.jobId);
+    const alreadyQueued = await sql.begin(async (tx: postgres.TransactionSql) => {
+      await lockUserTree(tx, userId);
+      await assertVaultImportJobActive(tx, userId, opts.claim);
       const [source] = await tx`
         SELECT note_id FROM app.notes
         WHERE note_id = ${noteId}::uuid AND user_id = ${userId}::uuid
@@ -223,12 +324,22 @@ export async function processRagPipeline(
         FOR SHARE
       `;
       if (!source) throw new VaultImportCancelledError();
+      // a second submission would pay for the conversion again
+      const [markerJob] = await tx`
+        SELECT callback_id FROM app.marker_jobs
+        WHERE note_id = ${noteId}::uuid AND user_id = ${userId}::uuid
+          AND status NOT IN ('failed', 'invalid_result', 'cancelled')
+        LIMIT 1
+      `;
+      if (markerJob) return true;
       await tx`
         INSERT INTO app.ingestion_jobs (note_id, user_id, s3_key, mime_type, status)
         VALUES (${noteId}::uuid, ${userId}::uuid, ${sourceKey}, ${mimeType}, 'pending')
         ON CONFLICT DO NOTHING
       `;
+      return false;
     });
+    if (alreadyQueued) return;
     try {
       // the ZIP job owns file creation; extraction continues as a durable note job
       await submitMarkerJob({
@@ -288,13 +399,16 @@ export async function processRagPipeline(
     mimeType === "application/pdf"
       ? await moveNoteToExtractionBundle(userId, noteId, filename)
       : parentFolderId;
-  const mdNoteId = await createCompanionNote(
+  const companion = await ensureCompanionNote(
     userId,
+    noteId,
     mdTitle,
     markdownParentFolderId,
     rawText,
-    opts.jobId,
+    opts.claim,
   );
+  if (!companion) return;
+  const mdNoteId = companion.noteId;
   const storage = getStorageProvider();
   if (!(await isActiveNote(userId, mdNoteId))) return;
   const markerAssets = await persistMarkerAssetsForNote({
@@ -316,7 +430,7 @@ export async function processRagPipeline(
     );
     return;
   }
-  await indexImportedNote(mdNoteId, userId, rawText, markerAssets.markdown, extractionCoverage, chunks);
+  await indexImportedNote(mdNoteId, userId, companion.content, markerAssets.markdown, extractionCoverage, chunks);
 }
 
 async function indexImportedNote(
@@ -343,7 +457,10 @@ async function indexImportedNote(
     await replaceNoteEmbeddings(noteId, userId, chunks, note.updated_at);
   } catch (error) {
     if (error instanceof NoteChangedDuringIndexError) return;
-    throw error;
+    // the file is imported, and reindex_requested_at is still set, so the
+    // reindex poll finishes this without the user importing it again
+    logger.warn("vault import indexing deferred", { noteId, error });
+    return;
   }
   await sql`
     UPDATE app.notes
@@ -375,7 +492,7 @@ function requireVaultImportMessage(msg: Record<string, unknown>): VaultImportMes
 
 async function streamAndProcessZip(
   s3Key: string,
-  processEntry: (entryPath: string, buffer: Buffer) => Promise<void>,
+  processEntry: (entryPath: string, buffer: Buffer, entry: VaultArchiveEntry) => Promise<void>,
   isCancelled: () => boolean,
 ): Promise<number> {
   const storage = getStorageProvider();
@@ -414,18 +531,22 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
   const { jobId, userId, s3Key } = requireVaultImportMessage(msg);
   logger.info("vault import started");
   let cancelled = false;
+  const claim: VaultImportClaim = { jobId, token: uuidv4() };
 
   try {
-    // Claim exactly once. In particular, a stale delivery must never change a
-    // Clear Vault-cancelled job back to processing and resume writing notes.
+    // Claim a queued job, or take over a redelivered one whose worker died.
+    // A stale delivery must never revive a Clear Vault-cancelled job. A
+    // processing job without a token predates the entry ledger, so resuming it
+    // would duplicate every note.
     const [claimed] = await sql`
       UPDATE app.canvas_import_jobs
-      SET status = 'processing', started_at = COALESCE(started_at, NOW()), updated_at = NOW()
+      SET status = 'processing', claim_token = ${claim.token}::uuid,
+          started_at = COALESCE(started_at, NOW()), updated_at = NOW()
       WHERE id = ${jobId}::uuid
         AND user_id = ${userId}::uuid
         AND type = 'vault-import'
         AND input_s3_key = ${s3Key}
-        AND status = 'queued'
+        AND (status = 'queued' OR (status = 'processing' AND claim_token IS NOT NULL))
         AND cancel_requested_at IS NULL
       RETURNING id
     `;
@@ -438,13 +559,14 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
     const folderCache = new Map<string, string>();
     let totalFiles = 0;
     let failedFiles = 0;
+    let archive: string | null = null;
 
     const stopIfNoLongerActive = async () => {
-      const state = await heartbeatVaultJob(jobId, userId, totalFiles);
+      const state = await heartbeatVaultJob(jobId, userId, totalFiles, claim.token);
       if (state === "active" || cancelled) return;
       cancelled = true;
       if (state === "cancel-requested") {
-        await markVaultJobCancelled(jobId, totalFiles);
+        await markVaultJobCancelled(jobId, totalFiles, claim.token);
       }
       logger.info("vault import stopped");
     };
@@ -453,7 +575,8 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
 
     const totalEntries = await streamAndProcessZip(
       s3Key,
-      async (entryPath, buffer) => {
+      async (entryPath, buffer, entry) => {
+        archive = entry.archive;
         if (cancelled) return;
         const cleanPath = sanitizePath(entryPath);
         if (!cleanPath || shouldIgnore(cleanPath)) return;
@@ -463,47 +586,56 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
 
         let uploadedFileKey: string | null = null;
         try {
-          const parentId = await ensureFolderPath(
-            userId,
-            cleanPath,
-            folderCache,
-            jobId,
-          );
-
           const mimeType = getMimeType(filename);
-          const s3FileKey = vaultSourceObjectKey(userId, jobId, filename);
-          uploadedFileKey = s3FileKey;
+          const contentType = mimeType || "application/octet-stream";
 
-          const noteId = await persistVaultSourceFile({
-            storage,
-            userId,
-            title: filename,
-            parentId,
-            s3Key: s3FileKey,
-            content: mimeType?.startsWith("text/")
-              ? decodeTextFile(buffer)
-              : "",
-            mimeType: mimeType || "application/octet-stream",
-            buffer,
-            jobId,
-          });
+          let published = await sql.begin((tx) => findPublishedEntry(tx, userId, entry));
+          if (published && !published.finished) {
+            // a run that commits but loses the reply deletes the object as unowned
+            await storage.putObject(published.s3Key, buffer, { contentType });
+          }
+          if (!published) {
+            const parentId = await ensureFolderPath(
+              userId,
+              cleanPath,
+              folderCache,
+              claim,
+            );
+            const s3FileKey = vaultSourceObjectKey(userId, jobId, filename);
+            uploadedFileKey = s3FileKey;
+            published = await persistVaultSourceFile({
+              storage,
+              userId,
+              title: filename,
+              parentId,
+              s3Key: s3FileKey,
+              content: mimeType?.startsWith("text/")
+                ? decodeTextFile(buffer)
+                : "",
+              mimeType: contentType,
+              buffer,
+              claim,
+              entry,
+            });
+          }
 
-          if (isProcessable(filename)) {
+          if (!published.finished && isProcessable(filename)) {
             try {
-              await processRagPipeline(noteId, userId, parentId, buffer, {
+              await processRagPipeline(published.noteId, userId, published.parentId, buffer, {
                 filename,
                 mimeType,
-                jobId,
-                s3Key: s3FileKey,
+                claim,
+                s3Key: published.s3Key,
               });
             } catch (ragErr) {
               failedFiles++;
-              logger.error("vault import indexing failed", { error: ragErr });
+              logger.error("vault import extraction failed", { error: ragErr });
               await stopIfNoLongerActive();
               return;
             }
           }
 
+          if (!published.finished) await finishEntry(userId, entry);
           totalFiles++;
           logger.info("vault import file imported");
         } catch (err) {
@@ -540,10 +672,10 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
     }
 
     // keep the imported notes if a later archive entry fails and mark the job
-    // failed. A retry could duplicate notes already saved. See ADR-0001.
+    // failed. Importing the same archive again finishes the rest (ADR-0001).
     if (failedFiles > 0) {
       throw new VaultUserError(
-        `Could not import ${failedFiles} file${failedFiles === 1 ? "" : "s"}. Files processed before the error remain in your vault.`,
+        `Could not import ${failedFiles} file${failedFiles === 1 ? "" : "s"}. Files processed before the error remain in your vault. Import the same ZIP again to finish the rest.`,
       );
     }
 
@@ -553,13 +685,23 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       logger.warn("vault import quiz seed failed", { error: seedErr });
     }
 
-    const completed = await sql`
-      UPDATE app.canvas_import_jobs
-      SET status = 'complete', processed_files = ${totalFiles}, expected_total = ${totalEntries}, completed_at = NOW(), updated_at = NOW()
-      WHERE id = ${jobId}::uuid AND status = 'processing'
-      RETURNING id
-    `;
-    if (completed.length === 0) {
+    const completed = await sql.begin(async (tx: postgres.TransactionSql) => {
+      const [job] = await tx`
+        UPDATE app.canvas_import_jobs
+        SET status = 'complete', processed_files = ${totalFiles}, expected_total = ${totalEntries}, completed_at = NOW(), updated_at = NOW()
+        WHERE id = ${jobId}::uuid AND status = 'processing' AND claim_token = ${claim.token}::uuid
+        RETURNING id
+      `;
+      // importing a finished archive again is a deliberate second copy
+      if (job && archive) {
+        await tx`
+          DELETE FROM app.vault_import_entries
+          WHERE user_id = ${userId}::uuid AND archive_fingerprint = ${archive}
+        `;
+      }
+      return Boolean(job);
+    });
+    if (!completed) {
       logger.info("vault import finished after terminal state: skipping email");
       return;
     }
@@ -592,6 +734,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       error instanceof VaultUserError
         ? error.message
         : "Import failed. Please try again.",
+      claim.token,
     );
     throw error;
   }

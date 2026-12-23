@@ -120,9 +120,9 @@ embedding model plus the current cache format version.
   or vault payloads.
 
 Default BullMQ jobs use three attempts with exponential backoff. Vault import
-and export enqueue sites override this to one attempt; in particular, a
-partial vault-import retry is not yet idempotent and can create duplicate
-notes.
+and export enqueue sites override this to one attempt. BullMQ still redelivers
+a vault import whose worker died, and that delivery resumes where it stopped
+([ADR-0001](../decisions/adr-0001-vault-import-failure.md)).
 
 Canvas discovery does not fan every file directly into the provider queue.
 Pending files pass through a provider-neutral scheduler using smooth weighted
@@ -177,8 +177,8 @@ variable.
   re-enqueues orphaned Canvas discovery jobs.
 - Vault jobs persist progress and support cooperative cancellation between files. A
   vault import that encounters a per-file failure retains files created before
-  the failure but ends in `failed` rather than claiming a complete archive;
-  retrying it is still non-idempotent until replay identity is implemented.
+  the failure but ends in `failed` rather than claiming a complete archive.
+  Importing the same ZIP again skips what was published and finishes the rest.
   Folders merge by title into the existing tree. A cancel on a queued vault job
   takes effect immediately. Jobs whose worker died are expired by the status,
   import-start and export routes: `processing` with no heartbeat for 30

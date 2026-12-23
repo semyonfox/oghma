@@ -96,7 +96,7 @@ describe("ZIP worker resource boundaries", () => {
         ]);
       },
     }, restored)).resolves.toBe(1);
-    expect(restored).toHaveBeenCalledWith("a.md", Buffer.from("hello"));
+    expect(restored).toHaveBeenCalledWith("a.md", Buffer.from("hello"), expect.anything());
   });
 
   it("applies source backpressure while completed entries are being consumed", async () => {
