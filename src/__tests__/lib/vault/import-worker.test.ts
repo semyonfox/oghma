@@ -107,6 +107,7 @@ describe("processVaultImport", () => {
         const next = heartbeats.length > 0 ? heartbeats.shift() : { cancel_requested_at: null };
         return next ? [next] : [];
       }
+      if (text.includes("AND extracted_from_note_id =")) return [];
       if (text.includes("SELECT note_id") && text.includes("FROM app.notes")) return [{ note_id: "live" }];
       if (text.includes("RETURNING updated_at::text")) return [{ updated_at: "2026-10-10 14:00:00.123456+00" }];
       // a same-titled note already exists; reusing it would mean overwriting it
@@ -215,16 +216,15 @@ describe("processVaultImport", () => {
     expect(failed.join(" ")).not.toContain("rustfs");
   });
 
-  it("fails the import when embedding a text file fails and leaves it recoverable", async () => {
+  it("counts a file as imported when only its embedding fails and leaves it queued for reindexing", async () => {
     serveZip(buildZip([["notes.txt", "hello from the archive"]]));
     vi.mocked(replaceNoteEmbeddings).mockRejectedValueOnce(new Error("embedding down"));
 
-    await expect(run()).rejects.toThrow("Could not import 1 file");
+    await run();
 
-    expect(sqlCalls("SET status = 'complete'")).toHaveLength(0);
-    expect(mocks.sendVaultImportCompleteEmail).not.toHaveBeenCalled();
-    const [failed] = sqlCalls("SET status = 'failed'");
-    expect(failed.join(" ")).toContain("Could not import 1 file");
+    expect(sqlCalls("SET status = 'complete'")).toHaveLength(1);
+    expect(sqlCalls("SET status = 'failed'")).toHaveLength(0);
+    expect(sqlCalls("reindex_requested_at = NULL")).toHaveLength(0);
     const recovery = sqlCalls("reindex_requested_at").map((call) => call.join(" "));
     expect(recovery.some((text) => text.includes("extracted_text = NULL"))).toBe(true);
   });

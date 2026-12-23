@@ -40,7 +40,7 @@ import { VaultImportCancelledError } from "@/lib/vault/tree-builder";
 const options = {
   filename: "lecture.pdf",
   mimeType: "application/pdf",
-  jobId: "vault-job",
+  claim: { jobId: "vault-job", token: "claim-token" },
   s3Key: "vault/user/vault-job/lecture.pdf",
 };
 
@@ -81,7 +81,7 @@ describe("vault serverless extraction", () => {
     expect(mocks.assertVaultImportJobActive).toHaveBeenCalledWith(
       mocks.tx,
       "user",
-      "vault-job",
+      options.claim,
     );
   });
 
@@ -96,6 +96,15 @@ describe("vault serverless extraction", () => {
     expect(mocks.submitMarkerJob).not.toHaveBeenCalled();
     expect(mocks.extractWithMarker).not.toHaveBeenCalled();
     expect(mocks.replaceNoteEmbeddings).toHaveBeenCalledWith("note", "user", ["hello"], updatedAt);
+  });
+
+  it("does not pay for a conversion an interrupted run already queued", async () => {
+    mocks.tx
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ note_id: "note" }])
+      .mockResolvedValueOnce([{ callback_id: "marker-job" }]);
+    await processRagPipeline("note", "user", null, Buffer.from("pdf"), options);
+    expect(mocks.submitMarkerJob).not.toHaveBeenCalled();
   });
 
   it("does not queue a deleted source note", async () => {

@@ -37,7 +37,13 @@ export class VaultTreeParentUnavailableError extends Error {
   }
 }
 
-async function lockUserTree(tx: postgres.TransactionSql, userId: string): Promise<void> {
+/** One worker's claim on an import. A redelivery takes a new token, which fences the old worker. */
+export interface VaultImportClaim {
+  jobId: string;
+  token: string;
+}
+
+export async function lockUserTree(tx: postgres.TransactionSql, userId: string): Promise<void> {
   await tx`
     SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
   `;
@@ -46,16 +52,16 @@ async function lockUserTree(tx: postgres.TransactionSql, userId: string): Promis
 export async function assertVaultImportJobActive(
   tx: postgres.TransactionSql,
   userId: string,
-  jobId: string | undefined,
+  claim: VaultImportClaim,
 ): Promise<void> {
-  if (!jobId) return;
   const [job] = await tx`
     SELECT id
     FROM app.canvas_import_jobs
-    WHERE id = ${jobId}::uuid
+    WHERE id = ${claim.jobId}::uuid
       AND user_id = ${userId}::uuid
       AND type = 'vault-import'
       AND status = 'processing'
+      AND claim_token = ${claim.token}::uuid
     FOR KEY SHARE
   `;
   if (!job) throw new VaultImportCancelledError();
@@ -147,14 +153,14 @@ export async function findOrCreateVaultFolder(
   userId: string,
   title: string,
   parentId: string | null,
-  jobId?: string,
+  claim: VaultImportClaim,
 ): Promise<string> {
   const folderId = await sql.begin(async (tx: postgres.TransactionSql) => {
     // Use the same lock as Trash/Clear Vault so a background zip entry is
     // either visible to the destructive transaction or observes its job
     // cancellation before it creates a tree row.
     await lockUserTree(tx, userId);
-    await assertVaultImportJobActive(tx, userId, jobId);
+    await assertVaultImportJobActive(tx, userId, claim);
     await assertActiveParent(tx, userId, parentId);
 
     const existing = await findVaultFolder(tx, userId, title, parentId);
@@ -183,7 +189,7 @@ export async function ensureFolderPath(
   userId: string,
   filePath: string,
   folderCache: Map<string, string>,
-  jobId?: string,
+  claim: VaultImportClaim,
 ): Promise<string | null> {
   const folderParts = filePath.split("/").slice(0, -1);
   let parentId: string | null = null;
@@ -202,7 +208,7 @@ export async function ensureFolderPath(
       userId,
       folderName,
       parentId,
-      jobId,
+      claim,
     );
     folderCache.set(pathSoFar, parentId);
   }

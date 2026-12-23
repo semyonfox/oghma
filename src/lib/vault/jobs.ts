@@ -65,12 +65,15 @@ export type VaultJobHeartbeat = "active" | "cancel-requested" | "gone";
 /**
  * Record progress and tell the worker whether to keep going. A missing row
  * means Clear Vault deleted the job or it was replaced, failed or cancelled,
- * so the worker must stop either way.
+ * so the worker must stop either way. Imports pass the token they claimed the
+ * job with, so a worker that lost its job to a redelivery stops too. Exports
+ * are never resumed and carry no token.
  */
 export async function heartbeatVaultJob(
   jobId: string,
   userId: string,
   processedFiles: number,
+  claimToken: string | null = null,
 ): Promise<VaultJobHeartbeat> {
   const [row] = await sql<{ cancel_requested_at: Date | string | null }[]>`
     UPDATE app.canvas_import_jobs
@@ -78,6 +81,7 @@ export async function heartbeatVaultJob(
     WHERE id = ${jobId}::uuid
       AND user_id = ${userId}::uuid
       AND status = 'processing'
+      AND claim_token IS NOT DISTINCT FROM ${claimToken}::uuid
     RETURNING cancel_requested_at
   `;
   if (!row) return "gone";
@@ -87,21 +91,25 @@ export async function heartbeatVaultJob(
 export async function markVaultJobCancelled(
   jobId: string,
   processedFiles: number,
+  claimToken: string | null = null,
 ): Promise<void> {
   await sql`
     UPDATE app.canvas_import_jobs
     SET status = 'cancelled', completed_at = NOW(), processed_files = ${processedFiles}, updated_at = NOW()
     WHERE id = ${jobId}::uuid AND status = 'processing'
+      AND claim_token IS NOT DISTINCT FROM ${claimToken}::uuid
   `;
 }
 
 export async function markVaultJobFailed(
   jobId: string,
   message: string,
+  claimToken: string | null = null,
 ): Promise<void> {
   await sql`
     UPDATE app.canvas_import_jobs
     SET status = 'failed', error_message = ${message}, completed_at = NOW(), updated_at = NOW()
     WHERE id = ${jobId}::uuid AND status = 'processing'
+      AND claim_token IS NOT DISTINCT FROM ${claimToken}::uuid
   `;
 }
