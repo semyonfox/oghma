@@ -354,9 +354,14 @@ re-evaluating that model.
 
 Active vault import/export routes intentionally reject conflicting work unless
 the caller explicitly chooses the supported replacement/cancellation path.
-Do not retry a partial vault import blindly; its retry-safety constraints are
-documented in `src/lib/queue.ts`. Import is not idempotent: a re-import
-duplicates notes, and folders merge by title.
+A failed, cancelled or expired import is safe to start again with the same ZIP:
+`app.vault_import_entries` records what it published. Changing the ZIP makes it
+a new archive, and importing a ZIP that already completed makes a second copy.
+Folders merge by title.
+
+When a worker dies, BullMQ redelivers its import within about two minutes and
+the next worker resumes it. After a second death on the same job BullMQ gives up
+and the job waits for the expiry below.
 
 A job whose worker died is expired automatically by the vault status,
 import-start and export routes: `processing` with no heartbeat for 30 minutes,

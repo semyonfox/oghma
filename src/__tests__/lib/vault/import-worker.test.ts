@@ -107,6 +107,7 @@ describe("processVaultImport", () => {
         const next = heartbeats.length > 0 ? heartbeats.shift() : { cancel_requested_at: null };
         return next ? [next] : [];
       }
+      if (text.includes("AND extracted_from_note_id =")) return [];
       if (text.includes("SELECT note_id") && text.includes("FROM app.notes")) return [{ note_id: "live" }];
       if (text.includes("RETURNING updated_at::text")) return [{ updated_at: "2026-10-10 14:00:00.123456+00" }];
       // a same-titled note already exists; reusing it would mean overwriting it

@@ -43,6 +43,8 @@ function input(storage: ReturnType<typeof createStorageMock>) {
     content: "",
     mimeType: "application/pdf",
     buffer: Buffer.from("pdf"),
+    claim: { jobId: "job-1", token: "claim-1" },
+    entry: { archive: "archive-1", index: 0 },
   };
 }
 
@@ -56,6 +58,9 @@ describe("persistVaultSourceFile", () => {
     const storage = createStorageMock();
     mocks.tx
       .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "job-1" }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         {
           note_id: "note-1",
@@ -68,25 +73,19 @@ describe("persistVaultSourceFile", () => {
           updated_at: new Date(),
         },
       ])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValue([]);
 
-    await expect(persistVaultSourceFile(input(storage))).resolves.toEqual(
-      expect.any(String),
-    );
+    await expect(persistVaultSourceFile(input(storage))).resolves.toMatchObject({
+      noteId: expect.any(String),
+      finished: false,
+    });
 
     expect(storage.putObject).toHaveBeenCalledOnce();
     expect(mocks.sql.begin).toHaveBeenCalledOnce();
-    expect(queryText(mocks.tx.mock.calls[0])).toContain(
-      "pg_advisory_xact_lock",
-    );
-    expect(queryText(mocks.tx.mock.calls[1])).toContain("INSERT INTO app.notes");
-    expect(queryText(mocks.tx.mock.calls[2])).toContain(
-      "INSERT INTO app.tree_items",
-    );
-    expect(queryText(mocks.tx.mock.calls[3])).toContain(
-      "INSERT INTO app.attachments",
-    );
+    const queries = mocks.tx.mock.calls.map(queryText);
+    for (const table of ["notes", "tree_items", "attachments", "vault_import_entries"]) {
+      expect(queries.filter((query) => query.includes(`INSERT INTO app.${table} `))).toHaveLength(1);
+    }
     expect(storage.deleteObject).not.toHaveBeenCalled();
   });
 
@@ -94,6 +93,9 @@ describe("persistVaultSourceFile", () => {
     const relationalError = new Error("attachment insert failed");
     const storage = createStorageMock();
     mocks.tx
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "job-1" }])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         {

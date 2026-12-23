@@ -229,9 +229,9 @@ export function getMarkerCompletionAttemptLimit(): number {
 // Bounded retries are safe for canvas-import (workers atomically reclaim a
 // pending row before mutating; see src/lib/canvas/import-extraction.ts) and
 // extract-retry.
-// Vault import is not retry-safe: a partial rerun generates new note IDs. Its
-// enqueue site therefore overrides attempts to 1. Other Canvas jobs use these
-// bounded defaults and retain a small history for operational visibility.
+// Vault import overrides attempts to 1: the user restarts a failed import, and
+// BullMQ redelivers a dead worker's job regardless. Both resume (ADR-0001).
+// Other Canvas jobs keep these defaults and a small history for visibility.
 function defaultCanvasJobOptions(): JobsOptions {
   return {
     removeOnComplete: { count: 200 },
