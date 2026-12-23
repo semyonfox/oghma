@@ -70,7 +70,7 @@ export function readTags(markdown?: string | null): string[] {
 // YAML needs quotes around anything beyond plain word characters
 const yamlTag = (tag: string) => (/^[\p{L}\p{N}_/-]+$/u.test(tag) ? tag : JSON.stringify(tag));
 
-export function setTags(markdown: string, tags: readonly string[]): string {
+function setTags(markdown: string, tags: readonly string[]): string {
   const { frontmatter, body } = splitFrontmatter(markdown);
   const lines = frontmatterLines(frontmatter);
   const found = findTags(lines);

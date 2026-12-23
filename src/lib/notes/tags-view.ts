@@ -4,7 +4,7 @@ import type { FileSpec } from "@/lib/notes/state/layout";
 import { inferFileType } from "@/lib/notes/utils/file-spec";
 
 // one document in the Tags view. a PDF and the note extracted from it share a row
-export const tagsViewFileSchema = z.object({
+const tagsViewFileSchema = z.object({
   /** what opens when the row is clicked: the PDF for a pair, otherwise the note or file */
   id: z.string(),
   /** the note that holds #tags, null for a PDF with no extracted note */
@@ -38,7 +38,7 @@ export function tagsViewPrimaryFile(file: TagsViewFile): FileSpec {
 }
 
 /** Q1: a file with topics waiting for a decision */
-export const tagsViewReviewSchema = tagsViewFileSchema.extend({
+const tagsViewReviewSchema = tagsViewFileSchema.extend({
   /** a correction went stale because the file or the topic list changed */
   changed: z.boolean(),
   topics: z.array(
@@ -52,7 +52,7 @@ export const tagsViewReviewSchema = tagsViewFileSchema.extend({
 });
 export type TagsViewReview = z.infer<typeof tagsViewReviewSchema>;
 
-export const tagsViewTopicSchema = z.object({
+const tagsViewTopicSchema = z.object({
   mapId: z.string(),
   topicId: z.string(),
   name: z.string(),
@@ -63,7 +63,7 @@ export const tagsViewTopicSchema = z.object({
 });
 export type TagsViewTopic = z.infer<typeof tagsViewTopicSchema>;
 
-export const tagsViewCourseSchema = z.object({
+const tagsViewCourseSchema = z.object({
   rootId: z.string(),
   title: z.string(),
   maps: z.array(z.object({ id: z.string(), name: z.string() })),

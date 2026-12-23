@@ -11,7 +11,7 @@ import type { LoadedAssignment } from "./load-assignment";
 import { submissionTypes, type SubmissionAttempt, type SubmissionDetails } from "./submission";
 
 const timestamp = z.iso.datetime({ offset: true }).nullish();
-export const attachmentSchema = z.object({
+const attachmentSchema = z.object({
   id: canvasIdSchema.optional(),
   display_name: z.string().nullish(),
   filename: z.string().nullish(),

@@ -1,6 +1,6 @@
 import sql from "@/database/pgsql";
 
-export const VAULT_JOB_TYPES = ["vault-import", "vault-export"] as const;
+const VAULT_JOB_TYPES = ["vault-import", "vault-export"] as const;
 export type VaultJobType = (typeof VAULT_JOB_TYPES)[number];
 
 export function isVaultJobType(value: unknown): value is VaultJobType {

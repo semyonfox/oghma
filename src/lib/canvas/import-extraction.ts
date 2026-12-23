@@ -82,9 +82,6 @@ interface CanvasExtractRow {
   source_s3_key: string | null;
 }
 
-
-export const FILE_CONCURRENCY = 5;
-
 interface CanvasResourceFile {
   id: CanvasId;
   moduleId?: CanvasId;

@@ -12,7 +12,7 @@ interface UsePdfCacheResult {
 }
 
 /** PDF.js tolerates up to 1 KiB of junk before the header; so do we. */
-export function looksLikePdf(buffer: ArrayBuffer): boolean {
+function looksLikePdf(buffer: ArrayBuffer): boolean {
   const head = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 1024));
   for (let index = 0; index + 4 < head.length; index += 1) {
     if (

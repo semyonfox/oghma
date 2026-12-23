@@ -121,7 +121,7 @@ interface ChatInterfaceProps {
   initialPrompt?: string;
 }
 
-export function isChatComposerReady(
+function isChatComposerReady(
   controlledSessionId: string | undefined,
   restored: boolean,
   busy: boolean,

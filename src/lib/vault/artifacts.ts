@@ -15,7 +15,7 @@ export function vaultExportKey(userId: string, jobId: string): string {
   return `exports/${userId}/${jobId}/vault-export.zip`;
 }
 
-export const VAULT_EXPORT_DOWNLOAD_NAME = "oghmanotes-vault.zip";
+const VAULT_EXPORT_DOWNLOAD_NAME = "oghmanotes-vault.zip";
 
 /** Bucket and full object key for a vault path, for the direct multipart and signing clients. */
 export function vaultStorageLocation(path: string): { bucket: string; key: string } {

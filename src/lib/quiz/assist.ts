@@ -8,7 +8,7 @@ import logger from "@/lib/logger";
 import { acceptedFillAnswers, normalizeFillAnswer } from "./grade";
 import type { QuizQuestion } from "./types";
 
-export const QUIZ_ASSIST_MODES = ["hint", "simpler", "example"] as const;
+const QUIZ_ASSIST_MODES = ["hint", "simpler", "example"] as const;
 export type QuizAssistMode = (typeof QUIZ_ASSIST_MODES)[number];
 
 export function isQuizAssistMode(value: unknown): value is QuizAssistMode {

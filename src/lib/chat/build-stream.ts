@@ -52,7 +52,7 @@ function inferNoteTitle(content: string): string {
 }
 
 // model-supplied times reach PostgreSQL as normalized UTC, never as raw text
-export function parseTimeRange(startValue: string, endValue: string) {
+function parseTimeRange(startValue: string, endValue: string) {
   const start = new Date(startValue);
   const end = new Date(endValue);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {

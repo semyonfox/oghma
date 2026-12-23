@@ -86,7 +86,7 @@ function isProcessable(filename: string | null | undefined): boolean {
  * Two notes sharing one key would let deleting either remove the other's
  * bytes. The job prefix stays first so Clear Vault can sweep the whole job.
  */
-export function vaultSourceObjectKey(
+function vaultSourceObjectKey(
   userId: string,
   jobId: string,
   filename: string,

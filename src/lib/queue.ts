@@ -404,7 +404,7 @@ export async function enqueueExtractRetryJob(
 // note; the worker reads whatever content is current when it runs, so a burst
 // of saves collapses into one delayed job plus at most one follow-up queued
 // behind an active run.
-export const NOTE_REINDEX_DELAY_MS = 15_000;
+const NOTE_REINDEX_DELAY_MS = 15_000;
 
 export async function enqueueNoteReindexJob(
   noteId: string,

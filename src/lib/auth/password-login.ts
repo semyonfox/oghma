@@ -5,7 +5,7 @@ import {
   reserveLoginAttempt,
 } from "@/lib/auth/login-lockout";
 
-export interface PasswordLoginUser {
+interface PasswordLoginUser {
   user_id: string;
   email: string;
   session_version: number;

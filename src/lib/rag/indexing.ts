@@ -58,7 +58,7 @@ export function normalizeChunksForIndexing(chunks: string[]): string[] {
  * Qdrant is unreachable. A silently dropped delete leaves user-scoped orphans
  * that still match the owner's filter and use up top-K recall.
  */
-export async function deleteVectorsOrJournal(chunkIds: string[], userId: string): Promise<void> {
+async function deleteVectorsOrJournal(chunkIds: string[], userId: string): Promise<void> {
   if (chunkIds.length === 0) return;
   try {
     await deleteChunkVectors(chunkIds);

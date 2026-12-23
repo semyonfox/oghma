@@ -163,25 +163,3 @@ export async function createNoteWithTree(
 ): Promise<CreatedNote> {
   return sql.begin((tx) => insertNoteWithTree(tx, input));
 }
-
-/**
- * Compensate a newly-created note before any durable dependent rows exist.
- * Deleting the tree row first keeps this safe even where the schema does not
- * enforce cascading tree cleanup.
- */
-export async function removeNewNoteWithTree(
-  userId: string,
-  noteId: string,
-): Promise<void> {
-  const database = sql as postgres.Sql;
-  await database.begin(async (tx) => {
-    await tx`
-      DELETE FROM app.tree_items
-      WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
-    `;
-    await tx`
-      DELETE FROM app.notes
-      WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
-    `;
-  });
-}

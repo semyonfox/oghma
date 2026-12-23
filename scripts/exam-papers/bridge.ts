@@ -7,7 +7,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 export const ARCHIVE = "https://regexam.nuigalway.ie";
-export const BRIDGE = "http://127.0.0.1:18763";
+const BRIDGE = "http://127.0.0.1:18763";
 const allowedPaths = new Set([
   "/regexam/paper_index_search_form.asp",
   "/regexam/paper_index_search_results.asp",

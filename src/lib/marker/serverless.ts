@@ -41,10 +41,8 @@ import {
 // existing callers import the env switches from here
 export {
   markerQueueEnabled,
-  markerServerlessConfigured,
   markerServerlessProvider,
   processAllPdfsWithMarker,
-  type MarkerServerlessProvider,
 } from "@/lib/marker/config";
 
 type ProviderMetrics = VastRequestMetrics | RunPodJobMetrics;

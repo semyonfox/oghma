@@ -9,11 +9,11 @@ function positiveInteger(raw: string | undefined, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-export const MAX_NOTE_TITLE_LENGTH = Math.min(
+const MAX_NOTE_TITLE_LENGTH = Math.min(
   positiveInteger(process.env.MAX_TITLE_LENGTH, DEFAULT_TITLE_LENGTH),
   DEFAULT_TITLE_LENGTH,
 );
-export const MAX_NOTE_CONTENT_LENGTH = positiveInteger(
+const MAX_NOTE_CONTENT_LENGTH = positiveInteger(
   process.env.MAX_CONTENT_LENGTH,
   DEFAULT_CONTENT_LENGTH,
 );

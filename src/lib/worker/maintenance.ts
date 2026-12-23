@@ -2,7 +2,7 @@
 // an argument so the loop policy can be tested without a database
 
 /** Stop starting new study jobs once a tick has run this long. */
-export const STUDY_DRAIN_BUDGET_MS = 4_000;
+const STUDY_DRAIN_BUDGET_MS = 4_000;
 
 /**
  * Process study jobs until the queue is empty, the tick's time budget is
@@ -27,7 +27,7 @@ export async function drainStudyJobs(
 }
 
 /** A daily pass of single bounded batches could fall behind a busy week. */
-export const MAX_CHAT_PAYLOAD_PRUNE_BATCHES = 20;
+const MAX_CHAT_PAYLOAD_PRUNE_BATCHES = 20;
 
 /** Prune expired chat request payloads batch by batch until none are left. */
 export async function pruneInBatches(

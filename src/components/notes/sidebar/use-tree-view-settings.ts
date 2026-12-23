@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import useSettingsStore from "@/lib/notes/state/ui/settings";
+import { useSettingsStore } from "@/lib/notes/state/ui/settings";
 import { readTreeViewSettings, type TreeViewSettings } from "@/lib/notes/tree-view-settings";
 import type { Settings } from "@/lib/notes/types/settings";
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export function parseEnvFile(path: string): Record<string, string> {
+function parseEnvFile(path: string): Record<string, string> {
   const values: Record<string, string> = {};
   if (!existsSync(path)) return values;
 

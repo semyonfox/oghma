@@ -11,9 +11,9 @@ import { browserTimeZone } from "@/lib/quiz/time-zone";
 
 import useAssignmentStore from "./assignments";
 
-export type CalendarView = "month" | "week";
+type CalendarView = "month" | "week";
 
-export interface TimeBlock {
+interface TimeBlock {
   id: string;
   assignment_id: string | null;
   title: string | null;

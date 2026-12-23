@@ -227,7 +227,7 @@ interface ExportTreeRow {
   is_folder: boolean;
 }
 
-export type ExportSource =
+type ExportSource =
   | { kind: "object"; s3Key: string }
   | { kind: "content"; noteId: string };
 

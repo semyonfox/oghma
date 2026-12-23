@@ -23,7 +23,7 @@ export interface FlowSvgInput {
   trail: FlowItem[];
 }
 
-export interface FlowSvgLabel {
+interface FlowSvgLabel {
   key: string;
   x: number;
   y: number;

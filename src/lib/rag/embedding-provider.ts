@@ -1,7 +1,7 @@
 // embedding provider — calls any OpenAI-compatible endpoint (SiliconFlow, ollama, etc.)
 // configured via EMBEDDING_API_URL, EMBEDDING_API_KEY, EMBEDDING_MODEL
 
-export interface EmbedOptions {
+interface EmbedOptions {
   timeoutMs?: number;
   maxAttempts?: number;
 }

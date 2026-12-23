@@ -133,7 +133,7 @@ export function paperFromFilename(filename: string, title = ""): Paper {
   };
 }
 
-export function validatePaper(value: unknown): Paper {
+function validatePaper(value: unknown): Paper {
   if (!isRecord(value)) {
     throw new Error("paper must be an object");
   }
@@ -356,7 +356,7 @@ export function pdfPath(paper: Paper): string {
   );
 }
 
-export function validPdf(bytes: Uint8Array): boolean {
+function validPdf(bytes: Uint8Array): boolean {
   return (
     bytes.length >= PDF_MAGIC.length &&
     [...PDF_MAGIC].every((char, index) => bytes[index] === char.charCodeAt(0))

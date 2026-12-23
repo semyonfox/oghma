@@ -28,7 +28,7 @@ export async function lockUserTree(tx: postgres.TransactionSql, userId: string) 
   `;
 }
 
-export async function createNote(
+async function createNote(
   userId: string,
   title: string,
   parentId: string | null,

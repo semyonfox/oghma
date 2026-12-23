@@ -58,7 +58,7 @@ export function mobileFolderHref(path: string[]) {
 let remembered: { generation: number; ids: Set<string> } | null = null;
 
 /** ids from the top level down to the item's parent, from the loaded parent links */
-export function ancestorPath(tree: TreeModel, id: string): string[] {
+function ancestorPath(tree: TreeModel, id: string): string[] {
   const path: string[] = [];
   let parent = tree.items[id]?.data?.pid;
   for (let depth = 0; parent && parent !== ROOT_ID && depth < 100; depth += 1) {

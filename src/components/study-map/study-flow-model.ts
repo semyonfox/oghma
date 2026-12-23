@@ -127,7 +127,7 @@ export function filterKey(item: FlowItem): FilterKey {
   return "lectures";
 }
 
-export function examCorpus(snapshot: StudyMapSnapshot) {
+function examCorpus(snapshot: StudyMapSnapshot) {
   const versions = [
     ...new Set(snapshot.papers.map((paper) => paper.structure.syllabusVersion)),
   ];
@@ -147,7 +147,7 @@ export function examCorpus(snapshot: StudyMapSnapshot) {
   return summary.eligibleCount ? { summary, version } : null;
 }
 
-export function examLines(
+function examLines(
   corpus: ReturnType<typeof examCorpus>,
 ): Map<string, string> {
   if (!corpus) return new Map();
@@ -160,7 +160,7 @@ export function examLines(
   );
 }
 
-export interface TableModule {
+interface TableModule {
   module: ModuleModel;
   table: DeckTable;
   originY: number;
