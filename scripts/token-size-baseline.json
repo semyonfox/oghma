@@ -35,7 +35,6 @@
     "src/components/settings/canvas-integration-settings.tsx",
     "src/components/settings/canvas/use-canvas-import.ts",
     "src/components/settings/data-export-section.tsx",
-    "src/components/study-map/study-exams.tsx",
     "src/components/study-map/study-flow-panels.tsx",
     "src/components/study-map/study-flow.tsx",
     "src/components/study-map/study-inspector.tsx",
