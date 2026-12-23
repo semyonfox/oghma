@@ -19,7 +19,6 @@ const reactCompilerRules = {
 // shrink. lower or delete an entry when a file is split
 const oversizedFiles = {
   "src/components/study-map/study-flow.tsx": 1267,
-  "src/lib/public/agent-openapi.ts": 1124,
   "src/lib/study-map/generation.ts": 876,
   "src/lib/canvas/import-discovery.ts": 874,
   "src/lib/study-map/repository.ts": 874,
