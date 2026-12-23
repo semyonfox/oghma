@@ -25,7 +25,8 @@ note rows directly, so every read goes to PostgreSQL.
 - [`/api/tree`](../../app/api/tree/route.ts) persists expansion and moves;
   [`/api/tree/children`](../../app/api/tree/children/route.ts) reads one branch.
 - [`/api/trash`](../../app/api/trash/route.ts) lists, restores, and deletes
-  whole Trash bundles.
+  whole Trash bundles. `/api/trash/shown-in` names the live notes that would lose
+  an image, so the dialog can warn first.
 - [`storage/create-note.ts`](storage/create-note.ts) owns the transaction that
   inserts a note and its sole tree row. `createNoteWithTree` takes the user-tree
   advisory lock before validating that the parent is an active folder owned

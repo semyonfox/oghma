@@ -1010,6 +1010,7 @@
   "Selected folders and their contents will be moved to Trash.": "Valda mappar och deras innehåll flyttas till papperskorgen.",
   "The selected notes will be moved to Trash.": "De valda anteckningarna flyttas till papperskorgen.",
   "This folder and all its contents will be moved to Trash.": "Den här mappen och allt innehåll flyttas till papperskorgen.",
+  "These notes still show an image you are deleting:": "De här anteckningarna visar fortfarande en bild som du raderar:",
   "This item will be permanently deleted. This cannot be undone.": "Det här objektet raderas permanent. Detta kan inte ångras.",
   "Contains {count} items": "Innehåller {count} objekt",
   "Expires today": "Upphör i dag",

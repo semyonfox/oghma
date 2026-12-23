@@ -1010,6 +1010,7 @@
   "Selected folders and their contents will be moved to Trash.": "Geselecteerde mappen en hun inhoud worden naar de prullenbak verplaatst.",
   "The selected notes will be moved to Trash.": "De geselecteerde notities worden naar de prullenbak verplaatst.",
   "This folder and all its contents will be moved to Trash.": "Deze map en al zijn inhoud worden naar de prullenbak verplaatst.",
+  "These notes still show an image you are deleting:": "Deze notities tonen nog een afbeelding die je verwijdert:",
   "This item will be permanently deleted. This cannot be undone.": "Dit item wordt permanent verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "Contains {count} items": "Bevat {count} items",
   "Expires today": "Verloopt vandaag",

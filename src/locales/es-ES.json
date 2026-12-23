@@ -1010,6 +1010,7 @@
   "Selected folders and their contents will be moved to Trash.": "Las carpetas seleccionadas y su contenido se moverán a la papelera.",
   "The selected notes will be moved to Trash.": "Las notas seleccionadas se moverán a la papelera.",
   "This folder and all its contents will be moved to Trash.": "Esta carpeta y todo su contenido se moverán a la papelera.",
+  "These notes still show an image you are deleting:": "Estas notas aún muestran una imagen que vas a eliminar:",
   "This item will be permanently deleted. This cannot be undone.": "Este elemento se eliminará permanentemente. Esta acción no se puede deshacer.",
   "Contains {count} items": "Contiene {count} elementos",
   "Expires today": "Caduca hoy",

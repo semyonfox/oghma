@@ -1010,6 +1010,7 @@
   "Selected folders and their contents will be moved to Trash.": "所选文件夹及其内容将移至垃圾箱。",
   "The selected notes will be moved to Trash.": "所选笔记将移至垃圾箱。",
   "This folder and all its contents will be moved to Trash.": "此文件夹及其所有内容将移至垃圾箱。",
+  "These notes still show an image you are deleting:": "这些笔记仍在显示您要删除的图片：",
   "This item will be permanently deleted. This cannot be undone.": "此项目将被永久删除，且无法撤销。",
   "Contains {count} items": "包含 {count} 个项目",
   "Expires today": "今天到期",
