@@ -55,6 +55,7 @@
   "components/password-reset-page.test.tsx": 2,
   "components/settings/account-section.test.tsx": 1,
   "components/settings/canvas/use-canvas-import.test.ts": 1,
+  "components/tag-editor.test.tsx": 2,
   "hooks/use-canvas-import-status.test.ts": 1,
   "lib/auth.test.ts": 1,
   "lib/cache.test.ts": 1,

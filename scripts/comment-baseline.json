@@ -241,7 +241,7 @@
   "src/components/notes/sidebar/note-context-menu.tsx": 6,
   "src/components/notes/sidebar/sidebar-list-item.tsx": 6,
   "src/components/notes/sidebar/sidebar-list.tsx": 7,
-  "src/components/notes/sidebar/tag-editor.tsx": 7,
+  "src/components/notes/sidebar/tag-editor.tsx": 8,
   "src/components/notes/sidebar/tags-view.tsx": 15,
   "src/components/notes/sidebar/topic-marks.tsx": 7,
   "src/components/notes/sidebar/trash-button.tsx": 1,
