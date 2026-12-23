@@ -35,6 +35,7 @@ vi.mock("@milkdown/crepe", async (importOriginal) => {
       }
       editor = {
         use: vi.fn(),
+        config: vi.fn(),
         action: <T,>(callback: (ctx: InstanceType<typeof Ctx>) => T) => callback(this.context),
       };
       on(register: (listener: { markdownUpdated: (callback: typeof editor.updated) => void }) => void) {

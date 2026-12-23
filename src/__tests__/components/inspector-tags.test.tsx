@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ mutateNote: vi.fn() }));
@@ -79,6 +79,24 @@ describe("inspector tags", () => {
     expect((input as HTMLInputElement).disabled).toBe(true);
     expect(mocks.mutateNote).not.toHaveBeenCalled();
   });
+});
+
+it("shows the note when a save lands during its first load", async () => {
+  const note = { id: NOTE_ID, title: "Lecture", content: "# Body", updatedAt: "2026-12-01T10:00:00.000Z" };
+  const pending: Array<() => void> = [];
+  vi.stubGlobal("fetch", vi.fn((url: string) =>
+    url.endsWith("/backlinks")
+      ? Promise.resolve(Response.json({ incoming: [], outgoing: [] }))
+      : new Promise<Response>((resolve) => { pending.push(() => resolve(Response.json(note))); }),
+  ));
+  openInspector();
+  window.dispatchEvent(new CustomEvent("note-content-sync", {
+    detail: { fileId: NOTE_ID, content: "# Saved", updatedAt: "2026-12-01T10:05:00.000Z" },
+  }));
+  await act(async () => pending.forEach((respond) => respond()));
+
+  await screen.findByText(NOTE_ID);
+  expect(screen.queryByText("Loading...")).toBeNull();
 });
 
 describe("inspector keyboard recovery", () => {

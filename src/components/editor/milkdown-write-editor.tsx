@@ -11,6 +11,7 @@ import { milkdownLocale, milkdownMenus } from "./milkdown-menus";
 import { createPortal } from "react-dom";
 import { Crepe, CrepeFeature } from "@milkdown/crepe";
 import { editorViewCtx, parserCtx } from "@milkdown/kit/core";
+import { uploadConfig } from "@milkdown/kit/plugin/upload";
 import { linkSchema } from "@milkdown/kit/preset/commonmark";
 import { Slice, type Node as ProseMirrorNode } from "@milkdown/kit/prose/model";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
@@ -509,6 +510,16 @@ export default function MilkdownWriteEditor({
           },
         },
       },
+    });
+    // a failed upload has no URL, and Crepe would insert an empty image for it
+    crepe.editor.config((ctx) => {
+      ctx.update(uploadConfig.key, (config) => ({
+        ...config,
+        uploader: async (...args) => {
+          const nodes = await config.uploader(...args);
+          return Array.isArray(nodes) ? nodes.filter((node) => node.attrs.src) : nodes;
+        },
+      }));
     });
     crepe.editor.use(safeRawHtmlPlugin);
 
