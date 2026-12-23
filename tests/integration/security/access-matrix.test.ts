@@ -68,6 +68,7 @@ import { GET as assets } from "@/app/api/notes/[id]/assets/route";
 import { GET as tree } from "@/app/api/tree/children/route";
 import { POST as move } from "@/app/api/tree/route";
 import { GET as trash } from "@/app/api/trash/route";
+import { GET as trashShownIn } from "@/app/api/trash/shown-in/route";
 import { GET as annotations } from "@/app/api/pdf/annotations/route";
 import { GET as sessions } from "@/app/api/chat/sessions/route";
 import { GET as chatSession } from "@/app/api/chat/sessions/[id]/route";
@@ -233,6 +234,11 @@ const rows: MatrixRow[] = [
   { name: "tree read", run: () => tree(request("/api/tree/children")), otherStatus: 200 },
   { name: "tree move", run: () => move(request("/", "POST", { action: "move", data: { noteId, parentId: folderId, expectedParentId: null } })) },
   { name: "trash list", run: () => trash(request()), otherStatus: 200 },
+  { name: "trash image check", run: async () => {
+    await fixture`UPDATE app.notes SET content = '![](/api/upload?path=fixture.png&stream=1)' WHERE note_id = ${folderId}::uuid`;
+    await moveSubtreeToTrash(owner, noteId);
+    return trashShownIn(request(`/?id=${noteId}`));
+  }, otherStatus: 200 },
   { name: "PDF annotations", run: () => annotations(request(`/?noteId=${noteId}`)) },
   { name: "search", run: () => search(request("/?q=private")), otherStatus: 200 },
   { name: "global search", run: () => globalSearch(request("/?q=private")), otherStatus: 200 },

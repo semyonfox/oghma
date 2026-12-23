@@ -167,6 +167,7 @@
   "notes/storage/pg-tree.ts": 7,
   "notes/storage/s3-storage.ts": 3,
   "notes/storage/tags-view.ts": 10,
+  "notes/storage/trash-images.ts": 3,
   "notes/storage/tree-topics.ts": 2,
   "notes/storage/vector-visibility.ts": 2,
   "notes/tag-editing.ts": 9,
