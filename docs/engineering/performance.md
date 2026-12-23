@@ -32,8 +32,6 @@ PORT=3312 npm run start
 PERF_BASE_URL=http://127.0.0.1:3312 node --experimental-strip-types scripts/perf/audit-pages.ts
 ```
 
-There is currently no `npm run perf:audit` package script. Invoke the file directly unless a package alias is added later.
-
 Useful environment options:
 
 ```bash

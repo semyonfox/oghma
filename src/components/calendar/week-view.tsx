@@ -133,7 +133,6 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
     return () => observer.disconnect();
   }, []);
 
-  // position time blocks on the grid
   const positioned: PositionedBlock[] = [];
   for (const tb of timeBlocks) {
     const start = new Date(tb.starts_at);
@@ -162,7 +161,6 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
     return blocks.map((block, index) => ({ ...block, ...lanes[index] }));
   });
 
-  // due date markers
   const dueMarkers: {
     assignment: Assignment;
     col: number;
@@ -188,7 +186,6 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
     });
   }
 
-  // current time indicator
   const todayCol = weekDays.findIndex((d) => d.isToday);
   const nowTop =
     todayCol >= 0

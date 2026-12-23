@@ -155,7 +155,6 @@ export default function CourseList({
   const { t } = useI18n();
   const anyLoading = !!loadingCourseId;
 
-  // split courses into active and archived
   const activeCourses = courses.filter((c) => c.isActive !== false);
   const archivedCourses = courses.filter((c) => c.isActive === false);
 
@@ -230,7 +229,6 @@ export default function CourseList({
           />
         )}
 
-        {/* Active courses */}
         {filteredActive.map((course) => (
           <CourseButton
             key={course.courseId}

@@ -54,7 +54,7 @@ establishes a request defect at the same boundary, but does not prove the
 provider's internal reason for generating XML. The incident had no attached
 note scope; it was not caused by an empty folder falling back to library search.
 
-[`tool-budget-provider.test.ts`](../../__tests__/lib/chat/tool-budget-provider.test.ts)
+[`tool-budget.test.ts`](../../__tests__/lib/chat/tool-budget.test.ts)
 checks the actual adapter's HTTP bodies in streaming and non-streaming loops,
 including a provider that ignores `none`. It uses a local fake HTTP response,
 not a paid provider request. Model output is not stripped to hide this failure.

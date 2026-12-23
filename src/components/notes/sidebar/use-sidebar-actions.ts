@@ -48,7 +48,6 @@ async function readDuplicateSource(id: string) {
   };
 }
 
-// sidebar CRUD operations and action callbacks
 export function useSidebarActions(deps: {
   setDeleteConfirmTarget: (target: DeleteConfirmTarget) => void;
   deleteConfirmTarget: DeleteConfirmTarget;
@@ -122,13 +121,10 @@ export function useSidebarActions(deps: {
     }
   };
 
-  // quick new note from toolbar button
   const handleQuickNewNote = () => createNoteAndStartRename("root");
 
-  // quick new folder from toolbar button
   const handleQuickNewFolder = () => createFolderAndStartRename("root");
 
-  // upload one file and create a note for it
   const uploadFile = async (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -180,7 +176,6 @@ export function useSidebarActions(deps: {
     setRenamingId(id);
   };
 
-  // request delete (shows confirmation)
   const handleDeleteRequest = (id: string) => {
     if (!initLoaded) {
       toast.error(t("Please wait for notes to load"));
@@ -288,7 +283,6 @@ export function useSidebarActions(deps: {
     await refreshTree();
   };
 
-  // duplicate a note next to the original
   const handleDuplicate = async (id: string) => {
     try {
       const copy = await readDuplicateSource(id);
@@ -315,10 +309,8 @@ export function useSidebarActions(deps: {
     await mutateNote(id, { pinned: newPinned });
   };
 
-  // create note inside a folder (from context menu)
   const handleContextCreateNote = (parentId: string) => createNoteAndStartRename(parentId);
 
-  // create folder inside a folder (from context menu)
   const handleCreateFolder = (parentId: string) => createFolderAndStartRename(parentId);
 
   const handleOpenInSplit = (id: string) => {
@@ -329,7 +321,6 @@ export function useSidebarActions(deps: {
     setActivePane("B");
   };
 
-  // navigate to AI chat with note/folder context
   const handleOpenInAIChat = (id: string, nodeData: NoteModel | undefined, isFolder: boolean) => {
     const title = encodeURIComponent(
       nodeData?.title || (isFolder ? t("Folder") : t("Untitled")),
@@ -340,7 +331,6 @@ export function useSidebarActions(deps: {
     router.push(`/chat?${param}`);
   };
 
-  // open context menu on right-click
   const handleItemContextMenu = (
     e: React.MouseEvent,
     itemId: string,
@@ -420,7 +410,6 @@ export function useSidebarActions(deps: {
   };
 
   return {
-    // tree store state/methods passed through
     tree,
     initLoaded,
     expandedIds,

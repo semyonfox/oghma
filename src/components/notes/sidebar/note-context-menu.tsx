@@ -32,7 +32,6 @@ interface NoteContextMenuPortalProps {
   onToggleFinished: (id: string) => void;
 }
 
-// menu item component for consistency
 const MenuItem = ({
   label,
   shortcut,
@@ -125,7 +124,6 @@ export default function NoteContextMenuPortal({
     });
     return () => cancelAnimationFrame(frame);
   }, [openMenuId, position]);
-  // close on click outside or scroll
   useEffect(() => {
     if (!openMenuId) return;
     const handleClose = () => closeMenu();
@@ -137,7 +135,6 @@ export default function NoteContextMenuPortal({
     };
   }, [openMenuId, closeMenu]);
 
-  // close on escape
   useEffect(() => {
     if (!openMenuId) return;
     const handleEscape = (e: KeyboardEvent) => {
