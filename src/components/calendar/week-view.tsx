@@ -6,11 +6,9 @@ import type { Assignment } from "@/lib/notes/state/assignments";
 import { useEffect, useRef, useState } from "react";
 import { XMarkIcon, CheckCircleIcon } from "@heroicons/react/20/solid";
 import { CheckCircleIcon as CheckCircleOutline } from "@heroicons/react/24/outline";
-import { toast } from "sonner";
 import useCalendarStore from "@/lib/notes/state/calendar";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { getCelebrationOrigin, triggerCelebration } from "@/lib/celebration";
 import {
   formatDateKey,
 } from "@/lib/notes/utils/calendar-date";
@@ -26,6 +24,7 @@ import {
 } from "@/components/calendar/week-view-utils";
 
 import useAssignmentDrop from "./use-assignment-drop";
+import useCalendarItemActions from "./use-calendar-item-actions";
 
 const MIN_HOUR_HEIGHT = 56;
 const HOURS = Array.from(
@@ -80,11 +79,9 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
   const {
     currentDate,
     timeBlocks,
-    deleteTimeBlock,
-    toggleTimeBlockCompleted,
     setSelectedDate,
   } = useCalendarStore();
-  const { assignments, updateAssignment } = useAssignmentStore();
+  const { assignments } = useAssignmentStore();
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -101,44 +98,7 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
     day: "numeric",
   });
 
-  const handleToggleBlock = async (
-    id: string,
-    completed: boolean,
-    control: HTMLElement,
-  ) => {
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    if (!(await toggleTimeBlockCompleted(id))) {
-      toast.error(completed
-        ? t("Couldn’t mark the study block incomplete. Try again.")
-        : t("Couldn’t mark the study block complete. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
-
-  const handleDeleteBlock = async (id: string) => {
-    if (!(await deleteTimeBlock(id))) {
-      toast.error(t("Couldn’t delete the study block. Try again."));
-    }
-  };
-
-  const handleToggleAssignment = async (
-    assignment: Assignment,
-    control: HTMLElement,
-  ) => {
-    const completed = assignment.status === "done";
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    const updated = await updateAssignment(assignment.id, {
-      status: completed ? "upcoming" : "done",
-    });
-    if (!updated) {
-      toast.error(completed
-        ? t("Couldn’t mark the task as upcoming. Try again.")
-        : t("Couldn’t mark the task done. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
+  const { toggleBlock, deleteBlock, toggleAssignment } = useCalendarItemActions();
 
   useEffect(() => {
     const update = () => setNow(new Date());
@@ -347,7 +307,7 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                     onClick={(event) => {
                       event.preventDefault();
                       event.stopPropagation();
-                      void handleDeleteBlock(block.id);
+                      void deleteBlock(block.id);
                     }}
                     className="touch-target-24 absolute right-0.5 top-0.5 rounded p-0.5 text-text-tertiary opacity-100 transition hover:bg-subtle hover:text-text-secondary md:opacity-0 md:group-hover/block:opacity-100 focus-visible:opacity-100"
                     aria-label={t("Delete study block")}
@@ -366,7 +326,7 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                       onClick={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        void handleToggleBlock(
+                        void toggleBlock(
                           block.id,
                           block.completed,
                           event.currentTarget,
@@ -423,8 +383,9 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                         onClick={(event) => {
                           event.preventDefault();
                           event.stopPropagation();
-                          void handleToggleAssignment(
-                            marker.assignment,
+                          void toggleAssignment(
+                            marker.assignment.id,
+                            marker.assignment.status === "done",
                             event.currentTarget,
                           );
                         }}

@@ -7,16 +7,15 @@ import {
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
-import { toast } from "sonner";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore from "@/lib/notes/state/calendar";
 import usePomodoroStore from "@/lib/notes/state/pomodoro";
 import { isoToDateKey, parseLocalDateKey } from "@/lib/notes/utils/calendar-date";
 import { getEffectiveAssignmentStatus } from "@/lib/notes/utils/assignment-status";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { getCelebrationOrigin, triggerCelebration } from "@/lib/celebration";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
+import useCalendarItemActions from "./use-calendar-item-actions";
 
 interface DayAgendaProps {
   dateKey: string;
@@ -36,7 +35,6 @@ export default function DayAgenda({
     assignments,
     loading: assignmentsLoading,
     error: assignmentsError,
-    updateAssignment,
   } = useAssignmentStore();
   const {
     timeBlocks,
@@ -44,8 +42,6 @@ export default function DayAgenda({
     error: blocksError,
     reviewDates,
     reviewDatesError,
-    toggleTimeBlockCompleted,
-    deleteTimeBlock,
   } = useCalendarStore();
   const startFocus = usePomodoroStore((state) => state.start);
   const date = parseLocalDateKey(dateKey);
@@ -81,44 +77,7 @@ export default function DayAgenda({
     minute: "2-digit",
   });
 
-  const toggleAssignment = async (
-    id: string,
-    completed: boolean,
-    control: HTMLElement,
-  ) => {
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    const updated = await updateAssignment(id, {
-      status: completed ? "upcoming" : "done",
-    });
-    if (!updated) {
-      toast.error(completed
-        ? t("Couldn’t mark the task as upcoming. Try again.")
-        : t("Couldn’t mark the task done. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
-
-  const toggleBlock = async (
-    id: string,
-    completed: boolean,
-    control: HTMLElement,
-  ) => {
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    if (!(await toggleTimeBlockCompleted(id))) {
-      toast.error(completed
-        ? t("Couldn’t mark the study block incomplete. Try again.")
-        : t("Couldn’t mark the study block complete. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
-
-  const removeBlock = async (id: string) => {
-    if (!(await deleteTimeBlock(id))) {
-      toast.error(t("Couldn’t delete the study block. Try again."));
-    }
-  };
+  const { toggleBlock, deleteBlock, toggleAssignment } = useCalendarItemActions();
 
   return (
     <section
@@ -256,7 +215,7 @@ export default function DayAgenda({
                       </div>
                       <button
                         type="button"
-                        onClick={() => void removeBlock(block.id)}
+                        onClick={() => void deleteBlock(block.id)}
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-error-500/10 hover:text-error-600 dark:hover:text-error-400"
                         aria-label={t("Delete study block")}
                       >
