@@ -5,6 +5,7 @@
 
 import type postgres from "postgres";
 import sql from "../../database/pgsql";
+import { lockUserTree } from "../notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
 
 // any path segment with one of these names is OS, VCS or app metadata
@@ -41,12 +42,6 @@ export class VaultTreeParentUnavailableError extends Error {
 export interface VaultImportClaim {
   jobId: string;
   token: string;
-}
-
-export async function lockUserTree(tx: postgres.TransactionSql, userId: string): Promise<void> {
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
-  `;
 }
 
 export async function assertVaultImportJobActive(

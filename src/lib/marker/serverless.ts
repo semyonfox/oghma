@@ -4,6 +4,7 @@ import type postgres from "postgres";
 
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import {
   enqueueMarkerCompletionJob,
   enqueueMarkerDispatchJob,
@@ -176,7 +177,7 @@ export async function submitMarkerJob({
     if (owner) await assertCanvasExecution(tx, owner);
     if (!importJobId && !importedFileCacheId) {
       // direct uploads and vault files have no Canvas parent to fence deletion
-      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
+      await lockUserTree(tx, userId);
       const [source] = await tx`
         SELECT note_id FROM app.notes
         WHERE note_id = ${noteId}::uuid AND user_id = ${userId}::uuid

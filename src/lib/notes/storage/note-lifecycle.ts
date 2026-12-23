@@ -4,6 +4,7 @@ import { isSharedImportedFileKey } from "@/lib/canvas/import-cache";
 import logger from "@/lib/logger";
 import { markerAssetPrefix } from "@/lib/marker/output";
 import { deleteChunkVectors, setChunkVectorsSearchable } from "@/lib/qdrant";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { updateVectorVisibility } from "@/lib/notes/storage/vector-visibility";
 import { getStorageProvider } from "@/lib/storage/init";
 import { lockVaultArtifacts } from "@/lib/vault/artifacts";
@@ -119,12 +120,6 @@ function asIsoDate(value: Date | string | null | undefined): string {
   if (value instanceof Date) return value.toISOString();
   const parsed = new Date(value ?? "");
   return Number.isNaN(parsed.valueOf()) ? new Date().toISOString() : parsed.toISOString();
-}
-
-async function lockUserTree(tx: TransactionSql, userId: string): Promise<void> {
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
-  `;
 }
 
 async function selectActiveSubtree(

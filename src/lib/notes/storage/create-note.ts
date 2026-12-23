@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import sql from "@/database/pgsql";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 
 export interface CreateNoteWithTreeInput {
   noteId: string;
@@ -62,9 +63,7 @@ export async function insertNoteWithTree(
   // Tree moves and lifecycle changes take this same user-scoped lock. Taking
   // it before validating the parent prevents a live child from being inserted
   // below a folder that is concurrently moved to trash.
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${input.userId}::text, 0))
-  `;
+  await lockUserTree(tx, input.userId);
 
   const parentId = input.parentId ?? null;
   if (parentId) {

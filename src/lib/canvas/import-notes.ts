@@ -1,7 +1,7 @@
 // note rows for imported files, created under the per-user tree lock
 import { withCanvasPublication } from "./execution";
-import type postgres from "postgres";
 import sql from "../../database/pgsql";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
 
 export interface NoteOptions {
@@ -20,12 +20,6 @@ export interface NoteOptions {
 
 function isUniqueViolation(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
-}
-
-export async function lockUserTree(tx: postgres.TransactionSql, userId: string) {
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
-  `;
 }
 
 async function createNote(

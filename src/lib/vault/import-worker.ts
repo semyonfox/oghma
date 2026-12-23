@@ -17,6 +17,7 @@ import { decodeTextFile } from "../text-sanitize.ts";
 import { getStorageProvider } from "../storage/init.ts";
 import type { StoreProvider } from "../storage/base";
 import { insertNoteWithTree } from "../notes/storage/create-note";
+import { lockUserTree } from "../notes/storage/lock-user-tree";
 import { moveNoteToExtractionBundle } from "../notes/extraction-bundle";
 import { extractWithMarker } from "../marker/ocr.ts";
 import { markerQueueEnabled, submitMarkerJob } from "../marker/serverless.ts";
@@ -28,7 +29,6 @@ import {
   shouldIgnore,
   sanitizePath,
   ensureFolderPath,
-  lockUserTree,
   assertVaultImportJobActive,
   VaultImportCancelledError,
   VaultTreeParentUnavailableError,
