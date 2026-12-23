@@ -314,6 +314,7 @@
   "tests/e2e/smoke/chat.spec.ts": 8,
   "tests/e2e/smoke/settings-upload.spec.ts": 2,
   "tests/integration/auth/token-consumption.test.ts": 1,
+  "tests/integration/canvas/direct-extraction-recovery.test.ts": 2,
   "tests/integration/canvas/reliability.test.ts": 1,
   "tests/integration/db/create-note.test.ts": 3,
   "tests/integration/db/database-hardening.test.ts": 1,

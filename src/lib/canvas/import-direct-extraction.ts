@@ -44,17 +44,23 @@ const WORKER_STOPPED = "Extraction worker stopped responding";
 
 /**
  * Requeue direct uploads left in `processing` by a worker that died. Only the
- * worker that claimed a row moves it on, so nothing else ever would.
+ * worker that claimed a row moves it on, so nothing else ever would. A row with
+ * an unfinished Marker job belongs to Marker, which settles it either way.
  */
 export async function recoverStuckDirectExtractions(limit = 50): Promise<number> {
   // one requeue per file. a file that kills the worker again fails instead of
   // taking the shared worker down every half hour
   await sql`
-    UPDATE app.ingestion_jobs
+    UPDATE app.ingestion_jobs job
     SET status = 'failed', updated_at = NOW()
-    WHERE status = 'processing'
-      AND error = ${WORKER_STOPPED}
-      AND updated_at < NOW() - INTERVAL '30 minutes'
+    WHERE job.status = 'processing'
+      AND job.error = ${WORKER_STOPPED}
+      AND job.updated_at < NOW() - INTERVAL '30 minutes'
+      AND NOT EXISTS (
+        SELECT 1 FROM app.marker_jobs marker
+        WHERE marker.note_id = job.note_id
+          AND marker.status NOT IN ('completed', 'failed', 'invalid_result', 'cancelled')
+      )
   `;
   // the pending branch picks up a requeue whose publish failed
   const rows = await sql<{
@@ -70,13 +76,18 @@ export async function recoverStuckDirectExtractions(limit = 50): Promise<number>
       JOIN app.notes note
         ON note.note_id = job.note_id AND note.user_id = job.user_id
        AND note.deleted_at IS NULL
-      WHERE (job.status = 'processing'
+      WHERE NOT EXISTS (
+          SELECT 1 FROM app.marker_jobs marker
+          WHERE marker.note_id = job.note_id
+            AND marker.status NOT IN ('completed', 'failed', 'invalid_result', 'cancelled')
+        )
+        AND ((job.status = 'processing'
           AND job.error IS DISTINCT FROM ${WORKER_STOPPED}
           AND job.updated_at > NOW() - INTERVAL '24 hours'
           AND job.updated_at < NOW() - INTERVAL '30 minutes')
          OR (job.status = 'pending'
           AND job.error = ${WORKER_STOPPED}
-          AND job.updated_at < NOW() - INTERVAL '5 minutes')
+          AND job.updated_at < NOW() - INTERVAL '5 minutes'))
       ORDER BY job.updated_at
       LIMIT ${limit}
       FOR UPDATE OF job SKIP LOCKED
