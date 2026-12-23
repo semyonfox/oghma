@@ -216,16 +216,15 @@ describe("processVaultImport", () => {
     expect(failed.join(" ")).not.toContain("rustfs");
   });
 
-  it("fails the import when embedding a text file fails and leaves it recoverable", async () => {
+  it("counts a file as imported when only its embedding fails and leaves it queued for reindexing", async () => {
     serveZip(buildZip([["notes.txt", "hello from the archive"]]));
     vi.mocked(replaceNoteEmbeddings).mockRejectedValueOnce(new Error("embedding down"));
 
-    await expect(run()).rejects.toThrow("Could not import 1 file");
+    await run();
 
-    expect(sqlCalls("SET status = 'complete'")).toHaveLength(0);
-    expect(mocks.sendVaultImportCompleteEmail).not.toHaveBeenCalled();
-    const [failed] = sqlCalls("SET status = 'failed'");
-    expect(failed.join(" ")).toContain("Could not import 1 file");
+    expect(sqlCalls("SET status = 'complete'")).toHaveLength(1);
+    expect(sqlCalls("SET status = 'failed'")).toHaveLength(0);
+    expect(sqlCalls("reindex_requested_at = NULL")).toHaveLength(0);
     const recovery = sqlCalls("reindex_requested_at").map((call) => call.join(" "));
     expect(recovery.some((text) => text.includes("extracted_text = NULL"))).toBe(true);
   });

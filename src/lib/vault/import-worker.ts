@@ -457,7 +457,10 @@ async function indexImportedNote(
     await replaceNoteEmbeddings(noteId, userId, chunks, note.updated_at);
   } catch (error) {
     if (error instanceof NoteChangedDuringIndexError) return;
-    throw error;
+    // the file is imported, and reindex_requested_at is still set, so the
+    // reindex poll finishes this without the user importing it again
+    logger.warn("vault import indexing deferred", { noteId, error });
+    return;
   }
   await sql`
     UPDATE app.notes
@@ -626,7 +629,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
               });
             } catch (ragErr) {
               failedFiles++;
-              logger.error("vault import indexing failed", { error: ragErr });
+              logger.error("vault import extraction failed", { error: ragErr });
               await stopIfNoLongerActive();
               return;
             }

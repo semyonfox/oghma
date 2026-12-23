@@ -8,6 +8,7 @@ import { requireE2EDatabaseUrl } from "../helpers/env";
 const mocks = vi.hoisted(() => ({
   objects: new Map<string, Buffer>(),
   replaceNoteEmbeddings: vi.fn(),
+  extract: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -19,11 +20,7 @@ vi.mock("@/lib/rag/indexing", async (original) => ({
   replaceNoteEmbeddings: mocks.replaceNoteEmbeddings,
 }));
 vi.mock("@/lib/marker/serverless", () => ({ markerQueueEnabled: () => false, submitMarkerJob: vi.fn() }));
-vi.mock("@/lib/marker/ocr", () => ({
-  extractWithMarker: async () => ({
-    text: "# Extracted", chunks: ["Extracted"], images: {}, metadata: null, pageRange: null,
-  }),
-}));
+vi.mock("@/lib/marker/ocr", () => ({ extractWithMarker: mocks.extract }));
 vi.mock("@/lib/storage/init", () => ({
   getStorageProvider: () => ({
     getObjectMeta: async (key: string) => ({ contentLength: mocks.objects.get(key)?.length }),
@@ -99,6 +96,9 @@ beforeEach(async () => {
   userId = randomUUID();
   mocks.objects.clear();
   mocks.replaceNoteEmbeddings.mockReset().mockResolvedValue(1);
+  mocks.extract.mockReset().mockResolvedValue({
+    text: "# Extracted", chunks: ["Extracted"], images: {}, metadata: null, pageRange: null,
+  });
   await fixture`
     INSERT INTO app.login (user_id, email, hashed_password)
     VALUES (${userId}::uuid, ${`${userId}@example.test`}, 'unused')
@@ -134,7 +134,7 @@ describe("interrupted vault import", () => {
   });
 
   it("finishes a failed import when the same archive is uploaded again", async () => {
-    mocks.replaceNoteEmbeddings.mockRejectedValueOnce(new Error("embedding down"));
+    mocks.extract.mockRejectedValueOnce(new Error("OCR down"));
     const failed = await upload();
     await expect(processVaultImport(failed)).rejects.toThrow("Could not import 1 file");
     const before = await liveNotes();
