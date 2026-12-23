@@ -208,6 +208,18 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
   const singleDeleteId =
     deleteConfirmTarget?.mode === "single" ? deleteConfirmTarget.ids[0] : null;
 
+  const toggleFolder = (itemId: string, isExpanded: boolean) => {
+    const next = new Set(expandedIds);
+    if (isExpanded) {
+      next.delete(itemId);
+    } else {
+      next.add(itemId);
+      const ti = useNoteTreeStore.getState().tree.items[itemId];
+      if (ti && !ti.childrenLoaded) loadChildren(itemId);
+    }
+    setExpandedIds(next);
+  };
+
   const handleRowClick = (
     e: React.MouseEvent,
     itemId: string,
@@ -252,15 +264,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
     }
 
     if (isFolder) {
-      const next = new Set(expandedIds);
-      if (isExpanded) {
-        next.delete(itemId);
-      } else {
-        next.add(itemId);
-        const ti = useNoteTreeStore.getState().tree.items[itemId];
-        if (ti && !ti.childrenLoaded) loadChildren(itemId);
-      }
-      setExpandedIds(next);
+      toggleFolder(itemId, isExpanded);
     } else if (nodeData) {
       const { setPaneA, setActivePane } = useLayoutStore.getState();
       setPaneA(buildFileSpec(nodeData));
@@ -475,18 +479,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
                       handleItemContextMenu(e, itemId, !!isFolder, _isPinned)
                     }
                     onToggle={() => {
-                      if (isFolder) {
-                        const next = new Set(expandedIds);
-                        if (isExpanded) {
-                          next.delete(itemId);
-                        } else {
-                          next.add(itemId);
-                          const ti =
-                            useNoteTreeStore.getState().tree.items[itemId];
-                          if (ti && !ti.childrenLoaded) loadChildren(itemId);
-                        }
-                        setExpandedIds(next);
-                      }
+                      if (isFolder) toggleFolder(itemId, isExpanded);
                     }}
                     onClick={(e) =>
                       handleRowClick(

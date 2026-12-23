@@ -1,8 +1,8 @@
 import Link from "next/link";
+import ProductFacts from "@/components/product-facts";
 import PublicInfoPage, { InfoSection } from "@/components/public-info-page";
 import {
   agentEndpointGuide,
-  agentFacts,
   agentResourceComparison,
 } from "@/lib/public/agent-content";
 
@@ -29,22 +29,7 @@ export default function InfoPage() {
       title="OghmaNotes product and agent info"
       description="A compact factsheet for students, search engines, AI assistants, and agents that need Markdown resources or documented endpoints."
     >
-      <InfoSection title="Short Answer">
-        <p>
-          OghmaNotes is a Canvas-connected study workspace for university
-          students. It brings supported course material and deadlines into the
-          same workspace as notes, cited answers, flashcards, and planning,
-          reducing repeated upload and setup.
-        </p>
-      </InfoSection>
-
-      <InfoSection title="Core Facts">
-        <ul className="list-disc space-y-2 pl-6">
-          {agentFacts.map((fact) => (
-            <li key={fact}>{fact}</li>
-          ))}
-        </ul>
-      </InfoSection>
+      <ProductFacts />
 
       <InfoSection title="Markdown Access">
         <ul className="list-disc space-y-2 pl-6">
