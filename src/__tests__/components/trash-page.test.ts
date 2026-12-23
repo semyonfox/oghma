@@ -116,6 +116,7 @@ describe("TrashPage", () => {
     };
     vi.mocked(fetch)
       .mockResolvedValueOnce(new Response(JSON.stringify({ items: [item] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ notes: [] })))
       .mockResolvedValueOnce(new Response(JSON.stringify({ success: true })));
 
     render(React.createElement(TrashPage));
@@ -124,16 +125,17 @@ describe("TrashPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Delete permanently: Week 1" }),
     );
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Delete permanently?")).toBeTruthy();
     expect(screen.getAllByText("Week 1").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Contains {count} items").length).toBeGreaterThan(1);
 
-    fireEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", {
-        name: /^Delete permanently$/,
-      }),
-    );
+    const confirm = within(screen.getByRole("alertdialog")).getByRole<HTMLButtonElement>("button", {
+      name: /^Delete permanently$/,
+    });
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    expect(screen.queryByText("These notes still show an image you are deleting:")).toBeNull();
+    fireEvent.click(confirm);
 
     await waitFor(() => {
       expect(fetch).toHaveBeenLastCalledWith(
@@ -156,9 +158,9 @@ describe("TrashPage", () => {
       originalPath: [],
       descendantCount: 0,
     };
-    vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(JSON.stringify({ items: [item] })),
-    );
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [item] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ notes: [] })));
 
     render(React.createElement(TrashPage));
 
@@ -175,5 +177,60 @@ describe("TrashPage", () => {
         "All items in Trash will be permanently deleted. This cannot be undone.",
       ),
     ).toBeTruthy();
+  });
+
+  describe("when an image is about to be deleted", () => {
+    const item = {
+      id: "8b9a3521-a2c8-4c21-9f33-a2f835f3e0e8",
+      title: "diagram.png",
+      isFolder: false,
+      deletedAt: "2026-08-01T12:00:00.000Z",
+      purgeAt: "2099-08-31T12:00:00.000Z",
+      originalPath: [],
+      descendantCount: 0,
+    };
+
+    it.each([
+      ["one item", "Delete permanently: diagram.png", "Delete permanently", `/api/trash/shown-in?id=${item.id}`, { action: "delete", id: item.id }],
+      ["all of Trash", "Empty Trash", "Empty Trash", "/api/trash/shown-in", { action: "empty" }],
+    ])("names the notes showing it before deleting %s and lets the user go ahead", async (_scope, open, confirmName, checkUrl, body) => {
+      let answer = (_response: Response) => {};
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(new Response(JSON.stringify({ items: [item] })))
+        .mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ success: true })));
+      render(React.createElement(TrashPage));
+      await screen.findByText("diagram.png");
+
+      fireEvent.click(screen.getByRole("button", { name: open }));
+      const dialog = within(screen.getByRole("alertdialog"));
+      const confirm = dialog.getByRole<HTMLButtonElement>("button", { name: confirmName });
+      expect(confirm.disabled).toBe(true);
+      expect(fetch).toHaveBeenLastCalledWith(checkUrl, expect.anything());
+
+      answer(new Response(JSON.stringify({ notes: [{ id: "a", title: "Lecture 4" }, { id: "b", title: "" }] })));
+      expect((await dialog.findAllByRole("listitem")).map((entry) => entry.textContent)).toEqual(["Lecture 4", "Untitled"]);
+
+      fireEvent.click(confirm);
+      await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(
+        "/api/trash",
+        expect.objectContaining({ method: "POST", body: JSON.stringify(body) }),
+      ));
+    });
+
+    it("still allows the delete when the check fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(new Response(JSON.stringify({ items: [item] })))
+        .mockResolvedValueOnce(new Response(null, { status: 500 }));
+      render(React.createElement(TrashPage));
+      await screen.findByText("diagram.png");
+
+      fireEvent.click(screen.getByRole("button", { name: "Empty Trash" }));
+      const confirm = within(screen.getByRole("alertdialog")).getByRole<HTMLButtonElement>("button", { name: "Empty Trash" });
+
+      await waitFor(() => expect(confirm.disabled).toBe(false));
+      expect(screen.queryByRole("alertdialog")?.querySelector("li")).toBeNull();
+    });
   });
 });

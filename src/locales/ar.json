@@ -1010,6 +1010,7 @@
   "Selected folders and their contents will be moved to Trash.": "سيتم نقل المجلدات المحددة ومحتوياتها إلى سلة المهملات.",
   "The selected notes will be moved to Trash.": "سيتم نقل الملاحظات المحددة إلى سلة المهملات.",
   "This folder and all its contents will be moved to Trash.": "سيتم نقل هذا المجلد وكل محتوياته إلى سلة المهملات.",
+  "These notes still show an image you are deleting:": "لا تزال هذه الملاحظات تعرض صورة أنت بصدد حذفها:",
   "This item will be permanently deleted. This cannot be undone.": "سيتم حذف هذا العنصر نهائيًا. لا يمكن التراجع عن ذلك.",
   "Contains {count} items": "يحتوي على {count} عنصرًا",
   "Expires today": "تنتهي اليوم",

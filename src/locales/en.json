@@ -1010,6 +1010,7 @@
   "Selected folders and their contents will be moved to Trash.": "Selected folders and their contents will be moved to Trash.",
   "The selected notes will be moved to Trash.": "The selected notes will be moved to Trash.",
   "This folder and all its contents will be moved to Trash.": "This folder and all its contents will be moved to Trash.",
+  "These notes still show an image you are deleting:": "These notes still show an image you are deleting:",
   "This item will be permanently deleted. This cannot be undone.": "This item will be permanently deleted. This cannot be undone.",
   "Contains {count} items": "Contains {count} items",
   "Expires today": "Expires today",

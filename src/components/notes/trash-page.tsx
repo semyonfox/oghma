@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import { publishWorkspaceInvalidation } from "@/lib/notes/workspace-invalidation";
@@ -36,8 +37,14 @@ type PendingAction =
   | { kind: "empty" }
   | null;
 
+const shownInSchema = z.object({
+  notes: z.array(z.object({ id: z.string(), title: z.string() })),
+});
+type ShowingNote = z.infer<typeof shownInSchema>["notes"][number];
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TRASH_CHANGE_EVENT = "notes:trash-changed";
+const SHOWN_IN_TIMEOUT_MS = 5_000;
 
 function daysUntil(purgeAt: string) {
   return Math.max(0, Math.ceil((new Date(purgeAt).getTime() - Date.now()) / DAY_MS));
@@ -87,6 +94,13 @@ async function requestTrashAction(
   if (userId) publishWorkspaceInvalidation(userId, "tree");
 }
 
+async function fetchShowingNotes(id: string | null, signal: AbortSignal): Promise<ShowingNote[]> {
+  const query = id ? `?id=${encodeURIComponent(id)}` : "";
+  const response = await fetch(`/api/trash/shown-in${query}`, { cache: "no-store", signal });
+  if (!response.ok) throw new Error(`Image check failed: ${response.status}`);
+  return shownInSchema.parse(await response.json()).notes;
+}
+
 export default function TrashPage() {
   const { t, activeLocale } = useI18n();
   const refreshTree = useNoteTreeStore((state) => state.refreshTree);
@@ -95,6 +109,9 @@ export default function TrashPage() {
   const [error, setError] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  // live notes that lose an image, null until the check settles
+  const [showingNotes, setShowingNotes] = useState<ShowingNote[] | null>(null);
+  const checkRef = useRef<AbortController | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
@@ -160,6 +177,25 @@ export default function TrashPage() {
       })
       .finally(() => {
         setBusyId(null);
+      });
+  };
+
+  const askToDelete = (action: NonNullable<PendingAction>) => {
+    const check = new AbortController();
+    checkRef.current?.abort();
+    checkRef.current = check;
+    setShowingNotes(null);
+    setPendingAction(action);
+    // the warning is advice, so a slow or failed check must not block the delete
+    const timeout = window.setTimeout(() => check.abort(), SHOWN_IN_TIMEOUT_MS);
+    void fetchShowingNotes(action.kind === "delete" ? action.item.id : null, check.signal)
+      .catch((checkError: unknown) => {
+        if (checkRef.current === check) console.error("Failed to check for shown images:", checkError);
+        return [];
+      })
+      .then((notes) => {
+        window.clearTimeout(timeout);
+        if (checkRef.current === check) setShowingNotes(notes);
       });
   };
 
@@ -253,7 +289,7 @@ export default function TrashPage() {
 
           <button
             type="button"
-            onClick={() => setPendingAction({ kind: "empty" })}
+            onClick={() => askToDelete({ kind: "empty" })}
             disabled={loading || error || items.length === 0 || isMutating}
             title={items.length === 0 ? t("Trash is empty") : undefined}
             className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-radius-md px-2.5 text-sm font-medium text-error-700 dark:text-error-400 transition-colors hover:bg-error-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-500/50 disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:bg-transparent"
@@ -391,7 +427,7 @@ export default function TrashPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPendingAction({ kind: "delete", item })}
+                        onClick={() => askToDelete({ kind: "delete", item })}
                         disabled={isMutating}
                         aria-label={`${t("Delete permanently")}: ${itemTitle}`}
                         title={`${t("Delete permanently")}: ${itemTitle}`}
@@ -456,6 +492,21 @@ export default function TrashPage() {
                   <p>{t("This item will be permanently deleted. This cannot be undone.")}</p>
                 </>
               )}
+              <div aria-live="polite">
+                {showingNotes !== null && showingNotes.length > 0 && (
+                  <div className="rounded-radius-md border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-warning-700 dark:text-warning-300">
+                    <p className="font-medium">{t("These notes still show an image you are deleting:")}</p>
+                    {/* half a line short, so a longer list looks cut off */}
+                    <ul className="obsidian-scrollbar mt-1 max-h-33 list-disc overflow-y-auto pl-5">
+                      {showingNotes.map((note) => (
+                        <li key={note.id} className="break-words">
+                          {note.title || t("Untitled")}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
             </Description>
 
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -471,7 +522,7 @@ export default function TrashPage() {
               <button
                 type="button"
                 onClick={() => void confirmPendingAction()}
-                disabled={isMutating}
+                disabled={isMutating || showingNotes === null}
                 className="min-h-11 rounded-radius-md bg-error-600 px-3 text-sm font-semibold text-text-on-primary transition-colors hover:bg-error-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:opacity-50"
               >
                 {isMutating
