@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { XMarkIcon } from "@heroicons/react/24/outline";
 import { CARD_WIDTH, CLUSTER_HEADER, type FlowItem, type FlowLink } from "@/lib/study-map/flow";
 import {
   connector,
@@ -256,4 +257,39 @@ export function buildFlowSvg({
       });
   }
   return { edges, under, over, labels };
+}
+
+/** link names over the board, with a remove button on a link you drew and picked */
+export function FlowLinkLabels({
+  labels,
+  removeLink,
+}: {
+  labels: FlowSvgLabel[];
+  removeLink: (link: FlowLink) => void;
+}) {
+  return (
+    <>
+      {labels.map((label) => (
+        <div
+          key={label.key}
+          className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full border bg-surface px-2 py-0.5 text-xs text-text-secondary ${label.tone === "cross" ? "border-dashed border-border" : label.tone === "strong" ? "border-text-tertiary text-text shadow-raised" : "border-border-subtle"}`}
+          style={{ left: label.x, top: label.y }}
+        >
+          {label.text}
+          {label.link?.origin === "yours" &&
+            label.tone === "strong" && (
+              <button
+                type="button"
+                data-flow-overlay
+                className="pointer-events-auto rounded-full p-0.5 text-text-tertiary hover:text-error-600"
+                aria-label={`Remove link ${label.text}`}
+                onClick={() => removeLink(label.link!)}
+              >
+                <XMarkIcon className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+        </div>
+      ))}
+    </>
+  );
 }
