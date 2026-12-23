@@ -260,6 +260,8 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   const path = request.nextUrl.searchParams.get("path");
   if (!path) return tracedError("path query parameter required", 400);
 
+  // files in Trash still load, because other notes can show them. a permanent
+  // delete removes the row
   const owned = await sql`
     SELECT 1
     FROM app.attachments attachment
@@ -268,7 +270,6 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
      AND note.user_id = attachment.user_id
     WHERE attachment.s3_key = ${path}
       AND attachment.user_id = ${session.user_id}::uuid
-      AND note.deleted_at IS NULL
     LIMIT 1
   `;
   if (!owned.length) return tracedError("File not found", 404);

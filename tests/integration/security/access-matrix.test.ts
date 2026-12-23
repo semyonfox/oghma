@@ -197,6 +197,10 @@ const rows: MatrixRow[] = [
   { name: "quiz start", run: () => startQuiz(request("/", "POST", { filterType: "note", filterValue: [noteId], maxQuestions: 3 })), ownerStatus: 201 },
   { name: "note create", run: () => notes.POST(request("/", "POST", { title: "created", content: "created body" })), otherStatus: 201, ownerStatus: 201 },
   { name: "attachment download", run: () => attachment(request("/?path=fixture.png")) },
+  { name: "attachment in Trash", run: async () => {
+    await moveSubtreeToTrash(owner, noteId);
+    return attachment(request("/?path=fixture.png"));
+  } },
   { name: "attachment upload", run: uploadAttachment },
   { name: "settings", run: () => settings(request()), otherStatus: 200 },
   { name: "avatar metadata", run: () => avatar(), otherStatus: 200 },
@@ -260,6 +264,12 @@ describe.each(rows)("$name", (row) => {
 it("drops foreign vector hits at the real hydration boundary", async () => {
   expect(await hydrateOwnedNoteChunks(owner, [{ chunkId }])).toHaveLength(1);
   expect(await hydrateOwnedNoteChunks(other, [{ chunkId }])).toEqual([]);
+});
+it("stops serving an attachment once its note is permanently deleted", async () => {
+  mocks.auth.mockResolvedValue({ user_id: owner });
+  await moveSubtreeToTrash(owner, noteId);
+  expect((await trashAction(request("/", "POST", { action: "empty" }))).status).toBe(200);
+  expect((await attachment(request("/?path=fixture.png"))).status).toBe(404);
 });
 it.each(["owner", "other"] as const)("stores only an owned chat note for %s", async (actor) => {
   const id = await resolveSession(actor === "owner" ? owner : other, undefined, noteId, "new session");
