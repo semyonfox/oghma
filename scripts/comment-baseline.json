@@ -231,7 +231,7 @@
   "src/components/navigation/use-sidebar-summary.ts": 2,
   "src/components/navigation/use-swipe-dismiss.ts": 15,
   "src/components/notes/mobile-library.tsx": 16,
-  "src/components/notes/note-inspector-panel.tsx": 8,
+  "src/components/notes/note-inspector-panel.tsx": 9,
   "src/components/notes/notes-providers.tsx": 2,
   "src/components/notes/notes-shell.tsx": 3,
   "src/components/notes/notes-workspace.tsx": 6,

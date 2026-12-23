@@ -194,7 +194,7 @@ export default function NoteInspectorPanel({
     }
 
     let cancelled = false;
-    const loads = { latest: 0 };
+    const loads = { latest: 0, pending: false };
     const isStale = (load: number) => cancelled || load !== loads.latest;
 
     const loadReferences = async () => {
@@ -208,6 +208,7 @@ export default function NoteInspectorPanel({
     const loadNote = async () => {
       loads.latest += 1;
       const load = loads.latest;
+      loads.pending = true;
       setLoading(true);
       const run = async () => {
         const [response, referencesResponse] = await Promise.all([
@@ -233,7 +234,9 @@ export default function NoteInspectorPanel({
           if (!isStale(load)) setNote(null);
         })
         .finally(() => {
-          if (!isStale(load)) setLoading(false);
+          if (isStale(load)) return;
+          loads.pending = false;
+          setLoading(false);
         });
     };
 
@@ -242,7 +245,8 @@ export default function NoteInspectorPanel({
       const detail = (event as CustomEvent<{ fileId?: string; content?: unknown; updatedAt?: unknown }>).detail;
       if (detail?.fileId !== activeFile.fileId) return;
       const { content, updatedAt } = detail;
-      if (typeof content !== "string") {
+      // a load in flight may have read the note before this save
+      if (typeof content !== "string" || loads.pending) {
         void loadNote();
         return;
       }
