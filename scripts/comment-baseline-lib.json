@@ -53,7 +53,7 @@
   "canvas/load-assignment.ts": 1,
   "canvas/mcp.ts": 12,
   "canvas/raw-export.ts": 3,
-  "canvas/safe-fetch.ts": 14,
+  "canvas/safe-fetch.ts": 9,
   "canvas/status-poll.ts": 1,
   "canvas/submission-text.ts": 1,
   "canvas/submit-assignment.ts": 5,
