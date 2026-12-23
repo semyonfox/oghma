@@ -48,7 +48,6 @@
     "src/lib/chat/build-stream.ts",
     "src/lib/chat/hooks/use-chat-stream.ts",
     "src/lib/hooks/use-canvas-import-status.ts",
-    "src/lib/marker/serverless.ts",
     "src/lib/notes/storage/note-lifecycle.ts",
     "src/lib/public/agent-openapi.ts",
     "src/lib/quiz/generate.ts",

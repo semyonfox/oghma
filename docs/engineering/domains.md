@@ -87,7 +87,7 @@ Turning uploaded and imported files into text, including OCR through Marker.
 - **Flow:** a scanned PDF creates one durable `app.marker_jobs` row. Dispatch makes at most one paid provider call per row. Definitive rejections fail at once; ambiguous outcomes wait in `awaiting_result` and probe the immutable result object until `MARKER_RESULT_GRACE_SECONDS` runs out or the signed upload URL has expired, after which a RunPod job is cancelled. A terminal webhook only moves a row still waiting on RunPod. Completion is handled by the Canvas consumers (domain 11).
 - **Data:** `app.marker_jobs`, `app.ingestion_jobs`, `app.canvas_imports.pending_marker`, `app.notes` extracted text. S3 `marker-results/<callbackId>.json` (write-once), `marker/<user>/<note>/…`.
 - **External:** RunPod or Vast serverless, the direct Marker server (`MARKER_API_URL`). All gated by `MARKER_OCR_ENABLED` and `MARKER_SERVERLESS_DISPATCH_ENABLED`, both off in the templates.
-- **Code:** `src/lib/marker/` (`config.ts`, `serverless.ts`, `runpod.ts`, `vast.ts`, `ocr.ts`, `output.ts`, `result.ts`, `errors.ts`, `worker-config.ts`), `src/lib/ingestion/extraction-core.ts`, `infra/runpod-marker/`, `infra/vast-marker/`, `infra/marker/`.
+- **Code:** `src/lib/marker/` (`config.ts`, `serverless.ts`, `dispatch.ts`, `providers.ts`, `job-state.ts`, `recovery.ts`, `runpod.ts`, `vast.ts`, `ocr.ts`, `output.ts`, `result.ts`, `errors.ts`, `worker-config.ts`), `src/lib/ingestion/extraction-core.ts`, `infra/runpod-marker/`, `infra/vast-marker/`, `infra/marker/`.
 - **Docs:** [RunPod Marker](../operations/runpod-marker.md), [Vast Marker](../operations/vast-marker.md), [hosted vision](../operations/marker-hosted-vision.md), [import pipeline](import-pipeline.md).
 
 ## 6. RAG and search
