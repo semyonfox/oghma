@@ -7,7 +7,7 @@ interface ReviewRecord {
 }
 
 // plain recall made for trivia, so a chunk's first question already asks why or how
-export const START_BLOOM_LEVEL: BloomLevel = 2;
+const START_BLOOM_LEVEL: BloomLevel = 2;
 
 /**
  * The level of the next question to generate for a chunk, or null when it

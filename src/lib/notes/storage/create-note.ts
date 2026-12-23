@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import sql from "@/database/pgsql";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 
 export interface CreateNoteWithTreeInput {
   noteId: string;
@@ -62,9 +63,7 @@ export async function insertNoteWithTree(
   // Tree moves and lifecycle changes take this same user-scoped lock. Taking
   // it before validating the parent prevents a live child from being inserted
   // below a folder that is concurrently moved to trash.
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${input.userId}::text, 0))
-  `;
+  await lockUserTree(tx, input.userId);
 
   const parentId = input.parentId ?? null;
   if (parentId) {
@@ -162,26 +161,4 @@ export async function createNoteWithTree(
   input: CreateNoteWithTreeInput,
 ): Promise<CreatedNote> {
   return sql.begin((tx) => insertNoteWithTree(tx, input));
-}
-
-/**
- * Compensate a newly-created note before any durable dependent rows exist.
- * Deleting the tree row first keeps this safe even where the schema does not
- * enforce cascading tree cleanup.
- */
-export async function removeNewNoteWithTree(
-  userId: string,
-  noteId: string,
-): Promise<void> {
-  const database = sql as postgres.Sql;
-  await database.begin(async (tx) => {
-    await tx`
-      DELETE FROM app.tree_items
-      WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
-    `;
-    await tx`
-      DELETE FROM app.notes
-      WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
-    `;
-  });
 }

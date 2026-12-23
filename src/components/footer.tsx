@@ -5,6 +5,34 @@ import LanguageSelector from "@/components/common/language-selector";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { SVGProps } from "react";
 
+function FooterLinks({
+  title,
+  links,
+}: {
+  title: string;
+  links: { name: string; href: string }[];
+}) {
+  return (
+    <>
+      <h3 className="font-mono text-xs/6 font-medium uppercase tracking-[0.14em] text-text-tertiary">
+        {title}
+      </h3>
+      <ul role="list" className="mt-4 space-y-2">
+        {links.map((item) => (
+          <li key={item.name}>
+            <a
+              href={item.href}
+              className="text-sm/6 text-text-secondary hover:text-text"
+            >
+              {item.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export default function Footer() {
   const { t } = useI18n();
 
@@ -87,74 +115,18 @@ export default function Footer() {
           <div className="mt-10 grid grid-cols-2 gap-6 xl:col-span-2 xl:mt-0">
             <div className="md:grid md:grid-cols-2 md:gap-6">
               <div>
-                <h3 className="font-mono text-xs/6 font-medium uppercase tracking-[0.14em] text-text-tertiary">
-                  {t("Features")}
-                </h3>
-                <ul role="list" className="mt-4 space-y-2">
-                  {navigation.features.map((item) => (
-                    <li key={item.name}>
-                      <a
-                        href={item.href}
-                        className="text-sm/6 text-text-secondary hover:text-text"
-                      >
-                        {item.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <FooterLinks title={t("Features")} links={navigation.features} />
               </div>
               <div className="mt-6 md:mt-0">
-                <h3 className="font-mono text-xs/6 font-medium uppercase tracking-[0.14em] text-text-tertiary">
-                  {t("Support")}
-                </h3>
-                <ul role="list" className="mt-4 space-y-2">
-                  {navigation.support.map((item) => (
-                    <li key={item.name}>
-                      <a
-                        href={item.href}
-                        className="text-sm/6 text-text-secondary hover:text-text"
-                      >
-                        {item.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <FooterLinks title={t("Support")} links={navigation.support} />
               </div>
             </div>
             <div className="md:grid md:grid-cols-2 md:gap-6">
               <div>
-                <h3 className="font-mono text-xs/6 font-medium uppercase tracking-[0.14em] text-text-tertiary">
-                  {t("Company")}
-                </h3>
-                <ul role="list" className="mt-4 space-y-2">
-                  {navigation.company.map((item) => (
-                    <li key={item.name}>
-                      <a
-                        href={item.href}
-                        className="text-sm/6 text-text-secondary hover:text-text"
-                      >
-                        {item.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <FooterLinks title={t("Company")} links={navigation.company} />
               </div>
               <div className="mt-6 md:mt-0">
-                <h3 className="font-mono text-xs/6 font-medium uppercase tracking-[0.14em] text-text-tertiary">
-                  {t("Legal")}
-                </h3>
-                <ul role="list" className="mt-4 space-y-2">
-                  {navigation.legal.map((item) => (
-                    <li key={item.name}>
-                      <a
-                        href={item.href}
-                        className="text-sm/6 text-text-secondary hover:text-text"
-                      >
-                        {item.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <FooterLinks title={t("Legal")} links={navigation.legal} />
               </div>
             </div>
           </div>

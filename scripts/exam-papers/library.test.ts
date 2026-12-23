@@ -5,16 +5,14 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import {
   paperFromFilename,
-  filterPapers,
   readRules,
-  storePdf,
-  verifyLocal,
   saveCatalogue,
   readCatalogue,
   safePath,
-  pdfPath,
-  readQuestions,
-} from "./library.ts";
+} from "./catalogue.ts";
+import { filterPapers } from "./filter.ts";
+import { storePdf, verifyLocal, pdfPath } from "./pdf-store.ts";
+import { readQuestions } from "./extraction.ts";
 import { paperFromLink } from "./archive.ts";
 const rules = { collections: { third: ["CT3*"] }, topics: {} };
 describe("local paper library", () => {

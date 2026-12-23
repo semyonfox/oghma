@@ -57,7 +57,7 @@ function withDraftOwner(
 interface LayoutState {
   activeNav: NavSection;
 
-  // Pane state (A is required, B is optional)
+  // A is always shown, B only in a split
   paneA: PaneState;
   paneB: PaneState | null;
   activePane: "A" | "B"; // Track which pane has focus for keyboard shortcuts
@@ -107,7 +107,6 @@ const useLayoutStore = create<LayoutState>()(
 
       setActiveNav: (nav) => set({ activeNav: nav }),
 
-      // Pane A (required)
       setPaneA: (file) => {
         set((state) => ({
           paneA: file
@@ -117,7 +116,6 @@ const useLayoutStore = create<LayoutState>()(
         }));
       },
 
-      // Pane B (optional)
       setPaneB: (file) => {
         if (!file) {
           set({ paneB: null });
@@ -209,7 +207,6 @@ const useLayoutStore = create<LayoutState>()(
         return survivingFile;
       },
 
-      // Set active pane (for keyboard focus tracking)
       setActivePane: (pane) => set({ activePane: pane }),
 
       swapPanes: () => {

@@ -44,7 +44,7 @@ export interface VastServerlessResult<T> {
 
 // the slice of fetch this client uses, which both node's global fetch and
 // undici's own fetch satisfy
-export type VastFetch = (
+type VastFetch = (
   url: string,
   init: {
     method: string;

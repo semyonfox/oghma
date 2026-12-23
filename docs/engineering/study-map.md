@@ -46,7 +46,7 @@ Manual overrides are stored separately with the reviewed source hash and taxonom
 
 ## Course map
 
-[study-flow.tsx](../../src/components/study-map/study-flow.tsx) renders the map as ordinary HTML cards inside cluster frames, with SVG layers for topic relations and links, under one CSS transform for pan and zoom. There is no drawing editor or scene format. Cards only hold references; [study-board-card.tsx](../../src/components/study-map/study-board-card.tsx) resolves the current title, excerpt, topics and review state from the snapshot, and loads image and first-page PDF previews only while visible.
+[study-flow.tsx](../../src/components/study-map/study-flow.tsx) holds the state and input handling, and [study-flow-view.ts](../../src/components/study-map/study-flow-view.ts) the plain functions that decide what fades, links and lines up. Together they render the map as ordinary HTML cards inside cluster frames, with SVG layers for topic relations and links, under one CSS transform for pan and zoom. There is no drawing editor or scene format. Cards only hold references; [study-board-card.tsx](../../src/components/study-map/study-board-card.tsx) resolves the current title, excerpt, topics and review state from the snapshot, and loads image and first-page PDF previews only while visible.
 
 [flow.ts](../../src/lib/study-map/flow.ts) computes the layout as pure functions:
 

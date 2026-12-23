@@ -3,7 +3,7 @@
 
 import { CourseState, DocumentBundle, NoteModel, TopicMark } from "./note";
 
-export interface TreeItem {
+interface TreeItem {
   id: string;
   children: string[];
   hasChildren?: boolean;
@@ -13,7 +13,7 @@ export interface TreeItem {
   childrenLoaded?: boolean; // Whether children have been loaded from server (even if empty)
 }
 
-export interface TreeData {
+interface TreeData {
   rootId: string;
   items: Record<string, TreeItem>;
 }

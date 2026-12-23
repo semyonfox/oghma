@@ -149,8 +149,8 @@ Verified 2026-09-15 against the npm registry and local checks:
 
 - Keep NextAuth on its current v5 beta line. Its npm `latest` tag still points
   to v4, which would be a downgrade. Keep Node typings on the supported runtime
-  line rather than admitting Node 26 APIs into code that also runs on Node 22.
-- Mobile uses Expo 57's recommended React, React Native, native modules and
+  line rather than admitting Node 26 APIs into code that runs on Node 24.
+- Mobile uses Expo 58's recommended React, React Native, native modules and
   TypeScript versions. Run `npm exec -- expo install --check` from `apps/mobile`
   after updates. See the [Expo upgrade guide](https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/).
 - Vitest 5 requires Vite as a peer, so both test packages list Vite

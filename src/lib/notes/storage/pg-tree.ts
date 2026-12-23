@@ -2,6 +2,7 @@
 // structural write takes the same user-scoped advisory lock as note creation
 // and Trash transitions.
 import sql from '@/database/pgsql';
+import { lockUserTree } from '@/lib/notes/storage/lock-user-tree';
 import type { TreeMoveResult } from '@/lib/notes/types/tree';
 
 export class TreeCycleError extends Error {
@@ -95,9 +96,7 @@ export async function moveNoteInTree(
     // Serialize tree moves for one user before reading parent relationships.
     // The transaction-scoped advisory lock closes the race where two valid
     // snapshots could otherwise be updated into a cycle.
-    await tx`
-      SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
-    `;
+    await lockUserTree(tx, userId);
 
     const source = await tx<{ note_id: string; parent_id: string | null }[]>`
       SELECT tree.note_id, tree.parent_id

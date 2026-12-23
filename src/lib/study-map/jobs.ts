@@ -651,7 +651,7 @@ async function outlineFor(
  * public module descriptor or picks a syllabus, proposes topics once from all of its
  * material, then classifies new or changed material
  */
-export async function autoConfigureStudyMap(
+async function autoConfigureStudyMap(
   userId: string,
   mapId: string,
 ): Promise<void> {

@@ -6,7 +6,7 @@ Read this to find where a change goes. The running boundaries stay in [Architect
 
 ## App structure
 
-OghmaNotes is a Next.js application plus a separate Node worker. `package.json` names the package `oghmanotes`, depends on `next` 16.4.6 and `react` 19.3.1, and sets `engines.node` to `^24.15.0 || >=26.0.0`. The `dev` script runs `next dev`. The `worker` script runs `src/lib/canvas/worker-entry.ts`.
+OghmaNotes is a Next.js application plus a separate Node worker. `package.json` names the package `oghmanotes`, depends on `next` 16.5.3 and `react` 19.3.1, and sets `engines.node` to `^24.15.0 || >=26.0.0`. The `dev` script runs `next dev`. The `worker` script runs `src/lib/canvas/worker-entry.ts`.
 
 Pages and route handlers live under `src/app`. Signed-in product pages include `src/app/notes/page.tsx`, `src/app/chat/page.tsx`, `src/app/quiz/page.tsx`, `src/app/calendar/page.tsx`, `src/app/study-map/page.tsx` and `src/app/settings/page.tsx`. The root layout in `src/app/layout.tsx` mounts locale, theme, the native-app bridge, Canvas import notifications, the Pomodoro controller, server events and global search.
 

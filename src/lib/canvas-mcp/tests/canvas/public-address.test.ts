@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicIpv4 } from "../../src/canvas/public-fetch.ts";
+import { isPublicIpv4 } from "../../src/canvas/public-address.ts";
 
 describe("canvas-mcp public address guard", () => {
   it("rejects loopback, link-local, private and metadata ranges", () => {

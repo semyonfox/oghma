@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importText } from "./export.ts";
 import { parsePdfText } from "./pdf.ts";
-import { paperFromFilename } from "./library.ts";
+import { paperFromFilename } from "./catalogue.ts";
 import { parseExamFilename } from "./metadata.ts";
 import { examPaperImportSchema } from "../../src/lib/study-map/paper-import-format.ts";
 

@@ -2,14 +2,8 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { ARCHIVE, archiveUrl, isRecord, requestArchive } from "./bridge.ts";
-import {
-  paperFromFilename,
-  saveCatalogue,
-  storePdf,
-  verifyLocal,
-  type Catalogue,
-  type Paper,
-} from "./library.ts";
+import { paperFromFilename, saveCatalogue, type Catalogue, type Paper } from "./catalogue.ts";
+import { storePdf, verifyLocal } from "./pdf-store.ts";
 interface Slice {
   prefix: string;
   from: string;

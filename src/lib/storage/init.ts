@@ -1,6 +1,3 @@
-// Storage initialization
-// Creates and configures the storage provider instance
-
 import { createS3ConfigFromEnv, StoreS3 } from './s3';
 
 let storageProvider: StoreS3 | null = null;

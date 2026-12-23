@@ -2,6 +2,7 @@ import sql from "@/database/pgsql";
 import { ApiError } from "@/lib/api-error";
 import { splitSections } from "./sections";
 import { insertNoteWithTree } from "./storage/create-note";
+import { lockUserTree } from "./storage/lock-user-tree";
 import { generateUUID } from "@/lib/utils/uuid";
 import { generateSectionQuestion } from "@/lib/quiz/generate";
 import { evaluateAchievements } from "@/lib/achievements/engine";
@@ -83,7 +84,7 @@ export async function runSectionAction(userId: string, noteId: string, key: stri
   const result = await sql.begin(async (tx) => {
     // match tree lifecycle lock order and recheck after generation so a move,
     // edit or deletion during the provider call cannot save stale output
-    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
+    await lockUserTree(tx, userId);
     await tx`SELECT note_id FROM app.notes WHERE user_id = ${userId}::uuid AND note_id IN (${noteId}::uuid, ${source.text_note_id}::uuid) ORDER BY note_id FOR SHARE`;
     const current = await readSectionSource(userId, noteId, tx);
     if (current.text !== source.text || current.text_note_id !== source.text_note_id) throw new ApiError(409, "Note changed. Try again.");

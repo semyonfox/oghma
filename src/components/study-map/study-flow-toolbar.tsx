@@ -1,11 +1,14 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import {
   AdjustmentsHorizontalIcon,
+  ArrowsPointingOutIcon,
   MagnifyingGlassIcon,
+  MinusIcon,
+  PlusIcon,
 } from "@heroicons/react/24/outline";
-import { islandButton } from "./study-chrome";
-import { FILTERS, type FilterKey } from "./study-flow-model";
+import { islandButton, islandClass } from "./study-chrome";
+import { FILTERS, iconButton, type FilterKey } from "./study-flow-model";
 
 interface FlowSearchProps {
   query: string;
@@ -157,5 +160,56 @@ export function FlowFilterMenu({
         </fieldset>
       </PopoverPanel>
     </Popover>
+  );
+}
+
+export function FlowZoomControls({
+  zoom,
+  saveStatus,
+  zoomBy,
+  fit,
+}: {
+  zoom: number;
+  saveStatus: ReactNode;
+  zoomBy: (factor: number) => void;
+  fit: () => void;
+}) {
+  return (
+    <div
+      data-flow-overlay
+      className={`absolute bottom-3 right-3 z-30 ${islandClass}`}
+    >
+      {saveStatus}
+      <button
+        type="button"
+        className={iconButton}
+        onClick={() => zoomBy(0.8)}
+        aria-label="Zoom out"
+      >
+        <MinusIcon className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <span
+        className="min-w-12 text-center text-xs tabular-nums text-text-tertiary"
+        aria-live="off"
+      >
+        {Math.round(zoom * 100)}%
+      </span>
+      <button
+        type="button"
+        className={iconButton}
+        onClick={() => zoomBy(1.25)}
+        aria-label="Zoom in"
+      >
+        <PlusIcon className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={iconButton}
+        onClick={fit}
+        aria-label="Fit everything"
+      >
+        <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 }

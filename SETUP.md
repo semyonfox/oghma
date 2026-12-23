@@ -8,7 +8,7 @@ Use `npm` for every package and script command.
 
 ## Requirements
 
-- Node.js 22
+- Node.js 24.15 or newer, or 26 (see `engines` in `package.json`)
 - npm
 - Docker with Compose support
 

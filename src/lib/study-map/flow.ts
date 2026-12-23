@@ -22,7 +22,7 @@ export const UNSORTED = "unsorted";
 type FlowCardKind = "note" | "pdf" | "image" | "file" | "assignment";
 type WeekSource = "set" | "title" | "folder" | "linked" | null;
 
-export interface FlowTag {
+interface FlowTag {
   topicId: string;
   relevance: "core" | "supporting";
   probability: number | null;
@@ -216,7 +216,7 @@ const isPdfMaterial = (material: StudyMaterial) =>
   material.isFile &&
   (material.mimeType === "application/pdf" || /\.pdf$/i.test(material.title));
 
-export function normalizeMaterialTitle(title: string): string {
+function normalizeMaterialTitle(title: string): string {
   return title
     .trim()
     .replace(/\.(pdf|md|markdown|txt)$/i, "")
@@ -226,7 +226,7 @@ export function normalizeMaterialTitle(title: string): string {
     .replace(/\s+/g, " ");
 }
 
-export function mergeTags(
+function mergeTags(
   primaryTags: FlowTag[],
   secondaryTags: FlowTag[],
 ): FlowTag[] {

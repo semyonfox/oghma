@@ -22,10 +22,8 @@ import {
   enqueueRecoveredChatGeneration,
   getQueueProvider,
 } from "../queue.ts";
-import {
-  dispatchMarkerJob,
-  recoverMarkerDispatchJobs,
-} from "../marker/serverless";
+import { dispatchMarkerJob } from "../marker/dispatch";
+import { recoverMarkerDispatchJobs } from "../marker/recovery";
 import { markerDispatchConsumerEnabled } from "../marker/worker-config";
 import { processChatGeneration } from "../chat/generate-background";
 import {

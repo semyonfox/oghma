@@ -18,7 +18,7 @@ import { parseInternalNoteHref } from "@/lib/notes/internal-links";
 import { DocumentTextIcon, PhotoIcon } from "@heroicons/react/24/outline";
 import { isRecord } from "@/lib/utils/is-record";
 
-export type MarkdownRendererVariant = "note" | "chat" | "quiz";
+type MarkdownRendererVariant = "note" | "chat" | "quiz";
 
 interface MarkdownVariantConfig {
   /** Enables hard line breaks in markdown. */
@@ -35,7 +35,7 @@ interface MarkdownVariantConfig {
   remoteImages: boolean;
 }
 
-export const markdownRendererVariants: Record<
+const markdownRendererVariants: Record<
   MarkdownRendererVariant,
   MarkdownVariantConfig
 > = {

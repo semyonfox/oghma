@@ -75,8 +75,9 @@ Trash must be restored; unsupported or restricted files open in Canvas.
 ## Tests and runbooks
 
 - [`canvas-job-dispatch.test.ts`](../../__tests__/lib/canvas-job-dispatch.test.ts)
-  covers message validation and routing. [`canvas-import-worker.test.ts`](../../__tests__/lib/canvas-import-worker.test.ts)
-  covers Canvas import orchestration.
+  covers message validation and routing. [`canvas-import-discovery-contract.test.ts`](../../__tests__/lib/canvas-import-discovery-contract.test.ts) and
+  [`canvas-import-extraction.test.ts`](../../__tests__/lib/canvas-import-extraction.test.ts)
+  cover Canvas import orchestration.
 - Vault worker tests are in
   [`vault/import-worker-persistence.test.ts`](../../__tests__/lib/vault/import-worker-persistence.test.ts) and
   [`vault/export-worker.test.ts`](../../__tests__/lib/vault/export-worker.test.ts).

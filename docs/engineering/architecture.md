@@ -289,7 +289,7 @@ export const PATCH = withErrorHandler(
 ```
 
 - `withErrorHandler` opens a trace, rejects mutating requests from an untrusted origin, and turns a thrown `ApiError` into `{ error, traceId }`. Anything else becomes a 500 with the same body shape. The class itself lives in `src/lib/api-errors.ts` so session and worker code can throw it without importing the route helpers.
-- `requireAuth` checks the account and its session version in PostgreSQL on every call. `requireAuthLite` runs the same check and returns only the user id, for chat presence heartbeats.
+- `requireAuth` checks the account and its session version in PostgreSQL on every call.
 - `parseJsonObject` reads at most 1 MiB unless told otherwise, answers malformed JSON with a 400 and an oversized body with a 413. Validate the fields with a zod schema through `validateBody`. Note routes pass a larger `maxBytes`.
 - Rate limits live in [`rate-limit-config.ts`](../../src/lib/rate-limit-config.ts) as a sliding window in Redis (`MULTI`). Each rule chooses what happens when Redis is down: fall back to a per-process in-memory window, or fail closed with a 503. Auth and security rules fail closed; the login rule follows `AUTH_LOCKOUT_FAIL_OPEN`. `getClientIp` trusts the first `X-Forwarded-For` entry, which is only safe because the homelab nginx overwrites that header with `CF-Connecting-IP`.
 

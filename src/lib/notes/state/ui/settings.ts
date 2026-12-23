@@ -41,5 +41,3 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     return savedSettings;
   },
 }));
-
-export default useSettingsStore;

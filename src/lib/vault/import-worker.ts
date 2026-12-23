@@ -17,6 +17,7 @@ import { decodeTextFile } from "../text-sanitize.ts";
 import { getStorageProvider } from "../storage/init.ts";
 import type { StoreProvider } from "../storage/base";
 import { insertNoteWithTree } from "../notes/storage/create-note";
+import { lockUserTree } from "../notes/storage/lock-user-tree";
 import { moveNoteToExtractionBundle } from "../notes/extraction-bundle";
 import { extractWithMarker } from "../marker/ocr.ts";
 import { markerQueueEnabled, submitMarkerJob } from "../marker/serverless.ts";
@@ -28,7 +29,6 @@ import {
   shouldIgnore,
   sanitizePath,
   ensureFolderPath,
-  lockUserTree,
   assertVaultImportJobActive,
   VaultImportCancelledError,
   VaultTreeParentUnavailableError,
@@ -86,7 +86,7 @@ function isProcessable(filename: string | null | undefined): boolean {
  * Two notes sharing one key would let deleting either remove the other's
  * bytes. The job prefix stays first so Clear Vault can sweep the whole job.
  */
-export function vaultSourceObjectKey(
+function vaultSourceObjectKey(
   userId: string,
   jobId: string,
   filename: string,

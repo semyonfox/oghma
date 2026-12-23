@@ -6,7 +6,7 @@ const allowNonLocalEnv = "E2E_ALLOW_NONLOCAL_DB_RESET";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export function isLocalServiceHost(hostname: string): boolean {
+function isLocalServiceHost(hostname: string): boolean {
   return (
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||

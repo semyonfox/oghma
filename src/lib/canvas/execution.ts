@@ -2,6 +2,7 @@ import logger from "@/lib/logger";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type postgres from "postgres";
 import sql, { withDatabaseTransaction } from "@/database/pgsql";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 
 export interface CanvasExecution {
   jobId: string;
@@ -59,7 +60,7 @@ export async function assertCanvasExecution(tx: postgres.TransactionSql, owner: 
   // Tree -> parent job -> import is also used by Stop/replacement. Holding
   // these locks through publication makes recovery/cancellation wait for a
   // publication already accepted, or reject it before it starts.
-  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${owner.userId}::text, 0))`;
+  await lockUserTree(tx, owner.userId);
   if (owner.markerId) {
     if (owner.jobId) {
       const [parent] = await tx`SELECT id FROM app.canvas_import_jobs

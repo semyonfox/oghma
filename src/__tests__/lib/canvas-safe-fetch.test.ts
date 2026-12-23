@@ -16,9 +16,9 @@ vi.mock("node:dns/promises", () => ({ lookup: mocks.lookup }));
 
 import {
   CanvasRequestTimeoutError,
-  isPublicIpv4,
   safeCanvasFetch,
 } from "@/lib/canvas/safe-fetch";
+import { isPublicIpv4 } from "@/lib/canvas-mcp/src/canvas/public-address";
 
 beforeEach(() => {
   mocks.fetch.mockReset();

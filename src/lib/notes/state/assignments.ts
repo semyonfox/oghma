@@ -32,7 +32,7 @@ export interface Assignment {
 
 export type AssignmentTab = "upcoming" | "done" | "late";
 
-export type CanvasSyncResult =
+type CanvasSyncResult =
   | { synced: true; count: number }
   | { synced: false; code: "not_connected" | "reconnect" | "unavailable" | "partial" };
 

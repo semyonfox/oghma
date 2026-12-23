@@ -32,7 +32,7 @@ function withDefaultContent(note: NoteModel): NoteModel {
   return { ...note, content: note.content || "\n" };
 }
 
-export interface NoteStoreState {
+interface NoteStoreState {
   note: NoteModel | undefined;
   loading: boolean;
   ownerUserId: string | null;

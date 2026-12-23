@@ -227,7 +227,11 @@ variable.
 | [`src/lib/canvas/import-extraction.ts`](../../src/lib/canvas/import-extraction.ts) | `canvas-file` and `canvas-extract` stages, extract recovery, direct `/api/upload` extraction, retries, Marker completion and job completion |
 | [`src/lib/canvas/import-cache.ts`](../../src/lib/canvas/import-cache.ts) | Content hashing, shared artifacts, cached vector reuse, and ownership guards |
 | [`src/lib/canvas/import-embedding.ts`](../../src/lib/canvas/import-embedding.ts) | Extraction, chunking, embedding, and Qdrant indexing handoff |
-| [`src/lib/marker/serverless.ts`](../../src/lib/marker/serverless.ts) | Durable Marker submission, provider dispatch, result handoff, and recovery |
+| [`src/lib/marker/serverless.ts`](../../src/lib/marker/serverless.ts) | Durable Marker submission |
+| [`src/lib/marker/dispatch.ts`](../../src/lib/marker/dispatch.ts) | One paid dispatch per job, then observation of its result |
+| [`src/lib/marker/providers.ts`](../../src/lib/marker/providers.ts) | The Vast and RunPod requests |
+| [`src/lib/marker/job-state.ts`](../../src/lib/marker/job-state.ts) | Status changes on `app.marker_jobs` and the result handoff |
+| [`src/lib/marker/recovery.ts`](../../src/lib/marker/recovery.ts) | Requeues stranded jobs |
 | [`src/lib/marker/vast.ts`](../../src/lib/marker/vast.ts) | Bounded Vast REST routing/polling client |
 | [`src/lib/canvas/extraction-retry.ts`](../../src/lib/canvas/extraction-retry.ts) | Delayed retry schedule |
 | [`src/lib/vault/import-worker.ts`](../../src/lib/vault/import-worker.ts) | Streaming vault import, progress, and cancellation |

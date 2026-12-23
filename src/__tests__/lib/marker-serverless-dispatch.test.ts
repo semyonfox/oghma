@@ -40,9 +40,9 @@ vi.mock("@/lib/marker/runpod", () => ({
 }));
 
 import { MarkerDispatchRejectedError } from "@/lib/marker/errors";
+import { dispatchMarkerJob } from "@/lib/marker/dispatch";
+import { recoverMarkerDispatchJobs } from "@/lib/marker/recovery";
 import {
-  dispatchMarkerJob,
-  recoverMarkerDispatchJobs,
   submitMarkerJob,
   MarkerSubmissionCancelledError,
   markerQueueEnabled,

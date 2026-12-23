@@ -40,7 +40,7 @@ import { TopicDot } from "./topic-marks";
 /** topic edits change tree marks and the Tags view, so both listen for this */
 export const TOPICS_CHANGED_EVENT = "note-topics-changed";
 
-export function announceTopicsChanged(targets: readonly TagTarget[]) {
+function announceTopicsChanged(targets: readonly TagTarget[]) {
   const tree = useNoteTreeStore.getState();
   const parents = new Set(targets.map((target) => tree.tree.items[target.id]?.data?.pid ?? null));
   for (const parent of parents) void tree.refreshChildren(parent).catch(() => {});

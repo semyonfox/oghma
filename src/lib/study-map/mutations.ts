@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import type { z } from "zod";
 import sql from "@/database/pgsql";
 import { ApiError } from "@/lib/api-errors";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { sourceDocument, isCurrentAnchor } from "./evidence";
 import { isStudyBinary } from "./source-kind";
 import { analyseExamStructure } from "./exam-stats";
@@ -48,7 +49,7 @@ export async function lockStudyMap(
   version?: number,
 ): Promise<LockedStudyMap> {
   // match the note lifecycle lock order before taking map or source row locks
-  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
+  await lockUserTree(tx, userId);
   const [map] = await tx<LockedStudyMap[]>`
     SELECT * FROM app.study_maps WHERE user_id = ${userId}::uuid AND id = ${mapId}::uuid FOR UPDATE
   `;
@@ -318,7 +319,7 @@ export async function createStudyMap(
   input: z.infer<typeof mapCreateSchema>,
 ): Promise<string> {
   return sql.begin(async (tx) => {
-    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
+    await lockUserTree(tx, userId);
     if (input.rootNoteId)
       await requireNotes(tx, userId, [input.rootNoteId], true);
     if (input.syllabusNoteId)

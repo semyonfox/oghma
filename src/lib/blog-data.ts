@@ -142,7 +142,7 @@ OghmaNotes is designed for a different workflow. It starts from Canvas, where le
   },
 ];
 
-export type BlogPost = (typeof blogPosts)[number];
+type BlogPost = (typeof blogPosts)[number];
 
 // slugs come straight from the URL, so a plain object lookup would match
 // inherited keys like "constructor" and render a broken page instead of a 404

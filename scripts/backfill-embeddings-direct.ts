@@ -9,8 +9,6 @@
  *   npx tsx scripts/backfill-embeddings-direct.ts
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import postgres from "postgres";
 import { embedChunks } from "../src/lib/rag/embeddings.ts";
 import {
@@ -18,6 +16,7 @@ import {
   setChunkVectorsSearchable,
   upsertChunkVectors,
 } from "../src/lib/qdrant.ts";
+import { loadLocalEnv } from "./load-local-env.ts";
 
 interface ChunkRow {
   id: string;
@@ -31,24 +30,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function loadEnv(): void {
-  for (const filename of [".env.local", ".env"]) {
-    const filePath = join(process.cwd(), filename);
-    if (!existsSync(filePath)) continue;
-    const content = readFileSync(filePath, "utf8");
-    for (const line of content.split(/\r?\n/)) {
-      if (!line || line.startsWith("#")) continue;
-      const sep = line.indexOf("=");
-      if (sep === -1) continue;
-      const key = line.slice(0, sep).trim();
-      const value = line.slice(sep + 1).trim().replace(/^["']|["']$/g, "");
-      if (!process.env[key]) process.env[key] = value;
-    }
-    break;
-  }
-}
-
-loadEnv();
+loadLocalEnv();
 
 const DB_URL = process.env.DATABASE_URL;
 const parsedBatchSize = Number.parseInt(process.env.EMBED_BATCH_SIZE || "", 10);

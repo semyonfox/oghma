@@ -6,6 +6,7 @@ import {
   setChunkVectorsSearchable,
   upsertChunkVectors,
 } from "@/lib/qdrant";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { generateUUID } from "@/lib/utils/uuid";
 
 interface CacheChunkRow {
@@ -49,9 +50,7 @@ export async function cloneImportedPdfCacheToNote(params: {
   const prepared = await sql.begin<PreparedCacheReplay | null>(
     async (tx: postgres.TransactionSql) => {
     // share the Trash lock so replay cannot write SQL chunks after Trash
-    await tx`
-      SELECT pg_advisory_xact_lock(hashtextextended(${params.userId}::text, 0))
-    `;
+    await lockUserTree(tx, params.userId);
     const [note] = await tx`
       SELECT content
       FROM app.notes
