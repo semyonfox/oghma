@@ -5,7 +5,6 @@ import { syncAssignments } from "@/lib/planner/sync";
 import { replan } from "@/lib/planner/store";
 import logger from "@/lib/logger";
 
-// on-demand metadata sync shares its Canvas calls with the periodic planner
 export const POST = withErrorHandler(async () => {
   const user = await requireAuth();
   const limited = await checkRateLimit("assignments-sync", user.user_id);

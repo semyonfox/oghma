@@ -93,7 +93,7 @@
   "src/app/api/assignments/[id]/materials/route.ts": 3,
   "src/app/api/assignments/[id]/route.ts": 2,
   "src/app/api/assignments/route.ts": 1,
-  "src/app/api/assignments/sync/route.ts": 2,
+  "src/app/api/assignments/sync/route.ts": 1,
   "src/app/api/auth/avatar/image/route.ts": 2,
   "src/app/api/auth/avatar/route.ts": 8,
   "src/app/api/auth/delete-account/route.ts": 1,
