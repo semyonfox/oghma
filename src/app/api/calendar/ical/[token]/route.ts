@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import sql from "@/database/pgsql";
 import { withErrorHandler, type RouteParamsContext } from "@/lib/api-error";
+import { visibleBlocks } from "@/lib/planner/visible-blocks";
 import { isValidUUID } from "@/lib/utils/uuid";
 import {
   assignmentToIcalEvent,
@@ -58,6 +59,7 @@ export const GET = withErrorHandler(async (
       ON a.id = tb.assignment_id AND a.user_id = tb.user_id
     WHERE tb.user_id = ${userId}::uuid
       AND tb.starts_at >= NOW() - INTERVAL '30 days'
+      AND ${visibleBlocks()}
     ORDER BY tb.starts_at ASC
   `;
 

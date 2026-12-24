@@ -200,6 +200,7 @@
   "openrouter-key.ts": 4,
   "planner/plan.ts": 1,
   "planner/store.ts": 1,
+  "planner/visible-blocks.ts": 1,
   "public/agent-openapi.ts": 4,
   "public/openapi-coursework-paths.ts": 1,
   "public/openapi-discovery-paths.ts": 1,
