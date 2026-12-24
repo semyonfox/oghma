@@ -205,7 +205,7 @@ export function Toast({
       {onDismiss && (
         <button
           type="button"
-          className="-mr-1 grid h-6 w-6 shrink-0 place-items-center rounded-radius-md text-text-tertiary hover:bg-subtle-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+          className="ui-icon-button -my-2 -mr-2"
           aria-label="Dismiss"
           onClick={onDismiss}
         >

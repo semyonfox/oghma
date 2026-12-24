@@ -313,7 +313,7 @@ export default function ExamPaperImportControl({
                   )}
                 </div>
                 <p
-                  className={`text-sm sm:max-w-xs sm:text-right ${failed ? "text-error-600" : "text-text-secondary"}`}
+                  className={`text-sm sm:max-w-xs sm:text-right ${failed ? "text-error-700 dark:text-error-300" : "text-text-secondary"}`}
                 >
                   {entry.invalid ??
                     (entry.outcome
@@ -334,12 +334,12 @@ export default function ExamPaperImportControl({
         {progress}
       </p>
       {selectionError && (
-        <p role="alert" className="text-sm text-error-600">
+        <p role="alert" className="text-sm text-error-700 dark:text-error-300">
           {selectionError}
         </p>
       )}
       {refreshError && (
-        <p role="alert" className="text-sm text-error-600">
+        <p role="alert" className="text-sm text-error-700 dark:text-error-300">
           {refreshError}
         </p>
       )}

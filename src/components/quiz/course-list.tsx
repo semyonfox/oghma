@@ -173,7 +173,7 @@ export default function CourseList({
         <div className="flex items-center gap-4">
           <h2 className="text-sm font-semibold text-text">{t("Courses")}</h2>
           {hasArchived && (
-            <label className="flex cursor-pointer items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 max-lg:min-h-11">
               <input
                 type="checkbox"
                 checked={showArchived}
@@ -193,12 +193,12 @@ export default function CourseList({
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label={t("Search topics")}
             placeholder={t("quiz.courses.search_placeholder")}
-            className="min-w-0 flex-1 rounded-radius-md border border-border bg-input px-3 py-1.5 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 sm:w-56 sm:flex-none"
+            className="min-w-0 flex-1 rounded-radius-md border border-border bg-input px-3 py-1.5 text-sm max-lg:min-h-11 text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 sm:w-56 sm:flex-none"
           />
           <button
             type="button"
             onClick={onOpenManager}
-            className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-subtle"
+            className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs max-lg:min-h-11 font-medium text-text transition-colors hover:bg-subtle"
           >
             {t("Manage")}
           </button>
