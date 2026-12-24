@@ -5,7 +5,6 @@ import {
   CalendarDaysIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ClipboardDocumentListIcon,
   ClockIcon,
   PlusIcon,
 } from "@heroicons/react/20/solid";
@@ -43,7 +42,6 @@ import { getCalendarFetchRange } from "@/components/calendar/calendar-fetch-rang
 export default function CalendarPage() {
   const { activeLocale, t } = useI18n();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
-  const hasTaskSidebar = useMediaQuery("(min-width: 1024px)");
   const [tasksOpen, setTasksOpen] = useState(false);
   const [dayDetailsOpen, setDayDetailsOpen] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
@@ -193,7 +191,7 @@ export default function CalendarPage() {
           </div>
         )}
         <PanelGroup
-          key={hasTaskSidebar ? "with-tasks" : "without-tasks"}
+          key={isDesktop ? "with-tasks" : "without-tasks"}
           orientation="horizontal"
           className="min-w-0 flex-1"
           onLayoutChanged={() => {
@@ -239,16 +237,6 @@ export default function CalendarPage() {
                       <ChevronRightIcon className="h-4 w-4" />
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setTasksOpen(true)}
-                    className="flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-radius-md px-2 text-xs font-medium text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:hidden"
-                    aria-label={t("Tasks")}
-                  >
-                    <ClipboardDocumentListIcon className="h-4 w-4" />
-                    <span className="hidden sm:inline">{t("Tasks")}</span>
-                  </button>
 
                   <button
                     type="button"
@@ -350,14 +338,14 @@ export default function CalendarPage() {
             </main>
           </Panel>
 
-          {hasTaskSidebar === true && (
+          {isDesktop === true && (
             <PanelResizeHandle
               aria-label={t("Resize tasks panel")}
               className="w-px cursor-col-resize bg-border-subtle transition-colors hover:bg-accent/40 active:bg-accent/60"
             />
           )}
 
-          {hasTaskSidebar === true && (
+          {isDesktop === true && (
             <Panel
               id="calendar-tasks"
               defaultSize={`${rightPanelWidth}px`}
@@ -395,7 +383,7 @@ export default function CalendarPage() {
         </PanelGroup>
       </div>
 
-      {hasTaskSidebar === false && (
+      {isDesktop === false && (
         <MobileDrawer
           open={tasksOpen}
           onClose={() => setTasksOpen(false)}
