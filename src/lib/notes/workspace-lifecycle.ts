@@ -20,6 +20,8 @@ import { clearPdfPageImages } from "@/lib/notes/pdf-cache/page-store";
 let resetInFlight: Promise<void> | null = null;
 let cacheClearQueue = Promise.resolve();
 let unownedQuarantinePending = false;
+// a clear that failed part way still has to happen before any draft is kept
+let draftClearPending = false;
 const OWNER_STORAGE_KEY = "oghmaNotes-workspace-owner";
 const LEGACY_NOTE_PREFIX = "legacy-unowned-note:";
 
@@ -74,8 +76,13 @@ function adoptWorkspaceSession(userId: string | null): void {
 
 export async function resetWorkspaceClientState(
   userId: string | null,
-  options: { quarantineUnowned?: boolean } = {},
+  options: { quarantineUnowned?: boolean; keepDrafts?: boolean } = {},
 ): Promise<void> {
+  const keepDrafts = options.keepDrafts === true && !draftClearPending;
+  // kept drafts still belong to the persisted owner, so nobody can read or
+  // write them until that account is back
+  const draftsLocked = keepDrafts && userId === null;
+  if (!keepDrafts) draftClearPending = true;
   if (options.quarantineUnowned) unownedQuarantinePending = true;
   const shouldQuarantine = unownedQuarantinePending;
   const draftGeneration = beginDraftCacheReset();
@@ -103,7 +110,7 @@ export async function resetWorkspaceClientState(
       }
       await Promise.all([
         noteCacheInstance.clear(),
-        clearAllDrafts(),
+        keepDrafts ? undefined : clearAllDrafts(),
         uiCache.removeItem("tree"),
         // cached PDF bytes belong to the previous account too. best effort:
         // IndexedDB can be unavailable (private mode) and that must not block sign-in
@@ -112,12 +119,13 @@ export async function resetWorkspaceClientState(
       ]);
     })
     .then(() => {
-      finishDraftCacheReset(draftGeneration);
+      if (!draftsLocked) finishDraftCacheReset(draftGeneration);
       useNoteStore.getState().markSessionReady(noteGeneration);
       const state = useNoteStore.getState();
       if (shouldQuarantine) unownedQuarantinePending = false;
       if (state.generation === noteGeneration && state.ownerUserId === userId) {
-        persistOwner(userId);
+        if (!keepDrafts) draftClearPending = false;
+        if (!draftsLocked) persistOwner(userId);
       }
     });
   cacheClearQueue = clearing.then(() => undefined, () => undefined);
@@ -131,13 +139,18 @@ export async function resetWorkspaceClientState(
 
 export async function reconcileWorkspaceSession(
   userId: string | null,
+  options: { dropDrafts?: boolean } = {},
 ): Promise<boolean> {
   const treeState = useNoteTreeStore.getState();
   const noteState = useNoteStore.getState();
   const freshClientState =
     treeState.generation === 0 && noteState.generation === 0;
+  const persistedOwner = readPersistedOwner();
+  // the drafts of a session that first looked expired are still on disk
+  const draftsToDrop = options.dropDrafts === true && persistedOwner.userId !== null;
   if (
     !freshClientState &&
+    !draftsToDrop &&
     treeState.ownerUserId === userId &&
     noteState.ownerUserId === userId
   ) {
@@ -145,7 +158,6 @@ export async function reconcileWorkspaceSession(
     if (useNoteStore.getState().sessionReady) return false;
   }
 
-  const persistedOwner = readPersistedOwner();
   if (
     freshClientState &&
     persistedOwner.known &&
@@ -155,8 +167,19 @@ export async function reconcileWorkspaceSession(
     return false;
   }
 
+  // an expired session is not a sign-out: the owner's drafts wait for them.
+  // any other account still clears them
+  const draftOwner = persistedOwner.userId;
+  const keepDrafts =
+    !options.dropDrafts &&
+    draftOwner !== null &&
+    (userId === null
+      ? noteState.ownerUserId === null || noteState.ownerUserId === draftOwner
+      : userId === draftOwner && noteState.ownerUserId === null);
+
   await resetWorkspaceClientState(userId, {
     quarantineUnowned: freshClientState && !persistedOwner.known,
+    keepDrafts,
   });
   return true;
 }
