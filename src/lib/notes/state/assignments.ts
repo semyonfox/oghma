@@ -15,6 +15,8 @@ export interface Assignment {
   course_name: string | null;
   course_color: string | null;
   due_at: string | null;
+  unlock_at?: string | null;
+  lock_at?: string | null;
   status: "upcoming" | "in_progress" | "done" | "late";
   estimated_hours: number | null;
   logged_hours: number;

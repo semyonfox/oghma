@@ -84,6 +84,8 @@ export interface CanvasAssignment extends CanvasRecord {
   name: string;
   description?: string | null;
   due_at?: string | null;
+  unlock_at?: string | null;
+  lock_at?: string | null;
   points_possible?: number | null;
   locked_for_user?: boolean;
   published?: boolean;

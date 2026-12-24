@@ -47,7 +47,7 @@ export const GET = withErrorHandler(async (request) => {
            a.canvas_assignment_id::text AS canvas_assignment_id,
            a.title, a.description, a.course_name, a.course_color,
            -- older databases kept these as NUMERIC, which postgres.js returns as strings
-           a.due_at, a.estimated_hours::float8 AS estimated_hours, a.logged_hours::float8 AS logged_hours, a.source, a.assignment_type,
+           a.due_at, a.unlock_at, a.lock_at, a.estimated_hours::float8 AS estimated_hours, a.logged_hours::float8 AS logged_hours, a.source, a.assignment_type,
            ${effectiveStatus} AS status,
            a.submitted_at, a.score::float8 AS score, a.points_possible::float8 AS points_possible,
            a.graded_at, a.grade,
