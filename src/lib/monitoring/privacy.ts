@@ -14,7 +14,7 @@ export const routeSegments = new Set(
   onboarding openapi.json openrouter papers password-reset path pdf planner pomodoro pricing pricing.md privacy
   progress questions quiz refresh register related request resend-verification reset-password retry
   review-dates search sections session sessions settings setup shown-in start status streak stream study-map
-  study-maps summary sync syntax-guide tags terms time-blocks token token-state topics trash tree upload
+  study-maps study-plan summary sync syntax-guide tags terms time-blocks token token-state topics trash tree upload
   vault verify verify-email welcome`.split(/\s+/),
 );
 

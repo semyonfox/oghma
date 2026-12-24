@@ -25,7 +25,7 @@ function notFound() {
  * rotated or revoked token and an inactive account all look the same.
  */
 export const GET = withErrorHandler(async (
-  _request,
+  request,
   { params }: RouteParamsContext<{ token: string }>,
 ) => {
   const { token } = await params;
@@ -40,7 +40,8 @@ export const GET = withErrorHandler(async (
 
   const userId = loginRow.user_id;
 
-  const assignments = await sql<FeedAssignment[]>`
+  const blocksOnly = new URL(request.url).searchParams.get("only") === "blocks";
+  const assignments = blocksOnly ? [] : await sql<FeedAssignment[]>`
     SELECT id, title, description, course_name, due_at, status
     FROM app.assignments a
     WHERE user_id = ${userId}::uuid
@@ -64,7 +65,7 @@ export const GET = withErrorHandler(async (
   const ical = buildIcalCalendar([
     ...assignments.map((assignment) => assignmentToIcalEvent(assignment, dtstamp)),
     ...timeBlocks.map((block) => timeBlockToIcalEvent(block, dtstamp)),
-  ]);
+  ], blocksOnly);
 
   return new NextResponse(ical, {
     status: 200,

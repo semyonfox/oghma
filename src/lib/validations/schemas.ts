@@ -161,6 +161,35 @@ export const assignmentUpdateSchema = z
     message: "At least one field is required",
   });
 
+const studyTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+
+export const studyPlanSchema = z
+  .object({
+    enabled: z.boolean(),
+    timezone: z.string().max(100).refine((timeZone) => {
+      if (!/^[A-Za-z]/.test(timeZone)) return false;
+      try {
+        new Intl.DateTimeFormat("en", { timeZone });
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Invalid time zone"),
+    studyStart: studyTime,
+    studyEnd: studyTime,
+    days: z.array(z.int().min(0).max(6)).min(1).max(7).refine(days => new Set(days).size === days.length),
+    blockMinutes: z.literal([30, 60, 90, 120]),
+    dailyMinutes: z.int().min(30).max(720),
+    busyCalendarUrl: z.string().trim().min(1).max(8192).nullish(),
+  })
+  .strict()
+  .refine(plan => plan.studyStart < plan.studyEnd, {
+    message: "Study end must be after study start",
+    path: ["studyEnd"],
+  });
+
+export type StudyPlanInput = z.infer<typeof studyPlanSchema>;
+
 export const timeBlockCreateSchema = z
   .object({
     assignment_id: z.string().uuid().nullable().optional(),
