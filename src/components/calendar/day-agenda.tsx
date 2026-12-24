@@ -262,7 +262,7 @@ export default function DayAgenda({
                           )}
                         </button>
                         <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-start gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <AssignmentTypeIcon type={assignment.assignment_type} />
                             <h4
                               className={`min-w-0 text-sm font-medium ${
