@@ -63,6 +63,11 @@ function userIdFromResponse(value: unknown): string | null {
   return typeof userId === "string" && userId.length > 0 ? userId : null;
 }
 
+async function sessionWasRevoked(response: Response): Promise<boolean> {
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" && body !== null && "revoked" in body && body.revoked === true;
+}
+
 export default function WorkspaceLifecycleProvider({
   children,
 }: {
@@ -110,10 +115,13 @@ export default function WorkspaceLifecycleProvider({
       if (response.ok && !nextUserId) {
         throw new Error("auth API returned no user ID");
       }
+      const revoked = response.status === 401 && await sessionWasRevoked(response);
       if (request !== identityRequest.current) return false;
-      // a lost session keeps the owner's drafts, a deliberate sign-out does not
-      if (signedOut && !nextUserId) await resetWorkspaceClientState(null);
-      else await reconcileWorkspaceSession(nextUserId);
+      // an expired session keeps the owner's drafts. signing out, here or on
+      // another device, and deleting the account do not
+      if (!nextUserId && (signedOut || revoked)) {
+        await reconcileWorkspaceSession(null, { dropDrafts: true });
+      } else await reconcileWorkspaceSession(nextUserId);
       if (request !== identityRequest.current) return false;
       setUserId(nextUserId);
       identityResolved.current = true;

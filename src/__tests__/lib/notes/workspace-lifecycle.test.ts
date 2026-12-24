@@ -226,6 +226,13 @@ describe("workspace lifecycle", () => {
       expect(mocks.uiValues.has("draft:note-1")).toBe(false);
     });
 
+    it("clears the draft once the session turns out to be revoked", async () => {
+      await expireSession(false);
+      await reconcileWorkspaceSession(null, { dropDrafts: true });
+
+      expect(mocks.uiValues.has("draft:note-1")).toBe(false);
+    });
+
     it("clears the draft on a deliberate sign-out", async () => {
       await expireSession(false);
       await resetWorkspaceClientState(null);

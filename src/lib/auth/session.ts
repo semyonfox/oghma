@@ -116,6 +116,75 @@ export function clearSessionCookies(
   return response;
 }
 
+// remembers which account last used this browser after its session is gone, so
+// /api/auth/me can tell an expired session from a revoked one. it only goes to
+// that route, and the audience stops it ever being read as a session
+const LAST_SESSION_AUDIENCE = "oghma-last-session";
+const LAST_SESSION_DAYS = 365;
+
+function setLastSessionCookie(response: NextResponse, value: string, days: number): NextResponse {
+  response.cookies.set("last-session", value, {
+    path: "/api/auth/me",
+    maxAge: days * 24 * 60 * 60,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
+  return response;
+}
+
+export function rememberLastSession(response: NextResponse, user: SessionUser): NextResponse {
+  const token = jwt.sign(
+    { user_id: user.user_id, session_version: user.session_version },
+    requireJWTSecret(),
+    {
+      expiresIn: `${LAST_SESSION_DAYS}d`,
+      audience: LAST_SESSION_AUDIENCE,
+      issuer: SESSION_ISSUER,
+    },
+  );
+  return setLastSessionCookie(response, token, LAST_SESSION_DAYS);
+}
+
+export function forgetLastSession(response: NextResponse): NextResponse {
+  return setLastSessionCookie(response, "", 0);
+}
+
+/**
+ * Whether the account that last used this browser has since signed out
+ * everywhere, reset its password or been deleted. False when the session only
+ * expired, or when the browser carries no proof of who used it.
+ */
+export async function lastSessionRevoked(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get("last-session")?.value;
+  if (!token) return false;
+  const secret = requireJWTSecret();
+  let payload: JWTPayload | string;
+  try {
+    payload = jwt.verify(token, secret, {
+      algorithms: ["HS256"],
+      audience: LAST_SESSION_AUDIENCE,
+      issuer: SESSION_ISSUER,
+    });
+  } catch {
+    return false;
+  }
+  if (
+    typeof payload === "string" ||
+    typeof payload.user_id !== "string" ||
+    !Number.isSafeInteger(payload.session_version)
+  ) {
+    return false;
+  }
+  const [current] = await sql`
+    SELECT user_id FROM app.login
+    WHERE user_id = ${payload.user_id}::uuid
+      AND session_version = ${Number(payload.session_version)}
+      AND is_active = true AND deleted_at IS NULL
+  `;
+  return !current;
+}
+
 async function getSessionCookie(): Promise<string | undefined> {
   const cookieStore = await cookies();
   return cookieStore.get("session")?.value;

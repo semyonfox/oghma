@@ -269,8 +269,26 @@ describe("WorkspaceLifecycleProvider", () => {
       });
     });
 
-    // reconciling alone would keep the drafts, as it does for a lost session
-    expect(mocks.reset).toHaveBeenCalledWith(null);
+    expect(mocks.reconcile).toHaveBeenLastCalledWith(null, { dropDrafts: true });
+  });
+
+  it.each([
+    [{ revoked: true }, [null, { dropDrafts: true }]],
+    [{ revoked: false }, [null]],
+  ])("drops drafts only when the server says the session was revoked: %j", async (body, expected) => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(authResponse("user-1"))
+      .mockResolvedValueOnce(Response.json(body, { status: 401 })));
+    render(
+      <WorkspaceLifecycleProvider>
+        <div>private workspace</div>
+      </WorkspaceLifecycleProvider>,
+    );
+    await screen.findByText("private workspace");
+
+    await act(async () => window.dispatchEvent(new Event("focus")));
+
+    await waitFor(() => expect(mocks.reconcile).toHaveBeenLastCalledWith(...expected));
   });
 
   it("propagates a failed vault reset to the invalidation subscriber", async () => {

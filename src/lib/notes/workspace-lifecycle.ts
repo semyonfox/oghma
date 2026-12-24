@@ -139,13 +139,18 @@ export async function resetWorkspaceClientState(
 
 export async function reconcileWorkspaceSession(
   userId: string | null,
+  options: { dropDrafts?: boolean } = {},
 ): Promise<boolean> {
   const treeState = useNoteTreeStore.getState();
   const noteState = useNoteStore.getState();
   const freshClientState =
     treeState.generation === 0 && noteState.generation === 0;
+  const persistedOwner = readPersistedOwner();
+  // the drafts of a session that first looked expired are still on disk
+  const draftsToDrop = options.dropDrafts === true && persistedOwner.userId !== null;
   if (
     !freshClientState &&
+    !draftsToDrop &&
     treeState.ownerUserId === userId &&
     noteState.ownerUserId === userId
   ) {
@@ -153,7 +158,6 @@ export async function reconcileWorkspaceSession(
     if (useNoteStore.getState().sessionReady) return false;
   }
 
-  const persistedOwner = readPersistedOwner();
   if (
     freshClientState &&
     persistedOwner.known &&
@@ -167,6 +171,7 @@ export async function reconcileWorkspaceSession(
   // any other account still clears them
   const draftOwner = persistedOwner.userId;
   const keepDrafts =
+    !options.dropDrafts &&
     draftOwner !== null &&
     (userId === null
       ? noteState.ownerUserId === null || noteState.ownerUserId === draftOwner
