@@ -1,16 +1,100 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { z } from "zod";
+import { explanationSchema, type Explanation } from "@/lib/canvas/assignment-file-explanation";
 import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-conflict";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 const responseSchema = z.object({ materials: z.array(z.object({
   id: z.string(), name: z.string(),
   status: z.enum(["available", "imported", "importing", "unsupported", "unavailable", "trashed"]),
-  noteId: z.string().uuid().nullable(), url: z.url().refine(value => value.startsWith("https://")),
+  isPdf: z.boolean().optional(), noteId: z.string().uuid().nullable(), url: z.url().refine(value => value.startsWith("https://")),
 })) });
 const importSchema = z.object({ queued: z.boolean(), jobId: z.string().uuid().optional() });
+
+function FileExplanation({ assignmentId, noteId }: { assignmentId: string; noteId: string }) {
+  const { t, activeLocale } = useI18n();
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<Explanation | null>(null);
+  const [error, setError] = useState("");
+  const loading = open && !result && !error;
+
+  async function explain() {
+    setOpen(true);
+    setError("");
+    const response = await fetch(`/api/assignments/${assignmentId}/materials/${noteId}/explain`, { method: "POST" });
+    const data: unknown = await response.json();
+    if (!response.ok) {
+      setError(z.object({ error: z.string() }).parse(data).error);
+      return;
+    }
+    setResult(explanationSchema.parse(data));
+  }
+
+  function showExplanation() {
+    if (result) setOpen(true);
+    else void explain().catch(() => setError("Could not explain this PDF. Try again."));
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        disabled={loading}
+        onClick={() => open ? setOpen(false) : showExplanation()}
+        className="min-h-11 min-w-11 rounded-radius-md border border-border px-3 text-sm font-medium text-text hover:bg-surface-elevated disabled:opacity-50"
+      >
+        {open ? t("Hide") : t("Explain")}
+      </button>
+      <div id={panelId} hidden={!open} className="min-w-0 basis-full space-y-3 break-words rounded-radius-md bg-surface-elevated p-4 text-sm leading-relaxed text-text-secondary">
+        {loading && <p role="status">{t("Loading...")}</p>}
+        {error && (
+          <div role="alert" className="text-error-700 dark:text-error-300">
+            <p>{t(error)}</p>
+            <button type="button" onClick={showExplanation} className="min-h-11 text-accent underline">{t("Try again")}</button>
+          </div>
+        )}
+        {result && (
+          <>
+            <p className="text-text">{result.summary}</p>
+            {(result.pagesRead.length < result.totalPages || result.partialPage !== null) && (
+              <p className="text-xs">
+                {result.pagesRead.length === 1
+                  ? t("Based on page {page} of {total}.", { page: result.pagesRead[0], total: result.totalPages })
+                  : t("Based on pages {pages} of {total}.", {
+                      pages: new Intl.ListFormat(activeLocale).format(result.pagesRead.map(String)),
+                      total: result.totalPages,
+                    })}
+                {result.partialPage !== null && <> {t("Only part of page {page} was read.", { page: result.partialPage })}</>}
+              </p>
+            )}
+            <ul className="divide-y divide-border-subtle">
+              {result.points.map((point, index) => (
+                <li key={index} className="pt-3">
+                  <p>{point.text}</p>
+                  <blockquote className="mt-1 border-l-2 border-border pl-3 text-xs leading-relaxed">{point.quote}</blockquote>
+                  <a
+                    href={`/notes/${noteId}?page=${point.page}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 min-w-11 items-center text-accent underline underline-offset-4"
+                  >
+                    {t("Page {page}", { page: point.page })}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-text-tertiary">{t("AI-generated. Check each point against the linked page.")}</p>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
 
 export default function AssignmentMaterials({ assignmentId, canImport }: { assignmentId: string; canImport: boolean }) {
   const { t } = useI18n();
@@ -92,8 +176,11 @@ export default function AssignmentMaterials({ assignmentId, canImport }: { assig
       {loaded && !loading && materials.length === 0 && <p className="text-sm text-text-tertiary">{t("No attached Canvas files found. Other links remain in the instructions above.")}</p>}
       <ul className="divide-y divide-border-subtle">
         {materials.map(material => <li key={material.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0 flex-1"><p className="break-words text-sm text-text-secondary">{material.name}</p><p className="mt-1 text-xs text-text-tertiary">{labels[material.status]}</p></div>
+          <div className="min-w-0 grow basis-48"><p className="break-words text-sm text-text-secondary">{material.name}</p><p className="mt-1 text-xs text-text-tertiary">{labels[material.status]}</p></div>
           <a href={material.noteId ? `/notes/${material.noteId}` : material.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">{material.noteId ? t("Open in OghmaNotes") : t("Open in Canvas")}</a>
+          {canImport && material.status === "imported" && material.isPdf && material.noteId && (
+            <FileExplanation key={`${assignmentId}:${material.noteId}:${refresh}`} assignmentId={assignmentId} noteId={material.noteId} />
+          )}
         </li>)}
       </ul>
       {canImport && materials.some(material => material.status === "available") && !queued && <button type="button" disabled={saving || loading} onClick={() => void importMaterials()} className="min-h-11 rounded-radius-md bg-action px-4 text-sm text-on-action hover:bg-action-hover disabled:opacity-50">{saving ? t("Starting import...") : t("Import materials")}</button>}
