@@ -166,7 +166,7 @@ export function timeBlockToIcalEvent(
   });
 }
 
-export function buildIcalCalendar(events: readonly string[]): string {
+export function buildIcalCalendar(events: readonly string[], blocksOnly = false): string {
   // every content line ends in CRLF, including END:VCALENDAR
   return [
     "BEGIN:VCALENDAR",
@@ -175,7 +175,9 @@ export function buildIcalCalendar(events: readonly string[]): string {
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "X-WR-CALNAME:OghmaNotes",
-    "X-WR-CALDESC:Assignments and study blocks from OghmaNotes",
+    blocksOnly
+      ? "X-WR-CALDESC:Study blocks from OghmaNotes"
+      : "X-WR-CALDESC:Assignments and study blocks from OghmaNotes",
     ...events,
     "END:VCALENDAR",
     "",

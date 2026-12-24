@@ -208,8 +208,27 @@ describe("time-block API contracts", () => {
     expect(updateFragment).toMatchObject({
       starts_at: "2026-08-02T11:00:00Z",
       pomodoro_count: 2,
+      planned: false,
     });
   });
+
+  it.each([["Renamed", true], ["Original", false]])(
+    "PATCH pins a block only when its title changes to %s",
+    async (title, pinned) => {
+      mocks.queryResults.push(
+        [{ title: "Original", starts_at: "2026-08-02T10:00:00Z", ends_at: "2026-08-02T11:00:00Z" }],
+        [{ id: ITEM_ID, title }],
+      );
+      const response = await patchTimeBlock(
+        request(`/api/time-blocks/${ITEM_ID}`, "PATCH", JSON.stringify({ title })),
+        { params: Promise.resolve({ id: ITEM_ID }) },
+      );
+      expect(response.status).toBe(200);
+      const update = mocks.sql.mock.calls.find(([value]) => value?.title === title)?.[0];
+      expect(update).toMatchObject({ title });
+      expect(update.planned).toBe(pinned ? false : undefined);
+    },
+  );
 
   it("PATCH carries assignment_id:null into the SQL update", async () => {
     mocks.queryResults.push([{ id: ITEM_ID, assignment_id: null }]);

@@ -32,7 +32,7 @@ export const GET = withErrorHandler(async (request) => {
 
   const rows = await sql`
     SELECT tb.id, tb.user_id, tb.assignment_id, tb.title, tb.starts_at, tb.ends_at,
-           tb.pomodoro_count, tb.completed, tb.created_at, tb.updated_at,
+           tb.pomodoro_count, tb.completed, tb.planned, tb.created_at, tb.updated_at,
            a.title AS assignment_title, a.course_name, a.course_color,
            a.assignment_type
     FROM app.time_blocks tb
@@ -82,7 +82,7 @@ export const POST = withErrorHandler(async (request) => {
       ${title ?? null}, ${starts_at}, ${ends_at}, ${pomodoroCount}
     )
     RETURNING id, user_id, assignment_id, title, starts_at, ends_at,
-              pomodoro_count, completed, created_at, updated_at
+              pomodoro_count, completed, planned, created_at, updated_at
   `;
 
   await evaluateAchievements(user.user_id, 'planning');
