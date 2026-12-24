@@ -48,11 +48,25 @@ describe("backwards study planning", () => {
     expect(planStudy(prefs, [later, unknown, early], [], [], now)).toMatchObject({
       add: [
         { assignmentId: "a", start: at("25T11:30"), end: at("25T12:00") },
-        { assignmentId: "z", start: at("25T12:00"), end: at("25T12:15") },
       ],
-      shortfalls: [{ assignmentId: "a", missingMinutes: 30 }, { assignmentId: "z", missingMinutes: 45 }],
+      shortfalls: [{ assignmentId: "a", missingMinutes: 30 }, { assignmentId: "z", missingMinutes: 60 }],
       needsEstimate: [{ assignmentId: "x" }],
     });
+  });
+
+  it("splits 75 minutes without a tiny tail but allows a short task in full", () => {
+    const run = (estimatedHours: number) => planStudy(prefs, [{ ...task, estimatedHours }], [], [], now);
+    expect(run(1.25).add.map(b => (b.end - b.start) / 60_000)).toEqual([45, 30]);
+    expect(run(0.25).add).toEqual([{ assignmentId: "a", start: at("28T11:45"), end: at("28T12:00") }]);
+  });
+
+  it("uses a skipped gap for the final 15 minutes on the first run", () => {
+    const due = { ...task, estimatedHours: 0.75, dueAt: new Date(at("25T11:00")) };
+    const busy = [{ start: at("25T10:30"), end: at("25T10:45") }];
+    const result = planStudy(prefs, [due], [], busy, now);
+    expect(result.shortfalls).toEqual([]);
+    const placed = result.add.map((b, i) => ({ ...block, ...b, id: String(i) }));
+    expect(planStudy(prefs, [due], placed, busy, now)).toMatchObject({ add: [], remove: [] });
   });
 
   it("moves a clash and counts other study towards the local daily limit", () => {

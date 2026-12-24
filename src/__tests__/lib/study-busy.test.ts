@@ -15,7 +15,7 @@ it("expands local recurrences across DST with omissions, moves and cancellations
     ...event("label", "DTSTART;VALUE=DATE:20260328", "DTEND;VALUE=DATE:20260329"),
     ...event("free", "DTSTART:20260327T170000Z", "DURATION:PT1H", "TRANSP:TRANSPARENT"),
     ...event("self@oghmanotes", "DTSTART:20260327T170000Z", "DURATION:PT1H"),
-    ...event("floating", "DTSTART:20260331T160000", "DURATION:PT1H"),
+    "BEGIN:VEVENT", "DTSTART:20260331T160000", "DURATION:PT1H", "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
   const busy = expandBusyCalendar(calendar, new Date("2026-03-27T10:30Z"), new Date("2026-04-01"), "Europe/Dublin");

@@ -2,6 +2,7 @@ import { Temporal } from "temporal-polyfill";
 
 const minute = 60_000;
 const buffer = 48 * 60 * minute;
+const minimum = 30 * minute;
 
 export interface Preferences {
   timezone: string;
@@ -165,9 +166,9 @@ export function planStudy(
 
   for (const { assignment, earliest, due, remaining } of pending) {
     let left = remaining;
-    for (const deadline of [due - buffer, due]) {
-      if (left <= 0 || deadline <= earliest || !prefs.days.length) continue;
-      const first = localDate(deadline === due ? Math.max(earliest, due - buffer) : earliest);
+    function fillBackwards(deadline: number) {
+      if (left <= 0 || deadline <= earliest || !prefs.days.length) return;
+      const first = localDate(earliest);
       for (
         let date = localDate(deadline);
         left > 0 && Temporal.PlainDate.compare(date, first) >= 0;
@@ -179,7 +180,12 @@ export function planStudy(
           let end = Math.floor(Math.min(deadline, slot.end) / minute) * minute;
           while (left > 0 && end > start && day.capacity >= minute) {
             const available = Math.floor(day.capacity / minute) * minute;
-            const duration = Math.min(left, size, end - start, available);
+            let duration = Math.min(left, size, end - start, available);
+            if (duration < Math.min(left, minimum)) break;
+            const fitsHere = Math.min(end - start, available) >= left;
+            if (fitsHere && left > size && left - size < minimum && left >= 2 * minimum) {
+              duration = left - minimum;
+            }
             const block = { assignmentId: assignment.assignmentId, start: end - duration, end };
             add.push(block);
             day.free = subtract(day.free, block);
@@ -190,6 +196,10 @@ export function planStudy(
         }
       }
     }
+    fillBackwards(due - buffer);
+    fillBackwards(due);
+    // a previously skipped gap can now take the whole remainder
+    if (remaining >= minimum && left > 0 && left < minimum) fillBackwards(due);
     if (left > 0) shortfalls.push({ ...describeAssignment(assignment), missingMinutes: left / minute });
   }
   return { add, remove: [...remove], shortfalls, needsEstimate };

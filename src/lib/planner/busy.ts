@@ -31,7 +31,7 @@ export function expandBusyCalendar(text: string, from: Date, to: Date, timezone:
   const busy: Interval[] = [];
   let expanded = 0;
   for (const event of Object.values(calendar)) {
-    if (event?.type !== "VEVENT" || event.uid.endsWith("@oghmanotes") ||
+    if (event?.type !== "VEVENT" || event.uid?.endsWith("@oghmanotes") ||
         event.datetype === "date" || event.status === "CANCELLED") continue;
     if (!(event.start instanceof Date) || !Number.isFinite(event.start.getTime()) ||
         (event.end !== undefined && (!(event.end instanceof Date) || !(event.end >= event.start)))) {
