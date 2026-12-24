@@ -317,6 +317,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
           () => {},
         );
       }
+      currentFileId.current = "";
     };
   }, [dismissUnavailablePane, draftOwner, file.fileId, fetchNote, loadAttempt, markSynced, pane, router, t]);
 
@@ -542,11 +543,18 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         <div className="flex items-center gap-3 p-3 text-app-text">
           <span>{t("This note was saved elsewhere. Save to keep yours, or load theirs.")}</span>
           <button type="button" data-save-action onClick={async () => {
+            const revision = editRevision.current;
+            const stillCurrent = () => {
+              if (currentFileId.current !== file.fileId || !conflictRef.current || saveInFlight.current) return false;
+              flushWriteEditor.current?.();
+              return editRevision.current === revision;
+            };
             const theirs = await fetchNote(file.fileId);
-            if (!theirs) return;
+            if (!theirs || !stillCurrent()) return;
             if (draftTimer.current) clearTimeout(draftTimer.current);
             if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
             await clearDraft(file.fileId, undefined, draftOwner);
+            if (!stillCurrent()) return;
             baseContent.current = theirs.content ?? "";
             baseUpdatedAt.current = theirs.updatedAt;
             localContentRef.current = baseContent.current;
