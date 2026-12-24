@@ -14,7 +14,7 @@ const editor = vi.hoisted(() => ({
 vi.mock("@milkdown/crepe", async (importOriginal) => {
   const original = await importOriginal<typeof import("@milkdown/crepe")>();
   const { Ctx, Container, Clock } = await import("@milkdown/kit/ctx");
-  const { editorViewCtx, parserCtx } = await import("@milkdown/kit/core");
+  const { editorViewCtx } = await import("@milkdown/kit/core");
   const { Schema } = await import("@milkdown/kit/prose/model");
   const { EditorState } = await import("@milkdown/kit/prose/state");
   const { EditorView } = await import("@milkdown/kit/prose/view");
@@ -34,7 +34,7 @@ vi.mock("@milkdown/crepe", async (importOriginal) => {
         editor.markdown = options.defaultValue ?? "";
       }
       editor = {
-        use: vi.fn(),
+        use: vi.fn().mockReturnThis(),
         config: vi.fn(),
         action: <T,>(callback: (ctx: InstanceType<typeof Ctx>) => T) => callback(this.context),
       };
@@ -49,10 +49,11 @@ vi.mock("@milkdown/crepe", async (importOriginal) => {
             if (this.view) this.view.updateState(this.view.state.apply(transaction));
           },
         });
-        this.context.inject(editorViewCtx, this.view).inject(parserCtx, parse);
+        this.context.inject(editorViewCtx, this.view);
       }
       async destroy() { this.view?.destroy(); }
       getMarkdown() { return editor.markdown; }
+      setMarkdown(markdown: string) { editor.markdown = markdown; }
     },
   };
 });
@@ -173,7 +174,7 @@ it("keeps frontmatter out of the editor and puts it back on every change", async
   await act(async () => {
     root.render(<MilkdownWriteEditor value={`${frontmatter}\n# Saved note\n`} onChange={onChange} />);
   });
-  expect(editor.markdown).toBe("\n# Saved note\n");
+  expect(editor.markdown).toBe("# Saved note\n");
 
   editor.markdown = "# Edited note\n";
   await act(async () => editor.updated(null, editor.markdown));

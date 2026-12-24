@@ -1,15 +1,82 @@
 // @vitest-environment jsdom
 
 import { fireEvent } from "@testing-library/dom";
+import { act, render } from "@testing-library/react";
 import DOMPurify from "dompurify";
+import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import {
+import type { Crepe } from "@milkdown/crepe";
+import { editorViewCtx } from "@milkdown/kit/core";
+import MilkdownWriteEditor, {
   collectMermaidPortals,
   createMermaidPreviewHost,
   createSafeHtmlPreview,
   enhanceMilkdownCodeBlocks,
   shouldApplyExternalMarkdown,
 } from "@/components/editor/milkdown-write-editor";
+
+const opened = vi.hoisted(() => ({ crepe: undefined as Crepe | undefined }));
+vi.mock("@milkdown/crepe", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@milkdown/crepe")>();
+  return {
+    ...original,
+    Crepe: class extends original.Crepe {
+      constructor(...options: ConstructorParameters<typeof Crepe>) {
+        super(...options);
+        opened.crepe = this;
+      }
+    },
+  };
+});
+vi.mock("@/lib/notes/hooks/use-i18n", () => ({ default: () => ({ t: (key: string) => key }) }));
+
+describe("editing a note written in Obsidian", () => {
+  /** types over the word EDIT and returns what the editor saves */
+  async function editNote(note: string, typed = "DONE") {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+    const onChange = vi.fn();
+    const flushRef: { current: (() => void) | null } = { current: null };
+    const view = render(createElement(MilkdownWriteEditor, { value: note, onChange, flushRef }));
+    const crepe = opened.crepe;
+    if (!crepe) throw new Error("The editor did not open");
+    await vi.waitFor(() => expect(crepe.editor.status).toBe("Created"));
+    await act(async () => crepe.editor.action((ctx) => {
+      const { state, dispatch } = ctx.get(editorViewCtx);
+      state.doc.descendants((node, pos) => {
+        const at = node.text?.indexOf("EDIT") ?? -1;
+        if (at >= 0) dispatch(state.tr.insertText(typed, pos + at, pos + at + 4));
+      });
+    }));
+    flushRef.current?.();
+    view.unmount();
+    vi.unstubAllGlobals();
+    return onChange.mock.lastCall?.[0];
+  }
+
+  it.each([
+    ["links and embeds", "EDIT [[My_note|a * b]], [[R&D]], [[__init__]] and ![[pic_1.png|300]].\n"],
+    ["a list", "- EDIT\n- [[L_1#Top]]\n  - ![[b]]\n"],
+    ["a table", "| EDIT     | b |\n| -------- | - |\n| [[a\\|b]] | c |\n"],
+    ["a callout", "> [!warning]- Folded [[x]]\n> EDIT\n"],
+    ["a code fence title", "```ts title=\"a.ts\" {1,3}\nconst EDIT = 1;\n```\n"],
+    ["brackets escaped on purpose", "EDIT \\[\\[a]], [[b]]\nand **\\[\\[c]]** but \\\\[[d]]\n"],
+    ["a callout escaped on purpose", "> \\[!note] EDIT\n"],
+    ["everything around the edit", "#tag  \n* one\n\n> [!tip]\n> b\n\n~~~js title=\"b\"\n1\n~~~\n\nEDIT\n"],
+  ])("keeps %s", async (_name, note) => {
+    expect(await editNote(note)).toBe(note.replace("EDIT", "DONE"));
+  });
+
+  it("writes no entity for a space at the start of a line", async () => {
+    expect(await editNote("EDIT\n", " so")).toBe("so\n");
+    expect(await editNote("a**EDIT**\n", " so")).toBe("a **so**\n");
+  });
+
+  it("still escapes brackets that would turn into a link", async () => {
+    expect(await editNote("EDIT \\[\\[x]](y) and [see \\[\\[x\\]\\]](https://a.b)\n"))
+      .toBe("DONE \\[\\[x]]\\(y) and [see \\[\\[x\\]\\]](https://a.b)\n");
+  });
+});
 
 describe("Milkdown value synchronization", () => {
   it("does not replace the document when a normalized list value echoes through React", () => {
