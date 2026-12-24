@@ -26,8 +26,6 @@ import {
   persistMarkerAssetsForNote,
 } from "../marker/output.ts";
 import {
-  shouldIgnore,
-  sanitizePath,
   ensureFolderPath,
   assertVaultImportJobActive,
   VaultImportCancelledError,
@@ -36,6 +34,7 @@ import {
 } from "./tree-builder";
 import {
   processVaultZipStream,
+  refusedEntriesMessage,
   VaultUserError,
   type VaultArchiveEntry,
 } from "./zip-stream";
@@ -494,7 +493,7 @@ async function streamAndProcessZip(
   s3Key: string,
   processEntry: (entryPath: string, buffer: Buffer, entry: VaultArchiveEntry) => Promise<void>,
   isCancelled: () => boolean,
-): Promise<number> {
+): ReturnType<typeof processVaultZipStream> {
   const storage = getStorageProvider();
   const { contentLength } = (await storage.getObjectMeta(s3Key)) ?? {};
   if (contentLength === undefined) throw new Error("Vault archive size is unavailable");
@@ -573,16 +572,12 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
 
     logger.info("vault import streaming archive");
 
-    const totalEntries = await streamAndProcessZip(
+    const { files: totalEntries, refused } = await streamAndProcessZip(
       s3Key,
       async (entryPath, buffer, entry) => {
         archive = entry.archive;
         if (cancelled) return;
-        const cleanPath = sanitizePath(entryPath);
-        if (!cleanPath || shouldIgnore(cleanPath)) return;
-
-        const filename = cleanPath.split("/").pop();
-        if (!filename) return;
+        const filename = entryPath.slice(entryPath.lastIndexOf("/") + 1);
 
         let uploadedFileKey: string | null = null;
         try {
@@ -597,7 +592,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
           if (!published) {
             const parentId = await ensureFolderPath(
               userId,
-              cleanPath,
+              entryPath,
               folderCache,
               claim,
             );
@@ -671,11 +666,13 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       return;
     }
 
+    const refusedMessage = refused.count > 0 ? refusedEntriesMessage(refused) : null;
+
     // keep the imported notes if a later archive entry fails and mark the job
     // failed. Importing the same archive again finishes the rest (ADR-0001).
     if (failedFiles > 0) {
       throw new VaultUserError(
-        `Could not import ${failedFiles} file${failedFiles === 1 ? "" : "s"}. Files processed before the error remain in your vault. Import the same ZIP again to finish the rest.`,
+        `Could not import ${failedFiles} file${failedFiles === 1 ? "" : "s"}. Files processed before the error remain in your vault. Import the same ZIP again to finish the rest.${refusedMessage ? ` ${refusedMessage}` : ""}`,
       );
     }
 
@@ -688,7 +685,8 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
     const completed = await sql.begin(async (tx: postgres.TransactionSql) => {
       const [job] = await tx`
         UPDATE app.canvas_import_jobs
-        SET status = 'complete', processed_files = ${totalFiles}, expected_total = ${totalEntries}, completed_at = NOW(), updated_at = NOW()
+        SET status = 'complete', processed_files = ${totalFiles}, expected_total = ${totalEntries},
+            error_message = ${refusedMessage}, completed_at = NOW(), updated_at = NOW()
         WHERE id = ${jobId}::uuid AND status = 'processing' AND claim_token = ${claim.token}::uuid
         RETURNING id
       `;
@@ -713,7 +711,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         await sendVaultImportCompleteEmail(user.email, {
           totalFiles,
           totalFolders: folderCache.size,
-          failedFiles,
+          skippedFiles: refused.count,
         });
       }
     } catch (emailErr) {

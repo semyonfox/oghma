@@ -2,7 +2,7 @@
 
 Accepted. Recorded 2026-12-04. Resume added 2026-12-23.
 
-A vault import publishes files as it reads the archive. Keep published files if a later entry fails, and mark the job failed with the number of failed files. A complete status means the entire archive was imported.
+A vault import publishes files as it reads the archive. Keep published files if a later entry fails, and mark the job failed with the number of failed files. A complete status means every file with a usable path was imported. Files refused because of their path are listed in `error_message` on the complete job, since importing the same ZIP again cannot fix them.
 
 A file whose search indexing fails still counts as imported. Its note keeps `reindex_requested_at`, and the reindex poll indexes it later.
 

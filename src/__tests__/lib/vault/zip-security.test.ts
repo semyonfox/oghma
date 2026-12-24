@@ -21,7 +21,7 @@ describe("ZIP worker resource boundaries", () => {
       "image.png": new Uint8Array([1, 2, 3]),
     };
     const results = new Map<string, Buffer>();
-    const count = await processVaultZipStream(
+    const { files: count } = await processVaultZipStream(
       source(zipSync(files)),
       async (name, buffer) => {
         results.set(name, buffer);
@@ -50,7 +50,7 @@ describe("ZIP worker resource boundaries", () => {
     zip.end();
 
     const restored = new Map<string, string>();
-    const count = await processVaultZipStream(source(Buffer.concat(chunks)), async (name, bytes) => {
+    const { files: count } = await processVaultZipStream(source(Buffer.concat(chunks)), async (name, bytes) => {
       restored.set(name, bytes.toString());
     });
     expect(count).toBe(1);
@@ -124,7 +124,7 @@ describe("ZIP worker resource boundaries", () => {
           archive.subarray(Math.max(0, start - prefixBytes), stop - prefixBytes),
         ]);
       },
-    }, restored)).resolves.toBe(1);
+    }, restored)).resolves.toMatchObject({ files: 1 });
     expect(restored).toHaveBeenCalledWith("a.md", Buffer.from("hello"), expect.anything());
   });
 
@@ -165,7 +165,7 @@ describe("ZIP worker resource boundaries", () => {
     expect(pulled).toBe(atStart);
     expect(pulled).toBeLessThan(Math.ceil(directory / 4096));
     release();
-    expect(await running).toBe(2);
+    expect((await running).files).toBe(2);
   });
   it("counts inflated bytes even when the ZIP header lies", async () => {
     const zip = Buffer.from(zipSync({ "large.md": new Uint8Array(1000) }));

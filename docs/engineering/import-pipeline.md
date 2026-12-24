@@ -185,7 +185,9 @@ variable.
   minutes, or `queued` for 2 hours.
 - The vault ZIP reader (`zip-stream.ts`) caps an archive at 50,000 entries,
   250 MB per entry, 20 GB inflated and 512 MB staged on disk; `tree-builder.ts`
-  caps folder depth at 32 levels.
+  caps a path at 100 levels and a name at 255 characters. A path over either
+  cap or containing `..` is left out, and the finished job's `error_message`
+  names it. OS and VCS metadata such as `__MACOSX` is dropped silently.
 - Marker page ranges produce explicit extraction-coverage metadata, but there is no automatic full-document enrichment pass after a successful partial preview.
 - `MARKER_OCR_ENABLED` accepts `1`, `true`, `on` or `yes`; anything else, including `false`, bypasses Marker even when `MARKER_API_URL` is configured. `pdf-parse` remains a text-layer fallback, not OCR, so scanned PDFs will not become searchable while OCR is disabled.
 - Serverless Marker creates `app.marker_jobs` before provider work, uses a

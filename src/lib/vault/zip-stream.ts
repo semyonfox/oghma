@@ -10,7 +10,13 @@ import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { crc32, createInflateRaw } from "node:zlib";
-import { shouldIgnore, sanitizePath, VaultImportCancelledError } from "./tree-builder";
+import {
+  MAX_PATH_DEPTH,
+  MAX_SEGMENT_LENGTH,
+  shouldIgnore,
+  sanitizePath,
+  VaultImportCancelledError,
+} from "./tree-builder";
 
 export class VaultUserError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -30,6 +36,7 @@ function formatMegabytes(bytes: number): string {
 }
 
 const FILE_CONCURRENCY = 5;
+const MAX_REFUSED_EXAMPLES = 5;
 const END_RECORD_SIZE = 22;
 const ZIP64_LOCATOR_SIZE = 20;
 const ZIP64_END_SIZE = 56;
@@ -376,12 +383,32 @@ function archiveFingerprint(entries: ZipEntry[]): string {
   return hash.digest("hex");
 }
 
+export interface RefusedVaultEntries {
+  count: number;
+  examples: string[];
+}
+
+export function refusedEntriesMessage({ count, examples }: RefusedVaultEntries): string {
+  const names = examples.map((name) => `"${name}"`).join(", ");
+  const more = count > examples.length ? ` and ${count - examples.length} more` : "";
+  return `${count} file${count === 1 ? " was" : "s were"} not imported: ${names}${more}. ` +
+    `A file is left out when its path contains "..", a name is empty or longer than ${MAX_SEGMENT_LENGTH} characters, ` +
+    `or it is more than ${MAX_PATH_DEPTH - 1} folders deep. To add ${count === 1 ? "it, rename or move it" : "them, rename or move them"} and import a ZIP with only ${count === 1 ? "that file" : "those files"}.`;
+}
+
+function refuseEntry(refused: RefusedVaultEntries, name: string): void {
+  refused.count++;
+  if (refused.examples.length === MAX_REFUSED_EXAMPLES) return;
+  const shown = name.replace(/[\x00-\x1f\x7f]/g, "_");
+  refused.examples.push(shown.length > 80 ? `${shown.slice(0, 79)}…` : shown);
+}
+
 export async function processVaultZipStream(
   source: VaultZipSource,
   processEntry: (entryPath: string, buffer: Buffer, entry: VaultArchiveEntry) => Promise<void>,
   requestedLimits: Partial<VaultZipLimits> = {},
   isCancelled: () => boolean = () => false,
-): Promise<number> {
+): Promise<{ files: number; refused: RefusedVaultEntries }> {
   const limits = { ...VAULT_ZIP_LIMITS, ...requestedLimits };
   // callers may tighten these bounds, never loosen them
   for (const key of Object.keys(VAULT_ZIP_LIMITS) as Array<keyof VaultZipLimits>) {
@@ -397,7 +424,8 @@ export async function processVaultZipStream(
     throw new VaultUserError(`The ZIP has more than ${limits.maxEntries} files`);
   }
   const entries = await readDirectory(source, directory, checkActive);
-  if (entries.length === 0) return 0;
+  const refused: RefusedVaultEntries = { count: 0, examples: [] };
+  if (entries.length === 0) return { files: 0, refused };
   const archive = archiveFingerprint(entries);
 
   const stagingDir = mkdtempSync(join(tmpdir(), "oghma-vault-import-"));
@@ -443,7 +471,9 @@ export async function processVaultZipStream(
         }
         const nextOffset = entries[index + 1]?.offset ?? directory.offset;
         const rawName = await readLocalHeader(reader, entry, nextOffset);
-        const name = /[/\\]$/.test(rawName) || shouldIgnore(rawName) ? null : sanitizePath(rawName);
+        const isFile = !/[/\\]$/.test(rawName) && !shouldIgnore(rawName);
+        const name = isFile ? sanitizePath(rawName) : null;
+        if (isFile && !name) refuseEntry(refused, rawName);
         if (name && entry.uncompressed > limits.maxStagedBytes) {
           throw new VaultUserError("The ZIP expands too quickly to import safely");
         }
@@ -475,7 +505,7 @@ export async function processVaultZipStream(
         }
       }
       await drain();
-      return entryCount;
+      return { files: entryCount, refused };
     } finally {
       stream.destroy();
     }

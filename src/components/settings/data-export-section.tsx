@@ -15,6 +15,7 @@ import {
   saveBtnClass,
   secondaryBtnClass,
   successNoticeClass,
+  warningNoticeClass,
 } from "./settings-utils";
 import { SettingsCard, SettingsCardBody } from "./settings-card";
 import { usePollingJob } from "@/lib/hooks/use-polling-job";
@@ -291,6 +292,7 @@ export default function DataExportSection() {
     }
     if (job.status === "complete") {
       setImportStatus("complete");
+      setImportError(job.error || null);
       if (progress) setImportProgress(progress);
       setImportCancelRequested(false);
       toast.success(t("Vault import complete!"));
@@ -392,10 +394,11 @@ export default function DataExportSection() {
             setImportJobId(job.jobId);
             setImportProgress(progress ?? null);
             setImportCancelRequested(Boolean(job.cancelRequested));
-            // an old successful import isn't news, so only a failure is restored
-          } else if (job?.status === "failed") {
-            setImportStatus("failed");
+            // an old successful import isn't news, so only a failure or files left out are restored
+          } else if (job?.status === "failed" || (job?.status === "complete" && job.error)) {
+            setImportStatus(job.status);
             setImportError(job.error || null);
+            setImportProgress(progress ?? null);
           }
         }
         if (exportRes.ok) {
@@ -514,6 +517,12 @@ export default function DataExportSection() {
                 {t("Import complete!")}
                 {importProgress &&
                   ` ${t("Files processed: {count}", { count: importProgress.completed })}`}
+              </div>
+            )}
+
+            {importStatus === "complete" && importError && (
+              <div role="alert" className={`mb-4 break-words ${warningNoticeClass}`}>
+                {importError}
               </div>
             )}
 
