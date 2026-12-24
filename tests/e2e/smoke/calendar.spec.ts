@@ -43,6 +43,12 @@ test.describe("calendar responsive smoke", () => {
     await page.goto("/calendar");
     await expect(page.getByRole("main", { name: "Calendar" })).toBeVisible();
 
+    await page.getByRole("button", { name: "Add to calendar app" }).click();
+    const subscription = page.getByRole("dialog", { name: "Calendar Subscription" });
+    await expect(subscription.getByRole("button", { name: "Add to Google Calendar" })).toBeEnabled();
+    await subscription.getByRole("button", { name: "Close" }).click();
+    await expect(subscription).toBeHidden();
+
     const width = page.viewportSize()?.width ?? 1280;
     if (width < 1024) {
       await page.getByRole("button", { name: "Tasks" }).click();

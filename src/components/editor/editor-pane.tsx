@@ -8,6 +8,7 @@ import Link from "next/link";
 import { FileSpec, PaneId, type RightPanelTab } from "@/lib/notes/state/layout";
 import {
   ArrowPathIcon,
+  ArrowsRightLeftIcon,
   ArrowLeftIcon,
   EllipsisHorizontalIcon,
   ClipboardDocumentCheckIcon,
@@ -32,6 +33,7 @@ import {
   FILE_DRAG_MIME,
   parseFileDragPayload,
 } from "@/lib/notes/utils/file-spec";
+import { placeDroppedFile } from "@/lib/notes/utils/open-linked-file";
 
 import SaveOfflineButton from "@/components/notes/save-offline-button";
 import PaneEmptyState from "./pane-empty-state";
@@ -66,25 +68,26 @@ function useCourseTitle(fileId: string | undefined): string | undefined {
   return state && state.fileId === fileId ? state.title : undefined;
 }
 
+function focusAfterRender(selector: string) {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
+}
+
 const FileRenderer = dynamic(() => import("./file-renderer"), { ssr: false });
 
 interface EditorPaneProps {
   pane: "A" | "B";
   file?: FileSpec;
   splitInteractionsEnabled?: boolean;
-  hasSecondaryPane?: boolean;
 }
 
 /**
- * Individual file view pane with header and dynamic renderer
- * Shows title, file type icon, and routes to appropriate viewer
- * Supports drag-to-swap: drag a file to right half to open in pane B, left half to swap to A
+ * One open file with its header and viewer. Pane A is the main note, pane B is
+ * a tab in the side panel, which handles its own drops.
  */
 const EditorPane: FC<EditorPaneProps> = ({
   pane,
   file,
   splitInteractionsEnabled = true,
-  hasSecondaryPane = false,
 }) => {
   const { t } = useI18n();
   const searchParams = useSearchParams();
@@ -103,22 +106,18 @@ const EditorPane: FC<EditorPaneProps> = ({
   );
 
   // granular selectors — only re-render when values this component reads change
-  const activePane = useLayoutStore((s) => s.activePane);
   const setRightPanelTab = useLayoutStore((s) => s.setRightPanelTab);
   const setRightPanelOpen = useLayoutStore((s) => s.setRightPanelOpen);
   const rightPanelOpen = useLayoutStore((s) => s.rightPanelOpen);
   const rightPanelTab = useLayoutStore((s) => s.rightPanelTab);
-  const setPaneA = useLayoutStore((s) => s.setPaneA);
-  const setPaneB = useLayoutStore((s) => s.setPaneB);
+  const closeSideFile = useLayoutStore((s) => s.closeSideFile);
   const placeFileInPane = useLayoutStore((s) => s.placeFileInPane);
   const setActivePane = useLayoutStore((s) => s.setActivePane);
   const saveIndicator = useSaveIndicatorStore((s) =>
     file?.fileId ? s.files[saveIndicatorKey(file.fileId, file.draftOwner ?? pane)] : undefined,
   );
   const openRightPanelTab = (tab: RightPanelTab) => {
-    const sameContext = activePane === pane || tab === "tasks";
-    const closing = sameContext && rightPanelOpen && rightPanelTab === tab;
-    if (tab !== "tasks") setActivePane(pane);
+    const closing = rightPanelOpen && rightPanelTab === tab;
     setRightPanelTab(tab);
     setRightPanelOpen(!closing);
   };
@@ -129,11 +128,11 @@ const EditorPane: FC<EditorPaneProps> = ({
 
   // all hooks must be called before any early returns
   const handleClose = () => {
-    if (pane === "A") {
-      setPaneA(undefined);
-    } else {
-      setPaneB(undefined);
-    }
+    if (!file) return;
+    closeSideFile(file.fileId);
+    // the main note is inert while the panel fills the window
+    const { rightPanelExpanded } = useLayoutStore.getState();
+    focusAfterRender(rightPanelExpanded ? '[data-side-tab][aria-selected="true"]' : '[data-editor-pane="A"]');
   };
 
   const handleDragStart = (e: React.DragEvent) => {
@@ -161,8 +160,8 @@ const EditorPane: FC<EditorPaneProps> = ({
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
 
-    if (hasSecondaryPane || pane === "B") {
-      setDropTarget(pane);
+    if (rightPanelOpen) {
+      setDropTarget("A");
       return;
     }
 
@@ -189,32 +188,28 @@ const EditorPane: FC<EditorPaneProps> = ({
       e.dataTransfer.getData(FILE_DRAG_MIME),
     );
     const target = dropTarget ?? pane;
-    if (payload) placeFileInPane(payload.file, target, payload.sourcePane);
+    if (payload) placeDroppedFile(payload, target, router.push);
   };
 
-  const otherPane: PaneId = pane === "A" ? "B" : "A";
   const sourceIsOpenBeside = useLayoutStore((s) =>
-    sourceFile
-      ? (otherPane === "A" ? s.paneA : s.paneB)?.fileId === sourceFile.fileId
-      : false,
+    Boolean(sourceFile) && s.rightPanelOpen && s.rightPanelTab === "file" &&
+    s.paneB?.fileId === sourceFile?.fileId,
   );
   const openSourceBeside = () => {
-    if (!sourceFile) return;
-    placeFileInPane(sourceFile, otherPane);
+    if (sourceFile) placeFileInPane(sourceFile, "B");
+  };
+  const swapWithMain = () => {
+    if (!file) return;
+    placeFileInPane(file, "A", "B");
+    router.push(`/notes/${file.fileId}`);
+    focusAfterRender('[data-editor-pane="A"]');
   };
 
-  const panelIsOpen = rightPanelOpen && (activePane === pane || rightPanelTab === "tasks");
-  const togglePanel = () => {
-    if (panelIsOpen) {
-      setRightPanelOpen(false);
-      return;
-    }
-    setActivePane(pane);
-    setRightPanelOpen(true);
-  };
-  const courseTitle = useCourseTitle(file?.fileId);
+  const courseTitle = useCourseTitle(pane === "A" ? file?.fileId : undefined);
   const courseCode = courseTitle ? splitModuleCode(courseTitle).code : null;
-  const metadataIsOpen = activePane === pane && rightPanelOpen && rightPanelTab === "meta";
+  const metadataIsOpen = rightPanelOpen && rightPanelTab === "meta";
+
+  const acceptsDrops = splitInteractionsEnabled && pane === "A";
 
   // empty state — no file assigned to this pane
   if (!file || !file.fileId) return <PaneEmptyState pane={pane} />;
@@ -231,9 +226,9 @@ const EditorPane: FC<EditorPaneProps> = ({
       onFocusCapture={(event) => {
         if (event.target instanceof HTMLElement && !event.target.closest("[data-inspector-toggle]")) setActivePane(pane);
       }}
-      onDragOver={splitInteractionsEnabled ? handleDragOver : undefined}
-      onDragLeave={splitInteractionsEnabled ? handleDragLeave : undefined}
-      onDrop={splitInteractionsEnabled ? handleDrop : undefined}
+      onDragOver={acceptsDrops ? handleDragOver : undefined}
+      onDragLeave={acceptsDrops ? handleDragLeave : undefined}
+      onDrop={acceptsDrops ? handleDrop : undefined}
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {saveIndicator ? saveIndicator.state === "saving" ? t("Saving...")
@@ -244,9 +239,9 @@ const EditorPane: FC<EditorPaneProps> = ({
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-y-2 z-30 rounded-radius-md border border-accent/60 bg-accent-soft/60 transition-[left,right] duration-100 ${
-            !hasSecondaryPane && dropTarget === "A"
+            !rightPanelOpen && dropTarget === "A"
               ? "left-2 right-1/2"
-              : !hasSecondaryPane && dropTarget === "B"
+              : !rightPanelOpen && dropTarget === "B"
                 ? "left-1/2 right-2"
                 : "left-2 right-2"
           }`}
@@ -307,7 +302,7 @@ const EditorPane: FC<EditorPaneProps> = ({
             }}
           >
             <RectangleGroupIcon className="h-5 w-5" aria-hidden="true" />
-            {t("Meta")}
+            {t("Details")}
           </button>
           <button
             type="button"
@@ -321,7 +316,7 @@ const EditorPane: FC<EditorPaneProps> = ({
               className="h-5 w-5"
               aria-hidden="true"
             />
-            {t("Global Tasks")}
+            {t("Tasks")}
           </button>
           {sourceFile && (
             <button
@@ -392,21 +387,34 @@ const EditorPane: FC<EditorPaneProps> = ({
           {file.fileType === "note" && (
             <SaveOfflineButton noteId={file.fileId} />
           )}
-          <button
-            type="button"
-            data-inspector-toggle
-            onClick={togglePanel}
-            className={`ui-icon-button ${
-              panelIsOpen
-                ? "atlas-raised text-text"
-                : "text-text-tertiary hover:bg-subtle hover:text-text"
-            }`}
-            title={t("Toggle side panel")}
-            aria-label={t("Toggle side panel")}
-            aria-expanded={panelIsOpen}
-          >
-            <ViewColumnsIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
+          {pane === "A" && (
+            <button
+              type="button"
+              data-inspector-toggle
+              onClick={() => setRightPanelOpen(!rightPanelOpen)}
+              className={`ui-icon-button ${
+                rightPanelOpen
+                  ? "atlas-raised text-text"
+                  : "text-text-tertiary hover:bg-subtle hover:text-text"
+              }`}
+              title={t("Toggle side panel")}
+              aria-label={t("Toggle side panel")}
+              aria-expanded={rightPanelOpen}
+            >
+              <ViewColumnsIcon className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
+          {pane === "B" && (
+            <button
+              type="button"
+              onClick={swapWithMain}
+              className="ui-icon-button"
+              title={t("Swap with the main note")}
+              aria-label={t("Swap with the main note")}
+            >
+              <ArrowsRightLeftIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
           {pane === "B" && (
             <button
               type="button"

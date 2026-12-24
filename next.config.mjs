@@ -7,7 +7,7 @@ const nextConfig = {
     // keep native/credential-dependent packages out of the Turbopack bundle
     // Provider SDK credential loaders must stay external for Node/Docker builds.
     serverExternalPackages: [
-        'postgres', '@aws-sdk/credential-provider-node',
+        'postgres', '@aws-sdk/credential-provider-node', 'pdf-parse',
         // the launch check intercepts Canvas at the outbound HTTP boundary
         ...(process.env.E2E_LAUNCH_FIXTURES === '1' ? ['undici'] : []),
     ],

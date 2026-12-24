@@ -1,6 +1,6 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
-export const E2E_USER = {
+const E2E_USER = {
   email: process.env.E2E_SEED_USER_EMAIL || "student.e2e@example.com",
   password: process.env.E2E_SEED_USER_PASSWORD || "E2ePassword123!",
 };

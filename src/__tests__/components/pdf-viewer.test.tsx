@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   desktop: true,
   push: vi.fn(),
   refreshTree: vi.fn().mockResolvedValue(undefined),
+  heldPages: null as (() => void)[] | null,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -73,7 +74,9 @@ vi.mock("react-pdf", async () => {
       const loadCallback = React.useRef(onLoadSuccess);
       loadCallback.current = onLoadSuccess;
       React.useEffect(() => {
-        loadCallback.current?.({ originalWidth: 612, originalHeight: 792 });
+        const load = () => loadCallback.current?.({ originalWidth: 612, originalHeight: 792 });
+        if (mocks.heldPages) mocks.heldPages.push(load);
+        else load();
       }, [pageNumber]);
       return React.createElement("div", {
         "data-testid": `rendered-pdf-page-${pageNumber}`,
@@ -140,6 +143,7 @@ import useLayoutStore from "@/lib/notes/state/layout";
 describe("PDFViewer page rendering", () => {
   beforeEach(() => {
     mocks.desktop = true;
+    mocks.heldPages = null;
     mocks.push.mockReset();
     mocks.refreshTree.mockClear();
     useLayoutStore.getState().setPaneB(undefined);
@@ -240,6 +244,44 @@ describe("PDFViewer page rendering", () => {
     expect(selector.value).toBe("2");
   });
 
+  it.each([
+    ["", 250],
+    ["?page=6", 500],
+    ["?page=13", 250],
+    ["?page=0", 250],
+    ["?page=2.5", 250],
+    ["?page=3e0", 250],
+  ])("opens a PDF at the requested page or saved position once sized (%s)", async (query, expected) => {
+    let scrolled = 250;
+    const rects = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const page = Number(this.dataset.pdfPageNumber ?? 0);
+      return page ? new DOMRect(0, (page - 1) * 100 - scrolled, 100, 100) : new DOMRect();
+    });
+    const scrollBy = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollBy", { configurable: true, value: scrollBy });
+    const viewer = <PDFViewer pane="A" file={{ fileId: "reopened", fileType: "pdf", sourcePath: "slides.pdf" }} />;
+
+    const first = render(viewer);
+    const slot = await waitFor(() => first.container.querySelector('[data-pdf-page-number="3"]')!);
+    const root = observers.get(slot)?.options?.root;
+    if (!(root instanceof HTMLElement)) throw new Error("no scroll root");
+    fireEvent.scroll(root);
+    first.unmount();
+
+    scrolled = 0;
+    mocks.heldPages = [];
+    window.history.replaceState(null, "", `/notes/reopened${query}`);
+    render(viewer);
+    window.history.replaceState(null, "", "/");
+    await screen.findByTestId("rendered-pdf-page-1");
+    expect(scrollBy).not.toHaveBeenCalled();
+    act(() => mocks.heldPages?.forEach((load) => load()));
+    expect(scrollBy).toHaveBeenCalledWith({ top: expected, behavior: "instant" });
+
+    rects.mockRestore();
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
+  });
+
   it("keeps zoomed lazy slots aligned as pages load and fits after resizing the pane", async () => {
     const { container } = render(
       <PDFViewer pane="A" file={{ fileId: "note-1", fileType: "pdf", sourcePath: "notes/lecture.pdf" }} />,
@@ -309,6 +351,22 @@ describe("PDFViewer page rendering", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open extracted note beside PDF" }));
     expect(useLayoutStore.getState().paneB?.fileId).toBe("extracted-1");
     expect(useLayoutStore.getState().paneA.fileId).not.toBe("extracted-1");
+  });
+
+  it("keeps a side tab's PDF open when its extracted note becomes the main note", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "done", extractedNote: { id: "extracted-2", title: "lecture.md" } }),
+    }));
+    const file = { fileId: "source-2", fileType: "pdf" as const, sourcePath: "notes/lecture.pdf" };
+    useLayoutStore.getState().setPaneA({ fileId: "essay", fileType: "note" });
+    useLayoutStore.getState().setPaneB(file);
+    render(<PDFViewer pane="B" file={file} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open extracted note beside PDF" }));
+    expect(useLayoutStore.getState().paneA.fileId).toBe("extracted-2");
+    expect(useLayoutStore.getState()).toMatchObject({ paneB: { fileId: "source-2" }, rightPanelTab: "file" });
+    expect(mocks.push).toHaveBeenCalledWith("/notes/extracted-2");
   });
 
   it("keeps the original PDF available when extraction fails", async () => {

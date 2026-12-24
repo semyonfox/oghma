@@ -8,6 +8,9 @@ const RESEND_EMAIL_ENDPOINT = "https://api.resend.com/emails";
 export type EmailDelivery = "delivered" | "queued";
 
 export class EmailSendError extends Error {
+  // the logger only keeps an error's `code`, so the provider's number goes in it too
+  readonly code: string;
+
   constructor(
     readonly reason:
       | "configuration"
@@ -17,10 +20,11 @@ export class EmailSendError extends Error {
       | "suppressed_recipient"
       | "unclassified_response",
     readonly httpStatus?: number,
-    readonly providerCode?: number,
+    providerCode?: number,
   ) {
     super(`Email sending failed: ${reason.replaceAll("_", " ")}`);
     this.name = "EmailSendError";
+    this.code = providerCode === undefined ? reason : `${reason}.${providerCode}`;
   }
 }
 
@@ -64,13 +68,11 @@ interface EmailMessage {
 interface VaultImportSummary {
   totalFiles: number;
   totalFolders: number;
-  failedFiles: number;
+  skippedFiles: number;
 }
 
-function emailFailureMeta(error: unknown) {
-  return error instanceof EmailSendError
-    ? { reason: error.reason, httpStatus: error.httpStatus, providerCode: error.providerCode }
-    : { reason: "unexpected" };
+export function emailFailureMeta(error: unknown) {
+  return { error, status: error instanceof EmailSendError ? error.httpStatus : undefined };
 }
 
 function providerErrorCode(body: unknown): number | undefined {
@@ -315,7 +317,7 @@ export async function sendVerificationEmail(
 
 export async function sendVaultImportCompleteEmail(
   email: string,
-  { totalFiles, totalFolders, failedFiles }: VaultImportSummary,
+  { totalFiles, totalFolders, skippedFiles }: VaultImportSummary,
 ): Promise<void> {
   const fromEmail = getFromEmail();
   if (!fromEmail) {
@@ -324,7 +326,6 @@ export async function sendVaultImportCompleteEmail(
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const hasFailures = failedFiles > 0;
 
   const mailOptions = {
     from: fromEmail,
@@ -333,11 +334,11 @@ export async function sendVaultImportCompleteEmail(
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2>Vault Import Complete</h2>
-        <p>Your vault has been imported successfully.</p>
+        <p>${skippedFiles > 0 ? "Your vault has been imported, but some files were left out because of their names. The import section in Settings lists them." : "Your vault has been imported successfully."}</p>
         <ul style="line-height: 1.8;">
           <li><strong>${totalFolders}</strong> folders created</li>
           <li><strong>${totalFiles}</strong> files processed</li>
-          ${hasFailures ? `<li style="color: #e53e3e;"><strong>${failedFiles}</strong> files failed</li>` : ""}
+          ${skippedFiles > 0 ? `<li style="color: #e53e3e;"><strong>${skippedFiles}</strong> files not imported</li>` : ""}
         </ul>
         <a href="${baseUrl}"
            style="background-color: #4299e1; color: white; padding: 12px 24px;
@@ -346,7 +347,7 @@ export async function sendVaultImportCompleteEmail(
         </a>
       </div>
     `,
-    text: `Vault Import Complete\n\n${totalFolders} folders created, ${totalFiles} files processed${hasFailures ? `, ${failedFiles} failed` : ""}.\n\nOpen OghmaNote: ${baseUrl}`,
+    text: `Vault Import Complete\n\n${totalFolders} folders created, ${totalFiles} files processed${skippedFiles > 0 ? `, ${skippedFiles} not imported because of their names (listed in the import section in Settings)` : ""}.\n\nOpen OghmaNote: ${baseUrl}`,
   };
 
   try {

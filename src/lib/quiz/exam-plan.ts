@@ -2,7 +2,7 @@ import type { Card } from "ts-fsrs";
 import { dateKeyInTimeZone } from "./time-zone";
 
 const DAY = 86_400_000;
-export const EXAM_DAILY_CAPACITY = 20;
+const EXAM_DAILY_CAPACITY = 20;
 
 export interface ExamPlanCard {
   id: string;

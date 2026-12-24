@@ -39,7 +39,7 @@ describe("openLinkedFileBeside", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("opens a linked PDF in the other pane and keeps the note being written", async () => {
-    await expect(openLinkedFileBeside("slides", "A")).resolves.toBe(true);
+    await expect(openLinkedFileBeside("slides")).resolves.toBe(true);
 
     const { paneA, paneB, activePane } = useLayoutStore.getState();
     expect(paneA.fileId).toBe("writing");
@@ -48,8 +48,22 @@ describe("openLinkedFileBeside", () => {
   });
 
   it("leaves links to other notes to normal navigation", async () => {
-    await expect(openLinkedFileBeside("other-note", "A")).resolves.toBe(false);
+    await expect(openLinkedFileBeside("other-note")).resolves.toBe(false);
     expect(useLayoutStore.getState().paneB).toBeNull();
+  });
+
+  it.each([
+    { id: "deep", title: "Exam.pdf", s3Key: "notes/deep/a/exam.pdf" },
+    { id: "essay", title: "Essay.md" },
+  ])("ignores a late link to $title after switching notes", async (file) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(file)));
+    const opening = openLinkedFileBeside(file.id);
+    const store = useLayoutStore.getState();
+    store.setPaneA({ fileId: "revision", fileType: "note" });
+    store.setPaneB({ fileId: "slides", fileType: "pdf" });
+
+    await expect(opening).resolves.toBe(true);
+    expect(useLayoutStore.getState().sideFiles.map((tab) => tab.fileId)).toEqual(["slides"]);
   });
 
   it("asks the server about a file the tree has not loaded", async () => {
@@ -58,12 +72,12 @@ describe("openLinkedFileBeside", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(openLinkedFileBeside("deep", "B")).resolves.toBe(true);
+    await expect(openLinkedFileBeside("deep")).resolves.toBe(true);
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/notes/deep?fields=id,title,s3Key,mimeType",
       expect.anything(),
     );
-    expect(useLayoutStore.getState().paneA).toMatchObject({ fileId: "deep", fileType: "pdf" });
+    expect(useLayoutStore.getState().paneB).toMatchObject({ fileId: "deep", fileType: "pdf" });
   });
 });

@@ -30,12 +30,3 @@ export function normalizeEditorSize(value: unknown): EditorSize {
 export function getEditorMaxWidth(value: unknown): string {
   return EDITOR_MAX_WIDTHS[normalizeEditorSize(value)];
 }
-
-export function getEditorWidthIndex(value: unknown) {
-  return EDITOR_WIDTH_VALUES.indexOf(normalizeEditorSize(value));
-}
-
-export function getEditorSizeFromIndex(value: unknown): EditorSize {
-  const index = typeof value === "number" ? value : Number(value);
-  return EDITOR_WIDTH_VALUES[index] ?? DEFAULT_EDITOR_SIZE;
-}

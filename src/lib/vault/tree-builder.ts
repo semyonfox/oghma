@@ -5,6 +5,7 @@
 
 import type postgres from "postgres";
 import sql from "../../database/pgsql";
+import { lockUserTree } from "../notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
 
 // any path segment with one of these names is OS, VCS or app metadata
@@ -16,8 +17,8 @@ const IGNORED_SEGMENTS = new Set([
 ]);
 const IGNORED_FILENAMES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 
-const MAX_PATH_DEPTH = 32;
-const MAX_SEGMENT_LENGTH = 255;
+export const MAX_PATH_DEPTH = 100;
+export const MAX_SEGMENT_LENGTH = 255;
 
 interface VaultFolder {
   note_id: string;
@@ -37,25 +38,25 @@ export class VaultTreeParentUnavailableError extends Error {
   }
 }
 
-async function lockUserTree(tx: postgres.TransactionSql, userId: string): Promise<void> {
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
-  `;
+/** One worker's claim on an import. A redelivery takes a new token, which fences the old worker. */
+export interface VaultImportClaim {
+  jobId: string;
+  token: string;
 }
 
 export async function assertVaultImportJobActive(
   tx: postgres.TransactionSql,
   userId: string,
-  jobId: string | undefined,
+  claim: VaultImportClaim,
 ): Promise<void> {
-  if (!jobId) return;
   const [job] = await tx`
     SELECT id
     FROM app.canvas_import_jobs
-    WHERE id = ${jobId}::uuid
+    WHERE id = ${claim.jobId}::uuid
       AND user_id = ${userId}::uuid
       AND type = 'vault-import'
       AND status = 'processing'
+      AND claim_token = ${claim.token}::uuid
     FOR KEY SHARE
   `;
   if (!job) throw new VaultImportCancelledError();
@@ -93,19 +94,15 @@ export function shouldIgnore(entryPath: string): boolean {
 }
 
 /**
- * Normalise a zip entry path into note titles. Returns null for anything that
- * is absolute, escapes upward, carries control characters or is absurdly
- * deep. Entry names are only ever used as titles and object key suffixes,
- * never as filesystem paths, but they still must not smuggle structure.
+ * Normalise a zip entry path into note titles, never filesystem paths. A
+ * leading slash is dropped and "C:" is an ordinary name, because notes can be
+ * called that. Returns null for paths that climb with "..", have an overlong
+ * name or nest deeper than the tree view follows.
  */
 export function sanitizePath(entryPath: string): string | null {
-  const normalized = entryPath.replace(/\\/g, "/");
-  if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized)) {
-    return null;
-  }
-  if (/[\x00-\x1f\x7f]/.test(normalized)) return null;
-  const segments = normalized
-    .split("/")
+  const segments = entryPath
+    .replace(/[\x00-\x1f\x7f]/g, "_")
+    .split(/[/\\]/)
     .filter((segment) => segment !== "" && segment !== ".");
   if (
     segments.length === 0 ||
@@ -147,14 +144,14 @@ export async function findOrCreateVaultFolder(
   userId: string,
   title: string,
   parentId: string | null,
-  jobId?: string,
+  claim: VaultImportClaim,
 ): Promise<string> {
   const folderId = await sql.begin(async (tx: postgres.TransactionSql) => {
     // Use the same lock as Trash/Clear Vault so a background zip entry is
     // either visible to the destructive transaction or observes its job
     // cancellation before it creates a tree row.
     await lockUserTree(tx, userId);
-    await assertVaultImportJobActive(tx, userId, jobId);
+    await assertVaultImportJobActive(tx, userId, claim);
     await assertActiveParent(tx, userId, parentId);
 
     const existing = await findVaultFolder(tx, userId, title, parentId);
@@ -183,7 +180,7 @@ export async function ensureFolderPath(
   userId: string,
   filePath: string,
   folderCache: Map<string, string>,
-  jobId?: string,
+  claim: VaultImportClaim,
 ): Promise<string | null> {
   const folderParts = filePath.split("/").slice(0, -1);
   let parentId: string | null = null;
@@ -202,7 +199,7 @@ export async function ensureFolderPath(
       userId,
       folderName,
       parentId,
-      jobId,
+      claim,
     );
     folderCache.set(pathSoFar, parentId);
   }
@@ -221,7 +218,7 @@ interface ExportTreeRow {
   is_folder: boolean;
 }
 
-export type ExportSource =
+type ExportSource =
   | { kind: "object"; s3Key: string }
   | { kind: "content"; noteId: string };
 
@@ -247,7 +244,7 @@ function safeSegment(title: string | null): string {
   return cleaned;
 }
 
-// sanitizePath drops longer segments on import, so the stem gives way to the extension and suffix
+// sanitizePath refuses longer segments on import, so the stem gives way to the extension and suffix
 function fitSegment(stem: string, tail: string): string {
   const room = MAX_SEGMENT_LENGTH - tail.length;
   if (stem.length <= room) return `${stem}${tail}`;

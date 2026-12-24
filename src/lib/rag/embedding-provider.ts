@@ -1,7 +1,9 @@
-// embedding provider — calls any OpenAI-compatible endpoint (SiliconFlow, ollama, etc.)
+// embedding provider — calls any OpenAI-compatible endpoint (OpenRouter, ollama, etc.)
 // configured via EMBEDDING_API_URL, EMBEDDING_API_KEY, EMBEDDING_MODEL
 
-export interface EmbedOptions {
+import logger from "@/lib/logger";
+
+interface EmbedOptions {
   timeoutMs?: number;
   maxAttempts?: number;
 }
@@ -19,22 +21,18 @@ class EmbeddingHttpError extends Error {
   }
 }
 
-// a bad request or rejected credential fails the same way on retry. 402 and
-// 429 stay retryable because a fallback endpoint or a short wait can help
+// a bad request, rejected credential or empty balance fails the same way on retry
 function isRetryable(error: unknown): boolean {
   if (!(error instanceof EmbeddingHttpError)) return true;
-  return error.status === 402 || error.status === 429 || error.status >= 500;
+  return error.status === 429 || error.status >= 500;
 }
 
 // reads env vars at call time so tests can set them after import
-function env() {
+function readEndpoint(): Endpoint {
   return {
     apiUrl: process.env.EMBEDDING_API_URL || "",
     apiKey: process.env.EMBEDDING_API_KEY || "",
     model: process.env.EMBEDDING_MODEL || "",
-    fallbackApiUrl: process.env.EMBEDDING_FALLBACK_API_URL || "",
-    fallbackModel: process.env.EMBEDDING_FALLBACK_MODEL || "",
-    fallbackApiKey: process.env.EMBEDDING_FALLBACK_API_KEY || "",
   };
 }
 
@@ -155,43 +153,15 @@ class SelfHostedEmbeddingProvider implements EmbeddingProvider {
   name = "self-hosted";
 
   isConfigured(): boolean {
-    const {
-      apiUrl,
-      apiKey,
-      model,
-      fallbackApiUrl,
-      fallbackApiKey,
-      fallbackModel,
-    } = env();
-    return (
-      configured({ apiUrl, apiKey, model }) ||
-      configured({
-        apiUrl: fallbackApiUrl,
-        apiKey: fallbackApiKey,
-        model: fallbackModel,
-      })
-    );
+    return configured(readEndpoint());
   }
 
   async embedBatch(
     texts: string[],
     options: EmbedOptions = {},
   ): Promise<number[][]> {
-    const {
-      apiUrl,
-      apiKey,
-      model,
-      fallbackApiUrl,
-      fallbackApiKey,
-      fallbackModel,
-    } = env();
-    const primary = { apiUrl, apiKey, model };
-    const fallback = {
-      apiUrl: fallbackApiUrl,
-      apiKey: fallbackApiKey,
-      model: fallbackModel,
-    };
-    if (!configured(primary) && !configured(fallback)) {
+    const endpoint = readEndpoint();
+    if (!configured(endpoint)) {
       throw new Error(
         "Embedding provider not configured (EMBEDDING_API_URL/KEY/MODEL)",
       );
@@ -207,14 +177,7 @@ class SelfHostedEmbeddingProvider implements EmbeddingProvider {
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
-        if (configured(primary)) {
-          try {
-            return await requestEmbeddings(primary, texts, timeoutMs);
-          } catch (error) {
-            if (!configured(fallback)) throw error;
-          }
-        }
-        return await requestEmbeddings(fallback, texts, timeoutMs);
+        return await requestEmbeddings(endpoint, texts, timeoutMs);
       } catch (error) {
         lastError = error;
         if (!isRetryable(error)) break;
@@ -224,6 +187,11 @@ class SelfHostedEmbeddingProvider implements EmbeddingProvider {
       }
     }
 
+    logger.error("embedding request failed", {
+      status: lastError instanceof EmbeddingHttpError ? lastError.status : undefined,
+      error: lastError,
+      texts: texts.length,
+    });
     throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
 

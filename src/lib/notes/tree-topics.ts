@@ -92,8 +92,8 @@ export function orderTopicMarks(marks: readonly TopicMark[]): TopicMark[] {
 }
 
 // D1: dots share one fixed slot so file names never shift between rows
-export const MAX_TOPIC_DOTS = 5;
-export const TOPIC_SLOT_PX = 27;
+const MAX_TOPIC_DOTS = 5;
+const TOPIC_SLOT_PX = 27;
 export const TOPIC_DOT_PX = 7;
 /** the ring cut out of a dot where the next one overlaps it */
 export const TOPIC_CUTOUT_PX = 1.5;

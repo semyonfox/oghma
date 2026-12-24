@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 
 /**
  * Cancels active Canvas jobs and their downstream work inside the caller's
@@ -16,7 +17,7 @@ export async function cancelActiveCanvasImportJobs(
   await tx`
     SELECT pg_advisory_xact_lock(hashtext(${`oghma-canvas-import:${userId}`}))
   `;
-  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
+  await lockUserTree(tx, userId);
   const cancelled = await tx<{ id: string }[]>`
     UPDATE app.canvas_import_jobs
     SET status = 'cancelled', completed_at = NOW(), updated_at = NOW()

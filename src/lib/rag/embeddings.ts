@@ -1,4 +1,4 @@
-// embeds text through the configured provider (SiliconFlow or any OpenAI-compatible API)
+// embeds text through the configured provider (OpenRouter or any OpenAI-compatible API)
 // documents and queries share one provider but use different instruction prefixes
 
 import { stripMarkdown } from "./strip-markdown";
@@ -15,6 +15,13 @@ const QUERY_EMBED_OPTIONS = { timeoutMs: 10_000, maxAttempts: 1 };
 export async function embedText(text: string): Promise<number[]> {
   const prefixed = `Instruct: Represent this query for retrieval\nQuery: ${text}`;
   return defaultEmbeddingProvider.embedSingle(prefixed, QUERY_EMBED_OPTIONS);
+}
+
+export async function embedShortTexts(texts: string[]): Promise<number[][]> {
+  return defaultEmbeddingProvider.embedBatch(
+    texts.map((text) => `Instruct: Represent this document for retrieval\nDocument: ${text}`),
+    QUERY_EMBED_OPTIONS,
+  );
 }
 
 // batch-embeds chunks, stripping markdown first because ###, ---, ** etc. are noise in

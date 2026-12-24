@@ -15,6 +15,8 @@ export interface Assignment {
   course_name: string | null;
   course_color: string | null;
   due_at: string | null;
+  unlock_at?: string | null;
+  lock_at?: string | null;
   status: "upcoming" | "in_progress" | "done" | "late";
   estimated_hours: number | null;
   logged_hours: number;
@@ -32,7 +34,7 @@ export interface Assignment {
 
 export type AssignmentTab = "upcoming" | "done" | "late";
 
-export type CanvasSyncResult =
+type CanvasSyncResult =
   | { synced: true; count: number }
   | { synced: false; code: "not_connected" | "reconnect" | "unavailable" | "partial" };
 
@@ -80,6 +82,10 @@ interface AssignmentState {
 }
 
 let assignmentFetchSequence = 0;
+
+function refreshCalendarBlocks() {
+  window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+}
 
 const useAssignmentStore = create<AssignmentState>()(
   persist(
@@ -146,6 +152,7 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.map((a) => (a.id === id ? { ...a, ...updated } : a)),
           }));
+          if (data.status !== undefined) refreshCalendarBlocks();
           return updated;
         } catch {
           return null;
@@ -161,6 +168,7 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.filter((a) => a.id !== id),
           }));
+          refreshCalendarBlocks();
           return true;
         } catch {
           return false;
@@ -174,6 +182,7 @@ const useAssignmentStore = create<AssignmentState>()(
           const result = parseSyncResult(await res.json());
           // always re-fetch after sync to pick up any status changes
           await get().fetchAssignments();
+          refreshCalendarBlocks();
           return result;
         } catch {
           return null;

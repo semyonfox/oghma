@@ -69,9 +69,9 @@ async function noteIsGone(noteId: string): Promise<boolean> {
 const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
   const router = useRouter();
   const openLinkedNote = async (noteId: string) => {
-    // split panes are desktop-only, matching SplitEditorPane's breakpoint
+    // side tabs are desktop-only, matching the workspace breakpoint
     const isDesktop = window.matchMedia?.("(min-width: 1024px)").matches === true;
-    if (isDesktop && (await openLinkedFileBeside(noteId, pane))) return;
+    if (isDesktop && (await openLinkedFileBeside(noteId))) return;
     router.push(`/notes/${noteId}`);
   };
   const draftOwner = file.draftOwner ?? pane;
@@ -204,7 +204,9 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
       };
       const draft = await readDraft(file.fileId, draftOwner, () => {
         const state = useLayoutStore.getState();
-        const otherPane = pane === "A" ? state.paneB : state.paneA;
+        const otherPane = pane === "A"
+          ? state.sideFiles.find((open) => open.fileId === file.fileId)
+          : state.paneA;
         const otherOwner = otherPane?.draftOwner ?? (pane === "A" ? "B" : "A");
         return otherPane?.fileId !== file.fileId || otherOwner === draftOwner;
       }).catch(() => null); // draft read failure is non-fatal
@@ -486,7 +488,12 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
   const saveFromShortcut = useEffectEvent(() => void handleSave(true));
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && useLayoutStore.getState().activePane === pane) {
+      const layout = useLayoutStore.getState();
+      // a side note stays mounted behind other tabs, and saving over a conflict
+      // there would replace newer text nobody can see
+      const isShown = pane === "A" ||
+        (layout.rightPanelOpen && layout.rightPanelTab === "file" && layout.paneB?.fileId === file.fileId);
+      if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && layout.activePane === pane && isShown) {
         e.preventDefault();
         saveFromShortcut();
       }
@@ -494,7 +501,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [pane]);
+  }, [file.fileId, pane]);
 
   // save on blur — when user clicks away from the editor
   const handleEditorBlur = (e: React.FocusEvent<HTMLDivElement>) => {
@@ -535,11 +542,18 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         <div className="flex items-center gap-3 p-3 text-app-text">
           <span>{t("This note was saved elsewhere. Save to keep yours, or load theirs.")}</span>
           <button type="button" data-save-action onClick={async () => {
+            const revision = editRevision.current;
+            const stillCurrent = () => {
+              if (currentFileId.current !== file.fileId || !conflictRef.current || saveInFlight.current) return false;
+              flushWriteEditor.current?.();
+              return editRevision.current === revision;
+            };
             const theirs = await fetchNote(file.fileId);
-            if (!theirs) return;
+            if (!theirs || !stillCurrent()) return;
             if (draftTimer.current) clearTimeout(draftTimer.current);
             if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
             await clearDraft(file.fileId, undefined, draftOwner);
+            if (!stillCurrent()) return;
             baseContent.current = theirs.content ?? "";
             baseUpdatedAt.current = theirs.updatedAt;
             localContentRef.current = baseContent.current;

@@ -10,12 +10,14 @@ import {
 } from "@/lib/notes/utils/calendar-date";
 import DayAgenda from "@/components/calendar/day-agenda";
 import DayStrip from "@/components/calendar/day-strip";
-import { ClipboardDocumentListIcon } from "@heroicons/react/20/solid";
+import { CalendarDaysIcon, ClipboardDocumentListIcon, ClockIcon } from "@heroicons/react/20/solid";
 
 interface MobileCalendarProps {
   onAddTask: () => void;
   onRetry: () => void;
   onOpenTasks?: () => void;
+  onPlanStudy?: () => void;
+  onSubscribe?: () => void;
   monthOpen?: boolean;
   onToggleMonth?: () => void;
 }
@@ -28,6 +30,8 @@ export default function MobileCalendar({
   onAddTask,
   onRetry,
   onOpenTasks,
+  onPlanStudy,
+  onSubscribe,
   monthOpen = false,
   onToggleMonth = () => {},
 }: MobileCalendarProps) {
@@ -64,7 +68,7 @@ export default function MobileCalendar({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="sticky top-0 z-10 shrink-0 border-b border-border-subtle bg-surface px-3 pt-2">
-        <div className="flex items-center justify-between gap-2 pb-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <div
             role="group"
             aria-label={t("Calendar")}
@@ -88,16 +92,39 @@ export default function MobileCalendar({
               {t("Week")}
             </button>
           </div>
-          {onOpenTasks && (
-            <button
-              type="button"
-              onClick={onOpenTasks}
-              className="-mr-1 flex min-h-11 items-center justify-center gap-1.5 rounded-radius-md px-2 text-sm font-medium text-text-secondary transition-colors hover:bg-subtle"
-            >
-              <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
-              {t("Tasks")}
-            </button>
-          )}
+          <div className="flex items-center">
+            {onPlanStudy && (
+              <button
+                type="button"
+                onClick={onPlanStudy}
+                className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                aria-label={t("Plan study time")}
+                title={t("Plan study time")}
+              >
+                <ClockIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+            {onSubscribe && (
+              <button
+                type="button"
+                onClick={onSubscribe}
+                className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle"
+                aria-label={t("Add to calendar app")}
+              >
+                <CalendarDaysIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+            {onOpenTasks && (
+              <button
+                type="button"
+                onClick={onOpenTasks}
+                className="-mr-1 flex min-h-11 items-center justify-center gap-1.5 rounded-radius-md px-2 text-sm font-medium text-text-secondary transition-colors hover:bg-subtle"
+              >
+                <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
+                {t("Tasks")}
+              </button>
+            )}
+          </div>
         </div>
         <div className="-mx-3 pb-1">
           <DayStrip

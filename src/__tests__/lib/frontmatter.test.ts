@@ -19,6 +19,7 @@ describe("frontmatter tags", () => {
   it.each([
     ["block list", imported, ["university", "module/ct3531"]],
     ["flow list", "---\ntags: [exam, 'week-3']\n---\nbody", ["exam", "week-3"]],
+    ["flow list with a quoted comma", "---\ntags: [a, \"b, c\", it's, 'd, e']\n---\n", ["a", "b, c", "it's", "d, e"]],
     ["comma list", "---\ntag: exam, #revise\n---\n", ["exam", "revise"]],
     ["unindented list", "---\ntags:\n- exam\n---\n", ["exam"]],
   ])("reads a %s", (_shape, content, tags) => {
@@ -36,6 +37,12 @@ describe("frontmatter tags", () => {
     expect(readTags(added)).toContain("exam prep");
     expect(removeTag(added, "exam prep")).toBe(imported);
     expect(addTag(imported, "university")).toBe(imported);
+  });
+
+  it("keeps Windows line endings and the gap before the body", () => {
+    const note = "---\r\ntags:\r\n  - a\r\n---\r\nbody\r\n";
+    expect(addTag(note, "b")).toBe(note.replace("  - a\r\n", "  - a\r\n  - b\r\n"));
+    expect(removeTag(addTag("body\r\n", "a"), "a")).toBe("body\r\n");
   });
 
   it("creates frontmatter for an untagged note and drops it with the last tag", () => {
@@ -60,10 +67,30 @@ describe("quoted tags", () => {
 });
 
 describe("splitting frontmatter for the editor", () => {
+  it.each([
+    "---\nSome opening text\n---\n\nbody\n",
+    "---\n# Heading\n---\n",
+    "---\nToday: a recap\nof last week\n---\n",
+    "---\n- a list\n---\n",
+    "---\n\"Hello: you\" she said\n---\n",
+  ])("leaves text between two rules in the body: %j", (body) => {
+    expect(splitFrontmatter(body)).toEqual({ frontmatter: "", body });
+  });
+
+  it("keeps every shape of YAML out of the body", () => {
+    const frontmatter = "---\n  # made by hand\n\"source:url\": x\n'it''s: b': 2\ndc:title: y\n\"my key\": 1\nsummary: |\n  two\n\n  lines\ntags:\n- a\naliases: [\n  b\n]\nempty:\n---\n";
+    expect(splitFrontmatter(`${frontmatter}body`)).toEqual({ frontmatter, body: "body" });
+  });
+
   it("round-trips the editor's split and join", () => {
     const { frontmatter, body } = splitFrontmatter(imported);
-    expect(frontmatter).toBe(imported.slice(0, imported.indexOf("---\n\n") + 4));
+    expect(frontmatter).toBe(imported.slice(0, imported.indexOf("---\n\n") + 5));
     expect(joinFrontmatter(frontmatter, body)).toBe(imported);
+    for (const note of ["---\na: 1\n---\nbody", "---\r\na: 1\r\n---\r\n\r\n\r\nbody\r\n", "---\na: 1\n---"]) {
+      const parts = splitFrontmatter(note);
+      expect(joinFrontmatter(parts.frontmatter, parts.body)).toBe(note);
+    }
+    expect(joinFrontmatter("---\na: 1\n---", "typed")).toBe("---\na: 1\n---\n\ntyped");
     expect(splitFrontmatter("no frontmatter")).toEqual({ frontmatter: "", body: "no frontmatter" });
   });
 });

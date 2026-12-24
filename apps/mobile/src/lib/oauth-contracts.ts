@@ -9,7 +9,6 @@ export const oauthProvidersSchema = z.record(
     type: z.string(),
   }),
 );
-export type OAuthProvider = z.infer<typeof oauthProvidersSchema>[string];
 export const pendingOAuthSchema = z.object({
   state: z.string().regex(/^[a-f0-9]{64}$/),
   verifier: z.string().regex(/^[a-f0-9]{64}$/),

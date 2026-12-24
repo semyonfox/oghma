@@ -13,11 +13,9 @@ import { useCanvasImportNotification } from "./canvas-import-notifications";
 
 export default function CanvasImportIndicator({
   variant = "rail",
-  onNavigate,
   hideWhenIdle = false,
 }: {
   variant?: "rail" | "drawer";
-  onNavigate?: () => void;
   // the desktop sidebar only shows import status while there is some, like the mockups
   hideWhenIdle?: boolean;
 }) {
@@ -155,10 +153,7 @@ export default function CanvasImportIndicator({
             <div className="mt-1.5 flex items-center gap-1">
               <Link
                 href="/settings#canvas"
-                onClick={() => {
-                  close();
-                  onNavigate?.();
-                }}
+                onClick={() => close()}
                 className="rounded-radius-sm px-1.5 py-1 font-medium text-accent underline underline-offset-2 hover:text-accent-hover"
               >
                 {t("canvas.import.view_logs")}

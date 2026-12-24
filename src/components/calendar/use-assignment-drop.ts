@@ -7,17 +7,19 @@ import useCalendarStore from "@/lib/notes/state/calendar";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 export const ASSIGNMENT_DRAG_TYPE = "application/x-oghma-assignment";
+export const STUDY_BLOCK_DRAG_TYPE = "application/x-oghma-study-block";
 
 export default function useAssignmentDrop() {
   const { t } = useI18n();
   const { assignments } = useAssignmentStore();
-  const { createTimeBlock, timeBlocks } = useCalendarStore();
+  const { createTimeBlock, moveTimeBlock, timeBlocks } = useCalendarStore();
   const [dropDate, setDropDate] = useState<string | null>(null);
 
   const dragOver = (event: DragEvent<HTMLElement>, date: string) => {
-    if (!event.dataTransfer.types.includes(ASSIGNMENT_DRAG_TYPE)) return;
+    const moving = event.dataTransfer.types.includes(STUDY_BLOCK_DRAG_TYPE);
+    if (!moving && !event.dataTransfer.types.includes(ASSIGNMENT_DRAG_TYPE)) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
+    event.dataTransfer.dropEffect = moving ? "move" : "copy";
     setDropDate(date);
   };
 
@@ -28,23 +30,31 @@ export default function useAssignmentDrop() {
 
   const drop = async (event: DragEvent<HTMLElement>, start: Date) => {
     setDropDate(null);
+    const blockId = event.dataTransfer.getData(STUDY_BLOCK_DRAG_TYPE);
+    const moved = timeBlocks.find((block) => block.id === blockId);
     const id = event.dataTransfer.getData(ASSIGNMENT_DRAG_TYPE);
     const assignment = assignments.find((item) => item.id === id);
-    if (!assignment) return;
+    if (!moved && !assignment) return;
     event.preventDefault();
-    const end = new Date(start.getTime() + 60 * 60_000);
+    if (moved && new Date(moved.starts_at).getTime() === start.getTime()) return;
+    const duration = moved
+      ? new Date(moved.ends_at).getTime() - new Date(moved.starts_at).getTime()
+      : 60 * 60_000;
+    const end = new Date(start.getTime() + duration);
     const overlaps = timeBlocks.some((block) =>
-      new Date(block.starts_at) < end && new Date(block.ends_at) > start,
+      block !== moved && new Date(block.starts_at) < end && new Date(block.ends_at) > start,
     );
-    const created = await createTimeBlock({
-      assignment_id: assignment.id,
-      title: assignment.title,
-      starts_at: start.toISOString(),
-      ends_at: end.toISOString(),
-    });
-    if (!created) toast.error(t("Something went wrong"));
+    const saved = moved
+      ? await moveTimeBlock(moved.id, start, end)
+      : await createTimeBlock({
+          assignment_id: assignment?.id,
+          title: assignment?.title,
+          starts_at: start.toISOString(),
+          ends_at: end.toISOString(),
+        });
+    if (!saved) toast.error(t("Something went wrong"));
     else if (overlaps) toast.warning(t("This time overlaps another study block"));
-    else toast.success(t("Study block created"));
+    else toast.success(moved ? t("Study block moved") : t("Study block created"));
   };
 
   return { dropDate, dragOver, dragLeave, drop };

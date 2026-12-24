@@ -50,7 +50,7 @@ Sign-up, sign-in, sessions, password reset, account settings and deletion.
 
 The notes workspace: create, open, save, move, trash and restore.
 
-- **Entry points:** pages `/notes`, `/notes/[id]`, `/notes/trash`. Routes `/api/notes` (list, create), `/api/notes/[id]` (read, update, trash), its `assets`, `backlinks`, `offline`, `path`, `cards` and `sections` subroutes, `/api/tree`, `/api/tree/children`, `/api/tree/status`, `/api/tree/tags`, `/api/tree/course`, `/api/trash`. `path` is the breadcrumb, `cards` is manual quiz cards, `sections` lists headings, `tags` is the tags view, and `course` sets a folder finished or active. Worker passes `purgeExpiredTrash`, `processPendingNoteDeletionCleanup` and `reconcileTrashedVectorVisibility`, and the `note-reindex` job.
+- **Entry points:** pages `/notes`, `/notes/[id]`, `/notes/trash`. Routes `/api/notes` (list, create), `/api/notes/[id]` (read, update, trash), its `assets`, `backlinks`, `offline`, `path`, `cards` and `sections` subroutes, `/api/tree`, `/api/tree/children`, `/api/tree/status`, `/api/tree/tags`, `/api/tree/course`, `/api/trash`, `/api/trash/shown-in`. `path` is the breadcrumb, `cards` is manual quiz cards, `sections` lists headings, `tags` is the tags view, and `course` sets a folder finished or active. Worker passes `purgeExpiredTrash`, `processPendingNoteDeletionCleanup` and `reconcileTrashedVectorVisibility`, and the `note-reindex` job.
 - **Flow:** a save runs in one transaction (`SELECT … FOR UPDATE`, the `expectedUpdatedAt` 409 check, then `COALESCE` per field so only sent fields change) and queues a delayed, deduplicated `note-reindex` job that re-embeds in the worker. Create and move take the per-user advisory lock `hashtextextended(user_id, 0)`. Trash stamps a cohort, cancels related jobs and hides vectors; restore falls back to the root when the original folder isn't live; permanent delete removes rows and queues S3 and Qdrant cleanup in `app.note_deletion_cleanup_tasks`. Other tabs hear about changes through BroadcastChannel.
 - **Data:** `app.notes`, `app.tree_items`, `app.note_links`, `app.attachments`, `app.note_deletion_cleanup_tasks`, plus cascading writes to job, chunk, chat, quiz and annotation tables on delete. Note and tree reads use PostgreSQL. Browser IndexedDB `oghma-notes` and `oghma-ui`, localStorage layout and invalidation keys.
 - **External:** S3; the embedding provider and Qdrant through the reindex job and trash visibility updates.
@@ -59,14 +59,14 @@ The notes workspace: create, open, save, move, trash and restore.
 
 ## 3. Editor and Markdown
 
-The Milkdown editor, split panes, the shared Markdown renderer, PDF, image and video viewers.
+The Milkdown editor, side panel tabs, the shared Markdown renderer, PDF, image and video viewers.
 
-- **Entry points:** `SplitEditorPane` inside the notes workspace, `/syntax-guide`, `/api/pdf/annotations` (no client calls it yet). `MarkdownRenderer` is also used by chat, quiz and study maps.
+- **Entry points:** `MainEditorPane` and `NoteInspectorPanel` inside the notes workspace, `/syntax-guide`, `/api/pdf/annotations` (no client calls it yet). `MarkdownRenderer` is also used by chat, quiz and study maps.
 - **Flow:** `MarkdownEditor` shows a draft or cached copy first, fetches the note, and saves through `PUT /api/notes/:id` on Ctrl/Cmd+S, blur or the header button. Drafts are written to IndexedDB after 1 s and flushed on `beforeunload`, `pagehide` and `visibilitychange`. A failed fetch only closes the pane on 400, 403 or 404. PDFs stream from `/api/upload?stream=1` and are cached in IndexedDB.
 - **Data:** `app.pdf_annotations`. IndexedDB `oghma-ui` (drafts), `oghma-notes` (read only here), `oghmanotes-pdf-cache-v2` (50 entries or 500 MB, 100 MB per file).
 - **External:** none at runtime beyond the app's own APIs. Libraries: Milkdown Crepe, react-pdf/pdf.js, Shiki, Mermaid, DOMPurify, KaTeX.
 - **Code:** `src/components/editor/`, `src/lib/markdown/`, `src/lib/notes/pdf-cache/`, `src/lib/notes/draft-cache.ts`, `src/lib/notes/storage/pdf-annotations.ts`.
-- **Docs:** [Markdown editing and rendering](markdown-rendering.md), [split-pane editor](split-pane-editor.md).
+- **Docs:** [Markdown editing and rendering](markdown-rendering.md), [notes side panel](side-panel.md).
 
 ## 4. Storage and upload
 
@@ -87,7 +87,7 @@ Turning uploaded and imported files into text, including OCR through Marker.
 - **Flow:** a scanned PDF creates one durable `app.marker_jobs` row. Dispatch makes at most one paid provider call per row. Definitive rejections fail at once; ambiguous outcomes wait in `awaiting_result` and probe the immutable result object until `MARKER_RESULT_GRACE_SECONDS` runs out or the signed upload URL has expired, after which a RunPod job is cancelled. A terminal webhook only moves a row still waiting on RunPod. Completion is handled by the Canvas consumers (domain 11).
 - **Data:** `app.marker_jobs`, `app.ingestion_jobs`, `app.canvas_imports.pending_marker`, `app.notes` extracted text. S3 `marker-results/<callbackId>.json` (write-once), `marker/<user>/<note>/…`.
 - **External:** RunPod or Vast serverless, the direct Marker server (`MARKER_API_URL`). All gated by `MARKER_OCR_ENABLED` and `MARKER_SERVERLESS_DISPATCH_ENABLED`, both off in the templates.
-- **Code:** `src/lib/marker/` (`config.ts`, `serverless.ts`, `runpod.ts`, `vast.ts`, `ocr.ts`, `output.ts`, `result.ts`, `errors.ts`, `worker-config.ts`), `src/lib/ingestion/extraction-core.ts`, `infra/runpod-marker/`, `infra/vast-marker/`, `infra/marker/`.
+- **Code:** `src/lib/marker/` (`config.ts`, `serverless.ts`, `dispatch.ts`, `providers.ts`, `job-state.ts`, `recovery.ts`, `runpod.ts`, `vast.ts`, `ocr.ts`, `output.ts`, `result.ts`, `errors.ts`, `worker-config.ts`), `src/lib/ingestion/extraction-core.ts`, `infra/runpod-marker/`, `infra/vast-marker/`, `infra/marker/`.
 - **Docs:** [RunPod Marker](../operations/runpod-marker.md), [Vast Marker](../operations/vast-marker.md), [hosted vision](../operations/marker-hosted-vision.md), [import pipeline](import-pipeline.md).
 
 ## 6. RAG and search

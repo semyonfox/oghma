@@ -8,7 +8,7 @@ Use `npm` for every package and script command.
 
 ## Requirements
 
-- Node.js 22
+- Node.js 24.15 or newer, or 26 (see `engines` in `package.json`)
 - npm
 - Docker with Compose support
 
@@ -66,7 +66,7 @@ At minimum, configure these groups for the features you exercise:
 | Object storage | `STORAGE_*` endpoint, bucket, region, credentials, and path-style settings |
 | Authentication | App/auth signing secrets, encryption secret, and any enabled OAuth provider |
 | Queues | Redis/BullMQ settings for the local worker, or the explicitly selected queue provider |
-| AI | LLM, embedding, and optional OCR/Marker provider settings. The `RERANK_*` entries in the templates are unused; nothing reranks search results |
+| AI | LLM, embedding, and optional OCR/Marker provider settings |
 | Email | Cloudflare Email Sending account/token/from-address settings when testing real mail |
 
 Numeric settings (`DB_*` pool and timeout values, `UPLOAD_MAX_FILE_SIZE`, `CANVAS_POLL_INTERVAL_MS`) must be positive integers. An empty value means the default; anything else, such as `100MB`, stops startup with the variable's name.

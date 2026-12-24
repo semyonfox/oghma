@@ -6,6 +6,7 @@ import { withCanvasPublication } from "./execution";
 
 import type postgres from "postgres";
 import sql from "../../database/pgsql";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
 export { cleanCourseName,  } from "./content-formatting";
 
@@ -75,12 +76,6 @@ async function findCanvasFolder(
       AND is_folder = true
     ORDER BY (deleted_at IS NULL) DESC, updated_at DESC
     LIMIT 1
-  `;
-}
-
-async function lockUserTree(db: postgres.TransactionSql, userId: string): Promise<void> {
-  await db`
-    SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
   `;
 }
 

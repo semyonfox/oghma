@@ -4,12 +4,12 @@ import { promisify } from "node:util";
 import { parseExamFilename } from "./metadata.ts";
 import type { ExamPaperMetadata } from "./types.ts";
 
-export interface ExtractedPage {
+interface ExtractedPage {
   number: number;
   text: string;
 }
 
-export interface ExtractedQuestion {
+interface ExtractedQuestion {
   number: string;
   text: string;
   marks?: number;

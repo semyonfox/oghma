@@ -1,10 +1,10 @@
 import type { FlowCluster } from "./flow";
 
 // the table lives in its own world coordinates, sized for roughly a third of real size on a laptop
-export const DECK_CELL_WIDTH = 560;
-export const DECK_CELL_HEIGHT = 300;
-export const DECK_GAP = 60;
-export const DECK_TABLE_TOP = 170;
+const DECK_CELL_WIDTH = 560;
+const DECK_CELL_HEIGHT = 300;
+const DECK_GAP = 60;
+const DECK_TABLE_TOP = 170;
 export const DECK_MODULE_GAP = 220;
 export const DECK_COLUMNS = 6;
 export const DECK_COLUMNS_NARROW = 2;

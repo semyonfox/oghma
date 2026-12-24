@@ -69,17 +69,22 @@ describe("sanitizePath", () => {
     expect(sanitizePath("folder\\..\\secrets.txt")).toBeNull();
   });
 
-  it("rejects absolute paths", () => {
-    expect(sanitizePath("/etc/passwd")).toBeNull();
-    expect(sanitizePath("C:/Windows/System32/drivers/etc/hosts")).toBeNull();
-    expect(sanitizePath("C:relative.txt")).toBeNull();
+  it("keeps names that look like drives or absolute paths", () => {
+    expect(sanitizePath("C: pointers.md")).toBe("C: pointers.md");
+    expect(sanitizePath("C:/week 1/notes.md")).toBe("C:/week 1/notes.md");
+    expect(sanitizePath("/notes/a.md")).toBe("notes/a.md");
+    expect(sanitizePath("C:\\..\\secrets.txt")).toBeNull();
+    expect(sanitizePath("/../secrets.txt")).toBeNull();
   });
 
-  it("rejects control characters and absurd nesting", () => {
-    expect(sanitizePath("notes\u0000.md")).toBeNull();
-    expect(sanitizePath("notes\n.md")).toBeNull();
-    expect(sanitizePath(`${"a/".repeat(32)}file.md`)).toBeNull();
-    expect(sanitizePath(`${"a/".repeat(31)}file.md`)).not.toBeNull();
+  it("replaces control characters without opening a traversal", () => {
+    expect(sanitizePath("notes\u0000\n.md")).toBe("notes__.md");
+    expect(sanitizePath("..\u0000/secrets.txt")).toBe(".._/secrets.txt");
+  });
+
+  it("rejects absurd nesting and overlong names", () => {
+    expect(sanitizePath(`${"a/".repeat(100)}file.md`)).toBeNull();
+    expect(sanitizePath(`${"a/".repeat(99)}file.md`)).not.toBeNull();
     expect(sanitizePath(`${"x".repeat(256)}.md`)).toBeNull();
   });
 
@@ -90,7 +95,10 @@ describe("sanitizePath", () => {
 });
 
 const userId = "22222222-2222-4222-8222-222222222222";
-const jobId = "33333333-3333-4333-8333-333333333333";
+const claim = {
+  jobId: "33333333-3333-4333-8333-333333333333",
+  token: "44444444-4444-4444-8444-444444444444",
+};
 
 describe("vault tree lifecycle fence", () => {
   beforeEach(() => {
@@ -105,20 +113,20 @@ describe("vault tree lifecycle fence", () => {
       .mockResolvedValueOnce([] as never); // no active job
 
     await expect(
-      findOrCreateVaultFolder(userId, "Course", null, jobId),
+      findOrCreateVaultFolder(userId, "Course", null, claim),
     ).rejects.toBeInstanceOf(VaultImportCancelledError);
   });
 
   it("creates a folder only while its Vault import remains active", async () => {
     vi.mocked(sql)
       .mockResolvedValueOnce([] as never) // advisory lock
-      .mockResolvedValueOnce([{ id: jobId }] as never) // active job
+      .mockResolvedValueOnce([{ id: claim.jobId }] as never) // active job
       .mockResolvedValueOnce([] as never) // no existing folder
       .mockResolvedValueOnce([] as never) // note insert
       .mockResolvedValueOnce([] as never); // tree insert
 
     await expect(
-      findOrCreateVaultFolder(userId, "Course", null, jobId),
+      findOrCreateVaultFolder(userId, "Course", null, claim),
     ).resolves.toBe("11111111-1111-4111-8111-111111111111");
   });
 });

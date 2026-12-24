@@ -31,9 +31,8 @@ describe("Mermaid rendering", () => {
         startOnLoad: false,
         theme: "base",
         darkMode: true,
-        layout: "dagre",
-        look: "classic",
-        htmlLabels: false,
+        layout: "layered",
+        architecture: { layout: "compass" },
         flowchart: { useMaxWidth: true },
       }),
     );

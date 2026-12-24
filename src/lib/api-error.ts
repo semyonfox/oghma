@@ -5,7 +5,6 @@ import { getTraceId, requestTraceId, withTrace } from "./trace";
 import { monitoringPath } from "./monitoring/privacy";
 import {
   validateSession,
-  validateSessionLite,
   type SessionUser,
 } from "./auth/session";
 import { isValidUUID } from "./utils/uuid";
@@ -145,16 +144,6 @@ export function withErrorHandler<ContextArgs extends unknown[] = []>(
  */
 export async function requireAuth(): Promise<SessionUser> {
   const user = await validateSession();
-  if (!user) throw new ApiError(401, "Unauthorized");
-  return user;
-}
-
-/**
- * presence returns only the identifier, with the same account and revocation
- * checks as requireAuth
- */
-export async function requireAuthLite(): Promise<{ user_id: string }> {
-  const user = await validateSessionLite();
   if (!user) throw new ApiError(401, "Unauthorized");
   return user;
 }

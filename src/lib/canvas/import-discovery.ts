@@ -18,6 +18,7 @@ import {
   type CanvasModuleItem,
 } from "./client";
 import { ApiError } from "@/lib/api-errors";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { listCanvasCoursePages } from "./raw-export-helpers";
 import { pooled } from "./async-limiter";
 import {
@@ -115,12 +116,6 @@ function throwFirstRejected(results: PromiseSettledResult<unknown>[], context: s
       }`,
     );
   }
-}
-
-async function lockUserTree(tx: import("postgres").TransactionSql, userId: string) {
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
-  `;
 }
 
 function errorMessage(error: unknown) {
@@ -829,7 +824,7 @@ export async function processDiscoverJob(jobId: string, _attempt = 0) {
     await sql.begin(async (tx) => {
       const [owner] = await tx<{ user_id: string }[]>`SELECT user_id FROM app.canvas_import_jobs WHERE id = ${jobId}::uuid`;
       if (!owner) return;
-      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${owner.user_id}::text, 0))`;
+      await lockUserTree(tx, owner.user_id);
       const [changed] = await tx<{ status: string }[]>`
         UPDATE app.canvas_import_jobs SET
           status = CASE WHEN execution_attempts < ${getCanvasQueueAttemptLimit()} THEN 'queued' ELSE 'failed' END,

@@ -16,7 +16,6 @@ import sql from '@/database/pgsql';
 export const GET = withErrorHandler(async () => {
   const user = await requireAuth();
 
-  // Retrieve stored Canvas credentials for this user
   const credentials = await loadCanvasCredentials(user.user_id);
   if (!credentials) {
     throw new ApiError(400, 'No Canvas account connected. Please add your API token in Settings.');

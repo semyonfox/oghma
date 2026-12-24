@@ -18,8 +18,9 @@ import {
   saveTopicChoices,
   tagNamesSchema,
   topicEditFor,
-  writeNoteContent,
+  updateNoteContent,
   type LinkedMap,
+  type NoteVersion,
   type TopicEdit,
 } from "@/lib/notes/tag-editing";
 import {
@@ -39,7 +40,7 @@ import { TopicDot } from "./topic-marks";
 /** topic edits change tree marks and the Tags view, so both listen for this */
 export const TOPICS_CHANGED_EVENT = "note-topics-changed";
 
-export function announceTopicsChanged(targets: readonly TagTarget[]) {
+function announceTopicsChanged(targets: readonly TagTarget[]) {
   const tree = useNoteTreeStore.getState();
   const parents = new Set(targets.map((target) => tree.tree.items[target.id]?.data?.pid ?? null));
   for (const parent of parents) void tree.refreshChildren(parent).catch(() => {});
@@ -232,7 +233,7 @@ function TagsSection({
   onAdd,
 }: {
   notes: string[];
-  contents: Record<string, string>;
+  contents: Record<string, NoteVersion>;
   disabled: boolean;
   disabledReason: string | null;
   skipped: number;
@@ -254,7 +255,7 @@ function TagsSection({
     return () => request.abort();
   }, []);
 
-  const tagsByNote = notes.map((id) => readTags(contents[id]));
+  const tagsByNote = notes.map((id) => readTags(contents[id]?.content));
   const present = [...new Set(tagsByNote.flat())].sort();
   const query = value.trim().toLowerCase();
   const matches = query
@@ -360,7 +361,7 @@ function TagEditorPanel({
   const noteIds = [...new Set(targets.flatMap((target) => (target.noteId ? [target.noteId] : [])))];
 
   const [maps, setMaps] = useState<Record<string, LinkedMap[]> | null>(null);
-  const [contents, setContents] = useState<Record<string, string> | null>(null);
+  const [contents, setContents] = useState<Record<string, NoteVersion> | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -447,21 +448,25 @@ function TagEditorPanel({
       await reloadMaps(changes.map((change) => change.target));
     });
 
-  const writeTags = (update: (content: string, noteId: string) => string | null) =>
+  const writeTags = (update: (content: string) => string | null) =>
     void run(async () => {
       if (!contents) return;
-      const next = { ...contents };
+      const mapsBefore = { ...maps };
       const changed: TagTarget[] = [];
       for (const noteId of noteIds) {
-        const content = update(contents[noteId] ?? "", noteId);
-        if (content === null || content === contents[noteId]) continue;
-        await writeNoteContent(noteId, content);
-        next[noteId] = content;
-        changed.push(...targets.filter((target) => target.noteId === noteId));
+        const loaded = contents[noteId];
+        const noteTargets = targets.filter((target) => target.noteId === noteId);
+        const saved = await updateNoteContent(noteId, loaded, update, async () => {
+          // topic picks may already be stale against the newer text
+          if (!maps) return;
+          for (const target of noteTargets) mapsBefore[target.id] = await readLinkedMaps(target.materialId);
+        });
+        if (saved === loaded) continue;
+        setContents((current) => ({ ...current, [noteId]: saved }));
+        changed.push(...noteTargets);
       }
-      setContents(next);
       for (const target of changed) {
-        const before = maps?.[target.id];
+        const before = mapsBefore[target.id];
         if (before?.length) await rebaseTopicChoices(before, target.materialId);
       }
       if (maps && changed.length) await reloadMaps(changed);

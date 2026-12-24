@@ -13,22 +13,19 @@ import useGlobalSearchStore from "@/lib/global-search/state";
 import usePomodoroStore from "@/lib/notes/state/pomodoro";
 import { useNativeAppBridge, supportsNativeOffline, postNativeOfflineOpen } from "@/lib/native-app";
 import {
-  MagnifyingGlassIcon,
   Cog6ToothIcon,
   ClockIcon,
   ArrowDownTrayIcon,
 } from "@heroicons/react/24/outline";
 
 interface PrimaryNavigationProps {
-  variant?: "rail" | "drawer" | "sidebar";
-  onNavigate?: () => void;
+  variant?: "rail" | "sidebar";
   // sidebar only: the page's own section (note tree, conversations) between nav and footer
   children?: ReactNode;
 }
 
 const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
   variant = "rail",
-  onNavigate,
   children,
 }) => {
   const nativeAppBridge = useNativeAppBridge();
@@ -50,11 +47,7 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
     if (focusActive || focusStartPending.current) return;
     focusStartPending.current = true;
     setFocusStarting(true);
-    const run = async () => {
-      await startPomodoro({});
-      onNavigate?.();
-    };
-    await run()
+    await startPomodoro({})
       .finally(() => {
         focusStartPending.current = false;
         setFocusStarting(false);
@@ -80,8 +73,6 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
             : activeNav;
 
   const handleNavClick = (item: NavItem) => {
-    onNavigate?.();
-
     if (item.section === "search") {
       useGlobalSearchStore.getState().open();
       return;
@@ -104,104 +95,6 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
       >
         {children}
       </SidebarNavigation>
-    );
-  }
-
-  if (variant === "drawer") {
-    return (
-      <nav
-        className="flex h-full flex-col gap-5 overflow-y-auto p-4"
-        aria-label={t("Main navigation")}
-      >
-        <Link
-          href={nativeAppBridge ? "/notes" : "/"}
-          onClick={onNavigate}
-          className="flex min-h-11 items-center gap-3 rounded-radius-lg px-2 text-lg font-semibold text-text-secondary transition-colors hover:bg-subtle"
-        >
-          <BrandLogo size={24} className="h-6 w-6" />
-          <span>{t("OghmaNotes")}</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => { onNavigate?.(); useGlobalSearchStore.getState().open(); }}
-          className="flex min-h-12 items-center gap-3 rounded-radius-xl border border-border bg-surface px-4 text-sm text-text-tertiary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          <MagnifyingGlassIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>{t("Search OghmaNotes")}</span>
-        </button>
-
-        <div className="flex flex-col gap-1">
-          {NAV_ITEMS.filter((item) => item.section !== "search").map((item) => {
-            const IconComp = item.icon;
-            const isActive = derivedActiveSection === item.section;
-            const translatedLabel = t(item.labelKey);
-
-            const content = (
-              <>
-                <IconComp className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>{translatedLabel}</span>
-              </>
-            );
-            const className = `flex min-h-11 w-full items-center gap-3 rounded-radius-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${isActive ? "atlas-raised text-text" : "text-text-secondary hover:bg-subtle hover:text-text"}`;
-            return (
-              <Link key={item.id} href={item.href}
-                onClick={() => handleNavClick(item)}
-                aria-current={isActive ? "page" : undefined}
-                className={className}>
-                {content}
-              </Link>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={handleFocusClick}
-            disabled={focusActive || focusStarting}
-            aria-label={focusLabel}
-            aria-pressed={focusActive}
-            aria-busy={focusStarting}
-            className={`mt-2 flex min-h-12 w-full items-center gap-3 rounded-radius-lg px-4 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
-              focusActive
-                ? "atlas-raised text-text"
-                : "text-text-secondary hover:bg-subtle hover:text-text"
-            }`}
-            title={focusStarting ? t("Loading...") : focusTitle}
-          >
-            <ClockIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{focusTitle}</span>
-          </button>
-        </div>
-
-        <div className="mt-auto border-t border-border-subtle pt-3">
-          {offlineAvailable && <button
-            type="button"
-            onClick={() => { onNavigate?.(); postNativeOfflineOpen(); }}
-            className="flex min-h-12 w-full items-center gap-3 rounded-radius-lg px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <ArrowDownTrayIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{t("Offline notes")}</span>
-          </button>}
-          <CanvasImportIndicator variant="drawer" onNavigate={onNavigate} />
-          <Link
-            href={SETTINGS_ITEM.href}
-            onClick={() => handleNavClick(SETTINGS_ITEM)}
-            aria-label={t("Settings")}
-            aria-current={
-              derivedActiveSection === "settings" ? "page" : undefined
-            }
-            className={`flex min-h-11 w-full items-center gap-3 rounded-radius-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
-              derivedActiveSection === "settings"
-                ? "atlas-raised text-text"
-                : "text-text-secondary hover:bg-subtle hover:text-text"
-            }`}
-            title={t("Settings")}
-          >
-            <Cog6ToothIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{t("Settings")}</span>
-          </Link>
-        </div>
-      </nav>
     );
   }
 

@@ -19,6 +19,9 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
   pydantic \
   pydantic-settings
 
+# marker writes this font into site-packages on first use, which only root can do
+RUN python3 -c "from marker.util import download_font; download_font()"
+
 ENV PYTHONUNBUFFERED=1 \
   TORCH_DEVICE=cuda
 
@@ -31,7 +34,11 @@ WORKDIR /marker
 COPY infra/marker/server.py /marker/server.py
 COPY infra/marker/converter_pool.py /marker/converter_pool.py
 
-# verify GPU access as an unprivileged user before dropping root in this image
+# models download to ~/.cache on first start. a volume mounted there must be writable by uid 1000
+RUN useradd --uid 1000 --create-home marker && \
+  install -d -o marker -g marker /home/marker/.cache
+USER marker
+
 EXPOSE 8000
 
 CMD ["python3", "/marker/server.py"]

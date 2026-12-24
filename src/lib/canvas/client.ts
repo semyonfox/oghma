@@ -84,6 +84,8 @@ export interface CanvasAssignment extends CanvasRecord {
   name: string;
   description?: string | null;
   due_at?: string | null;
+  unlock_at?: string | null;
+  lock_at?: string | null;
   points_possible?: number | null;
   locked_for_user?: boolean;
   published?: boolean;
@@ -323,6 +325,52 @@ function failure(error: string): CanvasFailure {
 
 function failureFields({ forbidden, unauthorized, error }: CanvasFailure) {
   return unauthorized ? { forbidden, unauthorized, error } : { forbidden, error };
+}
+
+type CanvasFileResponse = Awaited<ReturnType<typeof safeCanvasFetch>>;
+
+interface CanvasFileDownload {
+  buffer: Buffer | null;
+  forbidden: boolean;
+  error?: string;
+}
+
+async function readFileBody(response: CanvasFileResponse): Promise<CanvasFileDownload> {
+  const tooLarge = {
+    buffer: null,
+    forbidden: false,
+    error: `Canvas file exceeds CANVAS_MAX_FILE_BYTES (${MAX_CANVAS_FILE_BYTES} bytes)`,
+  };
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_CANVAS_FILE_BYTES) {
+    await discardResponse(response);
+    return tooLarge;
+  }
+
+  if (!response.body) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return buffer.length > MAX_CANVAS_FILE_BYTES ? tooLarge : { buffer, forbidden: false };
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let bytesRead = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      bytesRead += chunk.length;
+      if (bytesRead > MAX_CANVAS_FILE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return tooLarge;
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return { buffer: Buffer.concat(chunks, bytesRead), forbidden: false };
 }
 
 // Pause if the Canvas X-Rate-Limit-Remaining header shows that the quota is low.
@@ -688,12 +736,15 @@ export class CanvasClient {
   }
 
   /**
-   * Check that this token may read the file, then drop the body.
-   * A source-cache hit would otherwise skip downloadFile, including the 403
-   * that means the lecturer has not allowed this account to fetch the bytes.
-   * The token is only sent when the URL is on the Canvas origin.
+   * Requests a file with retries and hands a good response to `read`. A failure
+   * while reading the body counts as an attempt too. The token is only sent when
+   * the URL is on the Canvas origin; safe-fetch strips it on cross-origin
+   * redirects.
    */
-  async confirmFileDownload(url: string): Promise<{ forbidden: boolean; error: string | null }> {
+  async #requestFile<T>(
+    url: string,
+    read: (response: CanvasFileResponse) => Promise<T>,
+  ): Promise<{ ok: true; value: T } | CanvasFailure> {
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
         const headers: Record<string, string> = new URL(url).origin === new URL(this.baseUrl).origin
@@ -707,12 +758,12 @@ export class CanvasClient {
             await sleep(retryDelayMs(response, attempt));
             continue;
           }
-          return { forbidden: false, error: "Download rate limited" };
+          return failure("Download rate limited");
         }
 
         if (response.status === 403) {
           await discardResponse(response);
-          return { forbidden: true, error: "File download restricted" };
+          return { ok: false, forbidden: true, error: "File download restricted" };
         }
 
         if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < MAX_RETRIES) {
@@ -723,138 +774,42 @@ export class CanvasClient {
 
         if (!response.ok) {
           await discardResponse(response);
-          return { forbidden: false, error: `Download failed: ${response.status}` };
+          return failure(`Download failed: ${response.status}`);
         }
 
-        await discardResponse(response);
-        return { forbidden: false, error: null };
+        return { ok: true, value: await read(response) };
       } catch (err) {
         if (attempt < MAX_RETRIES && isRetryable(err)) {
           await sleep(RETRY_BASE_MS * 2 ** attempt);
           continue;
         }
-        return {
-          forbidden: false,
-          error: err instanceof Error ? err.message : "Download error",
-        };
+        return failure(err instanceof Error ? err.message : "Download error");
       }
     }
-    return { forbidden: false, error: "Download exhausted retries" };
+    return failure("Download exhausted retries");
+  }
+
+  /**
+   * Check that this token may read the file, then drop the body.
+   * A source-cache hit would otherwise skip downloadFile, including the 403
+   * that means the lecturer has not allowed this account to fetch the bytes.
+   */
+  async confirmFileDownload(url: string): Promise<{ forbidden: boolean; error: string | null }> {
+    const result = await this.#requestFile(url, discardResponse);
+    return result.ok
+      ? { forbidden: false, error: null }
+      : { forbidden: result.forbidden, error: result.error };
   }
 
   /**
    * Downloads a file's binary content from Canvas.
    * The URL comes from the file metadata returned by getFile().
-   * Returns a Node.js Buffer ready to pass to S3. The token is only sent when
-   * the URL is on the Canvas origin; safe-fetch strips it on cross-origin
-   * redirects.
+   * Returns a Node.js Buffer ready to pass to S3.
    */
-  async downloadFile(url: string) {
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-      try {
-        const headers: Record<string, string> = new URL(url).origin === new URL(this.baseUrl).origin
-          ? { Authorization: `Bearer ${this.token}` }
-          : {};
-        const response = await safeCanvasFetch(url, headers, true);
-
-        if (isRateLimitedResponse(response)) {
-          await discardResponse(response);
-          if (attempt < MAX_RETRIES) {
-            await sleep(retryDelayMs(response, attempt));
-            continue;
-          }
-          return {
-            buffer: null,
-            forbidden: false,
-            error: "Download rate limited",
-          };
-        }
-
-        if (response.status === 403) {
-          await discardResponse(response);
-          return {
-            buffer: null,
-            forbidden: true,
-            error: "File download restricted",
-          };
-        }
-
-        if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < MAX_RETRIES) {
-          await discardResponse(response);
-          await sleep(retryDelayMs(response, attempt));
-          continue;
-        }
-
-        if (!response.ok) {
-          await discardResponse(response);
-          return {
-            buffer: null,
-            forbidden: false,
-            error: `Download failed: ${response.status}`,
-          };
-        }
-
-        const declaredLength = Number(response.headers.get("content-length"));
-        if (
-          Number.isFinite(declaredLength) &&
-          declaredLength > MAX_CANVAS_FILE_BYTES
-        ) {
-          await discardResponse(response);
-          return {
-            buffer: null,
-            forbidden: false,
-            error: `Canvas file exceeds CANVAS_MAX_FILE_BYTES (${MAX_CANVAS_FILE_BYTES} bytes)`,
-          };
-        }
-
-        if (!response.body) {
-          const arrayBuffer = await response.arrayBuffer();
-          const buffer = Buffer.from(arrayBuffer);
-          if (buffer.length > MAX_CANVAS_FILE_BYTES) {
-            return {
-              buffer: null,
-              forbidden: false,
-              error: `Canvas file exceeds CANVAS_MAX_FILE_BYTES (${MAX_CANVAS_FILE_BYTES} bytes)`,
-            };
-          }
-          return { buffer, forbidden: false };
-        }
-
-        const reader = response.body.getReader();
-        const chunks: Buffer[] = [];
-        let bytesRead = 0;
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            const chunk = Buffer.from(value);
-            bytesRead += chunk.length;
-            if (bytesRead > MAX_CANVAS_FILE_BYTES) {
-              await reader.cancel().catch(() => undefined);
-              return {
-                buffer: null,
-                forbidden: false,
-                error: `Canvas file exceeds CANVAS_MAX_FILE_BYTES (${MAX_CANVAS_FILE_BYTES} bytes)`,
-              };
-            }
-            chunks.push(chunk);
-          }
-        } finally {
-          reader.releaseLock();
-        }
-        return { buffer: Buffer.concat(chunks, bytesRead), forbidden: false };
-      } catch (err) {
-        if (attempt < MAX_RETRIES && isRetryable(err)) {
-          await sleep(RETRY_BASE_MS * 2 ** attempt);
-          continue;
-        }
-        return {
-          buffer: null,
-          forbidden: false,
-          error: err instanceof Error ? err.message : "Download error",
-        };
-      }
-    }
-    return { buffer: null, forbidden: false, error: "Download exhausted retries" };
+  async downloadFile(url: string): Promise<CanvasFileDownload> {
+    const result = await this.#requestFile(url, readFileBody);
+    return result.ok
+      ? result.value
+      : { buffer: null, forbidden: result.forbidden, error: result.error };
   }
 }

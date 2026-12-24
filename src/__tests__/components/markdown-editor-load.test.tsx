@@ -212,6 +212,22 @@ it("blur cannot lift a conflict and Load theirs discards the draft", async () =>
   fireEvent.blur(screen.getByLabelText("Note"), { relatedTarget: document.body });
   await waitFor(() => expect(mocks.mutateNote).toHaveBeenCalledExactlyOnceWith(NOTE_ID, { content: "based on theirs", expectedUpdatedAt: FRESH }));
 });
+it("keeps typing that has not yet reached the draft when Load theirs finishes", async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText("Note"), { target: { value: "mine" } });
+  act(() => { broadcast("theirs", FRESH); });
+  let release!: (note: { content: string; updatedAt: string }) => void;
+  mocks.fetchNote.mockReturnValueOnce(new Promise((done) => { release = done; }));
+  fireEvent.click(screen.getByRole("button", { name: "Load theirs" }));
+  fireEvent.keyDown(screen.getByLabelText("Note"), { key: "continued typing" });
+  await act(async () => { release({ content: "theirs", updatedAt: FRESH }); });
+
+  expect(screen.getByLabelText("Note")).toHaveProperty("value", "continued typing");
+  expect(useSaveIndicatorStore.getState().files[NOTE_ID]?.state).toBe("dirty");
+  cleanup();
+  await waitForDraftWrites();
+  expect(mocks.drafts.get(`draft:${NOTE_ID}`)).toMatchObject({ content: "continued typing" });
+});
 it("recognises its synchronous own-save broadcast while typing continues", async () => {
   await open();
   let finish!: (note: { updatedAt: string }) => void;

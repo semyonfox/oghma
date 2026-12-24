@@ -35,7 +35,9 @@ export const RATE_LIMITS = {
   'openrouter-key': { limit: 10, windowSeconds: 3600, keyType: 'userId', failClosedOnStoreError: true },
   // a raw export walks every course; a sync re-reads every assignment
   'canvas-download': { limit: 3,  windowSeconds: 3600, keyType: 'userId' },
+  'assignment-file-explain': { limit: 20, windowSeconds: 3600, keyType: 'userId' },
   'assignments-sync': { limit: 20, windowSeconds: 3600, keyType: 'userId' },
+  'study-plan': { limit: 30, windowSeconds: 3600, keyType: 'userId' },
   // each semantic query is a paid embedding call, budgeted apart from the search palette
   'semantic-search': { limit: 120, windowSeconds: 3600, keyType: 'userId' },
 
@@ -64,6 +66,7 @@ export const RATE_LIMITS = {
   'vault-delete':   { limit: 1,   windowSeconds: 86400, keyType: 'userId', failClosedOnStoreError: true },
   'contact':        { limit: 5,   windowSeconds: 3600,  keyType: 'ip' },
   'global-search':  { limit: 120, windowSeconds: 3600,  keyType: 'userId' },
+  'global-search-keyword': { limit: 900, windowSeconds: 3600, keyType: 'userId' },
   // anonymous product events. fail open: losing a few counts in an outage is fine
   'telemetry':      { limit: 60,  windowSeconds: 60,    keyType: 'ip', failClosedOnStoreError: false },
 } satisfies Record<string, RateLimitRule>;

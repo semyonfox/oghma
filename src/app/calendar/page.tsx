@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import {
+  CalendarDaysIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ClipboardDocumentListIcon,
+  ClockIcon,
   PlusIcon,
 } from "@heroicons/react/20/solid";
 import {
@@ -25,6 +26,8 @@ import WeekView from "@/components/calendar/week-view";
 import { Alert } from "@/components/alert";
 import AssignmentTracker from "@/components/assignments/assignment-tracker";
 import MobileCalendar from "@/components/calendar/mobile-calendar";
+import CalendarSubscriptionDialog from "@/components/calendar/calendar-subscription-dialog";
+import StudyPlanDialog from "@/components/calendar/study-plan-dialog";
 import DayAgendaDialog from "@/components/calendar/day-agenda-dialog";
 import NewTaskModal from "@/components/assignments/new-task-modal";
 import useAssignmentStore from "@/lib/notes/state/assignments";
@@ -39,9 +42,10 @@ import { getCalendarFetchRange } from "@/components/calendar/calendar-fetch-rang
 export default function CalendarPage() {
   const { activeLocale, t } = useI18n();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
-  const hasTaskSidebar = useMediaQuery("(min-width: 1024px)");
   const [tasksOpen, setTasksOpen] = useState(false);
   const [dayDetailsOpen, setDayDetailsOpen] = useState(false);
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskDueAt, setNewTaskDueAt] = useState<string>();
   const [mobileMonthOpen, setMobileMonthOpen] = useState(false);
@@ -66,7 +70,7 @@ export default function CalendarPage() {
   const assignmentsError = useAssignmentStore((state) => state.error);
   const treeWidth = useLayoutStore((state) => state.treeWidth);
   const rightPanelWidth = useLayoutStore((state) => state.rightPanelWidth);
-  const splitPosition = useLayoutStore((state) => state.splitPosition);
+  const sidePanelWidth = useLayoutStore((state) => state.sidePanelWidth);
   const setActiveNav = useLayoutStore((state) => state.setActiveNav);
   const setSizes = useLayoutStore((state) => state.setSizes);
   const taskPanelWidthRef = useRef(rightPanelWidth);
@@ -187,11 +191,11 @@ export default function CalendarPage() {
           </div>
         )}
         <PanelGroup
-          key={hasTaskSidebar ? "with-tasks" : "without-tasks"}
+          key={isDesktop ? "with-tasks" : "without-tasks"}
           orientation="horizontal"
           className="min-w-0 flex-1"
           onLayoutChanged={() => {
-            setSizes(treeWidth, taskPanelWidthRef.current, splitPosition);
+            setSizes(treeWidth, taskPanelWidthRef.current, sidePanelWidth);
           }}
         >
           <Panel id="calendar" minSize="480px" className="flex min-w-0">
@@ -199,7 +203,7 @@ export default function CalendarPage() {
               className="flex h-full w-full min-w-0 flex-1 flex-col"
               aria-label={t("Calendar")}
             >
-              <header className="glass-panel relative z-50 hidden h-[72px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-6 lg:flex">
+              <header className="glass-panel @container relative z-50 hidden h-[72px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-6 lg:flex">
                 <h1 className="flex min-w-0 flex-1 items-baseline gap-3 truncate">
                   <span className="font-serif text-[28px] font-bold tracking-tight text-text">
                     {t("Calendar")}
@@ -236,12 +240,24 @@ export default function CalendarPage() {
 
                   <button
                     type="button"
-                    onClick={() => setTasksOpen(true)}
-                    className="flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-radius-md px-2 text-xs font-medium text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:hidden"
-                    aria-label={t("Tasks")}
+                    onClick={() => setPlannerOpen(true)}
+                    className="flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-radius-md px-2 text-xs font-medium text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    aria-label={t("Plan study time")}
+                    title={t("Plan study time")}
                   >
-                    <ClipboardDocumentListIcon className="h-4 w-4" />
-                    <span className="hidden sm:inline">{t("Tasks")}</span>
+                    <ClockIcon className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden max-w-36 truncate @2xl:inline">{t("Plan study time")}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSubscribeOpen(true)}
+                    className="flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-radius-md px-2 text-xs font-medium text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    aria-label={t("Add to calendar app")}
+                    title={t("Add to calendar app")}
+                  >
+                    <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden max-w-36 truncate @2xl:inline">{t("Add to calendar app")}</span>
                   </button>
 
                   <div
@@ -301,6 +317,8 @@ export default function CalendarPage() {
                   <MobileCalendar
                     onAddTask={() => openNewTask(selectedDate)}
                     onOpenTasks={() => setTasksOpen(true)}
+                    onPlanStudy={() => setPlannerOpen(true)}
+                    onSubscribe={() => setSubscribeOpen(true)}
                     monthOpen={mobileMonthOpen}
                     onToggleMonth={() => setMobileMonthOpen((open) => !open)}
                     onRetry={() => {
@@ -320,14 +338,14 @@ export default function CalendarPage() {
             </main>
           </Panel>
 
-          {hasTaskSidebar === true && (
+          {isDesktop === true && (
             <PanelResizeHandle
               aria-label={t("Resize tasks panel")}
               className="w-px cursor-col-resize bg-border-subtle transition-colors hover:bg-accent/40 active:bg-accent/60"
             />
           )}
 
-          {hasTaskSidebar === true && (
+          {isDesktop === true && (
             <Panel
               id="calendar-tasks"
               defaultSize={`${rightPanelWidth}px`}
@@ -365,7 +383,7 @@ export default function CalendarPage() {
         </PanelGroup>
       </div>
 
-      {hasTaskSidebar === false && (
+      {isDesktop === false && (
         <MobileDrawer
           open={tasksOpen}
           onClose={() => setTasksOpen(false)}
@@ -388,6 +406,16 @@ export default function CalendarPage() {
           void fetchAssignments();
           refreshCalendar();
         }}
+      />
+      {plannerOpen && (
+        <StudyPlanDialog
+          onClose={() => setPlannerOpen(false)}
+          onRefresh={refreshTimeBlocks}
+        />
+      )}
+      <CalendarSubscriptionDialog
+        open={subscribeOpen}
+        onClose={() => setSubscribeOpen(false)}
       />
       <NewTaskModal
         open={newTaskOpen}

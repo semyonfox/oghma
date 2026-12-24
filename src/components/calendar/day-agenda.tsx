@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   CheckCircleIcon,
   PlayIcon,
@@ -7,16 +8,16 @@ import {
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
-import { toast } from "sonner";
 import useAssignmentStore from "@/lib/notes/state/assignments";
-import useCalendarStore from "@/lib/notes/state/calendar";
+import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
 import usePomodoroStore from "@/lib/notes/state/pomodoro";
 import { isoToDateKey, parseLocalDateKey } from "@/lib/notes/utils/calendar-date";
 import { getEffectiveAssignmentStatus } from "@/lib/notes/utils/assignment-status";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { getCelebrationOrigin, triggerCelebration } from "@/lib/celebration";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
+import StudyBlockDialog from "./study-block-dialog";
+import useCalendarItemActions from "./use-calendar-item-actions";
 
 interface DayAgendaProps {
   dateKey: string;
@@ -36,7 +37,6 @@ export default function DayAgenda({
     assignments,
     loading: assignmentsLoading,
     error: assignmentsError,
-    updateAssignment,
   } = useAssignmentStore();
   const {
     timeBlocks,
@@ -44,8 +44,6 @@ export default function DayAgenda({
     error: blocksError,
     reviewDates,
     reviewDatesError,
-    toggleTimeBlockCompleted,
-    deleteTimeBlock,
   } = useCalendarStore();
   const startFocus = usePomodoroStore((state) => state.start);
   const date = parseLocalDateKey(dateKey);
@@ -81,44 +79,8 @@ export default function DayAgenda({
     minute: "2-digit",
   });
 
-  const toggleAssignment = async (
-    id: string,
-    completed: boolean,
-    control: HTMLElement,
-  ) => {
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    const updated = await updateAssignment(id, {
-      status: completed ? "upcoming" : "done",
-    });
-    if (!updated) {
-      toast.error(completed
-        ? t("Couldn’t mark the task as upcoming. Try again.")
-        : t("Couldn’t mark the task done. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
-
-  const toggleBlock = async (
-    id: string,
-    completed: boolean,
-    control: HTMLElement,
-  ) => {
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    if (!(await toggleTimeBlockCompleted(id))) {
-      toast.error(completed
-        ? t("Couldn’t mark the study block incomplete. Try again.")
-        : t("Couldn’t mark the study block complete. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
-
-  const removeBlock = async (id: string) => {
-    if (!(await deleteTimeBlock(id))) {
-      toast.error(t("Couldn’t delete the study block. Try again."));
-    }
-  };
+  const { toggleBlock, deleteBlock, toggleAssignment } = useCalendarItemActions();
+  const [blockToMove, setBlockToMove] = useState<TimeBlock | null>(null);
 
   return (
     <section
@@ -236,27 +198,33 @@ export default function DayAgenda({
                           <CheckCircleIcon className="h-5 w-5" />
                         )}
                       </button>
-                      <div className="min-w-0 flex-1 pt-1">
-                        <h4
-                          className={`text-sm font-medium ${
+                      <button
+                        type="button"
+                        onClick={() => setBlockToMove(block)}
+                        disabled={block.completed}
+                        aria-haspopup="dialog"
+                        className="min-h-11 min-w-0 flex-1 rounded-radius-md px-1 pt-1 text-left enabled:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                      >
+                        <span
+                          className={`block text-sm font-medium ${
                             block.completed
                               ? "text-text-tertiary line-through"
                               : "text-text-secondary"
                           }`}
                         >
                           {block.assignment_title || block.title || t("Study block")}
-                        </h4>
-                        <p className="mt-1 text-xs text-text-tertiary">
+                        </span>
+                        <span className="mt-1 block text-xs text-text-tertiary">
                           <span className="font-mono">
                             {timeFormatter.format(new Date(block.starts_at))}–
                             {timeFormatter.format(new Date(block.ends_at))}
                           </span>
                           {block.course_name ? ` · ${block.course_name}` : ""}
-                        </p>
-                      </div>
+                        </span>
+                      </button>
                       <button
                         type="button"
-                        onClick={() => void removeBlock(block.id)}
+                        onClick={() => void deleteBlock(block.id)}
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-error-500/10 hover:text-error-600 dark:hover:text-error-400"
                         aria-label={t("Delete study block")}
                       >
@@ -303,7 +271,7 @@ export default function DayAgenda({
                           )}
                         </button>
                         <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-start gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <AssignmentTypeIcon type={assignment.assignment_type} />
                             <h4
                               className={`min-w-0 text-sm font-medium ${
@@ -365,6 +333,12 @@ export default function DayAgenda({
           )}
         </div>
       )}
+      <StudyBlockDialog
+        open={blockToMove !== null}
+        onClose={() => setBlockToMove(null)}
+        initialDate={dateKey}
+        block={blockToMove ?? undefined}
+      />
     </section>
   );
 }

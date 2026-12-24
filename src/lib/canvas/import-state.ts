@@ -25,6 +25,17 @@ export const TERMINAL_CANVAS_IMPORT_STATUSES = [
   "cancelled",
 ] as const satisfies readonly CanvasImportStatus[];
 
+// ended without a usable file, so it can be imported again
+const FAILED_CANVAS_IMPORT_STATUSES: ReadonlySet<string> = new Set<CanvasImportStatus>([
+  "error",
+  "forbidden",
+  "cancelled",
+]);
+
+export function isFailedCanvasImport(status: string) {
+  return FAILED_CANVAS_IMPORT_STATUSES.has(status);
+}
+
 // in-flight rows move freely between stages because recovery, retries and the
 // marker handoff all rewind, so only the exits from a terminal state are fenced.
 // error, forbidden and cancelled may only start a new generation or a retry,

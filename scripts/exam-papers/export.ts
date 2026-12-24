@@ -5,7 +5,8 @@ import {
   type ExamPaperImport,
 } from "../../src/lib/study-map/paper-import-format.ts";
 import { extractPaper, type ExtractedPaper } from "./pdf.ts";
-import { safePath, verifyLocal, type Paper } from "./library.ts";
+import { safePath, type Paper } from "./catalogue.ts";
+import { verifyLocal } from "./pdf-store.ts";
 
 export function importText(paper: Paper, extracted: ExtractedPaper): string {
   return [

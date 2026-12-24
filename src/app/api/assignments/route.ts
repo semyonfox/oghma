@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withErrorHandler, requireAuth, parseJson } from "@/lib/api-error";
 import sql from "@/database/pgsql";
+import { effectiveStatus } from "@/lib/assignments/effective-status";
 import { assignmentCreateSchema, validateBody } from "@/lib/validations/schemas";
 
 export const GET = withErrorHandler(async (request) => {
@@ -19,13 +20,8 @@ export const GET = withErrorHandler(async (request) => {
   const cutoffIso = new Date(Date.now() - windowDays * 86400000).toISOString();
 
   // build WHERE dynamically instead of 8 separate query branches
-  const effectiveStatus = sql`CASE
-    WHEN a.status <> 'done' AND a.due_at IS NOT NULL AND a.due_at < NOW() THEN 'late'
-    WHEN a.status = 'late' AND (a.due_at IS NULL OR a.due_at >= NOW()) THEN 'upcoming'
-    ELSE a.status
-  END`;
   const conditions = [sql`a.user_id = ${user.user_id}::uuid`];
-  if (status) conditions.push(sql`${effectiveStatus} = ${status}`);
+  if (status) conditions.push(sql`${effectiveStatus()} = ${status}`);
   if (course) conditions.push(sql`a.course_name = ${course}`);
   if (!includeAll) {
     conditions.push(sql`(
@@ -47,8 +43,8 @@ export const GET = withErrorHandler(async (request) => {
            a.canvas_assignment_id::text AS canvas_assignment_id,
            a.title, a.description, a.course_name, a.course_color,
            -- older databases kept these as NUMERIC, which postgres.js returns as strings
-           a.due_at, a.estimated_hours::float8 AS estimated_hours, a.logged_hours::float8 AS logged_hours, a.source, a.assignment_type,
-           ${effectiveStatus} AS status,
+           a.due_at, a.unlock_at, a.lock_at, a.estimated_hours::float8 AS estimated_hours, a.logged_hours::float8 AS logged_hours, a.source, a.assignment_type,
+           ${effectiveStatus()} AS status,
            a.submitted_at, a.score::float8 AS score, a.points_possible::float8 AS points_possible,
            a.graded_at, a.grade,
            (SELECT jsonb_build_object('comments', f.comments, 'rubric', f.rubric)

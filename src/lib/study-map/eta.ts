@@ -2,8 +2,8 @@
 // measuring real completions already covers the shared queue and the model's
 // speed, so nothing about either needs modelling here
 
-export const MIN_COMPLETIONS = 3;
-export const QUEUED_AFTER_MS = 5 * 60_000;
+const MIN_COMPLETIONS = 3;
+const QUEUED_AFTER_MS = 5 * 60_000;
 const SMOOTHING = 0.3;
 const RISE_THRESHOLD = 1.25;
 
@@ -31,7 +31,7 @@ export type EtaLabel =
   | { kind: "time"; step: EtaStep };
 
 /** files the classifier still has to do. failures stay failed until retried */
-export function remainingFiles(progress: ClassificationProgress): number {
+function remainingFiles(progress: ClassificationProgress): number {
   return Math.max(0, progress.total - progress.classified - progress.failed);
 }
 

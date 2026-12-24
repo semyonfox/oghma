@@ -8,13 +8,13 @@ export const routeSegments = new Set(
   analytics anki annotations answer api assetlinks.json assets assignment assignments assist auth auth.md authorize avatar
   backlinks blog board calendar callback cancel canvas cards change-password chat children claim complete
   connect contact cookies course courses coursework dashboard delete-account download downloads error events exams
-  exchange export faq.md forgot-password generations global-search health ical identity image import info
+  exchange explain export faq.md forgot-password generations global-search health ical identity image import info
   info.md ingestion-status internal items jobs llms-full.txt llms.txt login logout logs marker marketing
   materials mcp me messages mobile names notes oauth-authorization-server oauth-protected-resource offline
   onboarding openapi.json openrouter papers password-reset path pdf planner pomodoro pricing pricing.md privacy
   progress questions quiz refresh register related request resend-verification reset-password retry
-  review-dates search sections session sessions settings setup start status streak stream study-map
-  study-maps summary sync syntax-guide tags terms time-blocks token token-state topics trash tree upload
+  review-dates search sections session sessions settings setup shown-in start status streak stream study-map
+  study-maps study-plan summary sync syntax-guide tags terms time-blocks token token-state topics trash tree upload
   vault verify verify-email welcome`.split(/\s+/),
 );
 

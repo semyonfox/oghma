@@ -1,4 +1,9 @@
-import { clearSessionCookies, validateSession } from "@/lib/auth/session";
+import {
+  clearSessionCookies,
+  lastSessionRevoked,
+  rememberLastSession,
+  validateSession,
+} from "@/lib/auth/session";
 import { getLinkedProviders } from "@/lib/auth/oauth";
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
@@ -30,19 +35,25 @@ export async function GET(request: NextRequest): Promise<Response> {
     const user = await validateSession();
     if (user) {
       const profile = await fetchProfile(user.user_id);
-      return Response.json({
-        success: true,
-        user: {
-          user_id: user.user_id,
-          email: user.email,
-          ...profile,
-        },
-      });
+      return rememberLastSession(
+        NextResponse.json({
+          success: true,
+          user: {
+            user_id: user.user_id,
+            email: user.email,
+            ...profile,
+          },
+        }),
+        user,
+      );
     }
 
     // drop revoked or stale cookies so the proxy stops treating them as a session
     return clearSessionCookies(
-      NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+      NextResponse.json(
+        { error: "Unauthorized", revoked: await lastSessionRevoked(request) },
+        { status: 401 },
+      ),
       request,
     );
   } catch (error) {

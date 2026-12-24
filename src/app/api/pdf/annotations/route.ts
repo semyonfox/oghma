@@ -1,5 +1,3 @@
-// PDF annotations endpoint
-// Store, retrieve, and delete annotations for PDFs
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withErrorHandler, requireAuth, ApiError, parseJsonObject } from "@/lib/api-error";

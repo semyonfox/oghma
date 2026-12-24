@@ -19,16 +19,3 @@ export function parseExamPaperText(
 
 export { parseExamFilename } from "./metadata.ts";
 export { parseQuestionsFromText } from "./questions.ts";
-export type {
-  ExamPaperMetadata,
-  ParsedExamPaper,
-  ParsedQuestion,
-  ParseExamPaperOptions,
-} from "./types.ts";
-
-export { extractPaper, parsePdfText } from "./pdf.ts";
-export type {
-  ExtractedPaper,
-  ExtractedPage,
-  ExtractedQuestion,
-} from "./pdf.ts";

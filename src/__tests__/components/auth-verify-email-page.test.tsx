@@ -46,3 +46,27 @@ it("names the unmet password rule before calling the server", async () => {
   await screen.findByText("Password must contain at least one uppercase letter");
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("lets the owner of an expired link ask for a new one", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ error: "Invalid or expired verification token" }, { status: 400 }),
+    )
+    .mockResolvedValueOnce(Response.json({ message: "ok" }));
+  vi.stubGlobal("fetch", fetch);
+  render(<VerifyEmailPage />);
+  fireEvent.change(await screen.findByLabelText("New password"), {
+    target: { value: "MailboxOwner123" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify email" }));
+  fireEvent.change(await screen.findByLabelText("Email address"), {
+    target: { value: "owner@example.test" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+  await screen.findByRole("status");
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/auth/resend-verification",
+    expect.objectContaining({ body: '{"email":"owner@example.test"}' }),
+  );
+});

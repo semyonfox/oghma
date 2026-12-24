@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
     openRightPanelTab: vi.fn(),
     globalSearchOpen: vi.fn(),
     pathname: "/notes",
-    pomodoroStart: vi.fn(),
+    pomodoroStart: vi.fn(async () => {}),
     pomodoroPhase: "idle",
   };
 });
@@ -105,24 +105,6 @@ describe("PrimaryNavigation AI chat entry", () => {
     ).toBe("page");
   });
 
-  it("renders labelled drawer navigation and closes after an action", () => {
-    const onNavigate = vi.fn();
-    render(
-      React.createElement(PrimaryNavigation, {
-        variant: "drawer",
-        onNavigate,
-      }),
-    );
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Search OghmaNotes" }),
-    );
-
-    expect(onNavigate).toHaveBeenCalledTimes(1);
-    expect(mocks.globalSearchOpen).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Calendar")).toBeTruthy();
-  });
-
   it("starts a generic focus session from the navigation rail", async () => {
     render(React.createElement(PrimaryNavigation));
 
@@ -149,20 +131,6 @@ describe("PrimaryNavigation AI chat entry", () => {
     expect(mocks.pomodoroStart).not.toHaveBeenCalled();
   });
 
-  it("starts a focus session from the drawer and closes it", async () => {
-    const onNavigate = vi.fn();
-    render(
-      React.createElement(PrimaryNavigation, {
-        variant: "drawer",
-        onNavigate,
-      }),
-    );
-
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Focus" })); });
-
-    expect(mocks.pomodoroStart).toHaveBeenCalledWith({});
-    await waitFor(() => expect(onNavigate).toHaveBeenCalledTimes(1));
-  });
   it("prevents repeated focus starts while waiting", async () => {
     let finish!: () => void;
     mocks.pomodoroStart.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));

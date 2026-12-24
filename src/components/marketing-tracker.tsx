@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { reportTelemetry } from "@/lib/marketing/client";
 import type { TelemetryRoute } from "@/lib/telemetry";
 
-export function telemetryRoute(pathname: string | null): TelemetryRoute {
+function telemetryRoute(pathname: string | null): TelemetryRoute {
   if (pathname === "/") return "home";
   if (pathname === "/login") return "login";
   if (pathname === "/register" || pathname === "/verify-email") return "onboarding";

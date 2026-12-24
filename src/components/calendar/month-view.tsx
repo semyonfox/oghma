@@ -4,13 +4,12 @@ import AssignmentDetailsTrigger from "@/components/assignments/assignment-detail
 
 import { XMarkIcon, CheckCircleIcon } from "@heroicons/react/20/solid";
 import { CheckCircleIcon as CheckCircleOutline } from "@heroicons/react/24/outline";
-import { toast } from "sonner";
 import useCalendarStore from "@/lib/notes/state/calendar";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useAssignmentDrop from "./use-assignment-drop";
+import useCalendarItemActions from "./use-calendar-item-actions";
 import { buildMonthCells, nextFreeStudyHour } from "@/components/calendar/month-view-utils";
-import { getCelebrationOrigin, triggerCelebration } from "@/lib/celebration";
 
 function dayOfMonth(dateStr: string): string {
   return String(Number(dateStr.split("-")[2]));
@@ -27,13 +26,11 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
     currentDate,
     selectedDate,
     setSelectedDate,
-    deleteTimeBlock,
-    toggleTimeBlockCompleted,
     timeBlocks,
     reviewDates,
     examLoad,
   } = useCalendarStore();
-  const { assignments, updateAssignment } = useAssignmentStore();
+  const { assignments } = useAssignmentStore();
 
   const anchor = new Date(currentDate);
 
@@ -57,44 +54,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
     today: new Date(),
   });
 
-  const handleToggleBlock = async (
-    id: string,
-    completed: boolean,
-    control: HTMLElement,
-  ) => {
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    if (!(await toggleTimeBlockCompleted(id))) {
-      toast.error(completed
-        ? t("Couldn’t mark the study block incomplete. Try again.")
-        : t("Couldn’t mark the study block complete. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
-
-  const handleDeleteBlock = async (id: string) => {
-    if (!(await deleteTimeBlock(id))) {
-      toast.error(t("Couldn’t delete the study block. Try again."));
-    }
-  };
-
-  const handleToggleAssignment = async (
-    id: string,
-    completed: boolean,
-    control: HTMLElement,
-  ) => {
-    const origin = completed ? undefined : getCelebrationOrigin(control);
-    const updated = await updateAssignment(id, {
-      status: completed ? "upcoming" : "done",
-    });
-    if (!updated) {
-      toast.error(completed
-        ? t("Couldn’t mark the task as upcoming. Try again.")
-        : t("Couldn’t mark the task done. Try again."));
-      return;
-    }
-    if (!completed) void triggerCelebration("assignment", origin);
-  };
+  const { toggleBlock, deleteBlock, toggleAssignment } = useCalendarItemActions();
 
   return (
     <div
@@ -178,7 +138,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        void handleToggleAssignment(
+                        void toggleAssignment(
                           a.id,
                           a.status === "done",
                           e.currentTarget,
@@ -223,7 +183,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          void handleToggleBlock(
+                          void toggleBlock(
                             tb.id,
                             tb.completed,
                             e.currentTarget,
@@ -250,7 +210,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          void handleDeleteBlock(tb.id);
+                          void deleteBlock(tb.id);
                         }}
                         className="touch-target-24 pointer-events-auto absolute right-0.5 top-0.5 rounded p-0.5 opacity-100 transition hover:bg-subtle md:opacity-0 md:group-hover/tb:opacity-100 focus-visible:opacity-100"
                         aria-label={t("Delete study block")}

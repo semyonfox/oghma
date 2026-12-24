@@ -149,17 +149,18 @@ Verified 2026-09-15 against the npm registry and local checks:
 
 - Keep NextAuth on its current v5 beta line. Its npm `latest` tag still points
   to v4, which would be a downgrade. Keep Node typings on the supported runtime
-  line rather than admitting Node 26 APIs into code that also runs on Node 22.
-- Mobile uses Expo 57's recommended React, React Native, native modules and
+  line rather than admitting Node 26 APIs into code that runs on Node 24.
+- Mobile uses Expo 58's recommended React, React Native, native modules and
   TypeScript versions. Run `npm exec -- expo install --check` from `apps/mobile`
   after updates. See the [Expo upgrade guide](https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/).
 - Vitest 5 requires Vite as a peer, so both test packages list Vite
   explicitly. Root installs resolve peers normally, without `legacy-peer-deps`.
 - Vitest runs React Compiler over `src` (see `vitest.config.ts`), so component
   tests exercise the same memoisation as production builds.
-- The root `lodash-es` override patches Mermaid/Chevrotain's pinned vulnerable
-  copy. Mobile's scoped `xcode > uuid` override uses the patched CommonJS v11
-  release. Recheck these overrides when the upstream packages update.
+- The root `lodash-es` override was added for a vulnerable copy Mermaid pinned.
+  Mermaid 13 no longer uses it, only Milkdown does. Mobile's scoped
+  `xcode > uuid` override uses the patched CommonJS v11 release. Recheck
+  these overrides when the upstream packages update.
 - React-PDF 11 uses PDF.js 6. Copy the matching `build/pdf.worker.mjs` from the
   `pdfjs-dist` package resolved by `react-pdf` into `public/pdf.worker.js` when
   upgrading. The worker-version regression prevents mismatched copied assets.
@@ -167,5 +168,5 @@ Verified 2026-09-15 against the npm registry and local checks:
 - React-PDF 11 raises browser requirements to Chrome 125 and Safari 18, with
   additional compatibility work potentially needed below current browsers.
   See its [upgrade guide](https://github.com/wojtekmaj/react-pdf/wiki/Upgrade-guide-from-version-10.x-to-11.x).
-  Mermaid 12 uses explicit `dagre` layout and `classic` look here to preserve
-  existing diagrams' appearance.
+  Mermaid 13 draws labels as SVG text only. HTML labels, typeset maths, the
+  hand-drawn look and ELK layout are separate plugins, which aren't installed.

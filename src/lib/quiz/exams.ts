@@ -30,7 +30,7 @@ export interface StudyExam extends z.output<typeof examInput> {
   id: string;
   created_at: string;
 }
-export async function listExams(userId: string): Promise<StudyExam[]> {
+async function listExams(userId: string): Promise<StudyExam[]> {
   return sql<StudyExam[]>`
     SELECT id, name,
       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,

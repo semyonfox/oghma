@@ -88,12 +88,14 @@ export function deriveAssignmentType(assignment: unknown) {
   return "unknown";
 }
 
-export function shouldSyncAssignment(assignment: unknown) {
+export function shouldSyncAssignment(assignment: unknown, now = Date.now()) {
   if (!isRecord(assignment)) return false;
-  if (assignment.locked_for_user === true) return false;
   if (assignment.published === false) return false;
-  if (!assignment.due_at && !hasAttempt(assignment.submission)) return false;
-  return true;
+  if (hasAttempt(assignment.submission)) return true;
+  if (typeof assignment.due_at !== "string") return false;
+  // Canvas also locks work that hasn't opened yet. a quiz can open minutes
+  // before it's due, so only skip locked work whose deadline has gone
+  return assignment.locked_for_user !== true || Date.parse(assignment.due_at) > now;
 }
 
 export async function syncAssignmentMetadata(
@@ -152,7 +154,7 @@ export async function syncAssignmentMetadata(
   const courseColor =
     COURSE_COLORS[hashString(courseTitle) % COURSE_COLORS.length];
   const limit = createAsyncLimiter(4);
-  const results = await Promise.all(assignments.filter(shouldSyncAssignment).map((a) => limit(async () => {
+  const results = await Promise.all(assignments.filter((a) => shouldSyncAssignment(a)).map((a) => limit(async () => {
     try {
       const submission = a.submission && submissionMark.parse(a.submission);
       const needsWork = !submission?.excused && Boolean(submission?.missing || submission?.redo_request);
@@ -166,12 +168,12 @@ export async function syncAssignmentMetadata(
         INSERT INTO app.assignments (
           user_id, canvas_domain, canvas_course_id, canvas_assignment_id,
           title, description, course_name, course_color,
-          due_at, status, source, assignment_type,
+          due_at, unlock_at, lock_at, status, source, assignment_type,
           submitted_at, score, points_possible, graded_at, grade
         ) VALUES (
           ${userId}::uuid, ${canvasDomain}, ${canvasCourseId}::bigint, ${canvasIdForBigintColumn(a.id, "Canvas assignment ID")}::bigint,
           ${a.name}, ${canvasContentEnabled() ? (a.description ?? null) : null}, ${courseTitle}, ${courseColor},
-          ${a.due_at ?? null}, ${status}, 'canvas', ${assignmentType},
+          ${a.due_at ?? null}, ${a.unlock_at ?? null}, ${a.lock_at ?? null}, ${status}, 'canvas', ${assignmentType},
           ${submission?.submitted_at ?? null},
           ${submission?.score ?? null},
           ${a.points_possible ?? null},
@@ -184,6 +186,8 @@ export async function syncAssignmentMetadata(
           course_name = EXCLUDED.course_name,
           course_color = EXCLUDED.course_color,
           due_at = EXCLUDED.due_at,
+          unlock_at = EXCLUDED.unlock_at,
+          lock_at = EXCLUDED.lock_at,
           status = CASE
             WHEN EXCLUDED.status = 'done' THEN EXCLUDED.status
             WHEN ${needsWork} AND app.assignments.status = 'done' THEN EXCLUDED.status

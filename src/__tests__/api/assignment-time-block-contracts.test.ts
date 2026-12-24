@@ -16,6 +16,7 @@ vi.mock("@/lib/auth/session", () => ({
   validateSession: mocks.validateSession,
   validateSessionLite: vi.fn(),
 }));
+vi.mock("@/lib/rate-limiter", () => ({ checkRateLimit: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/lib/logger", () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
@@ -32,6 +33,8 @@ import {
   GET as getTimeBlocks,
   POST as postTimeBlock,
 } from "@/app/api/time-blocks/route";
+import { GET as getPlan, PUT as putPlan, POST as replan } from "@/app/api/study-plan/route";
+import { encrypt } from "@/lib/crypto";
 import { PATCH as patchTimeBlock } from "@/app/api/time-blocks/[id]/route";
 
 const USER_ID = "123e4567-e89b-42d3-a456-426614174000";
@@ -109,7 +112,7 @@ describe("assignment API contracts", () => {
       { params: Promise.resolve({ id: ITEM_ID }) },
     );
     expect(await detailResponse.json()).toMatchObject({ assignment_type: "manual" });
-    expect((mocks.sql.mock.calls[0][0] as TemplateStringsArray).join(" ")).toContain("assignment_type");
+    expect((mocks.sql.mock.calls.at(-1)?.[0] as TemplateStringsArray).join(" ")).toContain("assignment_type");
 
     const patchResponse = await patchAssignment(
       request(`/api/assignments/${ITEM_ID}`, "PATCH", JSON.stringify({ title: "Revised essay" })),
@@ -161,7 +164,7 @@ describe("time-block API contracts", () => {
       "GET",
     ));
     expect(response.status).toBe(200);
-    expect(mocks.sql).toHaveBeenCalledTimes(1);
+    expect(mocks.queryResults).toHaveLength(0);
   });
 
   it.each([
@@ -208,8 +211,27 @@ describe("time-block API contracts", () => {
     expect(updateFragment).toMatchObject({
       starts_at: "2026-08-02T11:00:00Z",
       pomodoro_count: 2,
+      planned: false,
     });
   });
+
+  it.each([["Renamed", true], ["Original", false]])(
+    "PATCH pins a block only when its title changes to %s",
+    async (title, pinned) => {
+      mocks.queryResults.push(
+        [{ title: "Original", starts_at: "2026-08-02T10:00:00Z", ends_at: "2026-08-02T11:00:00Z" }],
+        [{ id: ITEM_ID, title }],
+      );
+      const response = await patchTimeBlock(
+        request(`/api/time-blocks/${ITEM_ID}`, "PATCH", JSON.stringify({ title })),
+        { params: Promise.resolve({ id: ITEM_ID }) },
+      );
+      expect(response.status).toBe(200);
+      const update = mocks.sql.mock.calls.find(([value]) => value?.title === title)?.[0];
+      expect(update).toMatchObject({ title });
+      expect(update.planned).toBe(pinned ? false : undefined);
+    },
+  );
 
   it("PATCH carries assignment_id:null into the SQL update", async () => {
     mocks.queryResults.push([{ id: ITEM_ID, assignment_id: null }]);
@@ -243,5 +265,78 @@ describe("time-block API contracts", () => {
     )?.[0] as TemplateStringsArray;
     expect(insertQuery.join(" ")).toContain("RETURNING id, user_id, assignment_id");
     expect(insertQuery.join(" ")).not.toContain("RETURNING *");
+  });
+});
+
+describe("study-plan API contracts", () => {
+  const settings = {
+    enabled: false, timezone: "Europe/Dublin", studyStart: "10:00", studyEnd: "18:00",
+    days: [1, 2, 3, 4, 5], blockMinutes: 60, dailyMinutes: 180,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.queryResults.length = 0;
+    mocks.validateSession.mockResolvedValue({ user_id: USER_ID });
+    mocks.sql.mockImplementation(mockSql);
+  });
+
+  it("returns defaults and missing estimates before the first save", async () => {
+    const dueAt = new Date("2031-02-01T10:00:00Z");
+    mocks.queryResults.push([], [{ assignmentId: ITEM_ID, title: "Draft", dueAt, estimatedHours: null }]);
+    const response = await getPlan(request("/api/study-plan", "GET"));
+    expect(await response.json()).toEqual({
+      ...settings, hasBusyCalendar: false, busyError: false, plannedAt: null, shortfalls: [],
+      needsEstimate: [{ assignmentId: ITEM_ID, title: "Draft", dueAt: dueAt.toISOString() }],
+    });
+  });
+
+  it.each([{ timezone: "Unknown/Zone" }, { studyEnd: "09:59" }, { days: [] }, { days: [7] }, { blockMinutes: 45 }])(
+    "rejects invalid settings %o", async change => {
+      await expectTraced400(putPlan(request("/api/study-plan", "PUT", JSON.stringify({ ...settings, ...change }))));
+      expect(mocks.sql).not.toHaveBeenCalled();
+    },
+  );
+
+  it("ignores an old calendar failure when planning was disabled during the read", async () => {
+    const current = { ...settings, encrypted: null, plannedAt: null, busyError: false, shortfalls: [] };
+    const previous = { ...current, enabled: true, encrypted: "unreadable" };
+    let reads = 0;
+    mocks.sql.mockImplementation((parts: unknown) => {
+      if (isTemplateStrings(parts) && parts.join(" ").includes("FROM app.study_plans")) {
+        return Promise.resolve([reads++ === 0 ? previous : current]);
+      }
+      return mockSql(parts);
+    });
+    const result = await replan(request("/api/study-plan", "POST"));
+    expect(await result.json()).toMatchObject({ enabled: false, busyError: false, hasBusyCalendar: false });
+    for (const [parts] of mocks.sql.mock.calls) {
+      if (isTemplateStrings(parts)) expect(parts.join(" ")).not.toMatch(/UPDATE|DELETE|INSERT/);
+    }
+  });
+
+  it("keeps the previous plan and withholds an unreadable calendar link", async () => {
+    vi.stubEnv("SERVER_ENCRYPTION_SECRET", "synthetic-test-only");
+    try {
+      const busyCalendarUrl = "webcal://calendar.invalid/private";
+      const plannedAt = new Date("2026-03-01T11:00:00Z");
+      const encrypted = encrypt(busyCalendarUrl, USER_ID);
+      const shortfalls = [{ assignmentId: ITEM_ID, title: "Draft", dueAt: "2031-02-01T10:00:00Z", missingMinutes: 15 }];
+      const saved = { ...settings, enabled: true, plannedAt, encrypted, shortfalls };
+      mocks.queryResults.push([], [], [saved], [], [{ ...saved }], []);
+      const result = await putPlan(request("/api/study-plan", "PUT", JSON.stringify({
+        ...settings, enabled: true, busyCalendarUrl,
+      })));
+      expect(await result.json()).toEqual({
+        ...settings, enabled: true, busyError: true, hasBusyCalendar: true,
+        plannedAt: plannedAt.toISOString(), shortfalls, needsEstimate: [],
+      });
+      expect(mocks.sql.mock.calls.flat()).not.toContain(busyCalendarUrl);
+      for (const [parts] of mocks.sql.mock.calls) {
+        if (isTemplateStrings(parts)) expect(parts.join(" ")).not.toContain("app.time_blocks");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

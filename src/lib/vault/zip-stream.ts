@@ -2,6 +2,7 @@
  * use central directory offsets so embedded ZIP signatures never start entries
  */
 
+import { createHash } from "node:crypto";
 import { closeSync, mkdtempSync, openSync, writeSync } from "node:fs";
 import { readFile, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +10,13 @@ import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { crc32, createInflateRaw } from "node:zlib";
-import { shouldIgnore, sanitizePath, VaultImportCancelledError } from "./tree-builder";
+import {
+  MAX_PATH_DEPTH,
+  MAX_SEGMENT_LENGTH,
+  shouldIgnore,
+  sanitizePath,
+  VaultImportCancelledError,
+} from "./tree-builder";
 
 export class VaultUserError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -29,6 +36,7 @@ function formatMegabytes(bytes: number): string {
 }
 
 const FILE_CONCURRENCY = 5;
+const MAX_REFUSED_EXAMPLES = 5;
 const END_RECORD_SIZE = 22;
 const ZIP64_LOCATOR_SIZE = 20;
 const ZIP64_END_SIZE = 56;
@@ -186,6 +194,16 @@ interface ZipEntry {
   uncompressed: number;
 }
 
+function findExtraField(extra: Buffer, id: number): Buffer | undefined {
+  for (let i = 0; i + 4 <= extra.length;) {
+    const next = i + 4 + extra.readUInt16LE(i + 2);
+    if (next > extra.length) return undefined;
+    if (extra.readUInt16LE(i) === id) return extra.subarray(i + 4, next);
+    i = next;
+  }
+  return undefined;
+}
+
 function centralEntryLocation(header: Buffer, extra: Buffer, directoryOffset: number) {
   let compressed = header.readUInt32LE(20);
   let uncompressed = header.readUInt32LE(24);
@@ -193,18 +211,7 @@ function centralEntryLocation(header: Buffer, extra: Buffer, directoryOffset: nu
   let disk = header.readUInt16LE(34);
 
   if (compressed === UINT32_MAX || uncompressed === UINT32_MAX || offset === UINT32_MAX || disk === UINT16_MAX) {
-    let zip64: Buffer | undefined;
-    for (let i = 0; i + 4 <= extra.length;) {
-      const type = extra.readUInt16LE(i);
-      const length = extra.readUInt16LE(i + 2);
-      const next = i + 4 + length;
-      if (next > extra.length) throw damagedZip();
-      if (type === 1) {
-        zip64 = extra.subarray(i + 4, next);
-        break;
-      }
-      i = next;
-    }
+    const zip64 = findExtraField(extra, 1);
     if (!zip64) throw damagedZip();
     // zip64 includes only the fields marked with sentinel values in the header
     let cursor = 0;
@@ -272,7 +279,38 @@ async function readDirectory(
   }
 }
 
-async function readLocalHeader(reader: ZipRangeReader, entry: ZipEntry, nextOffset: number) {
+const CP850_HIGH =
+  "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤" +
+  "ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0";
+
+/**
+ * A name without the UTF-8 flag. macOS writes UTF-8 and forgets the flag,
+ * Windows writes its DOS code page. CP850 is the Western European one. It
+ * matches the American CP437 on common accents and also has capital fadas.
+ */
+function decodeUnflaggedName(bytes: Buffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return Array.from(bytes, (byte) =>
+      byte < 0x80 ? String.fromCharCode(byte) : CP850_HIGH[byte - 0x80],
+    ).join("");
+  }
+}
+
+function unicodePathField(extra: Buffer, nameCrc: number): string | null {
+  const field = findExtraField(extra, 0x7075);
+  if (!field || field.length <= 5 || field[0] !== 1 || field.readUInt32LE(1) !== nameCrc) {
+    return null;
+  }
+  return field.toString("utf8", 5);
+}
+
+async function readLocalHeader(
+  reader: ZipRangeReader,
+  entry: ZipEntry,
+  nextOffset: number,
+): Promise<string> {
   if (entry.offset + LOCAL_HEADER_SIZE > nextOffset) throw damagedZip();
   await reader.skip(entry.offset - reader.offset);
   const header = await reader.read(LOCAL_HEADER_SIZE);
@@ -288,9 +326,10 @@ async function readLocalHeader(reader: ZipRangeReader, entry: ZipEntry, nextOffs
   ) throw damagedZip();
   const nameBytes = await reader.read(nameLength);
   if (crc32(nameBytes) !== entry.nameCrc) throw damagedZip();
-  await reader.skip(extraLength);
-  const name = nameBytes.toString(entry.flags & 0x800 ? "utf8" : "latin1");
-  return /[/\\]$/.test(name) || shouldIgnore(name) ? null : sanitizePath(name);
+  const extra = await reader.read(extraLength);
+  return entry.flags & 0x800
+    ? nameBytes.toString("utf8")
+    : unicodePathField(extra, entry.nameCrc) ?? decodeUnflaggedName(nameBytes);
 }
 
 async function inflateEntry(
@@ -327,12 +366,49 @@ async function inflateEntry(
   if (size !== entry.uncompressed || crc !== entry.crc) throw damagedZip();
 }
 
+/** Where a file sits in one archive. The same ZIP uploaded again gives the same values. */
+export interface VaultArchiveEntry {
+  archive: string;
+  index: number;
+}
+
+// timestamps are left out, so zipping an unchanged folder again usually matches too
+function archiveFingerprint(entries: ZipEntry[]): string {
+  const hash = createHash("sha256");
+  for (const entry of entries) {
+    hash.update(
+      `${entry.offset}:${entry.nameLength}:${entry.nameCrc}:${entry.crc}:${entry.compressed}:${entry.uncompressed}\n`,
+    );
+  }
+  return hash.digest("hex");
+}
+
+export interface RefusedVaultEntries {
+  count: number;
+  examples: string[];
+}
+
+export function refusedEntriesMessage({ count, examples }: RefusedVaultEntries): string {
+  const names = examples.map((name) => `"${name}"`).join(", ");
+  const more = count > examples.length ? ` and ${count - examples.length} more` : "";
+  return `${count} file${count === 1 ? " was" : "s were"} not imported: ${names}${more}. ` +
+    `A file is left out when its path contains "..", a name is empty or longer than ${MAX_SEGMENT_LENGTH} characters, ` +
+    `or it is more than ${MAX_PATH_DEPTH - 1} folders deep. To add ${count === 1 ? "it, rename or move it" : "them, rename or move them"} and import a ZIP with only ${count === 1 ? "that file" : "those files"}.`;
+}
+
+function refuseEntry(refused: RefusedVaultEntries, name: string): void {
+  refused.count++;
+  if (refused.examples.length === MAX_REFUSED_EXAMPLES) return;
+  const shown = name.replace(/[\x00-\x1f\x7f]/g, "_");
+  refused.examples.push(shown.length > 80 ? `${shown.slice(0, 79)}…` : shown);
+}
+
 export async function processVaultZipStream(
   source: VaultZipSource,
-  processEntry: (entryPath: string, buffer: Buffer) => Promise<void>,
+  processEntry: (entryPath: string, buffer: Buffer, entry: VaultArchiveEntry) => Promise<void>,
   requestedLimits: Partial<VaultZipLimits> = {},
   isCancelled: () => boolean = () => false,
-): Promise<number> {
+): Promise<{ files: number; refused: RefusedVaultEntries }> {
   const limits = { ...VAULT_ZIP_LIMITS, ...requestedLimits };
   // callers may tighten these bounds, never loosen them
   for (const key of Object.keys(VAULT_ZIP_LIMITS) as Array<keyof VaultZipLimits>) {
@@ -348,10 +424,12 @@ export async function processVaultZipStream(
     throw new VaultUserError(`The ZIP has more than ${limits.maxEntries} files`);
   }
   const entries = await readDirectory(source, directory, checkActive);
-  if (entries.length === 0) return 0;
+  const refused: RefusedVaultEntries = { count: 0, examples: [] };
+  if (entries.length === 0) return { files: 0, refused };
+  const archive = archiveFingerprint(entries);
 
   const stagingDir = mkdtempSync(join(tmpdir(), "oghma-vault-import-"));
-  const pending: Array<{ name: string; path: string }> = [];
+  const pending: Array<{ name: string; path: string; index: number }> = [];
   let entryCount = 0;
   let totalSize = 0;
   let stagedBytes = 0;
@@ -360,9 +438,9 @@ export async function processVaultZipStream(
     if (pending.length === 0) return;
     checkActive();
     // settle every active callback before cleanup or reporting a failure
-    const results = await Promise.allSettled(pending.map(async ({ name, path }) => {
+    const results = await Promise.allSettled(pending.map(async ({ name, path, index }) => {
       try {
-        await processEntry(name, await readFile(path));
+        await processEntry(name, await readFile(path), { archive, index });
       } finally {
         await unlink(path);
       }
@@ -392,7 +470,10 @@ export async function processVaultZipStream(
           checkActive();
         }
         const nextOffset = entries[index + 1]?.offset ?? directory.offset;
-        const name = await readLocalHeader(reader, entry, nextOffset);
+        const rawName = await readLocalHeader(reader, entry, nextOffset);
+        const isFile = !/[/\\]$/.test(rawName) && !shouldIgnore(rawName);
+        const name = isFile ? sanitizePath(rawName) : null;
+        if (isFile && !name) refuseEntry(refused, rawName);
         if (name && entry.uncompressed > limits.maxStagedBytes) {
           throw new VaultUserError("The ZIP expands too quickly to import safely");
         }
@@ -418,13 +499,13 @@ export async function processVaultZipStream(
         }
         totalSize += entry.uncompressed;
         if (name) {
-          pending.push({ name, path });
+          pending.push({ name, path, index });
           stagedBytes += entry.uncompressed;
           entryCount++;
         }
       }
       await drain();
-      return entryCount;
+      return { files: entryCount, refused };
     } finally {
       stream.destroy();
     }

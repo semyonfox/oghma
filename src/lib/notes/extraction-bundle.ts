@@ -4,6 +4,7 @@ import {
   insertNoteWithTree,
   type NoteTransaction,
 } from "@/lib/notes/storage/create-note";
+import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 
 interface BundleFolderRow {
   note_id: string;
@@ -23,17 +24,6 @@ export function extractionBundleTitle(filename: string): string {
   const trimmed = filename.trim();
   const withoutExtension = trimmed.replace(/\.[^.]+$/, "").trim();
   return withoutExtension || trimmed || "Extracted document";
-}
-
-async function lockUserTree(
-  tx: NoteTransaction,
-  userId: string,
-): Promise<void> {
-  // Use the same user-scoped lock as tree moves. This prevents two extraction
-  // workers from creating duplicate bundle folders for the same file.
-  await tx`
-    SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))
-  `;
 }
 
 async function findBundleFolder(
@@ -104,6 +94,7 @@ export async function findOrCreateExtractionBundle(
   const normalizedParentId = parentId ?? null;
   const title = extractionBundleTitle(filename);
   return sql.begin(async (tx) => {
+    // stops two extraction workers creating duplicate bundle folders for one file
     await lockUserTree(tx, userId);
     return findOrCreateBundleFolder(tx, userId, normalizedParentId, title);
   });

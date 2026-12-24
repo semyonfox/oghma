@@ -4,7 +4,8 @@ import postgres from "postgres";
 import { requireE2EDatabaseUrl } from "../helpers/env";
 import appSql from "@/database/pgsql";
 import { createNoteWithTree } from "@/lib/notes/storage/create-note";
-import { permanentlyDeleteNotes } from "@/lib/notes/storage/note-lifecycle";
+import { moveSubtreeToTrash, permanentlyDeleteNotes } from "@/lib/notes/storage/note-lifecycle";
+import { listNotesShowingTrash } from "@/lib/notes/storage/trash-images";
 
 // external cleanup runs after commit and is retried by its own journal; this
 // test is about the relational delete, which used to fail outright
@@ -101,5 +102,69 @@ describe("permanentlyDeleteNotes against the real schema", () => {
     expect(result.noteIds).toEqual([]);
     const [row] = await fixtureSql`SELECT note_id FROM app.notes WHERE note_id = ${mine}::uuid`;
     expect(row).toBeDefined();
+  });
+});
+
+describe("notes that show an image in Trash", () => {
+  async function createImage(title: string, parentId: string | null = null) {
+    const noteId = await create(title, false, parentId);
+    const key = `notes/${noteId}/${randomUUID()}/${title}`;
+    await fixtureSql`
+      INSERT INTO app.attachments (note_id, user_id, filename, s3_key, mime_type)
+      VALUES (${noteId}::uuid, ${userId}::uuid, ${title}, ${key}, 'image/png')
+    `;
+    return { noteId, key };
+  }
+
+  async function createShowing(title: string, ...keys: string[]) {
+    const noteId = await create(title, false);
+    // the editor escapes the ampersand when it saves
+    const content = keys.map((key) => `![1.00](/api/upload?path=${encodeURIComponent(key)}\\&stream=1)`).join("\n\n");
+    await fixtureSql`UPDATE app.notes SET content = ${content} WHERE note_id = ${noteId}::uuid`;
+    return noteId;
+  }
+
+  const titles = async (rootId: string | null, owner = userId) =>
+    (await listNotesShowingTrash(owner, rootId)).map((note) => note.title);
+
+  it("names each live note once, for one bundle or for all of Trash", async () => {
+    const folder = await create("Week 1", true);
+    const inFolder = await createImage("diagram_1.png", folder);
+    const loose = await createImage("photo.png");
+    const kept = await createImage("kept.png");
+    await createShowing("Both", inFolder.key, loose.key);
+    await createShowing("Folder only", kept.key, inFolder.key, inFolder.key);
+    await createShowing("Unaffected", kept.key);
+    const trashedNote = await createShowing("Also in Trash", loose.key);
+    for (const id of [folder, loose.noteId, trashedNote]) await moveSubtreeToTrash(userId, id);
+
+    expect(await titles(folder)).toEqual(["Both", "Folder only"]);
+    expect(await titles(loose.noteId)).toEqual(["Both"]);
+    expect(await titles(trashedNote)).toEqual([]);
+    expect(await titles(null)).toEqual(["Both", "Folder only"]);
+  });
+
+  it("does not look into another account's notes or Trash", async () => {
+    const image = await createImage("photo.png");
+    await createShowing("Mine", image.key);
+    await moveSubtreeToTrash(userId, image.noteId);
+    const otherId = randomUUID();
+    await fixtureSql`
+      INSERT INTO app.login (user_id, email, hashed_password)
+      VALUES (${otherId}::uuid, ${`permanent-delete-${otherId}@example.test`}, 'unused')
+    `;
+    try {
+      const copied = randomUUID();
+      await createNoteWithTree({
+        noteId: copied, userId: otherId, title: "Theirs", isFolder: false, parentId: null,
+        content: `![](/api/upload?path=${encodeURIComponent(image.key)}&stream=1)`,
+      });
+
+      expect(await titles(image.noteId)).toEqual(["Mine"]);
+      expect(await titles(image.noteId, otherId)).toEqual([]);
+      expect(await titles(null, otherId)).toEqual([]);
+    } finally {
+      await fixtureSql`DELETE FROM app.login WHERE user_id = ${otherId}::uuid`;
+    }
   });
 });

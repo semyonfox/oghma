@@ -77,7 +77,11 @@ function endServerSession(id: string, completed: boolean): void {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id, completed }),
     keepalive: true,
-  }).catch(() => {});
+  })
+    .then((response) => {
+      if (completed && response.ok) window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+    })
+    .catch(() => {});
 }
 
 const IDLE_STATE = {

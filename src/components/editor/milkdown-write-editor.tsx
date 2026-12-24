@@ -8,11 +8,13 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import { ManualCardDialog } from "@/components/notes/manual-note-cards";
 import NoteReferencePicker, { type NoteOption } from "./note-reference-picker";
 import { milkdownLocale, milkdownMenus } from "./milkdown-menus";
+import { codeBlockWithMeta, escapedBrackets, keepObsidianSyntax } from "./milkdown-obsidian";
 import { createPortal } from "react-dom";
 import { Crepe, CrepeFeature } from "@milkdown/crepe";
-import { editorViewCtx, parserCtx } from "@milkdown/kit/core";
+import { editorViewCtx } from "@milkdown/kit/core";
+import { uploadConfig } from "@milkdown/kit/plugin/upload";
 import { linkSchema } from "@milkdown/kit/preset/commonmark";
-import { Slice, type Node as ProseMirrorNode } from "@milkdown/kit/prose/model";
+import type { Node as ProseMirrorNode } from "@milkdown/kit/prose/model";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { Plugin } from "@milkdown/kit/prose/state";
 import { $prose } from "@milkdown/kit/utils";
@@ -62,16 +64,9 @@ export function collectMermaidPortals(
   return portals;
 }
 
+// the caller reads the result straight back, so this can't wait for an IME
 function replaceExternalMarkdown(crepe: Crepe, markdown: string) {
-  crepe.editor.action((ctx) => {
-    const view = ctx.get(editorViewCtx);
-    const doc = ctx.get(parserCtx)(markdown);
-    if (!doc) return;
-    const transaction = view.state.tr
-      .replace(0, view.state.doc.content.size, new Slice(doc.content, 0, 0))
-      .setMeta("addToHistory", false);
-    view.dispatch(transaction);
-  });
+  crepe.setMarkdown(markdown, { addToHistory: false, deferWhileComposing: false });
 }
 
 export function shouldApplyExternalMarkdown(
@@ -478,6 +473,8 @@ export default function MilkdownWriteEditor({
       ariaLabel: translate("Note editor"),
       locale: milkdownLocale(translate),
       defaultValue,
+      // blocks nobody edited are saved exactly as they were written
+      preserveSource: true,
       features: {
         [CrepeFeature.AI]: false,
         [CrepeFeature.TopBar]: true,
@@ -510,7 +507,18 @@ export default function MilkdownWriteEditor({
         },
       },
     });
-    crepe.editor.use(safeRawHtmlPlugin);
+    // a failed upload has no URL, and Crepe would insert an empty image for it
+    crepe.editor.config((ctx) => {
+      ctx.update(uploadConfig.key, (config) => ({
+        ...config,
+        uploader: async (...args) => {
+          const nodes = await config.uploader(...args);
+          return Array.isArray(nodes) ? nodes.filter((node) => node.attrs.src) : nodes;
+        },
+      }));
+    });
+    crepe.editor.config(keepObsidianSyntax);
+    crepe.editor.use(safeRawHtmlPlugin).use(codeBlockWithMeta).use(escapedBrackets);
 
     crepe.on((listener) => {
       listener.markdownUpdated((_ctx, markdown) => {

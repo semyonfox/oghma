@@ -98,7 +98,7 @@ describe("syncAssignmentMetadata Canvas deletions", () => {
         data: [
           { id: "7", name: "Essay", due_at: "2026-10-01T10:00:00Z" },
           // locked rows are listed, so they must never be pruned
-          { id: "8", name: "Locked", due_at: "2026-10-01T10:00:00Z", locked_for_user: true },
+          { id: "8", name: "Locked", due_at: "2020-10-01T10:00:00Z", locked_for_user: true },
         ],
         forbidden: false,
       }),
@@ -168,14 +168,19 @@ describe("shouldSyncAssignment", () => {
     ).toBe(false);
   });
 
-  it("skips locked assignments", () => {
+  it("keeps locked work until its deadline passes, then only if it was handed in", () => {
+    const quiz = {
+      published: true,
+      locked_for_user: true,
+      unlock_at: "2026-03-01T09:30:00Z",
+      due_at: "2026-03-01T10:00:00Z",
+    };
+    expect(shouldSyncAssignment(quiz, Date.parse("2026-02-01T10:00:00Z"))).toBe(true);
+    const closed = Date.parse("2026-03-02T10:00:00Z");
+    expect(shouldSyncAssignment(quiz, closed)).toBe(false);
     expect(
-      shouldSyncAssignment({
-        published: true,
-        locked_for_user: true,
-        due_at: "2026-03-01T10:00:00Z",
-      }),
-    ).toBe(false);
+      shouldSyncAssignment({ ...quiz, submission: { submitted_at: "2026-03-01T09:45:00Z" } }, closed),
+    ).toBe(true);
   });
 
   it("skips undated and unsubmitted assignments", () => {

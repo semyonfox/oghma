@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NoteConflictError } from "@/lib/notes/api/note";
 import useNoteStore from "@/lib/notes/state/note";
 import {
   confirmedChoices,
@@ -160,16 +161,50 @@ export function normaliseTagInput(value: string): string {
   return value.replace(/^#+/, "").replace(/\s/g, "-");
 }
 
-export async function readNoteContent(noteId: string, signal?: AbortSignal): Promise<string> {
-  const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { signal, cache: "no-store" });
-  if (!response.ok) throw new Error("Note unavailable");
-  const body = z.object({ content: z.string().nullable().optional() }).parse(await response.json());
-  return body.content ?? "";
+export interface NoteVersion {
+  content: string;
+  updatedAt: string;
 }
 
-// mutateNote broadcasts the saved body with its stamp, which clean editors adopt
-export async function writeNoteContent(noteId: string, content: string): Promise<void> {
-  await useNoteStore.getState().mutateNote(noteId, { content });
+export async function readNoteContent(noteId: string, signal?: AbortSignal): Promise<NoteVersion> {
+  const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { signal, cache: "no-store" });
+  if (!response.ok) throw new Error("Note unavailable");
+  const body = z
+    .object({ content: z.string().nullable().optional(), updatedAt: z.string() })
+    .parse(await response.json());
+  return { content: body.content ?? "", updatedAt: body.updatedAt };
+}
+
+const SAVE_ATTEMPTS = 3;
+
+/**
+ * Apply `update` to the version the caller loaded. If the note was saved
+ * elsewhere since, apply it to the newer text instead of overwriting that.
+ * Resolves with the version now stored.
+ */
+export async function updateNoteContent(
+  noteId: string,
+  loaded: NoteVersion,
+  update: (content: string) => string | null,
+  onReload: () => Promise<void>,
+): Promise<NoteVersion> {
+  let base = loaded;
+  for (let attempt = 1; ; attempt += 1) {
+    const content = update(base.content);
+    if (content === null || content === base.content) return base;
+    try {
+      // mutateNote broadcasts the saved body with its stamp, which clean editors adopt
+      const saved = await useNoteStore
+        .getState()
+        .mutateNote(noteId, { content, expectedUpdatedAt: base.updatedAt });
+      if (!saved?.updatedAt) throw new Error("Note save unavailable");
+      return { content, updatedAt: saved.updatedAt };
+    } catch (error) {
+      if (!(error instanceof NoteConflictError) || attempt === SAVE_ATTEMPTS) throw error;
+      base = await readNoteContent(noteId);
+      await onReload();
+    }
+  }
 }
 
 export const tagNamesSchema = z.object({

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import sql from "@/database/pgsql";
+import { effectiveStatus } from "@/lib/assignments/effective-status";
 import { withErrorHandler, type RouteParamsContext } from "@/lib/api-error";
+import { visibleBlocks } from "@/lib/planner/visible-blocks";
 import { isValidUUID } from "@/lib/utils/uuid";
 import {
   assignmentToIcalEvent,
@@ -25,7 +27,7 @@ function notFound() {
  * rotated or revoked token and an inactive account all look the same.
  */
 export const GET = withErrorHandler(async (
-  _request,
+  request,
   { params }: RouteParamsContext<{ token: string }>,
 ) => {
   const { token } = await params;
@@ -40,8 +42,9 @@ export const GET = withErrorHandler(async (
 
   const userId = loginRow.user_id;
 
-  const assignments = await sql<FeedAssignment[]>`
-    SELECT id, title, description, course_name, due_at, status
+  const blocksOnly = new URL(request.url).searchParams.get("only") === "blocks";
+  const assignments = blocksOnly ? [] : await sql<FeedAssignment[]>`
+    SELECT id, title, description, course_name, due_at, ${effectiveStatus()} AS status
     FROM app.assignments a
     WHERE user_id = ${userId}::uuid
       AND due_at IS NOT NULL
@@ -57,6 +60,7 @@ export const GET = withErrorHandler(async (
       ON a.id = tb.assignment_id AND a.user_id = tb.user_id
     WHERE tb.user_id = ${userId}::uuid
       AND tb.starts_at >= NOW() - INTERVAL '30 days'
+      AND ${visibleBlocks()}
     ORDER BY tb.starts_at ASC
   `;
 
@@ -64,7 +68,7 @@ export const GET = withErrorHandler(async (
   const ical = buildIcalCalendar([
     ...assignments.map((assignment) => assignmentToIcalEvent(assignment, dtstamp)),
     ...timeBlocks.map((block) => timeBlockToIcalEvent(block, dtstamp)),
-  ]);
+  ], blocksOnly);
 
   return new NextResponse(ical, {
     status: 200,

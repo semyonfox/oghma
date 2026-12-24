@@ -6,6 +6,7 @@ import AssignmentTracker from "@/components/assignments/assignment-tracker";
 import MonthView from "@/components/calendar/month-view";
 import WeekView from "@/components/calendar/week-view";
 import DayAgendaDialog from "@/components/calendar/day-agenda-dialog";
+import "@/components/assignments/assignment-details";
 const mocks = vi.hoisted(() => ({ update: vi.fn(), selectDate: vi.fn(), fetch: vi.fn().mockResolvedValue(undefined), celebrate: vi.fn(), settings: {} }));
 const assignment: Assignment = {
   id: "task-1", title: "Database project", description: "Design a relational schema.",

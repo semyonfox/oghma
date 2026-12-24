@@ -1,8 +1,8 @@
 # Android alpha
 
-> Status: 0.1.8 released 2026-12-03; 0.1.5 was never released
+> Status: 0.1.9 released 2026-12-24; 0.1.5 was never released
 >
-> Last reviewed: 2026-10-15
+> Last reviewed: 2026-12-24
 
 The Android application lives in [`apps/mobile`](../../apps/mobile/README.md), with its own npm package and lockfile. Version 0.1.3 replaces the limited native notes/chat screens with the existing Next.js website in React Native WebView. The website remains at the repository root. Its responsive navigation, Milkdown rich editor, PDF.js renderer, chat, calendar, quizzes and settings are used directly inside the app.
 
@@ -146,6 +146,19 @@ update channel are outside this preparation.
 - [React Native WebView reference](https://github.com/react-native-webview/react-native-webview/blob/master/docs/Reference.md)
 - [Expo browser authentication](https://docs.expo.dev/versions/latest/sdk/webbrowser/)
 - [Local native builds](https://docs.expo.dev/guides/local-app-development/)
+
+## 0.1.9 offline start
+
+Status: released 2026-12-24 as GitHub prerelease `android-alpha-v0.1.9`, versionCode 10.
+Starting the app with no connection now keeps the recovery screen and the way
+into offline notes. In 0.1.8 that screen disappeared again straight away. It also
+updates React Native to 0.88.2 and the SDK 58 native modules. As a native release
+it has a new runtime version, so OTA updates for 0.1.8 do not reach it.
+
+Verification on 2026-12-24: 33 contract tests and type checking passed. The
+signed APK has package `ie.oghmanotes.alpha`, versionCode 10, versionName 0.1.9
+and the `production` update channel. Its v2 signing certificate and permissions
+match 0.1.8, and it passes 16 KB ZIP alignment.
 
 ## 0.1.8 Expo SDK 58
 

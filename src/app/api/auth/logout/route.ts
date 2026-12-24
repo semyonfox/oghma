@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import sql from "@/database/pgsql";
 import { parseJsonObject, requireAuth, withErrorHandler } from "@/lib/api-error";
-import { clearSessionCookies } from "@/lib/auth/session";
+import { clearSessionCookies, forgetLastSession } from "@/lib/auth/session";
 
 const AUTH_JS_FLOW_COOKIES = [
   "authjs.csrf-token",
@@ -18,9 +18,11 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     await sql`UPDATE app.login SET session_version = session_version + 1
       WHERE user_id = ${user.user_id}::uuid`;
   }
-  return clearSessionCookies(
-    NextResponse.json({ success: true, message: "Logged out successfully" }),
-    request,
-    AUTH_JS_FLOW_COOKIES,
+  return forgetLastSession(
+    clearSessionCookies(
+      NextResponse.json({ success: true, message: "Logged out successfully" }),
+      request,
+      AUTH_JS_FLOW_COOKIES,
+    ),
   );
 });

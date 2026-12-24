@@ -120,9 +120,9 @@ embedding model plus the current cache format version.
   or vault payloads.
 
 Default BullMQ jobs use three attempts with exponential backoff. Vault import
-and export enqueue sites override this to one attempt; in particular, a
-partial vault-import retry is not yet idempotent and can create duplicate
-notes.
+and export enqueue sites override this to one attempt. BullMQ still redelivers
+a vault import whose worker died, and that delivery resumes where it stopped
+([ADR-0001](../decisions/adr-0001-vault-import-failure.md)).
 
 Canvas discovery does not fan every file directly into the provider queue.
 Pending files pass through a provider-neutral scheduler using smooth weighted
@@ -177,15 +177,17 @@ variable.
   re-enqueues orphaned Canvas discovery jobs.
 - Vault jobs persist progress and support cooperative cancellation between files. A
   vault import that encounters a per-file failure retains files created before
-  the failure but ends in `failed` rather than claiming a complete archive;
-  retrying it is still non-idempotent until replay identity is implemented.
+  the failure but ends in `failed` rather than claiming a complete archive.
+  Importing the same ZIP again skips what was published and finishes the rest.
   Folders merge by title into the existing tree. A cancel on a queued vault job
   takes effect immediately. Jobs whose worker died are expired by the status,
   import-start and export routes: `processing` with no heartbeat for 30
   minutes, or `queued` for 2 hours.
 - The vault ZIP reader (`zip-stream.ts`) caps an archive at 50,000 entries,
   250 MB per entry, 20 GB inflated and 512 MB staged on disk; `tree-builder.ts`
-  caps folder depth at 32 levels.
+  caps a path at 100 levels and a name at 255 characters. A path over either
+  cap or containing `..` is left out, and the finished job's `error_message`
+  names it. OS and VCS metadata such as `__MACOSX` is dropped silently.
 - Marker page ranges produce explicit extraction-coverage metadata, but there is no automatic full-document enrichment pass after a successful partial preview.
 - `MARKER_OCR_ENABLED` accepts `1`, `true`, `on` or `yes`; anything else, including `false`, bypasses Marker even when `MARKER_API_URL` is configured. `pdf-parse` remains a text-layer fallback, not OCR, so scanned PDFs will not become searchable while OCR is disabled.
 - Serverless Marker creates `app.marker_jobs` before provider work, uses a
@@ -227,7 +229,11 @@ variable.
 | [`src/lib/canvas/import-extraction.ts`](../../src/lib/canvas/import-extraction.ts) | `canvas-file` and `canvas-extract` stages, extract recovery, direct `/api/upload` extraction, retries, Marker completion and job completion |
 | [`src/lib/canvas/import-cache.ts`](../../src/lib/canvas/import-cache.ts) | Content hashing, shared artifacts, cached vector reuse, and ownership guards |
 | [`src/lib/canvas/import-embedding.ts`](../../src/lib/canvas/import-embedding.ts) | Extraction, chunking, embedding, and Qdrant indexing handoff |
-| [`src/lib/marker/serverless.ts`](../../src/lib/marker/serverless.ts) | Durable Marker submission, provider dispatch, result handoff, and recovery |
+| [`src/lib/marker/serverless.ts`](../../src/lib/marker/serverless.ts) | Durable Marker submission |
+| [`src/lib/marker/dispatch.ts`](../../src/lib/marker/dispatch.ts) | One paid dispatch per job, then observation of its result |
+| [`src/lib/marker/providers.ts`](../../src/lib/marker/providers.ts) | The Vast and RunPod requests |
+| [`src/lib/marker/job-state.ts`](../../src/lib/marker/job-state.ts) | Status changes on `app.marker_jobs` and the result handoff |
+| [`src/lib/marker/recovery.ts`](../../src/lib/marker/recovery.ts) | Requeues stranded jobs |
 | [`src/lib/marker/vast.ts`](../../src/lib/marker/vast.ts) | Bounded Vast REST routing/polling client |
 | [`src/lib/canvas/extraction-retry.ts`](../../src/lib/canvas/extraction-retry.ts) | Delayed retry schedule |
 | [`src/lib/vault/import-worker.ts`](../../src/lib/vault/import-worker.ts) | Streaming vault import, progress, and cancellation |

@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
-import useCalendarStore from "@/lib/notes/state/calendar";
+import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
 import { formatDateKey, parseDateKey } from "@/lib/notes/utils/calendar-date";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -21,6 +21,11 @@ interface StudyBlockDialogProps {
   initialStart?: string;
   initialEnd?: string;
   assignment?: Assignment;
+  block?: TimeBlock;
+}
+
+function clockTime(date: Date) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
 function defaultTimeRange(dateKey: string) {
@@ -33,9 +38,7 @@ function defaultTimeRange(dateKey: string) {
   rounded.setSeconds(0, 0);
   rounded.setMinutes(Math.ceil(rounded.getMinutes() / 30) * 30);
   const end = new Date(rounded.getTime() + 30 * 60_000);
-  const time = (date: Date) =>
-    `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  return { start: time(rounded), end: time(end) };
+  return { start: clockTime(rounded), end: clockTime(end) };
 }
 
 function localDateTime(dateKey: string, time: string): Date | null {
@@ -55,10 +58,12 @@ export default function StudyBlockDialog({
   initialStart,
   initialEnd,
   assignment,
+  block,
 }: StudyBlockDialogProps) {
   const swipe = useSwipeDismiss({ open, onClose });
   const { t } = useI18n();
   const createTimeBlock = useCalendarStore((state) => state.createTimeBlock);
+  const moveTimeBlock = useCalendarStore((state) => state.moveTimeBlock);
   const timeBlocks = useCalendarStore((state) => state.timeBlocks);
   const formId = useId();
   const titleId = `${formId}-title`;
@@ -75,12 +80,12 @@ export default function StudyBlockDialog({
   useEffect(() => {
     if (!open) return;
     const defaults = defaultTimeRange(initialDate);
-    setTitle(assignment?.title ?? "");
+    setTitle(block?.assignment_title ?? block?.title ?? assignment?.title ?? "");
     setDate(initialDate);
-    setStart(initialStart ?? defaults.start);
-    setEnd(initialEnd ?? defaults.end);
+    setStart(block ? clockTime(new Date(block.starts_at)) : initialStart ?? defaults.start);
+    setEnd(block ? clockTime(new Date(block.ends_at)) : initialEnd ?? defaults.end);
     setError(null);
-  }, [initialDate, initialEnd, initialStart, open, assignment]);
+  }, [initialDate, initialEnd, initialStart, open, assignment, block]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -92,9 +97,10 @@ export default function StudyBlockDialog({
     }
 
     const overlaps = timeBlocks.some(
-      (block) =>
-        new Date(block.starts_at).getTime() < endsAt.getTime() &&
-        new Date(block.ends_at).getTime() > startsAt.getTime(),
+      (other) =>
+        other.id !== block?.id &&
+        new Date(other.starts_at).getTime() < endsAt.getTime() &&
+        new Date(other.ends_at).getTime() > startsAt.getTime(),
     );
     if (overlaps) {
       setError(t("This time overlaps another study block"));
@@ -104,13 +110,15 @@ export default function StudyBlockDialog({
     setSaving(true);
     setError(null);
     const run = async () => {
-      const created = await createTimeBlock({
-        assignment_id: assignment?.id,
-        title: assignment?.title ?? (title.trim() || undefined),
-        starts_at: startsAt.toISOString(),
-        ends_at: endsAt.toISOString(),
-      });
-      if (!created) {
+      const saved = block
+        ? await moveTimeBlock(block.id, startsAt, endsAt)
+        : await createTimeBlock({
+            assignment_id: assignment?.id,
+            title: assignment?.title ?? (title.trim() || undefined),
+            starts_at: startsAt.toISOString(),
+            ends_at: endsAt.toISOString(),
+          });
+      if (!saved) {
         setError(t("Something went wrong"));
         return;
       }
@@ -123,7 +131,7 @@ export default function StudyBlockDialog({
   };
 
   const inputClassName =
-    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:text-sm";
+    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 dark:[color-scheme:dark] lg:text-sm";
 
   return (
     <Dialog open={open} onClose={onClose} className="relative z-[70]">
@@ -132,7 +140,7 @@ export default function StudyBlockDialog({
         <DialogPanel {...swipe} className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:max-w-sm sm:rounded-radius-lg">
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
             <DialogTitle className="text-sm font-medium text-text-secondary">
-              {t("Add study block")}
+              {block ? t("Move study block") : t("Add study block")}
             </DialogTitle>
             <button
               type="button"
@@ -159,11 +167,11 @@ export default function StudyBlockDialog({
               <input
                 id={titleId}
                 value={title}
-                readOnly={!!assignment}
+                readOnly={!!assignment || !!block}
                 onChange={(event) => setTitle(event.target.value)}
                 className={inputClassName}
                 placeholder={t("Study block")}
-                autoFocus
+                autoFocus={!block}
               />
             </div>
 
@@ -180,6 +188,7 @@ export default function StudyBlockDialog({
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
                 className={inputClassName}
+                autoFocus={!!block}
                 required
               />
             </div>
@@ -233,7 +242,9 @@ export default function StudyBlockDialog({
               disabled={saving}
               className="min-h-11 w-full rounded-radius-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover disabled:opacity-50"
             >
-              {saving ? t("Creating...") : t("Add study block")}
+              {block
+                ? saving ? t("Saving...") : t("Save changes")
+                : saving ? t("Creating...") : t("Add study block")}
             </button>
           </form>
         </DialogPanel>

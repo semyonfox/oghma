@@ -293,7 +293,7 @@ export function markerAssetPrefix(userId: string, noteId: string): string {
   return `marker/${userId}/${noteId}/`;
 }
 
-export function markerMetadataKey(userId: string, noteId: string): string {
+function markerMetadataKey(userId: string, noteId: string): string {
   return markerAssetKey(userId, noteId, "_metadata.json");
 }
 

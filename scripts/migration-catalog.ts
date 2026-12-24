@@ -30,7 +30,7 @@ export function migrationChecksum(contents: string): string {
   return createHash("sha256").update(contents).digest("hex");
 }
 
-export function sortMigrationFiles(files: readonly string[]): string[] {
+function sortMigrationFiles(files: readonly string[]): string[] {
   return [...files].sort((left, right) => {
     const versionDelta = Number(migrationVersion(left)) - Number(migrationVersion(right));
     return versionDelta || left.localeCompare(right);

@@ -17,7 +17,7 @@ const isFolderRow = (data: NoteModel | undefined) => !!data?.isFolder && !data.b
  * course lists them, and everything else by title so "Week 2" comes before
  * "Week 10". Modules go first because they are the course's own structure
  */
-export function compareCourseOrder(left: TreeItemModel, right: TreeItemModel): number {
+function compareCourseOrder(left: TreeItemModel, right: TreeItemModel): number {
   const folders = Number(isFolderRow(right.data)) - Number(isFolderRow(left.data));
   if (folders) return folders;
   const leftPosition = left.data?.modulePosition;

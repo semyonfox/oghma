@@ -5,9 +5,9 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
 // a study block longer than a day is a client bug, not a plan
-export const MAX_TIME_BLOCK_MS = DAY_MS;
+const MAX_TIME_BLOCK_MS = DAY_MS;
 // the month grid asks for 42 days; leave headroom without allowing unbounded scans
-export const MAX_TIME_BLOCK_RANGE_MS = 100 * DAY_MS;
+const MAX_TIME_BLOCK_RANGE_MS = 100 * DAY_MS;
 export const MAX_TIME_BLOCKS_PER_RANGE = 1000;
 
 /**

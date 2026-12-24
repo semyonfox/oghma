@@ -14,22 +14,10 @@ import {
   type ReactNode,
 } from "react";
 
-import {
-  ArrowsPointingOutIcon,
-  MinusIcon,
-  PlusIcon,
-  Squares2X2Icon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+import { Squares2X2Icon } from "@heroicons/react/24/outline";
 
-import AssignmentDetails from "@/components/assignments/assignment-details";
-import {
-  FAN_CARD_HEIGHT,
-  FAN_CARD_WIDTH,
-  FAN_MAX_CARDS,
-  fanPositions,
-  type Deck,
-} from "@/lib/study-map/decks";
+import AssignmentDetails from "@/components/assignments/lazy-assignment-details";
+import type { Deck } from "@/lib/study-map/decks";
 
 import { CARD_WIDTH, topicTrail, type FlowItem } from "@/lib/study-map/flow";
 
@@ -44,26 +32,25 @@ import {
   COMPACT_ZOOM,
   CULL_THRESHOLD,
   TOP_INSET,
-  iconButton,
   type Camera,
   type FilterKey,
   type Placed,
   filterKey,
   buildModel,
-  connector,
   rectOf,
   headerRect,
   clamp,
   matchesQuery,
   cullToView,
 } from "./study-flow-model";
-import { CardLayer, DeckLayer, type DeckLayerProps } from "./study-flow-layers";
-import { buildFlowSvg } from "./study-flow-svg";
+import { CardLayer, DeckLayer } from "./study-flow-layers";
+import { FlowLinkLabels, buildFlowSvg } from "./study-flow-svg";
 import { useFlowCamera } from "./use-flow-camera";
 import { useBoardEdits } from "./use-board-edits";
 import { ClusterFrames, ModulePanels } from "./study-flow-frames";
-import { FlowFilterMenu, FlowSearch } from "./study-flow-toolbar";
+import { FlowFilterMenu, FlowSearch, FlowZoomControls } from "./study-flow-toolbar";
 import { FlowReader } from "./study-flow-reader";
+import { cardStates, deckLinks, previewPlacement, trailContext } from "./study-flow-view";
 import { FlowConnectDialog, FlowPreview, type PendingLink } from "./study-flow-overlays";
 
 export interface StudyFlowProps {
@@ -233,39 +220,18 @@ export default function StudyFlow({
   );
 
   const cardState = useMemo(() => {
-    const state = new Map<string, string>();
-    const trailRefs = new Set(trail.map((item) => item.ref));
-    for (const placed of model.ordered) {
-      const flags: string[] = [];
-      const { ref } = placed.item;
-      if (ref === selected) flags.push("selected");
-      if (related.has(ref)) flags.push("related");
-      // a picked card fades everything it has nothing to do with
-      if (
-        !focus &&
-        !connect &&
-        selected &&
-        ref !== selected &&
-        !selectedRelated.has(ref)
-      )
-        flags.push("dim");
-      if (ref === flash) flags.push("flash");
-      if (lowerQuery && !matchesQuery(placed, lowerQuery, model.topics))
-        flags.push("dim");
-      if (focus && !trailRefs.has(ref)) {
-        const touches = tagsShown(placed.item).some(
-          (tag) => tag.topicId === focus.topicId,
-        );
-        flags.push(touches ? "supporting" : "dim");
-      }
-      if (
-        connect &&
-        placed.item.mapId !== model.byRef.get(connect.from)?.item.mapId
-      )
-        flags.push("dim");
-      if (flags.length) state.set(ref, flags.join(" "));
-    }
-    return state;
+    return cardStates({
+      model,
+      trail,
+      selected,
+      related,
+      selectedRelated,
+      focus,
+      connect,
+      flash,
+      query: lowerQuery,
+      tagsShown,
+    });
   }, [
     connect,
     flash,
@@ -851,35 +817,13 @@ export default function StudyFlow({
     ? model.modules.find((module) => module.mapId === focusTopic.mapId)
     : undefined;
   const lookup = (ref: string) => model.byRef.get(ref);
-  const toScreen = (x: number, y: number) => ({
-    x: x * view.z + view.x,
-    y: y * view.z + view.y,
-  });
-
-  const previewStyle = (() => {
-    if (!previewPlaced) return undefined;
-    if (deckMode) {
-      const width = Math.min(340, view.w - 16);
-      const top = view.w < 640 ? Math.max(8, view.h - 420) : TOP_INSET + 8;
-      return {
-        left: view.w - width - (view.w < 640 ? 8 : 16),
-        top,
-        width,
-        maxHeight: view.h - top - 8,
-      };
-    }
-    const placed = positionOf(previewPlaced.item.ref) ?? previewPlaced;
-    const topLeft = toScreen(placed.x, placed.y);
-    const right = toScreen(placed.x + CARD_WIDTH, placed.y);
-    const width = Math.min(360, view.w - 16);
-    const left =
-      right.x + 12 + width < view.w
-        ? right.x + 12
-        : Math.max(8, topLeft.x - 12 - width);
-    const height = Math.min(560, view.h - 16);
-    const top = clamp(topLeft.y, 8, Math.max(8, view.h - height - 8));
-    return { left, top, width, maxHeight: view.h - top - 8 };
-  })();
+  const previewStyle = previewPlaced
+    ? previewPlacement(
+        view,
+        deckMode,
+        positionOf(previewPlaced.item.ref) ?? previewPlaced,
+      )
+    : undefined;
 
   const weekOptions = (placed: Placed) => {
     const max =
@@ -898,67 +842,14 @@ export default function StudyFlow({
     const placed = model.byRef.get(ref);
     return placed ? matchesQuery(placed, lowerQuery, model.topics) : false;
   };
-  const deckOf = (ref: string) => {
-    const placed = model.byRef.get(ref);
-    const key = placed?.module.layout.primary.get(ref);
-    const entry = deckTable.modules.find(
-      ({ module }) => module === placed?.module,
-    );
-    const deck = entry?.table.decks.find((candidate) => candidate.key === key);
-    return entry && deck ? { deck, originY: entry.originY } : null;
-  };
-  // the picked card in a fan points at the decks of whatever it links to
-  const deckLines: DeckLayerProps["lines"] = [];
-  const litDecks = new Set(openDeck ? [openDeck] : []);
-  const fanned = deckMode && openDeck && selected
-    ? deckTable.modules.flatMap((entry) =>
-        entry.table.decks
-          .filter((deck) => deck.id === openDeck)
-          .map((deck) => ({ deck, originY: entry.originY })),
-      )[0]
-    : null;
-  if (fanned && selected) {
-    const refs = visibleRefs(fanned.deck).slice(0, FAN_MAX_CARDS);
-    const index = refs.indexOf(selected);
-    const slots = fanPositions(
-      { x: fanned.deck.x, y: fanned.originY + fanned.deck.y },
-      refs.length + (visibleRefs(fanned.deck).length > refs.length ? 1 : 0),
-      deckTable.width,
-    );
-    const slot = slots[index];
-    if (slot) {
-      const labelFor = (other: string) =>
-        model.links.find(
-          (link) =>
-            (link.source === selected && link.target === other) ||
-            (link.target === selected && link.source === other),
-        )?.label ?? (model.sources.has(selected) ? "uses" : "used in");
-      const seen = new Set<string>();
-      for (const other of selectedRelated) {
-        const target = deckOf(other);
-        if (!target || target.deck.id === openDeck) continue;
-        if (seen.has(target.deck.id)) continue;
-        seen.add(target.deck.id);
-        litDecks.add(target.deck.id);
-        const geometry = connector(
-          { x: slot.x, y: slot.y, w: FAN_CARD_WIDTH, h: FAN_CARD_HEIGHT },
-          {
-            x: target.deck.x,
-            y: target.originY + target.deck.y,
-            w: target.deck.width,
-            h: target.deck.height,
-          },
-        );
-        deckLines.push({
-          key: `${selected}-${target.deck.id}`,
-          d: geometry.d,
-          x: geometry.mid.x,
-          y: geometry.mid.y,
-          label: labelFor(other),
-        });
-      }
-    }
-  }
+  const { lines: deckLines, lit: litDecks } = deckLinks({
+    model,
+    table: deckTable,
+    openDeck,
+    selected: deckMode ? selected : null,
+    related: selectedRelated,
+    visibleRefs,
+  });
 
   const onSearch = () => {
     if (!lowerQuery) return;
@@ -1104,27 +995,7 @@ export default function StudyFlow({
             >
               {svg.over}
             </svg>
-            {svg.labels.map((label) => (
-                <div
-                  key={label.key}
-                  className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full border bg-surface px-2 py-0.5 text-xs text-text-secondary ${label.tone === "cross" ? "border-dashed border-border" : label.tone === "strong" ? "border-text-tertiary text-text shadow-raised" : "border-border-subtle"}`}
-                  style={{ left: label.x, top: label.y }}
-                >
-                  {label.text}
-                  {label.link?.origin === "yours" &&
-                    label.tone === "strong" && (
-                      <button
-                        type="button"
-                        data-flow-overlay
-                        className="pointer-events-auto rounded-full p-0.5 text-text-tertiary hover:text-error-600"
-                        aria-label={`Remove link ${label.text}`}
-                        onClick={() => removeLink(label.link!)}
-                      >
-                        <XMarkIcon className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                    )}
-                </div>
-              ))}
+            <FlowLinkLabels labels={svg.labels} removeLink={removeLink} />
             </div>
             )}
           </div>
@@ -1141,48 +1012,7 @@ export default function StudyFlow({
                 }
                 trail={trail}
                 stop={focus?.stop ?? 0}
-                supporting={focusModule.items.filter(
-                  (item) =>
-                    !stops.has(item.ref) &&
-                    tagsShown(item).some(
-                      (tag) => tag.topicId === focusTopic.id,
-                    ),
-                )}
-                goesWith={focusModule.topics
-                  .filter((topic) => topic.id !== focusTopic.id)
-                  .map((topic) => ({
-                    topic,
-                    count: focusModule.items.filter(
-                      (item) =>
-                        item.tags.some((tag) => tag.topicId === topic.id) &&
-                        item.tags.some((tag) => tag.topicId === focusTopic.id),
-                    ).length,
-                  }))
-                  .filter((entry) => entry.count > 0)
-                  .sort((a, b) => b.count - a.count)}
-                bridges={model.bridges
-                  .filter(
-                    (bridge) =>
-                      bridge.a === focusTopic.id || bridge.b === focusTopic.id,
-                  )
-                  .flatMap((bridge) => {
-                    const other = model.topics.get(
-                      bridge.a === focusTopic.id ? bridge.b : bridge.a,
-                    );
-                    const module = model.modules.find(
-                      (entry) => entry.mapId === other?.mapId,
-                    );
-                    return other && module
-                      ? [
-                          {
-                            topic: other,
-                            bridge,
-                            moduleName: module.name,
-                            loaded: true,
-                          },
-                        ]
-                      : [];
-                  })}
+                {...trailContext(model, focusModule, focusTopic, stops, tagsShown)}
                 topics={model.topics}
                 onStep={step}
                 onGo={(ref) => goTo(ref, true)}
@@ -1228,42 +1058,12 @@ export default function StudyFlow({
             />
           )}
 
-          <div
-            data-flow-overlay
-            className={`absolute bottom-3 right-3 z-30 ${islandClass}`}
-          >
-            {saveStatus}
-            <button
-              type="button"
-              className={iconButton}
-              onClick={() => zoomBy(0.8)}
-              aria-label="Zoom out"
-            >
-              <MinusIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <span
-              className="min-w-12 text-center text-xs tabular-nums text-text-tertiary"
-              aria-live="off"
-            >
-              {Math.round(view.z * 100)}%
-            </span>
-            <button
-              type="button"
-              className={iconButton}
-              onClick={() => zoomBy(1.25)}
-              aria-label="Zoom in"
-            >
-              <PlusIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={iconButton}
-              onClick={fit}
-              aria-label="Fit everything"
-            >
-              <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+          <FlowZoomControls
+            zoom={view.z}
+            saveStatus={saveStatus}
+            zoomBy={zoomBy}
+            fit={fit}
+          />
           {model.ordered.length === 0 && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center">
               <p className="max-w-sm text-sm text-text-secondary">

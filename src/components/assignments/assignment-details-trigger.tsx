@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { Assignment } from "@/lib/notes/state/assignments";
-import AssignmentDetails from "./assignment-details";
+import AssignmentDetails, { preloadAssignmentDetails } from "./lazy-assignment-details";
 
 export default function AssignmentDetailsTrigger({
   assignment,
@@ -20,6 +20,8 @@ export default function AssignmentDetailsTrigger({
         type="button"
         className={className}
         aria-haspopup="dialog"
+        onPointerEnter={preloadAssignmentDetails}
+        onFocus={preloadAssignmentDetails}
         onClick={(event) => {
           event.stopPropagation();
           setOpen(true);

@@ -16,6 +16,7 @@ import { enqueueNoteReindexJob } from "@/lib/queue";
 import { getOptionalCanvasTooling } from "@/lib/chat/canvas-tooling";
 import { searchChatChunks } from "@/lib/chat/chunk-search";
 import { APP_GUIDE_TOPIC_IDS, getAppGuide } from "@/lib/chat/app-guide";
+import { visibleBlocks } from "@/lib/planner/visible-blocks";
 import {
   buildToolBudgetInstruction,
   buildToolBudgetControls,
@@ -52,7 +53,7 @@ function inferNoteTitle(content: string): string {
 }
 
 // model-supplied times reach PostgreSQL as normalized UTC, never as raw text
-export function parseTimeRange(startValue: string, endValue: string) {
+function parseTimeRange(startValue: string, endValue: string) {
   const start = new Date(startValue);
   const end = new Date(endValue);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
@@ -524,6 +525,7 @@ export function createChatTools(
         WHERE tb.user_id = ${userId}::uuid
           AND tb.starts_at < ${end}::timestamptz
           AND tb.ends_at > ${start}::timestamptz
+          AND ${visibleBlocks()}
         ORDER BY tb.starts_at ASC
         LIMIT 50
       `;

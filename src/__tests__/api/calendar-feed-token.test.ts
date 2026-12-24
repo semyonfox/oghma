@@ -40,8 +40,8 @@ function arrange(
   return queries;
 }
 
-async function fetchFeed(token = CURRENT_TOKEN) {
-  return GET(new NextRequest(`http://localhost/api/calendar/ical/${token}`), {
+async function fetchFeed(token = CURRENT_TOKEN, query = "") {
+  return GET(new NextRequest(`http://localhost/api/calendar/ical/${token}${query}`), {
     params: Promise.resolve({ token }),
   });
 }
@@ -96,6 +96,19 @@ describe("calendar bearer feed", () => {
 
     const blockQuery = queries.find((query) => query.includes("FROM app.time_blocks"));
     expect(blockQuery).toMatch(/a\.user_id = tb\.user_id/);
+  });
+
+  it("exports blocks alone without including assignment deadlines", async () => {
+    arrange("active", {
+      assignments: [{ id: "a1", title: "Essay", due_at: "2026-10-10T12:00:00Z" }],
+      timeBlocks: [{
+        id: "b1", title: "Study", starts_at: "2026-10-09T12:00:00Z",
+        ends_at: "2026-10-09T13:00:00Z", completed: false,
+      }],
+    });
+    const body = await (await fetchFeed(CURRENT_TOKEN, "?only=blocks")).text();
+    expect(body).toContain("UID:timeblock-b1@oghmanotes");
+    expect(body).not.toContain("UID:assignment-");
   });
 
   it("serves RFC 5545 output with VEVENT-valid statuses", async () => {

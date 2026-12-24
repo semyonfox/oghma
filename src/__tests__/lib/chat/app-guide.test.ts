@@ -1,15 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+import { Locale } from "@/locales";
 import {
   APP_GUIDE_TOPIC_IDS,
   APP_GUIDE_TOPICS,
-  SUGGESTED_APP_HELP_PROMPTS,
   findAppGuideTopic,
   getAppGuide,
   renderGettingStartedNote,
 } from "@/lib/chat/app-guide";
 import { createChatTools } from "@/lib/chat/build-stream";
-import { loadLocaleData } from "@/lib/i18n/locale-data";
-import { Locale, supportedLocales } from "@/locales";
 
 describe("app guide", () => {
   it("defines complete, unique topics with internal routes", () => {
@@ -65,17 +63,6 @@ describe("app guide", () => {
     expect(note).toContain("Einstellungen → Canvas");
     expect(note).toContain("/settings#canvas");
     expect(note).not.toContain("## Fun fact");
-  });
-
-  it("has non-empty translations for every suggested app-help prompt", async () => {
-    for (const locale of supportedLocales) {
-      const { dict } = await loadLocaleData(locale);
-      for (const prompt of SUGGESTED_APP_HELP_PROMPTS) {
-        expect(dict[prompt], `${locale}: ${prompt}`).toEqual(
-          expect.stringMatching(/\S/),
-        );
-      }
-    }
   });
 
   it.each([true, false])(

@@ -56,7 +56,7 @@ export function validateFiles(
   return null;
 }
 
-export const attemptSchema = z.object({
+const attemptSchema = z.object({
   attempt: z.number().int().positive(),
   submittedAt: z.iso.datetime({ offset: true }),
   type: z.string().nullable(),

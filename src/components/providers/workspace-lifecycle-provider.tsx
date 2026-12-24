@@ -63,6 +63,11 @@ function userIdFromResponse(value: unknown): string | null {
   return typeof userId === "string" && userId.length > 0 ? userId : null;
 }
 
+async function sessionWasRevoked(response: Response): Promise<boolean> {
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" && body !== null && "revoked" in body && body.revoked === true;
+}
+
 export default function WorkspaceLifecycleProvider({
   children,
 }: {
@@ -96,7 +101,7 @@ export default function WorkspaceLifecycleProvider({
     };
   }, [managedPath]);
 
-  const refreshIdentity = async () => {
+  const refreshIdentity = async (signedOut = false) => {
     const request = ++identityRequest.current;
     setIdentityError(false);
     const run = async () => {
@@ -110,8 +115,13 @@ export default function WorkspaceLifecycleProvider({
       if (response.ok && !nextUserId) {
         throw new Error("auth API returned no user ID");
       }
+      const revoked = response.status === 401 && await sessionWasRevoked(response);
       if (request !== identityRequest.current) return false;
-      await reconcileWorkspaceSession(nextUserId);
+      // an expired session keeps the owner's drafts. signing out, here or on
+      // another device, and deleting the account do not
+      if (!nextUserId && (signedOut || revoked)) {
+        await reconcileWorkspaceSession(null, { dropDrafts: true });
+      } else await reconcileWorkspaceSession(nextUserId);
       if (request !== identityRequest.current) return false;
       setUserId(nextUserId);
       identityResolved.current = true;
@@ -221,7 +231,7 @@ export default function WorkspaceLifecycleProvider({
 
     const handleInvalidation = async (event: WorkspaceInvalidation) => {
       if (event.scope === "session") {
-        const identityVerified = await verifyIdentity();
+        const identityVerified = await verifyIdentity(true);
         if (!identityVerified) {
           throw new Error("Workspace identity refresh did not complete");
         }
@@ -257,7 +267,7 @@ export default function WorkspaceLifecycleProvider({
     });
   }, [userId]);
 
-  const value = { userId, ready, refreshIdentity };
+  const value = { userId, ready, refreshIdentity: () => refreshIdentity() };
 
   return (
     <WorkspaceSessionContext value={value}>

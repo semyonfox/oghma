@@ -5,16 +5,10 @@ import { mkdir, open, unlink } from "node:fs/promises";
 import { exportForOghma } from "./export.ts";
 import { startBridge } from "./bridge.ts";
 import { scanArchive, downloadSelected } from "./archive.ts";
-import {
-  readCatalogue,
-  saveCatalogue,
-  readRules,
-  filterPapers,
-  importPapers,
-  extractSelected,
-  readQuestions,
-  type Filters,
-} from "./library.ts";
+import { readCatalogue, saveCatalogue, readRules } from "./catalogue.ts";
+import { filterPapers, type Filters } from "./filter.ts";
+import { importPapers } from "./pdf-store.ts";
+import { extractSelected, readQuestions } from "./extraction.ts";
 
 const help = `Usage: npm run papers -- COMMAND [options]
 
