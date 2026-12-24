@@ -52,6 +52,20 @@ describe("openLinkedFileBeside", () => {
     expect(useLayoutStore.getState().paneB).toBeNull();
   });
 
+  it.each([
+    { id: "deep", title: "Exam.pdf", s3Key: "notes/deep/a/exam.pdf" },
+    { id: "essay", title: "Essay.md" },
+  ])("ignores a late link to $title after switching notes", async (file) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(file)));
+    const opening = openLinkedFileBeside(file.id);
+    const store = useLayoutStore.getState();
+    store.setPaneA({ fileId: "revision", fileType: "note" });
+    store.setPaneB({ fileId: "slides", fileType: "pdf" });
+
+    await expect(opening).resolves.toBe(true);
+    expect(useLayoutStore.getState().sideFiles.map((tab) => tab.fileId)).toEqual(["slides"]);
+  });
+
   it("asks the server about a file the tree has not loaded", async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ id: "deep", title: "Exam.pdf", s3Key: "notes/deep/a/exam.pdf", mimeType: "application/pdf" }),
