@@ -27,10 +27,15 @@ export default function CalendarSubscription() {
   const [blocksOnly, setBlocksOnly] = useState(false);
 
   useEffect(() => {
+    let active = true;
     fetchCalendarToken("GET")
-      .then(setCalendarToken)
-      .catch(() => setCalendarToken(null))
-      .finally(() => setLoading(false));
+      .catch(() => null)
+      .then((token) => {
+        if (!active) return;
+        setCalendarToken(token);
+        setLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   async function handleRegenerateToken() {
@@ -79,7 +84,7 @@ export default function CalendarSubscription() {
       </p>
 
       {calendarToken && (
-        <label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text sm:min-h-9">
+        <label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text lg:min-h-9">
           <input
             type="checkbox"
             className="size-4 shrink-0 accent-accent"
@@ -95,17 +100,18 @@ export default function CalendarSubscription() {
       {loading ? (
         <p className="text-sm text-text-tertiary">{t("Loading...")}</p>
       ) : calendarToken ? (
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-lg:[&_button]:min-h-11">
           <input
             readOnly
             aria-label={t("Calendar Subscription")}
             value={calendarUrl ?? ""}
             onFocus={(event) => event.currentTarget.select()}
-            className="block min-h-11 min-w-0 flex-1 truncate rounded-radius-md border border-border bg-subtle px-3 py-2 font-mono text-xs text-text-secondary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:min-h-9"
+            className="block min-h-11 min-w-0 flex-1 truncate rounded-radius-md border border-border bg-subtle px-3 py-2 font-mono text-xs text-text-secondary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent lg:min-h-9"
           />
           <button
             type="button"
             onClick={handleCopyCalendarUrl}
+            disabled={regenerating}
             className={cn(secondaryBtnClass, "shrink-0")}
             title={t("Copy URL")}
           >
@@ -121,11 +127,11 @@ export default function CalendarSubscription() {
         <p className={`text-sm ${errorTextClass}`}>{t("Failed to load subscription URL")}</p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 max-lg:[&_button]:min-h-11">
         <button
           type="button"
           onClick={handleAddToGoogleCalendar}
-          disabled={!calendarUrl}
+          disabled={!calendarUrl || regenerating}
           className={cn(secondaryBtnClass, !calendarUrl ? "opacity-50 cursor-not-allowed" : "")}
         >
           {t("Add to Google Calendar")}

@@ -62,7 +62,6 @@ interface StudyPlanDialogProps {
 
 export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogProps) {
   const { activeLocale, t } = useI18n();
-  const swipe = useSwipeDismiss({ open: true, onClose });
   const [attempt, setAttempt] = useState(0);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [linkAction, setLinkAction] = useState<"keep" | "replace" | "remove">("keep");
@@ -73,8 +72,14 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   const assignments = useAssignmentStore((state) => state.assignments);
   const updateAssignment = useAssignmentStore((state) => state.updateAssignment);
   const loadError = t("Couldn’t load your study plan.");
+  const busy = pending !== null;
+  const close = () => {
+    if (!busy) onClose();
+  };
+  const swipe = useSwipeDismiss({ open: true, onClose: close });
 
   useEffect(() => {
+    if (plan) return;
     const controller = new AbortController();
     requestPlan({ signal: controller.signal })
       .then((data) => {
@@ -82,16 +87,16 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
         if (!data.plannedAt && !data.hasBusyCalendar && !data.enabled) {
           data.timezone = browserTimeZone();
         }
+        setError(null);
         setPlan(data);
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(loadError);
       });
     return () => controller.abort();
-  }, [attempt, loadError]);
+  }, [attempt, loadError, plan]);
 
   const timezone = plan?.timezone || browserTimeZone();
-  const busy = pending !== null;
   const edited = status === "edited" || linkAction !== "keep";
 
   async function submit(init: RequestInit, estimate?: Estimate) {
@@ -160,6 +165,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
 
   function estimateRow(task: z.infer<typeof taskSchema> & { missingMinutes?: number }) {
     const { assignmentId, title, dueAt, missingMinutes } = task;
+    const titleId = `study-plan-task-${assignmentId}`;
     const due = new Date(dueAt).toLocaleDateString(activeLocale, {
       day: "numeric",
       month: "short",
@@ -177,7 +183,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
         }}
       >
         <div className="min-w-0 flex-1 basis-24 self-center">
-          <p className="wrap-anywhere text-sm text-text">{title}</p>
+          <p id={titleId} className="wrap-anywhere text-sm text-text">{title}</p>
           <p className="text-xs text-text-tertiary">
             {t("Due")} <time dateTime={dueAt}>{due}</time>
           </p>
@@ -189,10 +195,11 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
             </p>
           )}
         </div>
-        <label className="w-24">
-          <span className={labelClass}>{t("Est. Hours")}</span>
+        <label className="w-24 wrap-anywhere">
+          <span className={labelClass}>{t("Estimated hours")}</span>
           <input
             name="hours"
+            aria-describedby={titleId}
             type="number"
             min="0.01"
             step="any"
@@ -203,7 +210,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
             className={inputClass}
           />
         </label>
-        <button type="submit" className={secondaryBtnClass} disabled={busy || edited}>
+        <button type="submit" aria-describedby={titleId} className={secondaryBtnClass} disabled={busy || edited}>
           {typeof pending === "object" && pending?.id === assignmentId ? t("Saving...") : t("Save")}
         </button>
       </form>
@@ -211,7 +218,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   }
 
   return (
-    <Dialog open onClose={onClose} className="relative z-[70]">
+    <Dialog open onClose={close} className="relative z-[70]">
       <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
         <DialogPanel {...swipe} className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:max-w-lg sm:rounded-radius-lg">
@@ -221,8 +228,9 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
             </DialogTitle>
             <button
               type="button"
-              onClick={onClose}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-text-secondary"
+              onClick={close}
+              disabled={busy}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-text-secondary disabled:opacity-50"
               aria-label={t("Close")}
             >
               <XMarkIcon className="h-5 w-5" aria-hidden="true" />
@@ -260,7 +268,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
                   <p className="text-xs text-text-tertiary">{t("Timezone")} {timezone}</p>
                   <fieldset>
                     <legend className={labelClass}>{t("Study days")}</legend>
-                    <div className="grid grid-cols-4 gap-1 min-[370px]:grid-cols-7">
+                    <div className="grid grid-cols-4 gap-1 min-[370px]:grid-cols-7 rtl:max-sm:grid-cols-4">
                       {[1, 2, 3, 4, 5, 6, 0].map((day) => {
                         const date = new Date(2024, 0, 7 + day);
                         return (
@@ -286,7 +294,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
                       <span className={labelClass}>{t("Block length")}</span>
                       <select name="blockMinutes" defaultValue={plan.blockMinutes} className={inputClass}>
                         {blockLengths.map((minutes) => (
-                          <option key={minutes} value={minutes}>{minutes} {t("minutes")}</option>
+                          <option key={minutes} value={minutes}>{t("{count}m", { count: minutes })}</option>
                         ))}
                       </select>
                     </label>
