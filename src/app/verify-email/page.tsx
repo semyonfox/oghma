@@ -25,8 +25,10 @@ function VerifyEmailContent() {
   const router = useRouter();
 
   const token = searchParams.get("token");
-  const email = searchParams.get("email") || "";
+  const linkedEmail = searchParams.get("email") || "";
 
+  const [email, setEmail] = useState(linkedEmail);
+  const [linkFailed, setLinkFailed] = useState(false);
   const [password, setPassword] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(false);
@@ -34,10 +36,10 @@ function VerifyEmailContent() {
   const [resendMessage, setResendMessage] = useState("");
   const [resendLoading, setResendLoading] = useState(false);
   const passwordRequirements = getPasswordRequirements(password);
-  let instructions = email
+  let instructions = linkedEmail
     ? t(
         "We sent a verification link to {email}. Click the link to verify your account.",
-        { email },
+        { email: linkedEmail },
       )
     : t(
         "We sent a verification link to your email. Click the link to verify your account.",
@@ -71,8 +73,10 @@ function VerifyEmailContent() {
         const error = z
           .object({ error: z.string().max(500) })
           .safeParse(await response.json().catch(() => null));
+        const deadLink = !error.success || error.data.error === "Invalid or expired verification token";
+        setLinkFailed(deadLink);
         throw new Error(
-          error.success && error.data.error !== "Invalid or expired verification token"
+          !deadLink
             ? error.data.error
             : t("Couldn’t verify your email. Open the latest verification link or request a new one."),
         );
@@ -90,8 +94,8 @@ function VerifyEmailContent() {
       });
   }
 
-  const handleResend = async () => {
-    if (!email) return;
+  const handleResend = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setResendLoading(true);
     setResendMessage("");
     setError("");
@@ -221,14 +225,32 @@ function VerifyEmailContent() {
               </button>
             </form>
           )}
-          {email && (
-            <button
-              onClick={handleResend}
-              disabled={resendLoading}
-              className={token ? authSecondaryButtonClass : authPrimaryButtonClass}
-            >
-              {resendLoading ? t("Sending...") : t("Resend verification email")}
-            </button>
+          {(linkedEmail || linkFailed) && (
+            <form onSubmit={handleResend} className="space-y-4">
+              {!linkedEmail && (
+                <div>
+                  <label htmlFor="verification-email" className={authLabelClass}>
+                    {t("Email address")}
+                  </label>
+                  <input
+                    id="verification-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className={authInputClass}
+                  />
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={resendLoading}
+                className={token ? authSecondaryButtonClass : authPrimaryButtonClass}
+              >
+                {resendLoading ? t("Sending...") : t("Resend verification email")}
+              </button>
+            </form>
           )}
 
           <p className="text-center text-sm text-text-secondary">

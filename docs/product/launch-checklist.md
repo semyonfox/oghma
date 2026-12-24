@@ -99,41 +99,55 @@ npm run e2e:launch:email
 
 ### Production Canvas check
 
-1. **Semyon's OghmaNotes credentials required.** Sign in with a dedicated QA
-   account that owns a previously imported digital PDF. Open its extracted note
-   and pick a short phrase near the start of a passage. Keep the note ID from its
-   `/notes/<id>` URL.
-2. Run `npm run e2e:launch:canvas` with `LAUNCH_BASE_URL=https://oghmanotes.ie`,
-   `LAUNCH_EMAIL` and `LAUNCH_PASSWORD` for that account, `LAUNCH_CANVAS_NOTE_ID`,
-   `LAUNCH_CANVAS_QUERY` for the phrase, and `LAUNCH_CANVAS_QUESTION` asking about
-   the passage. Set the password privately. The check reads semantic search
-   results and creates one chat conversation. Expect the same note in search,
-   the chat retrieval activity and the answer's citation.
-3. If there is no suitable PDF, record the check as paused. After the operator
-   approves resuming imports, confirm `CANVAS_CONTENT_IMPORT=on` on the app and
-   worker. **Semyon's authorised Canvas account and token required.** Use a
-   test course with a known digital PDF, run the [import worker checklist](../operations/import-worker.md#production-import-qa),
-   then repeat the search and chat check above with the new note ID.
+Closes [#304](https://github.com/semyonfox/oghma/issues/304). Use an account that
+already has an imported PDF with selectable text. Imports stay paused.
+
+| Do this on `https://oghmanotes.ie` | You should see |
+|---|---|
+| 1. Sign in and open the `.md` note beside an imported PDF. Pick a sentence only that PDF would contain. | The PDF's text in the note. |
+| 2. Click **Search** and type part of that sentence. | The note under **Notes**, with the sentence in its preview. |
+| 3. Open **AI Chat**, leave **Search my notes** on, and ask what the sentence means in your own words. | **Found N notes** above the answer, and a link to the same note in the answer. |
+| 4. Click that link. | The passage the answer used. |
+
+Step 2 can pass on keywords alone. Step 3 is the one that proves the search
+index works. If a step fails, note which one and the time, and use the
+[import worker runbook](../operations/import-worker.md#production-import-qa) to
+find the stage that stalled.
+
+Steps 1 to 4 prove retrieval for a PDF imported earlier. A fresh import can only
+be checked once `CANVAS_CONTENT_IMPORT=on` is approved for the app and worker.
+Then import one small course from **Settings > Canvas**, wait for the file to
+move under **Imported**, and repeat the four steps with it.
+
+`npm run e2e:launch:canvas` runs the same check from a script. Set
+`LAUNCH_BASE_URL=https://oghmanotes.ie`, `LAUNCH_EMAIL`, `LAUNCH_PASSWORD`,
+`LAUNCH_CANVAS_NOTE_ID`, `LAUNCH_CANVAS_QUERY` and `LAUNCH_CANVAS_QUESTION`.
 
 ### Production transactional email check
 
-1. **Semyon's controlled inbox required.** Register a fresh address or unused
-   alias at `https://oghmanotes.ie`. Open the verification message, confirm it
-   came from the expected `oghmanotes.ie` sender and links back to the app, then
-   choose a password and verify.
-2. Sign out and request a password reset. Check the sender and link again, set a
-   new password, and sign in with it. Confirm the previous password is rejected.
-   To run these steps with the script, set `LAUNCH_BASE_URL=https://oghmanotes.ie`
-   and `LAUNCH_EMAIL` to the fresh address, then run `npm run e2e:launch:email`
-   on a machine with Chromium installed and a graphical session. The script
-   generates passwords for the throwaway account. Open each message's link in
-   the test browser when prompted.
-3. **Semyon's production log and Resend dashboard access required.** Confirm the
-   runtime has `EMAIL_PROVIDER=resend`, `EMAIL_FROM` on `oghmanotes.ie` and a
-   configured `RESEND_API_KEY`. Check both delivery events and the app and
-   worker logs for the test window. Compare against both action tokens privately.
-   Record delivery and sign-in outcomes without including tokens, message bodies
-   or credentials. Remote script mode leaves the log check to the operator.
+Closes [#305](https://github.com/semyonfox/oghma/issues/305). Use an inbox you
+control and an address with no account yet. A `+alias` works. Use a private
+window.
+
+| Do this on `https://oghmanotes.ie` | You should see |
+|---|---|
+| 1. Register the address. | **Check your email**. A message called **Verify your email address** arrives from an `oghmanotes.ie` sender. |
+| 2. Open its link, choose a password and click **Verify email**. | **Email verified!**, then your notes. |
+| 3. Sign out, click **Forgot password?** and enter the address. | A message called **Password Reset Request** from the same sender. |
+| 4. Open its link and set a different password. | **Password reset successful!**, then the sign-in page. |
+| 5. Sign in with the password from step 2, then with the new one. | The first is refused. The second works. |
+| 6. In the Resend dashboard, look at both messages. | Both say **Delivered**. |
+| 7. On the server, run the command below. | `0` |
+
+```bash
+docker logs --since 30m oghma-prod 2>&1 | grep -cE "verification email|reset email failed"
+```
+
+A failed send logs `errorCode` and `status`, never the address or the link. Delete
+the test account from **Settings > Danger Zone** afterwards.
+
+`npm run e2e:launch:email` runs steps 1 to 5 from a script on a machine with a
+screen. Set `LAUNCH_BASE_URL=https://oghmanotes.ie` and `LAUNCH_EMAIL`.
 
 ## 6. Monitoring And Operations
 

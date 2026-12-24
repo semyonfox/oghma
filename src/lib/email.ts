@@ -8,6 +8,9 @@ const RESEND_EMAIL_ENDPOINT = "https://api.resend.com/emails";
 export type EmailDelivery = "delivered" | "queued";
 
 export class EmailSendError extends Error {
+  // the logger only keeps an error's `code`, so the provider's number goes in it too
+  readonly code: string;
+
   constructor(
     readonly reason:
       | "configuration"
@@ -17,10 +20,11 @@ export class EmailSendError extends Error {
       | "suppressed_recipient"
       | "unclassified_response",
     readonly httpStatus?: number,
-    readonly providerCode?: number,
+    providerCode?: number,
   ) {
     super(`Email sending failed: ${reason.replaceAll("_", " ")}`);
     this.name = "EmailSendError";
+    this.code = providerCode === undefined ? reason : `${reason}.${providerCode}`;
   }
 }
 
@@ -67,10 +71,8 @@ interface VaultImportSummary {
   failedFiles: number;
 }
 
-function emailFailureMeta(error: unknown) {
-  return error instanceof EmailSendError
-    ? { reason: error.reason, httpStatus: error.httpStatus, providerCode: error.providerCode }
-    : { reason: "unexpected" };
+export function emailFailureMeta(error: unknown) {
+  return { error, status: error instanceof EmailSendError ? error.httpStatus : undefined };
 }
 
 function providerErrorCode(body: unknown): number | undefined {

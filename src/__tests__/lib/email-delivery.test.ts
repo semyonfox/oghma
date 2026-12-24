@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EmailSendError, sendEmail, sendVerificationEmail } from "@/lib/email";
+import { emailFailureMeta, EmailSendError, sendEmail, sendVerificationEmail } from "@/lib/email";
+import { redactSensitive } from "@/lib/logger";
 import { Locale } from "@/locales";
 
 const recipient = "student@example.com";
@@ -233,8 +234,11 @@ describe("verification email delivery", () => {
       expect(error).toMatchObject({
         reason: "provider_rejected",
         httpStatus: 403,
-        providerCode: 10102,
+        code: "provider_rejected.10102",
       });
+      expect(redactSensitive.transform({
+        level: "error", message: "verification email failed", ...emailFailureMeta(error),
+      })).toMatchObject({ errorCode: "provider_rejected.10102", status: 403 });
       expect(error.message).not.toContain("private provider detail");
     }
   });

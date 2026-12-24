@@ -128,10 +128,10 @@ describe("verification resend", () => {
     expect(restoreCall.slice(1)).toContain("previous-hash");
     expect(restoreCall.slice(1)).toContain(previousExpiry);
     expect(mockSql.mock.calls.some(([strings]) => String(strings).includes("INSERT"))).toBe(false);
-    expect(logger.error).toHaveBeenCalledWith(
-      "resend verification email failed",
-      { reason: "provider_rejected", httpStatus: 503, providerCode: 10002 },
-    );
+    expect(logger.error).toHaveBeenCalledWith("resend verification email failed", {
+      error: expect.objectContaining({ code: "provider_rejected.10002" }),
+      status: 503,
+    });
   });
 
   it("uses the same public response for an unknown address and a failed resend", async () => {

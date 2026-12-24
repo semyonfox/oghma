@@ -119,8 +119,9 @@ The app now checks the recipient in these result arrays. Registration reports
 `delivered`, `queued`, or `failed`; a bounce or suppression is a failure even when
 the HTTP response succeeds. This status cannot show whether an immediately
 delivered message reached the inbox or a spam folder. Verification-send errors
-log a fixed reason, HTTP status, and numeric provider code without the provider
-message or recipient address.
+log an `errorCode` with the fixed reason (plus Cloudflare's numeric code when it
+sends one) and the HTTP `status`, without the provider message or recipient
+address.
 
 Validation/authentication errors are configuration failures, not retry
 candidates. Rate limits and server failures may support bounded backoff, but
