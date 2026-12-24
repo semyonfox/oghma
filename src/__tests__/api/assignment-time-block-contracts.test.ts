@@ -16,6 +16,7 @@ vi.mock("@/lib/auth/session", () => ({
   validateSession: mocks.validateSession,
   validateSessionLite: vi.fn(),
 }));
+vi.mock("@/lib/rate-limiter", () => ({ checkRateLimit: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/lib/logger", () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
@@ -32,7 +33,7 @@ import {
   GET as getTimeBlocks,
   POST as postTimeBlock,
 } from "@/app/api/time-blocks/route";
-import { GET as getPlan, PUT as putPlan } from "@/app/api/study-plan/route";
+import { GET as getPlan, PUT as putPlan, POST as replan } from "@/app/api/study-plan/route";
 import { encrypt } from "@/lib/crypto";
 import { PATCH as patchTimeBlock } from "@/app/api/time-blocks/[id]/route";
 
@@ -297,6 +298,23 @@ describe("study-plan API contracts", () => {
     },
   );
 
+  it("ignores an old calendar failure when planning was disabled during the read", async () => {
+    const current = { ...settings, encrypted: null, plannedAt: null, busyError: false, shortfalls: [] };
+    const previous = { ...current, enabled: true, encrypted: "unreadable" };
+    let reads = 0;
+    mocks.sql.mockImplementation((parts: unknown) => {
+      if (isTemplateStrings(parts) && parts.join(" ").includes("FROM app.study_plans")) {
+        return Promise.resolve([reads++ === 0 ? previous : current]);
+      }
+      return mockSql(parts);
+    });
+    const result = await replan(request("/api/study-plan", "POST"));
+    expect(await result.json()).toMatchObject({ enabled: false, busyError: false, hasBusyCalendar: false });
+    for (const [parts] of mocks.sql.mock.calls) {
+      if (isTemplateStrings(parts)) expect(parts.join(" ")).not.toMatch(/UPDATE|DELETE|INSERT/);
+    }
+  });
+
   it("keeps the previous plan and withholds an unreadable calendar link", async () => {
     vi.stubEnv("SERVER_ENCRYPTION_SECRET", "synthetic-test-only");
     try {
@@ -304,7 +322,8 @@ describe("study-plan API contracts", () => {
       const plannedAt = new Date("2026-03-01T11:00:00Z");
       const encrypted = encrypt(busyCalendarUrl, USER_ID);
       const shortfalls = [{ assignmentId: ITEM_ID, title: "Draft", dueAt: "2031-02-01T10:00:00Z", missingMinutes: 15 }];
-      mocks.queryResults.push([], [], [{ ...settings, enabled: true, plannedAt, encrypted, shortfalls }], []);
+      const saved = { ...settings, enabled: true, plannedAt, encrypted, shortfalls };
+      mocks.queryResults.push([], [], [saved], [], [{ ...saved }], []);
       const result = await putPlan(request("/api/study-plan", "PUT", JSON.stringify({
         ...settings, enabled: true, busyCalendarUrl,
       })));

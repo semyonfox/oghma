@@ -200,10 +200,14 @@ async function refreshStudyPlans(): Promise<void> {
   `;
   for (const { user_id } of users) {
     if (shuttingDown) break;
-    await runSteps([
-      ["sync study assignments", () => syncAssignments(user_id)],
-      ["refresh study plan", () => replan(user_id)],
-    ]);
+    try {
+      const result = await syncAssignments(user_id);
+      if (result.errors || (!result.synced && result.code !== "not_connected"))
+        logger.warn("study assignment refresh incomplete");
+    } catch {
+      logger.error("study assignment refresh failed");
+    }
+    await runSteps([["refresh study plan", () => replan(user_id)]]);
   }
 }
 

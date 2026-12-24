@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { expandBusyCalendar } from "@/lib/planner/busy";
+import { expandBusyCalendar, parseBusyCalendar } from "@/lib/planner/busy";
 
 it("expands local recurrences across DST with omissions, moves and cancellations", () => {
   const event = (id: string, ...lines: string[]) => ["BEGIN:VEVENT", "UID:" + id, ...lines, "END:VEVENT"];
@@ -18,7 +18,8 @@ it("expands local recurrences across DST with omissions, moves and cancellations
     "BEGIN:VEVENT", "DTSTART:20260331T160000", "DURATION:PT1H", "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
-  const busy = expandBusyCalendar(calendar, new Date("2026-03-27T10:30Z"), new Date("2026-04-01"), "Europe/Dublin");
+  const parsed = parseBusyCalendar(calendar, "Europe/Dublin");
+  const busy = expandBusyCalendar(parsed, new Date("2026-03-27T10:30Z"), new Date("2026-04-01"));
   expect(busy).toEqual([
     { start: Date.parse("2026-03-27T10:00Z"), end: Date.parse("2026-03-27T11:00Z") },
     { start: Date.parse("2026-03-29T09:00Z"), end: Date.parse("2026-03-29T10:00Z") },
@@ -29,6 +30,6 @@ it("expands local recurrences across DST with omissions, moves and cancellations
 
 it.each(["<html></html>", "BEGIN:VCALENDAR\nBEGIN:VEVENT\nEND:VCALENDAR"])(
   "rejects an unreadable feed instead of planning over unknown time", text => {
-    expect(() => expandBusyCalendar(text, new Date(0), new Date(1), "UTC")).toThrow();
+    expect(() => parseBusyCalendar(text, "UTC")).toThrow();
   },
 );

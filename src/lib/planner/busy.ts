@@ -1,4 +1,4 @@
-import ical from "node-ical";
+import ical, { type CalendarResponse } from "node-ical";
 import { safeCanvasFetch } from "@/lib/canvas/safe-fetch";
 import { decrypt } from "@/lib/crypto";
 import { readBoundedBody } from "@/lib/http/bounded-body";
@@ -25,9 +25,13 @@ function localiseFloatingTimes(text: string, timezone: string) {
   return lines.join("\r\n");
 }
 
-export function expandBusyCalendar(text: string, from: Date, to: Date, timezone: string): Interval[] {
+export function parseBusyCalendar(text: string, timezone: string) {
   const calendar = ical.sync.parseICS(localiseFloatingTimes(text, timezone));
   if (!calendar.vcalendar) throw new Error("Invalid calendar");
+  return calendar;
+}
+
+export function expandBusyCalendar(calendar: CalendarResponse, from: Date, to: Date): Interval[] {
   const busy: Interval[] = [];
   let expanded = 0;
   for (const event of Object.values(calendar)) {
@@ -54,8 +58,8 @@ export function expandBusyCalendar(text: string, from: Date, to: Date, timezone:
 }
 
 export async function readBusyCalendar(
-  encrypted: string, userId: string, from: Date, to: Date, timezone: string,
-): Promise<Interval[] | null> {
+  encrypted: string, userId: string, timezone: string,
+): Promise<CalendarResponse | null> {
   try {
     const url = decrypt(encrypted, userId).replace(/^webcal:\/\//i, "https://");
     const response = await safeCanvasFetch(url, { Accept: "text/calendar" }, true, {
@@ -66,7 +70,7 @@ export async function readBusyCalendar(
       return null;
     }
     const bytes = await readBoundedBody(response, maxBytes);
-    return expandBusyCalendar(new TextDecoder("utf-8", { fatal: true }).decode(bytes), from, to, timezone);
+    return parseBusyCalendar(new TextDecoder("utf-8", { fatal: true }).decode(bytes), timezone);
   } catch {
     return null;
   }

@@ -36,6 +36,7 @@ export const RATE_LIMITS = {
   // a raw export walks every course; a sync re-reads every assignment
   'canvas-download': { limit: 3,  windowSeconds: 3600, keyType: 'userId' },
   'assignments-sync': { limit: 20, windowSeconds: 3600, keyType: 'userId' },
+  'study-plan': { limit: 30, windowSeconds: 3600, keyType: 'userId' },
   // each semantic query is a paid embedding call, budgeted apart from the search palette
   'semantic-search': { limit: 120, windowSeconds: 3600, keyType: 'userId' },
 

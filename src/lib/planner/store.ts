@@ -1,10 +1,11 @@
+import { isDeepStrictEqual } from "node:util";
 import type postgres from "postgres";
 import sql from "@/database/pgsql";
 import { pomodoroCountForRange } from "@/lib/calendar/time-blocks";
 import { encrypt } from "@/lib/crypto";
 import type { StudyPlanInput } from "@/lib/validations/schemas";
-import { readBusyCalendar } from "./busy";
-import { describeAssignment, planStudy, type Assignment, type Preferences, type Shortfall } from "./plan";
+import { expandBusyCalendar, readBusyCalendar } from "./busy";
+import { describeAssignment, planStudy, type Assignment, type Interval, type Preferences, type Shortfall } from "./plan";
 
 interface StoredPlan extends Preferences {
   enabled: boolean;
@@ -108,21 +109,36 @@ type StoredBlock = {
   planned: boolean;
 };
 
-export function replan(userId: string, input?: StudyPlanInput) {
-  return sql.begin(async tx => {
-    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${"study-plan:" + userId}, 0))`;
+async function lockPlan(tx: postgres.TransactionSql, userId: string) {
+  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${"study-plan:" + userId}, 0))`;
+}
+
+export async function replan(userId: string, input?: StudyPlanInput) {
+  const snapshot = await sql.begin(async tx => {
+    await lockPlan(tx, userId);
     if (input) await saveSettings(tx, userId, input);
+    return loadPlan(tx, userId);
+  });
+
+  const calendar = snapshot.enabled && snapshot.encrypted !== null
+    ? await readBusyCalendar(snapshot.encrypted, userId, snapshot.timezone)
+    : undefined;
+
+  return sql.begin(async tx => {
+    await lockPlan(tx, userId);
     const plan = await loadPlan(tx, userId);
     const assignments = await loadAssignments(tx, userId);
-    if (!plan.enabled) return publicPlan(plan, assignments);
+    // a newer save or replan can finish while the calendar is downloading
+    if (!plan.enabled || !isDeepStrictEqual(plan, snapshot)) return publicPlan(plan, assignments);
 
     const from = new Date();
     const last = assignments.findLast(a => a.estimatedHours !== null);
     const to = last?.dueAt ?? new Date(from.getTime() + 86_400_000);
-    const busy = plan.encrypted === null
-      ? []
-      : await readBusyCalendar(plan.encrypted, userId, from, to, plan.timezone);
-    if (busy === null) {
+    let busy: Interval[];
+    try {
+      if (calendar === null) throw new Error("Unreadable calendar");
+      busy = calendar ? expandBusyCalendar(calendar, from, to) : [];
+    } catch {
       await tx`UPDATE app.study_plans SET busy_error = true WHERE user_id = ${userId}::uuid`;
       return publicPlan({ ...plan, busyError: true }, assignments);
     }
