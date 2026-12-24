@@ -17,6 +17,13 @@ export async function embedText(text: string): Promise<number[]> {
   return defaultEmbeddingProvider.embedSingle(prefixed, QUERY_EMBED_OPTIONS);
 }
 
+export async function embedShortTexts(texts: string[]): Promise<number[][]> {
+  return defaultEmbeddingProvider.embedBatch(
+    texts.map((text) => `Instruct: Represent this document for retrieval\nDocument: ${text}`),
+    QUERY_EMBED_OPTIONS,
+  );
+}
+
 // batch-embeds chunks, stripping markdown first because ###, ---, ** etc. are noise in
 // vector space. the original markdown stays in chunks.text for LLM RAG context
 export async function embedChunks(

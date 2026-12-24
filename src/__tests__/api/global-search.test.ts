@@ -12,6 +12,8 @@ vi.mock("@/lib/auth/session", () => ({
 
 vi.mock("@/lib/rag/embeddings", () => ({
   embedText: vi.fn().mockResolvedValue([0.1, 0.2, 0.3]),
+  embedShortTexts: vi.fn(async (texts: string[]) =>
+    texts.map((text) => (text.startsWith("Trash") ? [0.1, 0.2, 0.3] : [-1, 0, 0]))),
 }));
 
 vi.mock("@/lib/qdrant", () => ({
@@ -40,7 +42,7 @@ vi.mock("@/lib/rate-limiter", () => ({
 
 import sql from "@/database/pgsql";
 import { validateSession } from "@/lib/auth/session";
-import { embedText } from "@/lib/rag/embeddings";
+import { embedShortTexts, embedText } from "@/lib/rag/embeddings";
 import { searchChunkVectors } from "@/lib/qdrant";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { GET } from "@/app/api/global-search/route";
@@ -216,6 +218,23 @@ describe("GET /api/global-search", () => {
           text.includes("AND n.user_id = "),
       ),
     ).toBe(true);
+  });
+
+  it("returns keyword matches without paying for an embedding", async () => {
+    const response = await GET(request("algorithms&mode=keyword"));
+    const body = await response.json();
+
+    expect(body.results.notes.map((note: { id: string }) => note.id)).toEqual(["note-keyword"]);
+    expect(checkRateLimit).toHaveBeenCalledWith("global-search-keyword", "user-123");
+    expect(embedText).not.toHaveBeenCalled();
+    expect(embedShortTexts).not.toHaveBeenCalled();
+  });
+
+  it("ranks pages by meaning and marks the ones that are only closest", async () => {
+    const { destinations } = await (await GET(request())).json();
+
+    expect(destinations[0]).toEqual({ id: "trash", match: true });
+    expect(destinations.slice(1).every((page: { match: boolean }) => !page.match)).toBe(true);
   });
 
   it("keeps keyword results when the embedding provider is down", async () => {
