@@ -30,6 +30,7 @@
   "canvas/credentials.ts": 1,
   "canvas/execution-recovery.ts": 5,
   "canvas/execution.ts": 8,
+  "canvas/explain-assignment-file.ts": 2,
   "canvas/extraction-retry.ts": 3,
   "canvas/file-types.ts": 3,
   "canvas/id.ts": 4,

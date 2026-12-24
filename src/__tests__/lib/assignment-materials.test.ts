@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { verifyBrief } from "@/lib/canvas/assignment-file-explanation";
 import { assignmentFileIds, discoverAssignmentMaterials } from "@/lib/canvas/assignment-materials";
 import { normalizeCanvasCourseSelection } from "@/lib/canvas/id";
 import { canvasRequestFingerprint, canonicalCanvasCourses } from "@/lib/canvas/import-runs";
@@ -32,5 +33,45 @@ describe("assignment materials", () => {
     expect(canonicalCanvasCourses([course, course])).toEqual([course]);
     expect(canvasRequestFingerprint([course], "import")).not.toBe(canvasRequestFingerprint([normalizeCanvasCourseSelection("7")], "import"));
     expect(() => canonicalCanvasCourses([course, normalizeCanvasCourseSelection("7")])).toThrow("different assignment scopes");
+  });
+});
+
+describe("assignment file explanations", () => {
+  it("keeps a matching page, corrects a wrong one and drops unsupported quotes", () => {
+    const brief = verifyBrief({
+      summary: "Submit a poster.",
+      points: [
+        { text: "Make a poster.", page: 5, quote: "Submit a poster" },
+        { text: "Include a key.", page: 1, quote: "Include  a\nkey" },
+        { text: "Use blue.", page: 1, quote: "Use blue" },
+        { text: "Use red.", page: 5, quote: "  \t " },
+        { text: "Across pages.", page: 1, quote: "poster Submit" },
+      ],
+    }, [
+      { num: 1, text: "Submit a poster" },
+      { num: 5, text: "Submit a poster. Include\na\u00a0key." },
+    ]);
+    expect(brief.points).toEqual([
+      { text: "Make a poster.", page: 5, quote: "Submit a poster" },
+      { text: "Include a key.", page: 5, quote: "Include a key" },
+    ]);
+
+    const shortQuotes = verifyBrief({
+      summary: "Submit a poster.",
+      points: [
+        { text: "Too short.", page: 1, quote: "a" },
+        { text: "Still short.", page: 1, quote: "a key" },
+        { text: "One word.", page: 1, quote: "Illustration" },
+        { text: "Worth 40 marks.", page: 1, quote: "40 marks" },
+        { text: "Use a colour poster.", page: 5, quote: "请提交一张彩色海报" },
+      ],
+    }, [
+      { num: 1, text: "Illustration 40 marks. Draw a key." },
+      { num: 5, text: "请提交一张彩色海报" },
+    ]);
+    expect(shortQuotes.points).toEqual([
+      { text: "Worth 40 marks.", page: 1, quote: "40 marks" },
+      { text: "Use a colour poster.", page: 5, quote: "请提交一张彩色海报" },
+    ]);
   });
 });
