@@ -149,8 +149,8 @@ function SideFileTab({ file, active, onShow, onClose }: {
       onAuxClick={(event) => {
         if (event.button === 1) onClose();
       }}
-      className={`group relative flex min-w-20 max-w-48 flex-[0_1_auto] items-stretch border-b-2 -mb-px transition-colors ${
-        active ? "border-accent text-text" : "border-transparent text-text-tertiary hover:text-text"
+      className={`group relative flex max-w-48 flex-[0_1_auto] items-stretch border-b-2 -mb-px transition-colors ${
+        active ? "min-w-32 border-accent text-text" : "min-w-20 border-transparent text-text-tertiary hover:text-text"
       }`}
     >
       <button
@@ -295,7 +295,7 @@ export default function NoteInspectorPanel({
           ref={tabListRef}
           role="tablist"
           aria-label={t("Side panel")}
-          className="flex min-w-0 flex-1 items-stretch overflow-x-auto overflow-y-hidden px-1.5 [scrollbar-width:none]"
+          className="flex min-w-0 flex-1 items-stretch px-1.5"
           onKeyDown={(event) => {
             const index = tabs.indexOf(activeTab ?? "ai");
             const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
@@ -307,15 +307,20 @@ export default function NoteInspectorPanel({
             focusTab(tabs[next]);
           }}
         >
-          {files.map((file) => (
-            <SideFileTab
-              key={file.fileId}
-              file={file}
-              active={shownFileId === file.fileId}
-              onShow={() => showSideFile(file.fileId)}
-              onClose={() => closeFile(file.fileId)}
-            />
-          ))}
+          {/* only the files scroll, so the tools are always in reach */}
+          {files.length > 0 && (
+            <div role="presentation" className="-mb-px flex min-w-0 items-stretch overflow-x-auto overflow-y-hidden pb-px [scrollbar-width:none]">
+              {files.map((file) => (
+                <SideFileTab
+                  key={file.fileId}
+                  file={file}
+                  active={shownFileId === file.fileId}
+                  onShow={() => showSideFile(file.fileId)}
+                  onClose={() => closeFile(file.fileId)}
+                />
+              ))}
+            </div>
+          )}
           {TOOL_TABS.map((tab) => {
             const Icon = TOOL_ICONS[tab];
             const active = activeTool === tab;
