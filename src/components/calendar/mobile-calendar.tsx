@@ -10,12 +10,13 @@ import {
 } from "@/lib/notes/utils/calendar-date";
 import DayAgenda from "@/components/calendar/day-agenda";
 import DayStrip from "@/components/calendar/day-strip";
-import { CalendarDaysIcon, ClipboardDocumentListIcon } from "@heroicons/react/20/solid";
+import { CalendarDaysIcon, ClipboardDocumentListIcon, ClockIcon } from "@heroicons/react/20/solid";
 
 interface MobileCalendarProps {
   onAddTask: () => void;
   onRetry: () => void;
   onOpenTasks?: () => void;
+  onPlanStudy?: () => void;
   onSubscribe?: () => void;
   monthOpen?: boolean;
   onToggleMonth?: () => void;
@@ -29,6 +30,7 @@ export default function MobileCalendar({
   onAddTask,
   onRetry,
   onOpenTasks,
+  onPlanStudy,
   onSubscribe,
   monthOpen = false,
   onToggleMonth = () => {},
@@ -66,7 +68,7 @@ export default function MobileCalendar({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="sticky top-0 z-10 shrink-0 border-b border-border-subtle bg-surface px-3 pt-2">
-        <div className="flex items-center justify-between gap-2 pb-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <div
             role="group"
             aria-label={t("Calendar")}
@@ -91,6 +93,17 @@ export default function MobileCalendar({
             </button>
           </div>
           <div className="flex items-center">
+            {onPlanStudy && (
+              <button
+                type="button"
+                onClick={onPlanStudy}
+                className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                aria-label={t("Plan study time")}
+                title={t("Plan study time")}
+              >
+                <ClockIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             {onSubscribe && (
               <button
                 type="button"
