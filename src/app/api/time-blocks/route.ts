@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { withErrorHandler, requireAuth, ApiError, parseJson } from '@/lib/api-error';
 import sql from '@/database/pgsql';
 import { evaluateAchievements } from '@/lib/achievements/engine';
+import { visibleBlocks } from '@/lib/planner/visible-blocks';
 import {
   assertValidTimeBlockQueryRange,
   assertValidTimeBlockSpan,
@@ -40,6 +41,7 @@ export const GET = withErrorHandler(async (request) => {
     WHERE tb.user_id = ${user.user_id}::uuid
       AND tb.starts_at < ${end}::timestamptz
       AND tb.ends_at > ${start}::timestamptz
+      AND ${visibleBlocks()}
     ORDER BY tb.starts_at ASC
     LIMIT ${MAX_TIME_BLOCKS_PER_RANGE}
   `;

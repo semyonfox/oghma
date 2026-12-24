@@ -164,7 +164,7 @@ describe("time-block API contracts", () => {
       "GET",
     ));
     expect(response.status).toBe(200);
-    expect(mocks.sql).toHaveBeenCalledTimes(1);
+    expect(mocks.queryResults).toHaveLength(0);
   });
 
   it.each([

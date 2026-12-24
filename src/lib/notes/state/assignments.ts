@@ -83,6 +83,10 @@ interface AssignmentState {
 
 let assignmentFetchSequence = 0;
 
+function refreshCalendarBlocks() {
+  window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+}
+
 const useAssignmentStore = create<AssignmentState>()(
   persist(
     (set, get) => ({
@@ -148,6 +152,7 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.map((a) => (a.id === id ? { ...a, ...updated } : a)),
           }));
+          if (data.status !== undefined) refreshCalendarBlocks();
           return updated;
         } catch {
           return null;
@@ -163,6 +168,7 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.filter((a) => a.id !== id),
           }));
+          refreshCalendarBlocks();
           return true;
         } catch {
           return false;
@@ -176,6 +182,7 @@ const useAssignmentStore = create<AssignmentState>()(
           const result = parseSyncResult(await res.json());
           // always re-fetch after sync to pick up any status changes
           await get().fetchAssignments();
+          refreshCalendarBlocks();
           return result;
         } catch {
           return null;
