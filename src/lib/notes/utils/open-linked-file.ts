@@ -40,9 +40,9 @@ async function resolveFileSpec(noteId: string): Promise<FileSpec | null> {
 export async function openLinkedFileBeside(
   noteId: string,
 ): Promise<boolean> {
-  const { paneA } = useLayoutStore.getState();
+  const { fileId } = useLayoutStore.getState().paneA;
   const file = await resolveFileSpec(noteId);
-  if (useLayoutStore.getState().paneA !== paneA) return true;
+  if (useLayoutStore.getState().paneA.fileId !== fileId) return true;
   if (!file || file.fileType === "note") return false;
   useLayoutStore.getState().placeFileInPane(file, "B");
   return true;

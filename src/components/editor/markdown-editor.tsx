@@ -317,7 +317,6 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
           () => {},
         );
       }
-      currentFileId.current = "";
     };
   }, [dismissUnavailablePane, draftOwner, file.fileId, fetchNote, loadAttempt, markSynced, pane, router, t]);
 
