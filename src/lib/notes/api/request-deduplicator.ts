@@ -55,6 +55,7 @@ export async function deduplicatedFetch<T>(
   return promise;
 }
 
-export function clearDeduplicationCache(): void {
-  inflightRequests.clear();
+export function clearDeduplicationCache(url?: string): void {
+  if (url === undefined) inflightRequests.clear();
+  else inflightRequests.delete(getRequestKey(url, "GET"));
 }

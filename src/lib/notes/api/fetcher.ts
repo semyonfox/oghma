@@ -1,6 +1,6 @@
 // extracted from Notea (MIT License)
 import { useRef, useState } from "react";
-import { deduplicatedFetch } from "./request-deduplicator";
+import { clearDeduplicationCache, deduplicatedFetch } from "./request-deduplicator";
 
 export interface FetchParams {
   url: string;
@@ -34,6 +34,7 @@ async function send<ResponseData>(
   if (!response.ok) {
     throw new FetchError(response.status, await response.text());
   }
+  if (params.method !== "GET") clearDeduplicationCache(params.url);
   if (response.status === 204) return;
 
   return (await response.json()) as ResponseData;
