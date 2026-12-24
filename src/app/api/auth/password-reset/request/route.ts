@@ -1,6 +1,6 @@
 import { after, type NextRequest } from "next/server";
 import sql from "@/database/pgsql";
-import { EmailSendError, sendPasswordResetEmail } from "@/lib/email";
+import { emailFailureMeta, sendPasswordResetEmail } from "@/lib/email";
 import { createErrorResponse, parseJsonBody } from "@/lib/auth/session";
 import { generateSecureToken, hashToken } from "@/lib/auth/tokens";
 import { normalizeEmail } from "@/lib/auth/password-login";
@@ -52,10 +52,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         try {
           await sendPasswordResetEmail(user.email, resetToken);
         } catch (error) {
-          logger.error("password reset email failed", {
-            reason: error instanceof EmailSendError ? error.reason : "unexpected",
-            httpStatus: error instanceof EmailSendError ? error.httpStatus : undefined,
-          });
+          logger.error("password reset email failed", emailFailureMeta(error));
         }
       });
     }

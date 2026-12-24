@@ -4,7 +4,7 @@ import { createErrorResponse, parseJsonBody } from "@/lib/auth/session";
 import { generateSecureToken, hashToken } from "@/lib/auth/tokens";
 import { normalizeEmail } from "@/lib/auth/password-login";
 import { waitForResponseFloor } from "@/lib/auth/response-floor";
-import { EmailSendError, sendVerificationEmail } from "@/lib/email";
+import { emailFailureMeta, sendVerificationEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import logger from "@/lib/logger";
 import { ApiError, assertTrustedOrigin } from "@/lib/api-error";
@@ -51,14 +51,7 @@ async function sendOrRestore(
     } catch (error) {
       logger.error("failed to restore verification token after resend failure", { error });
     }
-    logger.error("resend verification email failed", {
-      reason:
-        sendError instanceof EmailSendError ? sendError.reason : "unexpected",
-      httpStatus:
-        sendError instanceof EmailSendError ? sendError.httpStatus : undefined,
-      providerCode:
-        sendError instanceof EmailSendError ? sendError.providerCode : undefined,
-    });
+    logger.error("resend verification email failed", emailFailureMeta(sendError));
   }
 }
 

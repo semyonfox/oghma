@@ -18,7 +18,7 @@ import {
 } from "@/lib/auth/session";
 import { generateUUID } from "@/lib/utils/uuid";
 import { generateSecureToken, hashToken } from "@/lib/auth/tokens";
-import { EmailSendError, sendVerificationEmail } from "@/lib/email";
+import { emailFailureMeta, sendVerificationEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import bcrypt from "bcryptjs";
 import logger from "@/lib/logger";
@@ -139,14 +139,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       try {
         await sendVerificationEmail(email.trim(), verificationToken, locale);
       } catch (emailErr) {
-        logger.error("failed to send verification email during registration", {
-          reason:
-            emailErr instanceof EmailSendError ? emailErr.reason : "unexpected",
-          httpStatus:
-            emailErr instanceof EmailSendError ? emailErr.httpStatus : undefined,
-          providerCode:
-            emailErr instanceof EmailSendError ? emailErr.providerCode : undefined,
-        });
+        logger.error(
+          "failed to send verification email during registration",
+          emailFailureMeta(emailErr),
+        );
       }
     });
 
