@@ -3,11 +3,20 @@
 import { useEffect, useState } from "react";
 import { ArrowPathIcon, CheckIcon, ClipboardDocumentIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
+import { z } from "zod";
 import { IconSwap } from "@/components/icon-swap";
 import { cn, errorTextClass, secondaryBtnClass } from "@/components/settings/settings-utils";
 import { buildGoogleCalendarSubscriptionUrl } from "@/lib/calendar/subscription-url";
 import { copyText } from "@/lib/clipboard";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+
+const tokenSchema = z.object({ token: z.string().min(1) });
+
+async function fetchCalendarToken(method: "GET" | "POST") {
+  const response = await fetch("/api/calendar/token", { method });
+  if (!response.ok) throw new Error();
+  return tokenSchema.parse(await response.json()).token;
+}
 
 export default function CalendarSubscription() {
   const { t } = useI18n();
@@ -15,12 +24,12 @@ export default function CalendarSubscription() {
   const [loading, setLoading] = useState(true);
   const [regenerating, setRegenerating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [blocksOnly, setBlocksOnly] = useState(false);
 
   useEffect(() => {
-    fetch("/api/calendar/token")
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => { if (data?.token) setCalendarToken(data.token); })
-      .catch(() => {})
+    fetchCalendarToken("GET")
+      .then(setCalendarToken)
+      .catch(() => setCalendarToken(null))
       .finally(() => setLoading(false));
   }, []);
 
@@ -28,10 +37,8 @@ export default function CalendarSubscription() {
     if (!confirm(t("This will invalidate your current subscription URL. Any calendar apps using the old URL will stop syncing. Continue?"))) return;
     setRegenerating(true);
     const run = async () => {
-      const res = await fetch("/api/calendar/token", { method: "POST" });
-      if (!res.ok) throw new Error();
-      const { token } = await res.json();
-      setCalendarToken(token);
+      setCalendarToken(await fetchCalendarToken("POST"));
+      setCopied(false);
       toast.success(t("Calendar subscription URL regenerated"));
     };
     await run()
@@ -44,7 +51,7 @@ export default function CalendarSubscription() {
   }
 
   const calendarUrl = calendarToken && typeof window !== "undefined"
-    ? `${window.location.origin}/api/calendar/ical/${calendarToken}`
+    ? `${window.location.origin}/api/calendar/ical/${calendarToken}${blocksOnly ? "?only=blocks" : ""}`
     : null;
 
   function handleAddToGoogleCalendar() {
@@ -71,6 +78,20 @@ export default function CalendarSubscription() {
         {t("Subscribe to your assignments and study blocks in Google Calendar, Apple Calendar, Outlook, or any app that supports iCal feeds.")}
       </p>
 
+      {calendarToken && (
+        <label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text sm:min-h-9">
+          <input
+            type="checkbox"
+            className="size-4 shrink-0 accent-accent"
+            checked={blocksOnly}
+            onChange={(event) => {
+              setBlocksOnly(event.target.checked);
+              setCopied(false);
+            }}
+          />
+          {t("Study blocks only")}
+        </label>
+      )}
       {loading ? (
         <p className="text-sm text-text-tertiary">{t("Loading...")}</p>
       ) : calendarToken ? (
