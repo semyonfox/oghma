@@ -1,7 +1,28 @@
 import type { QuestionType, QuizOption } from "./types";
 
-const COMBINING_MARKS_REGEX = /\p{M}/gu;
-const INCIDENTAL_PUNCTUATION_OR_SYMBOL_REGEX = /[^\p{L}\p{N}\s+#]/gu;
+// U+0338 is the stroke that is left of "≠" and "∉" once they are decomposed
+const COMBINING_MARKS_REGEX = /[^\P{M}\u0338]/gu;
+// one form for symbols people type in more than one way
+const SPELLINGS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/[\u2010-\u2015\u2212]/g, "-"],
+  [/[×⋅∗]/g, "*"],
+  [/÷/g, "/"],
+  [/[-=]>|⇒/g, "→"],
+  [/!=/g, "=\u0338"],
+  [/<=/g, "≤"],
+  [/>=/g, "≥"],
+  // the brackets of a tag like <div> aren't comparisons
+  [/<\/?(\p{L}[\p{L}\p{N}-]*)\s*\/?>/gu, " $1 "],
+];
+// a hyphen in "well-known" or "covid-19" is punctuation, a sign in "-5" is not.
+// "*", "/" and "^" only count between numbers and single letter variables
+const SIGN = String.raw`(?<![\p{L}\p{N})])-(?=[\p{N}\p{Sm}.(]|\p{L}(?!\p{L}))`;
+const OPERATOR = String.raw`(?<=(?:[\p{N})]|(?<!\p{L})\p{L})\s*)[*/^](?=\s*(?:[\p{N}(-]|\p{L}(?!\p{L})))`;
+const INCIDENTAL_REGEX = new RegExp(
+  String.raw`(?!${SIGN}|${OPERATOR})[^\p{L}\p{N}\p{Sm}\s#\u0338]|\|`,
+  "gu",
+);
+const SPACED_OPERATOR_REGEX = /\s*([\p{Sm}\u0338*/^])\s*/gu;
 const WHITESPACE_REGEX = /\s+/g;
 const ALTERNATIVE_DELIMITER_REGEX = /\s*(?:\||;)\s*/u;
 
@@ -9,14 +30,17 @@ const ALTERNATIVE_DELIMITER_REGEX = /\s*(?:\||;)\s*/u;
  * Normalize free-text quiz answers before comparing them.
  *
  * Fill-in answers are short recall prompts, so grading should not depend on
- * casing, accent marks, punctuation, or incidental whitespace.
+ * casing, accent marks, punctuation, or incidental whitespace. Symbols that
+ * change the meaning, such as a minus sign or a comparison, still count.
  */
 export function normalizeFillAnswer(answer: string): string {
-  return answer
+  const folded = answer
     .normalize("NFKD")
     .replace(COMBINING_MARKS_REGEX, "")
-    .toLocaleLowerCase("en")
-    .replace(INCIDENTAL_PUNCTUATION_OR_SYMBOL_REGEX, " ")
+    .toLocaleLowerCase("en");
+  return SPELLINGS.reduce((text, [form, symbol]) => text.replace(form, symbol), folded)
+    .replace(INCIDENTAL_REGEX, " ")
+    .replace(SPACED_OPERATOR_REGEX, "$1")
     .replace(WHITESPACE_REGEX, " ")
     .trim();
 }

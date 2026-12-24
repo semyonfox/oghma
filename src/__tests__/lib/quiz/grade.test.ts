@@ -7,6 +7,13 @@ const acceptedAnswers: ReadonlyArray<readonly [string, string | string[]]> = [
   ["cafe au lait", "Café-au-lait!"],
   ["mitochondrion", "mitochondria | mitochondrion; power house"],
   ["power house", ["mitochondria", "powerhouse", "power house"]],
+  ["covid 19", "COVID-19"],
+  ["x = -5", "x=\u22125"],
+  ["x <= y", "x ≤ y"],
+  ["a != b", "a≠b"],
+  ["2 * 3", "2×3"],
+  ["O(n)", "$O(n)$"],
+  ["div", "<div>"],
 ];
 
 describe("fill-in answer grading", () => {
@@ -23,6 +30,11 @@ describe("fill-in answer grading", () => {
     ["C++", "C"],
     ["C#", "C"],
     ["Na+", "Na"],
+    ["-5", "5"],
+    ["10^-3", "10^3"],
+    ["x<y", "x>y"],
+    ["a = b", "a ≠ b"],
+    ["2*3", "2/3"],
   ])("keeps meaning-bearing symbols in %s", (userAnswer, correctAnswer) => {
     expect(isFillAnswerCorrect(userAnswer, correctAnswer)).toBe(false);
   });
