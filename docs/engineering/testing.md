@@ -84,7 +84,7 @@ npm run e2e:services:down
 A linked git worktree gets its own ports, containers and data for these services
 and the app, so several can run at once. The example env files keep the default
 ports and `scripts/e2e/lib/env.ts` moves them. The main clone and CI are
-unchanged. The launch checks under `scripts/e2e/launch` still need port 3310.
+unchanged.
 
 `e2e:reset` intentionally clears the configured test database, flushes the
 Redis DB on `REDIS_HOST` and recreates `QDRANT_COLLECTION`. Before wiping

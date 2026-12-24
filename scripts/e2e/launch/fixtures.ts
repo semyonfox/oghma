@@ -8,7 +8,7 @@ export const canvasHost = "canvas.example.com";
 export const canvasToken = "disposable-canvas-token";
 export const filename = "launch-check.pdf";
 export const phrase = "Copper owls calibrate the midnight compass";
-export const mailpitOrigin = "http://127.0.0.1:58180";
+export const mailpitOrigin = `http://127.0.0.1:${process.env.E2E_MAIL_PORT ?? "58180"}`;
 
 const messageSchema = z.object({
   from: z.string().email(),
