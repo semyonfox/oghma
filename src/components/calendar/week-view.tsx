@@ -6,7 +6,7 @@ import type { Assignment } from "@/lib/notes/state/assignments";
 import { useEffect, useRef, useState } from "react";
 import { XMarkIcon, CheckCircleIcon } from "@heroicons/react/20/solid";
 import { CheckCircleIcon as CheckCircleOutline } from "@heroicons/react/24/outline";
-import useCalendarStore from "@/lib/notes/state/calendar";
+import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
@@ -23,7 +23,8 @@ import {
   weekGridSlot,
 } from "@/components/calendar/week-view-utils";
 
-import useAssignmentDrop from "./use-assignment-drop";
+import StudyBlockDialog from "./study-block-dialog";
+import useAssignmentDrop, { STUDY_BLOCK_DRAG_TYPE } from "./use-assignment-drop";
 import useCalendarItemActions from "./use-calendar-item-actions";
 
 const MIN_HOUR_HEIGHT = 56;
@@ -57,6 +58,7 @@ function getWeekDays(
 }
 
 interface PositionedBlock {
+  source: TimeBlock;
   id: string;
   title: string;
   courseColor: string | null;
@@ -85,6 +87,8 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const grabOffset = useRef(0);
+  const [blockToMove, setBlockToMove] = useState<TimeBlock | null>(null);
   const [hourHeight, setHourHeight] = useState(MIN_HOUR_HEIGHT);
 
   const anchor = new Date(currentDate);
@@ -144,6 +148,7 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
     const { top, height } = weekGridBlockPosition(start, end, hourHeight);
 
     positioned.push({
+      source: tb,
       id: tb.id,
       title: tb.assignment_title || tb.title || t("Study block"),
       courseColor: tb.course_color || null,
@@ -275,7 +280,7 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
               onDragLeave={assignmentDrop.dragLeave}
               onDrop={(event) => {
                 const rect = gridRef.current?.getBoundingClientRect();
-                if (rect) void assignmentDrop.drop(event, weekGridSlot(day.date, event.clientY - rect.top, hourHeight));
+                if (rect) void assignmentDrop.drop(event, weekGridSlot(day.date, event.clientY - rect.top - grabOffset.current, hourHeight));
               }}
               onClick={(event) => handleGridClick(colIdx, event)}
             >
@@ -298,6 +303,13 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                     width: `calc(${100 / block.lanes}% - 4px)`,
                   }}
                   onClick={(event) => event.stopPropagation()}
+                  draggable={!block.completed}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData(STUDY_BLOCK_DRAG_TYPE, block.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    grabOffset.current = event.clientY - event.currentTarget.getBoundingClientRect().top;
+                  }}
+                  onDragEnd={() => { grabOffset.current = 0; }}
                 >
                   <button
                     type="button"
@@ -342,15 +354,20 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                         <CheckCircleOutline className="h-3.5 w-3.5 text-text-tertiary transition-colors hover:text-accent" />
                       )}
                     </button>
-                    <p
-                      className={`truncate pr-4 font-medium ${
+                    <button
+                      type="button"
+                      onClick={() => setBlockToMove(block.source)}
+                      disabled={block.completed}
+                      aria-haspopup="dialog"
+                      title={block.completed ? block.title : t("Move study block")}
+                      className={`mr-4 min-w-0 truncate rounded-radius-sm text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         block.completed
                           ? "text-text-tertiary line-through"
-                          : "text-text-secondary"
+                          : "text-text-secondary hover:underline"
                       }`}
                     >
                       {block.title}
-                    </p>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -424,6 +441,12 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
           ))}
         </div>
       </div>
+      <StudyBlockDialog
+        open={blockToMove !== null}
+        onClose={() => setBlockToMove(null)}
+        initialDate={formatDateKey(blockToMove ? new Date(blockToMove.starts_at) : now)}
+        block={blockToMove ?? undefined}
+      />
     </div>
   );
 }
