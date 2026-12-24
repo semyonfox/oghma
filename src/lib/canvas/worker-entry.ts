@@ -42,6 +42,8 @@ import {
   purgeExpiredTrash,
   reconcileTrashedVectorVisibility,
 } from "../notes/storage/note-lifecycle";
+import { syncAssignments } from "../planner/sync";
+import { replan } from "../planner/store";
 import { startQueueConsumers } from "../worker/consumers";
 import {
   WORKER_HEARTBEAT_INTERVAL_MS,
@@ -190,6 +192,21 @@ async function pruneChatPayloads(): Promise<void> {
   logger.info("chat generation payloads pruned", { count: pruned });
 }
 
+async function refreshStudyPlans(): Promise<void> {
+  const users = await sql<{ user_id: string }[]>`
+    SELECT p.user_id FROM app.study_plans p
+    JOIN app.login l ON l.user_id = p.user_id
+    WHERE p.enabled AND l.is_active AND l.deleted_at IS NULL
+  `;
+  for (const { user_id } of users) {
+    if (shuttingDown) break;
+    await runSteps([
+      ["sync study assignments", () => syncAssignments(user_id)],
+      ["refresh study plan", () => replan(user_id)],
+    ]);
+  }
+}
+
 async function runDailyMaintenance(): Promise<void> {
   await runSteps([
     ["prune chat payloads", pruneChatPayloads],
@@ -239,6 +256,7 @@ const tasks: PeriodicTask[] = [
     { runNow: true, slowAfterMs: 10 * MINUTE_MS },
   ),
   startPeriodicTask("study map reconciliation", reconcileStudyMaps, MINUTE_MS, { runNow: true }),
+  startPeriodicTask("refresh study plans", refreshStudyPlans, 6 * 60 * MINUTE_MS),
   startPeriodicTask("daily maintenance", runDailyMaintenance, DAY_MS, { runNow: true }),
 ];
 logger.info("worker started");
