@@ -30,7 +30,7 @@ export async function readAssignmentPdf(key: string) {
 }
 
 async function extractPages(buffer: Buffer) {
-  // the bundled server route has no adjacent pdf.worker.mjs
+  // standalone tracing misses the worker beside the CommonJS entry point
   const { getData } = await import("pdf-parse/worker");
   const { PDFParse } = await import("pdf-parse");
   PDFParse.setWorker(getData());
