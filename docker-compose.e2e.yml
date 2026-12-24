@@ -1,4 +1,5 @@
-name: oghmanotes-e2e
+# scripts/e2e/lib/env.ts sets the names and ports in a linked worktree
+name: ${COMPOSE_PROJECT_NAME:-oghmanotes-e2e}
 
 services:
   postgres:
@@ -8,7 +9,7 @@ services:
       POSTGRES_PASSWORD: oghma_e2e
       POSTGRES_DB: oghma_e2e
     ports:
-      - "55433:5432"
+      - "${E2E_PG_PORT:-55433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U oghma_e2e -d oghma_e2e"]
       interval: 5s
@@ -20,7 +21,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "56380:6379"
+      - "${E2E_REDIS_PORT:-56380}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -30,8 +31,8 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     ports:
-      - "56333:6333"
-      - "56334:6334"
+      - "${E2E_QDRANT_PORT:-56333}:6333"
+      - "${E2E_QDRANT_GRPC_PORT:-56334}:6334"
     healthcheck:
       test:
         [
@@ -50,10 +51,10 @@ services:
     environment:
       RUSTFS_ACCESS_KEY: oghmae2e
       RUSTFS_SECRET_KEY: oghmae2e-secret
-      RUSTFS_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ALLOWED_ORIGINS:-http://127.0.0.1:3310,http://127.0.0.1:3311}
+      RUSTFS_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ALLOWED_ORIGINS:-http://127.0.0.1:${E2E_WEB_PORT:-3310},http://127.0.0.1:${E2E_MOCK_PORT:-3311}}
     ports:
-      - "59100:9000"
-      - "59101:9001"
+      - "${E2E_STORAGE_PORT:-59100}:9000"
+      - "${E2E_STORAGE_CONSOLE_PORT:-59101}:9001"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health/ready"]
       interval: 5s
@@ -65,8 +66,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27
     ports:
-      - "58125:1025"
-      - "58180:8025"
+      - "${E2E_SMTP_PORT:-58125}:1025"
+      - "${E2E_MAIL_PORT:-58180}:8025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 5s
@@ -78,7 +79,7 @@ services:
       context: .
       dockerfile: Dockerfile.e2e-fake-ai
     ports:
-      - "58181:8081"
+      - "${E2E_FAKE_AI_PORT:-58181}:8081"
     healthcheck:
       test:
         [
