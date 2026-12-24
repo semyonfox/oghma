@@ -199,13 +199,14 @@ function availabilityText(
   now: Date,
   t: (key: string) => string,
   locale: string,
-): string | null {
-  if (unlock_at && Date.parse(unlock_at) > now.getTime()) {
-    return `${t("Available from")} ${formatDate(unlock_at, locale)}`;
+): string[] {
+  const opens = unlock_at && Date.parse(unlock_at) > now.getTime();
+  const lines = opens ? [`${t("Available from")} ${formatDate(unlock_at, locale)}`] : [];
+  const closesWhenDue = due_at && lock_at && Date.parse(due_at) === Date.parse(lock_at);
+  if (lock_at && Date.parse(lock_at) > now.getTime() && (opens || !closesWhenDue)) {
+    lines.push(`${t("Available until")} ${formatDate(lock_at, locale)}`);
   }
-  if (!lock_at || Date.parse(lock_at) <= now.getTime()) return null;
-  if (due_at && Date.parse(due_at) === Date.parse(lock_at)) return null;
-  return `${t("Available until")} ${formatDate(lock_at, locale)}`;
+  return lines;
 }
 
 const toneClasses = {
@@ -485,7 +486,7 @@ export default function AssignmentTracker({
           ? Math.min(100, Math.max(0, (hoursLogged / hoursEstimated) * 100))
           : 0;
       const completed = assignment.status === "done";
-      const availability = completed ? null : availabilityText(assignment, now, t, activeLocale);
+      const availability = completed ? [] : availabilityText(assignment, now, t, activeLocale);
 
       return (
         <article
@@ -553,7 +554,7 @@ export default function AssignmentTracker({
                 </span>
               )}
               {due.text && <span className={toneClasses[due.tone]}>{due.text}</span>}
-              {availability && <span className="text-text-tertiary">{availability}</span>}
+              {availability.map((line) => <span key={line} className="text-text-tertiary">{line}</span>)}
               {completed && (
                 <span className="font-medium text-success-700 dark:text-success-400">
                   {assignment.source !== "canvas" ? t("Done") : assignment.submitted_at ? t("Submitted") : assignment.graded_at ? t("Graded") : t("Done locally")}
