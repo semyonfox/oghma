@@ -201,7 +201,7 @@ export function OfflineNotesProvider({ children }: { children: ReactNode }) {
             <Text
               accessibilityRole="header"
               numberOfLines={1}
-              style={[styles.heading, { flex: 1 }]}
+              style={[styles.heading, { flex: 1, lineHeight: 30 }]}
             >
               {selected?.title || (selected ? "Untitled note" : "Offline notes")}
             </Text>
@@ -258,8 +258,8 @@ export function OfflineNotesProvider({ children }: { children: ReactNode }) {
                     fontSize: 18,
                     lineHeight: 29,
                   },
-                  heading1: { color: colors.markdown.heading1, fontFamily: fonts.titleBold, letterSpacing: -0.4 },
-                  heading2: { color: colors.markdown.heading2, fontFamily: fonts.title, letterSpacing: -0.2 },
+                  heading1: { color: colors.markdown.heading1, fontFamily: fonts.titleBold, lineHeight: 48, letterSpacing: -0.4 },
+                  heading2: { color: colors.markdown.heading2, fontFamily: fonts.title, lineHeight: 36, letterSpacing: -0.2 },
                   heading3: { color: colors.markdown.heading3, fontFamily: fonts.title },
                   strong: { fontFamily: fonts.title, fontWeight: "normal" },
                   link: { color: colors.markdown.link, textDecorationLine: "underline" },
