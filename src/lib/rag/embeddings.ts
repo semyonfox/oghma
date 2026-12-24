@@ -1,4 +1,4 @@
-// embeds text through the configured provider (SiliconFlow or any OpenAI-compatible API)
+// embeds text through the configured provider (OpenRouter or any OpenAI-compatible API)
 // documents and queries share one provider but use different instruction prefixes
 
 import { stripMarkdown } from "./strip-markdown";

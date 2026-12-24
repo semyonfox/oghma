@@ -5,6 +5,7 @@ import { pomodoroCountForRange } from "@/lib/calendar/time-blocks";
 import { encrypt } from "@/lib/crypto";
 import type { StudyPlanInput } from "@/lib/validations/schemas";
 import { expandBusyCalendar, readBusyCalendar } from "./busy";
+import { loadFocus } from "./focus";
 import { describeAssignment, planStudy, type Assignment, type Interval, type Preferences, type Shortfall } from "./plan";
 
 interface StoredPlan extends Preferences {
@@ -150,6 +151,7 @@ export async function replan(userId: string, input?: StudyPlanInput) {
         AND (planned OR completed OR ends_at > date_trunc('day', ${from}::timestamptz, ${plan.timezone}))
       FOR UPDATE
     `;
+    const focus = await loadFocus(tx, userId, assignments.map(a => a.assignmentId));
     const now = new Date();
     const blocks = rows.map(row => ({
       id: row.id,
@@ -159,7 +161,7 @@ export async function replan(userId: string, input?: StudyPlanInput) {
       planned: row.planned,
       completed: row.completed,
     }));
-    const { add, remove, shortfalls } = planStudy(plan, assignments, blocks, busy, now.getTime());
+    const { add, remove, shortfalls } = planStudy(plan, assignments, blocks, busy, now.getTime(), focus);
     if (remove.length) {
       await tx`
         DELETE FROM app.time_blocks

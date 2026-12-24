@@ -35,7 +35,7 @@ export function describeAssignment({ assignmentId, title, dueAt }: Assignment) {
 
 export type Shortfall = ReturnType<typeof describeAssignment> & { missingMinutes: number };
 
-function subtract(free: Interval[], taken: Interval): Interval[] {
+export function subtract(free: Interval[], taken: Interval): Interval[] {
   return free.flatMap(({ start, end }) => {
     if (taken.end <= start || taken.start >= end) return [{ start, end }];
     const parts: Interval[] = [];
@@ -43,6 +43,10 @@ function subtract(free: Interval[], taken: Interval): Interval[] {
     if (end > taken.end) parts.push({ start: taken.end, end });
     return parts;
   });
+}
+
+export function totalLength(intervals: Interval[]): number {
+  return intervals.reduce((total, { start, end }) => total + end - start, 0);
 }
 
 function studyWindowsByOffset(
@@ -81,6 +85,7 @@ export function planStudy(
   blocks: Block[],
   busy: Interval[],
   now: number,
+  focus: (Interval & { assignmentId: string })[] = [],
 ) {
   const remove = new Set<string>();
   const add: (Interval & { assignmentId: string })[] = [];
@@ -104,6 +109,17 @@ export function planStudy(
       if (id && (block.completed || block.end > now))
         credited.set(id, (credited.get(id) ?? 0) + block.end - block.start);
     }
+  }
+
+  // focus time counts once: not again inside a counted block or another session
+  for (const [index, session] of focus.entries()) {
+    const id = session.assignmentId;
+    const counted = [
+      ...focus.slice(0, index),
+      ...fixed.filter((block) => block.completed || block.end > now),
+    ].filter((other) => other.assignmentId === id);
+    const extra = totalLength(counted.reduce(subtract, [session]));
+    if (extra >= 5 * minute) credited.set(id, (credited.get(id) ?? 0) + extra);
   }
 
   const localDate = (ms: number) =>

@@ -5,13 +5,15 @@ import { pomodoroEndSchema, pomodoroStartSchema, validateBody } from '@/lib/vali
 import sql from '@/database/pgsql';
 import { creditedFocusMinutes } from '@/lib/calendar/pomodoro';
 import { evaluateAchievements } from '@/lib/achievements/engine';
+import { tickFocusedBlocks } from '@/lib/planner/focus';
+import { visibleBlocks } from '@/lib/planner/visible-blocks';
 
 interface PomodoroSessionRow {
   assignment_id: string | null;
   duration_mins: number;
   type: string;
-  started_at: Date | string;
-  ended_at: Date | string | null;
+  started_at: Date;
+  ended_at: Date | null;
   completed: boolean;
 }
 
@@ -40,11 +42,21 @@ export const POST = withErrorHandler(async (request) => {
     if (!owned) throw new ApiError(403, 'time_block_id does not belong to you');
   }
 
+  // a timer started without a task belongs to the study block it runs in
+  const [current] = assignment_id || time_block_id ? [] : await sql<{ assignment_id: string }[]>`
+    SELECT tb.assignment_id FROM app.time_blocks tb
+    JOIN app.assignments a ON a.id = tb.assignment_id AND a.user_id = tb.user_id
+    WHERE tb.user_id = ${user.user_id}::uuid AND NOT tb.completed
+      AND tb.starts_at <= now() AND tb.ends_at > now() AND ${visibleBlocks()}
+    ORDER BY tb.starts_at DESC, tb.id
+    LIMIT 1
+  `;
+
   const [row] = await sql`
     INSERT INTO app.pomodoro_sessions (
       user_id, assignment_id, time_block_id, started_at, duration_mins, type
     ) VALUES (
-      ${user.user_id}::uuid, ${assignment_id ?? null},
+      ${user.user_id}::uuid, ${assignment_id ?? current?.assignment_id ?? null},
       ${time_block_id ?? null}, NOW(),
       ${duration_mins ?? 25}, ${type ?? 'focus'}
     )
@@ -57,7 +69,7 @@ export const POST = withErrorHandler(async (request) => {
 /**
  * PATCH /api/pomodoro
  * End a Pomodoro session. A completed focus session adds its time to the
- * linked assignment's logged_hours. Ending an already-ended session is a no-op,
+ * linked assignment's logged_hours and ticks study blocks it finishes. Ending an already-ended session is a no-op,
  * so retries and duplicate tabs can't log the same pomodoro twice.
  */
 export const PATCH = withErrorHandler(async (request) => {
@@ -94,6 +106,9 @@ export const PATCH = withErrorHandler(async (request) => {
           SET logged_hours = logged_hours + ${minutes / 60}
           WHERE id = ${ended.assignment_id}::uuid AND user_id = ${user.user_id}::uuid
         `;
+        await tickFocusedBlocks(tx, user.user_id, {
+          ...ended, assignment_id: ended.assignment_id, ended_at: ended.ended_at,
+        });
       }
     }
 

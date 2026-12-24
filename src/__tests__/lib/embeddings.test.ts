@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import logger from '@/lib/logger';
 import { embedChunks, embedText } from '@/lib/rag/embeddings';
 
 describe('embedChunks', () => {
@@ -6,9 +7,6 @@ describe('embedChunks', () => {
         process.env.EMBEDDING_API_URL = 'https://test.api';
         process.env.EMBEDDING_API_KEY = 'fake-key';
         process.env.EMBEDDING_MODEL = 'test-model';
-        delete process.env.EMBEDDING_FALLBACK_API_URL;
-        delete process.env.EMBEDDING_FALLBACK_MODEL;
-        delete process.env.EMBEDDING_FALLBACK_API_KEY;
         delete process.env.LLM_API_KEY;
         delete process.env.QDRANT_VECTOR_SIZE;
         delete process.env.EMBEDDING_DIMENSIONS;
@@ -119,46 +117,17 @@ describe('embedChunks', () => {
 
         await expect(embedChunks(['failing chunk'])).rejects.toThrow('network error');
     });
-    it('uses the OpenRouter backup after the primary balance is exhausted', async () => {
-        process.env.EMBEDDING_FALLBACK_API_URL = 'https://openrouter.test';
-        process.env.EMBEDDING_FALLBACK_MODEL = 'qwen/qwen3-embedding-8b';
-        process.env.EMBEDDING_FALLBACK_API_KEY = 'embedding-openrouter-key';
-        process.env.LLM_API_KEY = 'chat-openrouter-key';
-        const fetchMock = vi.fn()
-            .mockResolvedValueOnce({ ok: false, status: 402 })
-            .mockResolvedValueOnce({
-                ok: true,
-                json: async () => ({ data: [{ embedding: [0.1, 0.2] }] }),
-            });
+
+    it('logs an empty provider balance once instead of retrying it', async () => {
+        process.env.EMBEDDING_MAX_ATTEMPTS = '3';
+        const logged = vi.spyOn(logger, 'error').mockReturnValue(logger);
+        const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 402 });
         vi.stubGlobal('fetch', fetchMock);
 
-        const result = await embedChunks(['study note']);
-
-        expect(result[0].vector).toEqual([0.1, 0.2]);
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-        expect(fetchMock.mock.calls[1][0]).toBe('https://openrouter.test/embeddings');
-        expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
-            model: 'qwen/qwen3-embedding-8b',
-        });
-        expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(
-            'Bearer embedding-openrouter-key',
-        );
-    });
-
-    it('uses the backup alone when the primary credential has been removed', async () => {
-        delete process.env.EMBEDDING_API_KEY;
-        process.env.EMBEDDING_FALLBACK_API_URL = 'https://openrouter.test';
-        process.env.EMBEDDING_FALLBACK_MODEL = 'qwen/qwen3-embedding-8b';
-        process.env.EMBEDDING_FALLBACK_API_KEY = 'embedding-openrouter-key';
-        const fetchMock = vi.fn().mockResolvedValue({
-            ok: true,
-            json: async () => ({ data: [{ embedding: [0.4] }] }),
-        });
-        vi.stubGlobal('fetch', fetchMock);
-
-        await expect(embedChunks(['study note'])).resolves.toHaveLength(1);
+        await expect(embedChunks(['study note'])).rejects.toThrow('Embedding API 402');
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(fetchMock.mock.calls[0][0]).toBe('https://openrouter.test/embeddings');
+        expect(logged).toHaveBeenCalledWith('embedding request failed', expect.objectContaining({ status: 402 }));
+        delete process.env.EMBEDDING_MAX_ATTEMPTS;
     });
 
     it('does not retry a request the provider rejected as invalid', async () => {
@@ -179,9 +148,6 @@ describe('embedText', () => {
         process.env.EMBEDDING_MODEL = 'test-model';
         process.env.EMBEDDING_TIMEOUT_MS = '120000';
         process.env.EMBEDDING_MAX_ATTEMPTS = '3';
-        delete process.env.EMBEDDING_FALLBACK_API_URL;
-        delete process.env.EMBEDDING_FALLBACK_MODEL;
-        delete process.env.EMBEDDING_FALLBACK_API_KEY;
         delete process.env.QDRANT_VECTOR_SIZE;
         delete process.env.EMBEDDING_DIMENSIONS;
     });

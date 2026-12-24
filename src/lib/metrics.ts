@@ -11,5 +11,4 @@ export const Metrics = {
   embeddingDimensionMismatch: async (_expected: number, _actual: number): Promise<void> => {},
   sseParseError: async (): Promise<void> => {},
   searchLatency: async (_mode: "semantic" | "exact" | "keyword" | "both", _ms: number): Promise<void> => {},
-  rerankLatency: async (_ms: number): Promise<void> => {},
 };
