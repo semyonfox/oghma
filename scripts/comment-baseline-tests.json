@@ -48,6 +48,7 @@
   "components/markdown-editor-load.test.tsx": 2,
   "components/milkdown-dirty-state.test.tsx": 1,
   "components/milkdown-image-paste.test.tsx": 1,
+  "components/milkdown-write-editor.test.ts": 1,
   "components/navigation/mobile-bottom-navigation.test.tsx": 1,
   "components/navigation/swipe-dismiss-wiring.test.tsx": 2,
   "components/navigation/use-swipe-dismiss.test.tsx": 3,
