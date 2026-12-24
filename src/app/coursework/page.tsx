@@ -10,7 +10,8 @@ import MobileAppHeader from "@/components/navigation/mobile-app-header";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
 import CanvasTokenBanner from "@/components/canvas/canvas-token-banner";
 import { useWorkspaceSession } from "@/components/providers/workspace-lifecycle-provider";
-import AssignmentDetails, { type CourseworkSelection } from "@/components/assignments/assignment-details";
+import type { CourseworkSelection } from "@/components/assignments/assignment-details";
+import AssignmentDetails, { preloadAssignmentDetails } from "@/components/assignments/lazy-assignment-details";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 import CourseworkList from "@/components/assignments/coursework-list";
 import { CourseGrades, GradeBreakdown } from "@/components/assignments/gradebook";
@@ -129,6 +130,7 @@ function Coursework({ userId }: { userId: string | null }) {
   useEffect(() => {
     setActiveNav("coursework");
   }, [setActiveNav]);
+  useEffect(preloadAssignmentDetails, []);
   useEffect(() => {
     if ((!courseId && !completed && tab === "feedback") || overview.error != null) void fetchAssignments();
   }, [fetchAssignments, tab, courseId, completed, overview.error, version]);

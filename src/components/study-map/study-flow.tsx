@@ -16,7 +16,7 @@ import {
 
 import { Squares2X2Icon } from "@heroicons/react/24/outline";
 
-import AssignmentDetails from "@/components/assignments/assignment-details";
+import AssignmentDetails from "@/components/assignments/lazy-assignment-details";
 import type { Deck } from "@/lib/study-map/decks";
 
 import { CARD_WIDTH, topicTrail, type FlowItem } from "@/lib/study-map/flow";
