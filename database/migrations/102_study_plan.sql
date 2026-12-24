@@ -17,5 +17,5 @@ CREATE TABLE IF NOT EXISTS app.study_plans (
   planned_at TIMESTAMPTZ,
   shortfalls JSONB NOT NULL DEFAULT '[]'::jsonb,
   CHECK (study_start < study_end),
-  CHECK (days <@ ARRAY[0,1,2,3,4,5,6])
+  CHECK (cardinality(days) BETWEEN 1 AND 7 AND days <@ ARRAY[0,1,2,3,4,5,6])
 );

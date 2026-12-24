@@ -177,7 +177,7 @@ export const studyPlanSchema = z
     }, "Invalid time zone"),
     studyStart: studyTime,
     studyEnd: studyTime,
-    days: z.array(z.int().min(0).max(6)).max(7).refine(days => new Set(days).size === days.length),
+    days: z.array(z.int().min(0).max(6)).min(1).max(7).refine(days => new Set(days).size === days.length),
     blockMinutes: z.literal([30, 60, 90, 120]),
     dailyMinutes: z.int().min(30).max(720),
     busyCalendarUrl: z.string().trim().min(1).max(8192).nullish(),

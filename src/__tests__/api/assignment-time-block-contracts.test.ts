@@ -291,7 +291,7 @@ describe("study-plan API contracts", () => {
     });
   });
 
-  it.each([{ timezone: "Unknown/Zone" }, { studyEnd: "09:59" }, { days: [7] }, { blockMinutes: 45 }])(
+  it.each([{ timezone: "Unknown/Zone" }, { studyEnd: "09:59" }, { days: [] }, { days: [7] }, { blockMinutes: 45 }])(
     "rejects invalid settings %o", async change => {
       await expectTraced400(putPlan(request("/api/study-plan", "PUT", JSON.stringify({ ...settings, ...change }))));
       expect(mocks.sql).not.toHaveBeenCalled();
