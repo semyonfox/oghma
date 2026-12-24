@@ -260,7 +260,6 @@ function Workspace() {
             </View>
           </View>
         )}
-        onLoadStart={() => setLoadError("")}
         onError={() => setLoadError("OghmaNotes could not load. Check your connection and try again.")}
         onHttpError={(event) => {
           if (event.nativeEvent.url === source.uri && event.nativeEvent.statusCode >= 400) {
