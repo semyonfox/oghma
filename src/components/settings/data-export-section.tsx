@@ -2,10 +2,7 @@
 
 import { type ChangeEvent, useState, useEffect } from "react";
 import { toast } from "sonner";
-import { CheckIcon, ClipboardDocumentIcon, ArrowPathIcon } from "@heroicons/react/24/outline";
-import { buildGoogleCalendarSubscriptionUrl } from "@/lib/calendar/subscription-url";
-import { copyText } from "@/lib/clipboard";
-import { IconSwap } from "@/components/icon-swap";
+import CalendarSubscription from "@/components/calendar/calendar-subscription";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
   cn,
@@ -26,11 +23,6 @@ type JobData = { job?: { status?: string; error?: string; jobId?: string }; prog
 export default function DataExportSection() {
   const { t } = useI18n();
 
-  const [calendarToken, setCalendarToken] = useState<string | null>(null);
-  const [calendarLoading, setCalendarLoading] = useState(true);
-  const [calendarRegenerating, setCalendarRegenerating] = useState(false);
-  const [calendarCopied, setCalendarCopied] = useState(false);
-
   const [importStatus, setImportStatus] = useState<ExportStatus | null>(null);
   const [importProgress, setImportProgress] = useState<Progress | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -45,55 +37,6 @@ export default function DataExportSection() {
   const [exportCancelRequested, setExportCancelRequested] = useState(false);
   const [jobsUnavailable, setJobsUnavailable] = useState(false);
   const [jobsAttempt, setJobsAttempt] = useState(0);
-
-  useEffect(() => {
-    fetch("/api/calendar/token")
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => { if (data?.token) setCalendarToken(data.token); })
-      .catch(() => {})
-      .finally(() => setCalendarLoading(false));
-  }, []);
-
-  async function handleRegenerateToken() {
-    if (!confirm(t("This will invalidate your current subscription URL. Any calendar apps using the old URL will stop syncing. Continue?"))) return;
-    setCalendarRegenerating(true);
-    const run = async () => {
-      const res = await fetch("/api/calendar/token", { method: "POST" });
-      if (!res.ok) throw new Error();
-      const { token } = await res.json();
-      setCalendarToken(token);
-      toast.success(t("Calendar subscription URL regenerated"));
-    };
-    await run()
-      .catch(() => {
-        toast.error(t("Failed to regenerate token"));
-      })
-      .finally(() => {
-        setCalendarRegenerating(false);
-      });
-  }
-
-  const calendarUrl = calendarToken && typeof window !== "undefined"
-    ? `${window.location.origin}/api/calendar/ical/${calendarToken}`
-    : null;
-
-  function handleAddToGoogleCalendar() {
-    if (!calendarUrl) return;
-    window.open(buildGoogleCalendarSubscriptionUrl(calendarUrl), "_blank", "noopener,noreferrer");
-  }
-
-  function handleCopyCalendarUrl() {
-    if (!calendarUrl) return;
-    setCalendarCopied(true);
-    void copyText(calendarUrl).then((ok) => {
-      if (ok) {
-        window.setTimeout(() => setCalendarCopied(false), 1500);
-        return;
-      }
-      setCalendarCopied(false);
-      toast.error(t("Failed to copy URL"));
-    });
-  }
 
   async function handleVaultImport(e: ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
@@ -665,60 +608,7 @@ export default function DataExportSection() {
             <h3 className="text-sm/6 font-medium text-text">
               {t("Calendar Subscription")}
             </h3>
-            <p className="mb-3 max-w-[70ch] text-xs leading-normal text-text-tertiary">
-              {t("Subscribe to your assignments and study blocks in Google Calendar, Apple Calendar, Outlook, or any app that supports iCal feeds.")}
-            </p>
-
-            {calendarLoading ? (
-              <p className="text-sm text-text-tertiary">{t("Loading...")}</p>
-            ) : calendarToken ? (
-              <div className="flex gap-2">
-                <input
-                  readOnly
-                  aria-label={t("Calendar Subscription")}
-                  value={calendarUrl ?? ""}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="block min-h-11 min-w-0 flex-1 truncate rounded-radius-md border border-border bg-subtle px-3 py-2 font-mono text-xs text-text-secondary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:min-h-9"
-                />
-                <button
-                  type="button"
-                  onClick={handleCopyCalendarUrl}
-                  className={cn(secondaryBtnClass, "shrink-0")}
-                  title={t("Copy URL")}
-                >
-                  <IconSwap
-                    swapped={calendarCopied}
-                    from={<ClipboardDocumentIcon className="h-4 w-4 text-text-tertiary" />}
-                    to={<CheckIcon className="h-4 w-4 text-success-700 dark:text-success-400" />}
-                  />
-                  {calendarCopied ? t("Copied") : t("Copy URL")}
-                </button>
-              </div>
-            ) : (
-              <p className={`text-sm ${errorTextClass}`}>{t("Failed to load subscription URL")}</p>
-            )}
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleAddToGoogleCalendar}
-                disabled={!calendarUrl}
-                className={cn(secondaryBtnClass, !calendarUrl ? "opacity-50 cursor-not-allowed" : "")}
-              >
-                {t("Add to Google Calendar")}
-              </button>
-              {calendarToken && (
-                <button
-                  type="button"
-                  onClick={handleRegenerateToken}
-                  disabled={calendarRegenerating}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-radius-md px-2.5 text-sm text-text-tertiary transition-colors hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 sm:min-h-9"
-                >
-                  <ArrowPathIcon className={`h-4 w-4 ${calendarRegenerating ? "animate-spin" : ""}`} aria-hidden="true" />
-                  {t("Regenerate URL")}
-                </button>
-              )}
-            </div>
+            <CalendarSubscription />
           </div>
       </SettingsCardBody>
     </SettingsCard>

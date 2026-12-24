@@ -1488,5 +1488,7 @@
   "Side panel": "Боковая панель",
   "Resize side panel": "Изменить размер боковой панели",
   "Fill the window": "Развернуть на всё окно",
-  "Swap with the main note": "Поменять местами с основной заметкой"
+  "Swap with the main note": "Поменять местами с основной заметкой",
+  "Add to calendar app": "Добавить в приложение календаря",
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Добавьте его в Google Календарь через браузер на компьютере, и он появится и на телефоне. Google может обновлять изменения до суток."
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import {
+  CalendarDaysIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardDocumentListIcon,
@@ -25,6 +26,7 @@ import WeekView from "@/components/calendar/week-view";
 import { Alert } from "@/components/alert";
 import AssignmentTracker from "@/components/assignments/assignment-tracker";
 import MobileCalendar from "@/components/calendar/mobile-calendar";
+import CalendarSubscriptionDialog from "@/components/calendar/calendar-subscription-dialog";
 import DayAgendaDialog from "@/components/calendar/day-agenda-dialog";
 import NewTaskModal from "@/components/assignments/new-task-modal";
 import useAssignmentStore from "@/lib/notes/state/assignments";
@@ -42,6 +44,7 @@ export default function CalendarPage() {
   const hasTaskSidebar = useMediaQuery("(min-width: 1024px)");
   const [tasksOpen, setTasksOpen] = useState(false);
   const [dayDetailsOpen, setDayDetailsOpen] = useState(false);
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskDueAt, setNewTaskDueAt] = useState<string>();
   const [mobileMonthOpen, setMobileMonthOpen] = useState(false);
@@ -244,6 +247,17 @@ export default function CalendarPage() {
                     <span className="hidden sm:inline">{t("Tasks")}</span>
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => setSubscribeOpen(true)}
+                    className="flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-radius-md px-2 text-xs font-medium text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    aria-label={t("Add to calendar app")}
+                    title={t("Add to calendar app")}
+                  >
+                    <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden xl:inline">{t("Add to calendar app")}</span>
+                  </button>
+
                   <div
                     role="group"
                     aria-label={t("Calendar")}
@@ -301,6 +315,7 @@ export default function CalendarPage() {
                   <MobileCalendar
                     onAddTask={() => openNewTask(selectedDate)}
                     onOpenTasks={() => setTasksOpen(true)}
+                    onSubscribe={() => setSubscribeOpen(true)}
                     monthOpen={mobileMonthOpen}
                     onToggleMonth={() => setMobileMonthOpen((open) => !open)}
                     onRetry={() => {
@@ -388,6 +403,10 @@ export default function CalendarPage() {
           void fetchAssignments();
           refreshCalendar();
         }}
+      />
+      <CalendarSubscriptionDialog
+        open={subscribeOpen}
+        onClose={() => setSubscribeOpen(false)}
       />
       <NewTaskModal
         open={newTaskOpen}

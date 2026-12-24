@@ -1488,5 +1488,7 @@
   "Side panel": "Panneau latéral",
   "Resize side panel": "Redimensionner le panneau latéral",
   "Fill the window": "Remplir la fenêtre",
-  "Swap with the main note": "Échanger avec la note principale"
+  "Swap with the main note": "Échanger avec la note principale",
+  "Add to calendar app": "Ajouter à votre agenda",
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Ajoutez-le à Google Agenda depuis le navigateur d'un ordinateur et il s'affichera aussi sur votre téléphone. Google peut mettre un jour à prendre en compte les modifications."
 }
