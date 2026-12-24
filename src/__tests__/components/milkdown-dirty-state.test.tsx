@@ -174,7 +174,7 @@ it("keeps frontmatter out of the editor and puts it back on every change", async
   await act(async () => {
     root.render(<MilkdownWriteEditor value={`${frontmatter}\n# Saved note\n`} onChange={onChange} />);
   });
-  expect(editor.markdown).toBe("\n# Saved note\n");
+  expect(editor.markdown).toBe("# Saved note\n");
 
   editor.markdown = "# Edited note\n";
   await act(async () => editor.updated(null, editor.markdown));

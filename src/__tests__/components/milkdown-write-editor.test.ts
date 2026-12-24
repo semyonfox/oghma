@@ -32,7 +32,7 @@ vi.mock("@/lib/notes/hooks/use-i18n", () => ({ default: () => ({ t: (key: string
 
 describe("editing a note written in Obsidian", () => {
   /** types over the word EDIT and returns what the editor saves */
-  async function editNote(note: string) {
+  async function editNote(note: string, typed = "DONE") {
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
     vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
     const onChange = vi.fn();
@@ -45,7 +45,7 @@ describe("editing a note written in Obsidian", () => {
       const { state, dispatch } = ctx.get(editorViewCtx);
       state.doc.descendants((node, pos) => {
         const at = node.text?.indexOf("EDIT") ?? -1;
-        if (at >= 0) dispatch(state.tr.insertText("DONE", pos + at, pos + at + 4));
+        if (at >= 0) dispatch(state.tr.insertText(typed, pos + at, pos + at + 4));
       });
     }));
     flushRef.current?.();
@@ -60,14 +60,21 @@ describe("editing a note written in Obsidian", () => {
     ["a table", "| EDIT     | b |\n| -------- | - |\n| [[a\\|b]] | c |\n"],
     ["a callout", "> [!warning]- Folded [[x]]\n> EDIT\n"],
     ["a code fence title", "```ts title=\"a.ts\" {1,3}\nconst EDIT = 1;\n```\n"],
+    ["brackets escaped on purpose", "EDIT \\[\\[a]], [[b]]\nand **\\[\\[c]]** but \\\\[[d]]\n"],
+    ["a callout escaped on purpose", "> \\[!note] EDIT\n"],
     ["everything around the edit", "#tag  \n* one\n\n> [!tip]\n> b\n\n~~~js title=\"b\"\n1\n~~~\n\nEDIT\n"],
   ])("keeps %s", async (_name, note) => {
     expect(await editNote(note)).toBe(note.replace("EDIT", "DONE"));
   });
 
+  it("writes no entity for a space at the start of a line", async () => {
+    expect(await editNote("EDIT\n", " so")).toBe("so\n");
+    expect(await editNote("a**EDIT**\n", " so")).toBe("a **so**\n");
+  });
+
   it("still escapes brackets that would turn into a link", async () => {
     expect(await editNote("EDIT \\[\\[x]](y) and [see \\[\\[x\\]\\]](https://a.b)\n"))
-      .toBe("DONE [[x]]\\(y) and [see \\[\\[x\\]\\]](https://a.b)\n");
+      .toBe("DONE \\[\\[x]]\\(y) and [see \\[\\[x\\]\\]](https://a.b)\n");
   });
 });
 

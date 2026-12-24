@@ -8,7 +8,7 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import { ManualCardDialog } from "@/components/notes/manual-note-cards";
 import NoteReferencePicker, { type NoteOption } from "./note-reference-picker";
 import { milkdownLocale, milkdownMenus } from "./milkdown-menus";
-import { codeBlockWithMeta, keepObsidianSyntax } from "./milkdown-obsidian";
+import { codeBlockWithMeta, escapedBrackets, keepObsidianSyntax } from "./milkdown-obsidian";
 import { createPortal } from "react-dom";
 import { Crepe, CrepeFeature } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
@@ -518,7 +518,7 @@ export default function MilkdownWriteEditor({
       }));
     });
     crepe.editor.config(keepObsidianSyntax);
-    crepe.editor.use(safeRawHtmlPlugin).use(codeBlockWithMeta);
+    crepe.editor.use(safeRawHtmlPlugin).use(codeBlockWithMeta).use(escapedBrackets);
 
     crepe.on((listener) => {
       listener.markdownUpdated((_ctx, markdown) => {
