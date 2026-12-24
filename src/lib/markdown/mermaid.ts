@@ -87,8 +87,9 @@ export async function renderMermaidElement(source: string) {
 
   mermaid.initialize({
     startOnLoad: false,
-    layout: "dagre",
-    look: "classic",
+    layout: "layered",
+    // the shared layout ignores the sides its edges name and tangles them
+    architecture: { layout: "compass" },
     securityLevel: "strict",
     suppressErrorRendering: true,
     theme: "base",
@@ -104,7 +105,6 @@ export async function renderMermaidElement(source: string) {
       textColor: colours.text,
       fontFamily: colours.font,
     },
-    htmlLabels: false,
     flowchart: { useMaxWidth: true },
   });
 

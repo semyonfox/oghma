@@ -107,7 +107,7 @@
   "logger.ts": 14,
   "markdown/components/code-block.tsx": 4,
   "markdown/components/mermaid-inline-viewer.tsx": 3,
-  "markdown/mermaid.ts": 8,
+  "markdown/mermaid.ts": 9,
   "markdown/renderer.tsx": 9,
   "markdown/same-origin.ts": 2,
   "markdown/shiki-highlighter.ts": 5,
