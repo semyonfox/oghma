@@ -3,6 +3,7 @@ import { Zip, ZipPassThrough, zipSync, strToU8 } from "fflate";
 import { readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
+import { crc32 } from "node:zlib";
 import { processVaultZipStream, type VaultZipSource } from "@/lib/vault/zip-stream";
 
 vi.mock("@/database/pgsql", () => ({ default: vi.fn() }));
@@ -54,6 +55,34 @@ describe("ZIP worker resource boundaries", () => {
     });
     expect(count).toBe(1);
     expect(restored).toEqual(new Map([["word/Revision.md", "# Revision"]]));
+  });
+
+  it("reads accented names written without the UTF-8 flag", async () => {
+    const archive = (raw: Buffer, extra?: Record<number, Uint8Array>) => {
+      const placeholder = "x".repeat(raw.length);
+      const zip = Buffer.from(zipSync({ [placeholder]: extra ? [strToU8("a"), { extra }] : strToU8("a") }));
+      for (let at = zip.indexOf(placeholder); at >= 0; at = zip.indexOf(placeholder, at)) raw.copy(zip, at);
+      return zip;
+    };
+    const dosName = Buffer.from([0xb5, 0x72, 0x61, 0x73, 0x20, 0xa1, 0x2e, 0x6d, 0x64]);
+    const lossy = Buffer.from("?od.md");
+    const unicodePath = (name: Buffer) => {
+      const field = Buffer.alloc(5);
+      field[0] = 1;
+      field.writeUInt32LE(crc32(name), 1);
+      return { 0x7075: Buffer.concat([field, Buffer.from("łód.md")]) };
+    };
+
+    for (const [zip, expected] of [
+      [archive(Buffer.from("Réamhrá/Úll.md")), "Réamhrá/Úll.md"],
+      [archive(dosName), "Áras í.md"],
+      [archive(lossy, unicodePath(lossy)), "łód.md"],
+      [archive(lossy, unicodePath(dosName)), "?od.md"],
+    ] as const) {
+      const names: string[] = [];
+      await processVaultZipStream(source(zip), async (name) => { names.push(name); });
+      expect(names).toEqual([expected]);
+    }
   });
 
   it("follows ZIP64 file offsets past 4 GiB without reading the preceding bytes", async () => {

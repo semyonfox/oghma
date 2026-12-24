@@ -187,6 +187,16 @@ interface ZipEntry {
   uncompressed: number;
 }
 
+function findExtraField(extra: Buffer, id: number): Buffer | undefined {
+  for (let i = 0; i + 4 <= extra.length;) {
+    const next = i + 4 + extra.readUInt16LE(i + 2);
+    if (next > extra.length) return undefined;
+    if (extra.readUInt16LE(i) === id) return extra.subarray(i + 4, next);
+    i = next;
+  }
+  return undefined;
+}
+
 function centralEntryLocation(header: Buffer, extra: Buffer, directoryOffset: number) {
   let compressed = header.readUInt32LE(20);
   let uncompressed = header.readUInt32LE(24);
@@ -194,18 +204,7 @@ function centralEntryLocation(header: Buffer, extra: Buffer, directoryOffset: nu
   let disk = header.readUInt16LE(34);
 
   if (compressed === UINT32_MAX || uncompressed === UINT32_MAX || offset === UINT32_MAX || disk === UINT16_MAX) {
-    let zip64: Buffer | undefined;
-    for (let i = 0; i + 4 <= extra.length;) {
-      const type = extra.readUInt16LE(i);
-      const length = extra.readUInt16LE(i + 2);
-      const next = i + 4 + length;
-      if (next > extra.length) throw damagedZip();
-      if (type === 1) {
-        zip64 = extra.subarray(i + 4, next);
-        break;
-      }
-      i = next;
-    }
+    const zip64 = findExtraField(extra, 1);
     if (!zip64) throw damagedZip();
     // zip64 includes only the fields marked with sentinel values in the header
     let cursor = 0;
@@ -273,7 +272,38 @@ async function readDirectory(
   }
 }
 
-async function readLocalHeader(reader: ZipRangeReader, entry: ZipEntry, nextOffset: number) {
+const CP850_HIGH =
+  "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤" +
+  "ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0";
+
+/**
+ * A name without the UTF-8 flag. macOS writes UTF-8 and forgets the flag,
+ * Windows writes its DOS code page. CP850 is the Western European one. It
+ * matches the American CP437 on common accents and also has capital fadas.
+ */
+function decodeUnflaggedName(bytes: Buffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return Array.from(bytes, (byte) =>
+      byte < 0x80 ? String.fromCharCode(byte) : CP850_HIGH[byte - 0x80],
+    ).join("");
+  }
+}
+
+function unicodePathField(extra: Buffer, nameCrc: number): string | null {
+  const field = findExtraField(extra, 0x7075);
+  if (!field || field.length <= 5 || field[0] !== 1 || field.readUInt32LE(1) !== nameCrc) {
+    return null;
+  }
+  return field.toString("utf8", 5);
+}
+
+async function readLocalHeader(
+  reader: ZipRangeReader,
+  entry: ZipEntry,
+  nextOffset: number,
+): Promise<string> {
   if (entry.offset + LOCAL_HEADER_SIZE > nextOffset) throw damagedZip();
   await reader.skip(entry.offset - reader.offset);
   const header = await reader.read(LOCAL_HEADER_SIZE);
@@ -289,9 +319,10 @@ async function readLocalHeader(reader: ZipRangeReader, entry: ZipEntry, nextOffs
   ) throw damagedZip();
   const nameBytes = await reader.read(nameLength);
   if (crc32(nameBytes) !== entry.nameCrc) throw damagedZip();
-  await reader.skip(extraLength);
-  const name = nameBytes.toString(entry.flags & 0x800 ? "utf8" : "latin1");
-  return /[/\\]$/.test(name) || shouldIgnore(name) ? null : sanitizePath(name);
+  const extra = await reader.read(extraLength);
+  return entry.flags & 0x800
+    ? nameBytes.toString("utf8")
+    : unicodePathField(extra, entry.nameCrc) ?? decodeUnflaggedName(nameBytes);
 }
 
 async function inflateEntry(
@@ -411,7 +442,8 @@ export async function processVaultZipStream(
           checkActive();
         }
         const nextOffset = entries[index + 1]?.offset ?? directory.offset;
-        const name = await readLocalHeader(reader, entry, nextOffset);
+        const rawName = await readLocalHeader(reader, entry, nextOffset);
+        const name = /[/\\]$/.test(rawName) || shouldIgnore(rawName) ? null : sanitizePath(rawName);
         if (name && entry.uncompressed > limits.maxStagedBytes) {
           throw new VaultUserError("The ZIP expands too quickly to import safely");
         }
