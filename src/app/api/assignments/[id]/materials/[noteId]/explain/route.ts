@@ -17,31 +17,59 @@ export const POST = withErrorHandler(async (_request, context: RouteParamsContex
 
   const buffer = await readAssignmentPdf(key);
   const hash = createHash("sha256").update(buffer).digest("hex");
-  const [cached] = await sql<{ explanation: unknown }[]>`
-    SELECT explanation FROM app.assignment_file_explanations
-    WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid AND source_sha256 = ${hash}
+  const [claim] = await sql<{ claim_token: string }[]>`
+    INSERT INTO app.assignment_file_explanations AS stored
+      (user_id, note_id, source_sha256, claim_token, claim_expires_at)
+    SELECT user_id, note_id, ${hash}, gen_random_uuid(), NOW() + INTERVAL '15 minutes'
+    FROM app.notes
+    WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
+      AND s3_key = ${key} AND deleted_at IS NULL
+    ON CONFLICT (user_id, note_id) DO UPDATE SET
+      source_sha256 = EXCLUDED.source_sha256, explanation = NULL,
+      claim_token = EXCLUDED.claim_token, claim_expires_at = EXCLUDED.claim_expires_at
+    WHERE stored.source_sha256 <> EXCLUDED.source_sha256 OR stored.claim_expires_at <= NOW()
+    RETURNING claim_token
   `;
-  if (cached) {
+  if (!claim) {
+    const [cached] = await sql<{ explanation: unknown }[]>`
+      SELECT stored.explanation FROM app.assignment_file_explanations stored
+      JOIN app.notes n USING (user_id, note_id)
+      WHERE stored.user_id = ${userId}::uuid AND stored.note_id = ${noteId}::uuid
+        AND stored.source_sha256 = ${hash} AND n.s3_key = ${key} AND n.deleted_at IS NULL
+    `;
+    if (!cached) throw new ApiError(409, "Note changed. Try again.");
+    if (cached.explanation === null) throw new ApiError(409, "An explanation is already in progress. Try again shortly.");
     const parsed = explanationSchema.safeParse(cached.explanation);
     if (!parsed.success) throw new ApiError(500, "Could not read the saved explanation.");
     return NextResponse.json(parsed.data);
   }
 
-  const limited = await checkRateLimit("assignment-file-explain", userId);
-  if (limited) return limited;
-  const explanation = await explainAssignmentFile(userId, buffer);
-  const [saved] = await sql<{ note_id: string }[]>`
-    INSERT INTO app.assignment_file_explanations (user_id, note_id, source_sha256, explanation)
-    SELECT user_id, note_id, ${hash}, ${sql.json(explanation)}
-    FROM app.notes
-    WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
-      AND s3_key = ${key} AND deleted_at IS NULL
-    ON CONFLICT (user_id, note_id) DO UPDATE SET
-      source_sha256 = EXCLUDED.source_sha256, explanation = EXCLUDED.explanation
-    RETURNING note_id
-  `.catch(() => {
-    throw new ApiError(500, "Could not save this explanation. Try again.");
-  });
-  if (!saved) throw new ApiError(409, "Note changed. Try again.");
-  return NextResponse.json(explanation);
+  let saved = false;
+  try {
+    const limited = await checkRateLimit("assignment-file-explain", userId);
+    if (limited) return limited;
+    const explanation = await explainAssignmentFile(userId, buffer);
+    const [row] = await sql<{ note_id: string }[]>`
+      UPDATE app.assignment_file_explanations stored
+      SET explanation = ${sql.json(explanation)}, claim_token = NULL, claim_expires_at = NULL
+      FROM app.notes n
+      WHERE stored.user_id = ${userId}::uuid AND stored.note_id = ${noteId}::uuid
+        AND stored.claim_token = ${claim.claim_token}::uuid
+        AND n.user_id = stored.user_id AND n.note_id = stored.note_id
+        AND n.s3_key = ${key} AND n.deleted_at IS NULL
+      RETURNING stored.note_id
+    `.catch(() => {
+      throw new ApiError(500, "Could not save this explanation. Try again.");
+    });
+    if (!row) throw new ApiError(409, "Note changed. Try again.");
+    saved = true;
+    return NextResponse.json(explanation);
+  } finally {
+    if (!saved) {
+      await sql`
+        DELETE FROM app.assignment_file_explanations
+        WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid AND claim_token = ${claim.claim_token}::uuid
+      `;
+    }
+  }
 });
