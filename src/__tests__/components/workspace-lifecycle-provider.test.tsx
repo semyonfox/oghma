@@ -248,6 +248,31 @@ describe("WorkspaceLifecycleProvider", () => {
     },
   );
 
+  it("clears the workspace when another tab signs out", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(authResponse("user-1"))
+      .mockResolvedValueOnce(new Response(null, { status: 401 })));
+    render(
+      <WorkspaceLifecycleProvider>
+        <div>private workspace</div>
+      </WorkspaceLifecycleProvider>,
+    );
+    await screen.findByText("private workspace");
+    await waitFor(() => expect(mocks.invalidationListener).not.toBeNull());
+
+    await act(async () => {
+      await mocks.invalidationListener?.({
+        scope: "session",
+        userId: "user-1",
+        revision: Date.now(),
+        sourceId: "other-tab",
+      });
+    });
+
+    // reconciling alone would keep the drafts, as it does for a lost session
+    expect(mocks.reset).toHaveBeenCalledWith(null);
+  });
+
   it("propagates a failed vault reset to the invalidation subscriber", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => authResponse("user-1")));
     mocks.reset.mockRejectedValueOnce(new Error("cache clear failed"));

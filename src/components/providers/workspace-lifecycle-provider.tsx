@@ -96,7 +96,7 @@ export default function WorkspaceLifecycleProvider({
     };
   }, [managedPath]);
 
-  const refreshIdentity = async () => {
+  const refreshIdentity = async (signedOut = false) => {
     const request = ++identityRequest.current;
     setIdentityError(false);
     const run = async () => {
@@ -111,7 +111,9 @@ export default function WorkspaceLifecycleProvider({
         throw new Error("auth API returned no user ID");
       }
       if (request !== identityRequest.current) return false;
-      await reconcileWorkspaceSession(nextUserId);
+      // a lost session keeps the owner's drafts, a deliberate sign-out does not
+      if (signedOut && !nextUserId) await resetWorkspaceClientState(null);
+      else await reconcileWorkspaceSession(nextUserId);
       if (request !== identityRequest.current) return false;
       setUserId(nextUserId);
       identityResolved.current = true;
@@ -221,7 +223,7 @@ export default function WorkspaceLifecycleProvider({
 
     const handleInvalidation = async (event: WorkspaceInvalidation) => {
       if (event.scope === "session") {
-        const identityVerified = await verifyIdentity();
+        const identityVerified = await verifyIdentity(true);
         if (!identityVerified) {
           throw new Error("Workspace identity refresh did not complete");
         }
@@ -257,7 +259,7 @@ export default function WorkspaceLifecycleProvider({
     });
   }, [userId]);
 
-  const value = { userId, ready, refreshIdentity };
+  const value = { userId, ready, refreshIdentity: () => refreshIdentity() };
 
   return (
     <WorkspaceSessionContext value={value}>

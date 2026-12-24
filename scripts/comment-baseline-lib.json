@@ -194,7 +194,7 @@
   "notes/utils/open-linked-file.ts": 3,
   "notes/utils/upload-beside.ts": 1,
   "notes/workspace-invalidation.ts": 3,
-  "notes/workspace-lifecycle.ts": 4,
+  "notes/workspace-lifecycle.ts": 9,
   "openrouter-key.ts": 4,
   "public/agent-openapi.ts": 4,
   "public/openapi-coursework-paths.ts": 1,

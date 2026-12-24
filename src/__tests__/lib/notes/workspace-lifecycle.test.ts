@@ -96,7 +96,7 @@ import {
   resetWorkspaceClientState,
 } from "@/lib/notes/workspace-lifecycle";
 
-import { writeDraft } from "@/lib/notes/draft-cache";
+import { readDraft, writeDraft } from "@/lib/notes/draft-cache";
 
 function resetMemoryState() {
   mocks.noteState.ownerUserId = null;
@@ -195,6 +195,45 @@ describe("workspace lifecycle", () => {
     expect(localStorage.getItem("oghmaNotes-workspace-owner")).toBe(
       JSON.stringify("user-2"),
     );
+  });
+
+  describe("after the session expires with an unsaved draft", () => {
+    // reload is a fresh page load, otherwise the open tab notices on focus
+    const expireSession = async (reload: boolean) => {
+      localStorage.setItem("oghmaNotes-workspace-owner", JSON.stringify("user-1"));
+      await reconcileWorkspaceSession("user-1");
+      mocks.noteValues.set("note-1", { content: "saved note" });
+      await writeDraft("note-1", "unsaved draft");
+      if (reload) resetMemoryState();
+      await reconcileWorkspaceSession(null);
+    };
+
+    it.each([true, false])("hides the draft until its owner is back, reload=%s", async (reload) => {
+      await expireSession(reload);
+
+      expect(mocks.noteValues.size).toBe(0);
+      await expect(readDraft("note-1")).resolves.toBeNull();
+
+      await reconcileWorkspaceSession("user-1");
+      await expect(readDraft("note-1")).resolves.toMatchObject({ content: "unsaved draft" });
+    });
+
+    it("clears the draft when another account signs in", async () => {
+      await expireSession(false);
+      await reconcileWorkspaceSession("user-2");
+
+      await expect(readDraft("note-1")).resolves.toBeNull();
+      expect(mocks.uiValues.has("draft:note-1")).toBe(false);
+    });
+
+    it("clears the draft on a deliberate sign-out", async () => {
+      await expireSession(false);
+      await resetWorkspaceClientState(null);
+      expect(mocks.uiValues.has("draft:note-1")).toBe(false);
+
+      await reconcileWorkspaceSession("user-1");
+      await expect(readDraft("note-1")).resolves.toBeNull();
+    });
   });
 
   it("still opens the new workspace when the PDF cache cannot be cleared", async () => {
