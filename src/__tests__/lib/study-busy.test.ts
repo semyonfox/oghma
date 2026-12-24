@@ -27,6 +27,8 @@ it("expands local recurrences across DST with omissions, moves and cancellations
   ]);
 });
 
-it("rejects a sign-in page instead of treating it as an empty calendar", () => {
-  expect(() => expandBusyCalendar("<html></html>", new Date(0), new Date(1), "UTC")).toThrow();
-});
+it.each(["<html></html>", "BEGIN:VCALENDAR\nBEGIN:VEVENT\nEND:VCALENDAR"])(
+  "rejects an unreadable feed instead of planning over unknown time", text => {
+    expect(() => expandBusyCalendar(text, new Date(0), new Date(1), "UTC")).toThrow();
+  },
+);

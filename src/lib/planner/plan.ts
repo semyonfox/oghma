@@ -44,9 +44,12 @@ function subtract(free: Interval[], taken: Interval): Interval[] {
   });
 }
 
-// intersect wall-clock hours with each UTC offset separately. a repeated hour
-// can give two disjoint slots, and a skipped hour contributes no minutes
-function studyHours(date: Temporal.PlainDate, prefs: Preferences, midnight: Temporal.ZonedDateTime, next: Temporal.ZonedDateTime) {
+function studyWindowsByOffset(
+  date: Temporal.PlainDate,
+  prefs: Preferences,
+  midnight: Temporal.ZonedDateTime,
+  next: Temporal.ZonedDateTime,
+) {
   if (!prefs.days.includes(date.dayOfWeek % 7)) return [];
   const wallTime = (time: string) =>
     date.toZonedDateTime({ timeZone: "UTC", plainTime: time }).epochMilliseconds;
@@ -87,7 +90,8 @@ export function planStudy(
   const movable = new Map<string, Block[]>();
   for (const block of blocks) {
     const id = block.assignmentId;
-    if (block.planned && !block.completed && (block.end <= now || block.start >= now)) {
+    const ongoing = block.start < now && block.end > now;
+    if (block.planned && !block.completed && !ongoing) {
       remove.add(block.id);
       if (id && block.start >= now) {
         const list = movable.get(id) ?? [];
@@ -96,7 +100,6 @@ export function planStudy(
       }
     } else {
       fixed.push(block);
-      // leave an ongoing session alone until it finishes
       if (id && (block.completed || block.end > now))
         credited.set(id, (credited.get(id) ?? 0) + block.end - block.start);
     }
@@ -111,7 +114,7 @@ export function planStudy(
     if (cached) return cached;
     const midnight = date.toZonedDateTime(prefs.timezone);
     const next = date.add({ days: 1 }).toZonedDateTime(prefs.timezone);
-    let free = studyHours(date, prefs, midnight, next);
+    let free = studyWindowsByOffset(date, prefs, midnight, next);
     let capacity = prefs.dailyMinutes * minute;
     for (const block of fixed) {
       const overlap = Math.min(next.epochMilliseconds, block.end) -
@@ -133,9 +136,8 @@ export function planStudy(
   const candidates = assignments.filter(a => a.dueAt.getTime() > now).sort((a, b) =>
     a.dueAt.getTime() - b.dueAt.getTime() || a.assignmentId.localeCompare(b.assignmentId),
   );
-  const pending = [];
+  const pending: { assignment: Assignment; earliest: number; due: number; remaining: number }[] = [];
   const size = prefs.blockMinutes * minute;
-  // reserve valid sessions before filling gaps, including those for later deadlines
   for (const assignment of candidates) {
     const { assignmentId, estimatedHours, unlockAt, dueAt } = assignment;
     if (estimatedHours === null) {
@@ -144,13 +146,15 @@ export function planStudy(
     }
     const earliest = Math.max(now, unlockAt?.getTime() ?? now);
     const due = dueAt.getTime();
-    let remaining = Math.ceil(estimatedHours * 60 - (credited.get(assignmentId) ?? 0) / minute) * minute;
+    const credit = credited.get(assignmentId) ?? 0;
+    let remaining = Math.ceil((Math.round(estimatedHours * 60 * minute) - credit) / minute) * minute;
     const existing = movable.get(assignmentId) ?? [];
     for (const block of existing.sort((a, b) => b.start - a.start || a.id.localeCompare(b.id))) {
       const duration = block.end - block.start;
       if (block.start < earliest || block.end > due || duration > Math.min(size, remaining)) continue;
       const day = dayFor(localDate(block.start));
-      if (duration > day.capacity || !day.free.some(slot => slot.start <= block.start && slot.end >= block.end)) continue;
+      if (duration > day.capacity) continue;
+      if (!day.free.some(slot => slot.start <= block.start && slot.end >= block.end)) continue;
       day.free = subtract(day.free, block);
       day.capacity -= duration;
       remaining -= duration;
@@ -161,16 +165,21 @@ export function planStudy(
 
   for (const { assignment, earliest, due, remaining } of pending) {
     let left = remaining;
-    const first = localDate(earliest);
     for (const deadline of [due - buffer, due]) {
-      if (left <= 0 || deadline <= earliest) continue;
-      for (let date = localDate(deadline); left > 0 && Temporal.PlainDate.compare(date, first) >= 0; date = date.subtract({ days: 1 })) {
+      if (left <= 0 || deadline <= earliest || !prefs.days.length) continue;
+      const first = localDate(deadline === due ? Math.max(earliest, due - buffer) : earliest);
+      for (
+        let date = localDate(deadline);
+        left > 0 && Temporal.PlainDate.compare(date, first) >= 0;
+        date = date.subtract({ days: 1 })
+      ) {
         const day = dayFor(date);
         for (const slot of day.free.slice().reverse()) {
           const start = Math.ceil(Math.max(earliest, slot.start) / minute) * minute;
           let end = Math.floor(Math.min(deadline, slot.end) / minute) * minute;
           while (left > 0 && end > start && day.capacity >= minute) {
-            const duration = Math.min(left, size, end - start, Math.floor(day.capacity / minute) * minute);
+            const available = Math.floor(day.capacity / minute) * minute;
+            const duration = Math.min(left, size, end - start, available);
             const block = { assignmentId: assignment.assignmentId, start: end - duration, end };
             add.push(block);
             day.free = subtract(day.free, block);

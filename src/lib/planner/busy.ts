@@ -7,19 +7,29 @@ import type { Interval } from "./plan";
 const maxBytes = 5 * 1024 * 1024;
 const maxInstances = 20_000;
 
-export function expandBusyCalendar(text: string, from: Date, to: Date, timezone: string): Interval[] {
-  const source = text.trim().replace(/\r?\n[ \t]/g, "");
-  if (!/^BEGIN:VCALENDAR\r?\n/i.test(source) || !/\nEND:VCALENDAR$/i.test(source)) {
+function localiseFloatingTimes(text: string, timezone: string) {
+  const lines = text.trim().replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  if (lines[0] !== "BEGIN:VCALENDAR" || lines.at(-1) !== "END:VCALENDAR")
     throw new Error("Invalid calendar");
+  const floating = /^(DTSTART|DTEND|RECURRENCE-ID|EXDATE)(?:;VALUE=DATE-TIME)?:(?=\d{8}T\d{6}(?:,|$))/i;
+  const stack: string[] = [];
+  for (const [index, line] of lines.entries()) {
+    if (line.startsWith("BEGIN:")) stack.push(line.slice(6));
+    else if (line.startsWith("END:")) {
+      if (stack.pop() !== line.slice(4)) throw new Error("Invalid calendar component");
+    } else if (stack.at(-1) === "VEVENT") {
+      lines[index] = line.replace(floating, `$1;TZID=${timezone}:`);
+    }
   }
-  // floating event times belong to the subscriber's zone, not the server's
-  const localised = source.replace(/^BEGIN:VEVENT\r?\n[\s\S]*?^END:VEVENT/gim, event =>
-    event.replace(/^(DTSTART|DTEND|RECURRENCE-ID|EXDATE)(?:;VALUE=DATE-TIME)?:(?=\d{8}T\d{6}(?:,|\r?$))/gim,
-      `$1;TZID=${timezone}:`),
-  );
-  const calendar = ical.sync.parseICS(localised);
+  if (stack.length) throw new Error("Incomplete calendar");
+  return lines.join("\r\n");
+}
+
+export function expandBusyCalendar(text: string, from: Date, to: Date, timezone: string): Interval[] {
+  const calendar = ical.sync.parseICS(localiseFloatingTimes(text, timezone));
   if (!calendar.vcalendar) throw new Error("Invalid calendar");
   const busy: Interval[] = [];
+  let expanded = 0;
   for (const event of Object.values(calendar)) {
     if (event?.type !== "VEVENT" || event.uid.endsWith("@oghmanotes") ||
         event.datetype === "date" || event.status === "CANCELLED") continue;
@@ -30,13 +40,14 @@ export function expandBusyCalendar(text: string, from: Date, to: Date, timezone:
     const instances = ical.expandRecurringEvent(event, {
       from, to, expandOngoing: true, excludeExdates: true, includeOverrides: true, maxIterations: 10_000,
     });
+    expanded += instances.length;
+    if (expanded > maxInstances) throw new Error("Calendar is too large");
     for (const instance of instances) {
       if (instance.isFullDay || instance.event.status === "CANCELLED" ||
           (instance.event.transparency ?? event.transparency) === "TRANSPARENT") continue;
       const start = instance.start.getTime();
       const end = instance.end.getTime();
       if (end > start && end > from.getTime() && start < to.getTime()) busy.push({ start, end });
-      if (busy.length > maxInstances) throw new Error("Calendar is too large");
     }
   }
   return busy.sort((a, b) => a.start - b.start);
@@ -57,7 +68,6 @@ export async function readBusyCalendar(
     const bytes = await readBoundedBody(response, maxBytes);
     return expandBusyCalendar(new TextDecoder("utf-8", { fatal: true }).decode(bytes), from, to, timezone);
   } catch {
-    // fetch and parser errors can contain private subscription details
     return null;
   }
 }
