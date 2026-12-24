@@ -476,7 +476,6 @@
   "Get all": "获取全部",
   "GitHub": "GitHub",
   "Global": "全球的",
-  "Global Tasks": "全部任务",
   "Green (U)": "绿色（U）",
   "Greenwich Mean Time": "格林威治标准时间",
   "Guides": "指南",
@@ -577,7 +576,6 @@
   "Mermaid fences render as diagrams while preserving editable Markdown source.": "Mermaid 代码围栏会渲染为图表，同时保留可编辑的 Markdown 源码。",
   "Message": "信息",
   "Message sent successfully!": "消息发送成功！",
-  "Meta": "元",
   "minutes": "分钟",
   "Model": "模型",
   "Modified": "已修改",
@@ -767,7 +765,6 @@
   "Resend verification email": "重新发送验证邮件",
   "Reset Password": "重置密码",
   "Resetting...": "正在重置...",
-  "Resize details panel": "Resize details panel",
   "Resize notes panel": "Resize notes panel",
   "Resize tasks panel": "Resize tasks panel",
   "Restore all archived": "恢复所有存档",
@@ -1486,5 +1483,10 @@
   "achievements.pomodoros": "完成 {count} 个番茄钟",
   "Couldn't load this source.": "无法加载此来源。",
   "Couldn't check your export or import.": "无法检查导出或导入。",
-  "Move the image with the arrow keys.": "使用方向键移动图片。"
+  "Move the image with the arrow keys.": "使用方向键移动图片。",
+  "Details": "详情",
+  "Side panel": "侧边面板",
+  "Resize side panel": "调整侧边面板大小",
+  "Fill the window": "填满窗口",
+  "Swap with the main note": "与主笔记互换"
 }

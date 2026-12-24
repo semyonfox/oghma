@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, useState, useRef, useEffect, useMemo, useId } from "react";
+import { FC, useState, useRef, useEffect, useLayoutEffect, useMemo, useId } from "react";
 import { useRouter } from "next/navigation";
 import { FileSpec } from "@/lib/notes/state/layout";
 import useLayoutStore from "@/lib/notes/state/layout";
@@ -34,6 +34,20 @@ const A4_WIDTH_POINTS = 595.28;
 const A4_ASPECT_RATIO = Math.SQRT2;
 const PAGE_OVERSCAN = "100% 0px";
 const MAX_PDF_DEVICE_PIXEL_RATIO = 2;
+
+// where each PDF was left, so closing the side panel or switching notes doesn't
+// send the reader back to page one. lasts until the tab reloads
+interface ReadingPosition { page: number; offset: number }
+const readingPositions = new Map<string, ReadingPosition>();
+
+function restorePosition(saved: ReadingPosition | undefined, scrollRoot: HTMLElement, pageList: HTMLElement): boolean {
+  const slot = saved && pageList.querySelector(`[data-pdf-page-number="${saved.page}"]`);
+  if (!slot) return false;
+  const box = slot.getBoundingClientRect();
+  const top = box.top - scrollRoot.getBoundingClientRect().top + saved.offset * box.height;
+  if (Math.abs(top) >= 1) scrollRoot.scrollBy({ top, behavior: "instant" });
+  return true;
+}
 
 interface PdfExtractionState {
   status: "none" | "pending" | "processing" | "done" | "failed";
@@ -174,6 +188,8 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageList, setPageList] = useState<HTMLDivElement | null>(null);
   const pageCountId = useId();
+  // its own copy, because one PDF can be open as the main file and as a tab
+  const position = useRef(readingPositions.get(file.fileId));
   const jumpPosition = useRef<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [scale, setScale] = useState(1);
@@ -185,6 +201,7 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
     width: number;
     height: number;
   } | null>(null);
+  const hasPageSize = referenceSize !== null;
   const handleFirstPageLoad = (size: { width: number; height: number }) => {
     setReferenceSize((current) =>
       current?.width === size.width && current.height === size.height ? current : size,
@@ -249,8 +266,13 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
       title: extraction.extractedNote.title,
     };
     if (isDesktop === true) {
-      if (pane === "A") setPaneB(extractedFile);
-      else setPaneA(extractedFile);
+      if (pane === "A") {
+        setPaneB(extractedFile);
+        return;
+      }
+      setPaneA(extractedFile);
+      setPaneB(file);
+      router.push(`/notes/${extractedFile.fileId}`);
     } else {
       router.push(`/notes/${extractedFile.fileId}`);
     }
@@ -281,7 +303,28 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
       setCurrentPage(first + 1);
     };
     updatePage();
+    let restored = !position.current;
+    const savePosition = () => {
+      if (!restored || !slots?.length) return;
+      const top = scrollRoot.getBoundingClientRect().top;
+      for (const [index, slot] of slots.entries()) {
+        const box = slot.getBoundingClientRect();
+        if (box.bottom <= top) continue;
+        position.current = {
+          page: index + 1,
+          offset: box.height ? (top - box.top) / box.height : 0,
+        };
+        readingPositions.set(file.fileId, position.current);
+        return;
+      }
+    };
+    // page heights are a guess until the first page has loaded
+    if (hasPageSize && pageList && restorePosition(position.current, scrollRoot, pageList)) {
+      restored = true;
+      updatePage();
+    }
     scrollRoot.addEventListener("scroll", updatePage, { passive: true });
+    scrollRoot.addEventListener("scroll", savePosition, { passive: true });
     const observer = new ResizeObserver((entries) => {
       const width = entries.find(entry => entry.target === scrollRoot)?.contentRect.width;
       if (width) setContainerWidth(width);
@@ -293,8 +336,9 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
     return () => {
       observer.disconnect();
       scrollRoot.removeEventListener("scroll", updatePage);
+      scrollRoot.removeEventListener("scroll", savePosition);
     };
-  }, [scrollRoot, pageList, numPages]);
+  }, [file.fileId, hasPageSize, scrollRoot, pageList, numPages]);
 
   const referenceWidth = referenceSize?.width ?? A4_WIDTH_POINTS;
   const fitScale = containerWidth ? containerWidth / referenceWidth : 1;
@@ -303,6 +347,12 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
   const pageWidth = fitMode
     ? containerWidth ?? referenceWidth
     : referenceWidth * scale;
+
+  // every page changes height with the width, so keep the same slide in view.
+  // scrolling before page one has loaded would unmount it and lose the page size
+  useLayoutEffect(() => {
+    if (hasPageSize && scrollRoot && pageList) restorePosition(position.current, scrollRoot, pageList);
+  }, [file.fileId, hasPageSize, pageList, pageWidth, scrollRoot]);
 
   const onDocumentLoadSuccess = ({ numPages }: { numPages: number }) => {
     setNumPages(numPages);

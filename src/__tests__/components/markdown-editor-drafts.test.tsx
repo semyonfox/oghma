@@ -153,6 +153,8 @@ describe("markdown editor recovery ownership", () => {
       activePane: "A",
       paneA: { fileId: "", fileType: "note" },
       paneB: null,
+      sideFiles: [],
+      rightPanelTab: "ai",
     });
   });
 
@@ -377,7 +379,7 @@ describe("markdown editor recovery ownership", () => {
     fireEvent.change(within(view.getByTestId("B")).getByRole("textbox"), {
       target: { value: "draft B" },
     });
-    useLayoutStore.setState({ activePane: "B" });
+    useLayoutStore.getState().placeFileInPane(file, "B");
     await act(async () => {
       fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     });
@@ -509,10 +511,8 @@ describe("markdown editor recovery ownership", () => {
   it.each([true, false])(
     "drafts follow swapped panes with same note=%s",
     async (sameNote) => {
-      useLayoutStore.setState({
-        paneA: file,
-        paneB: { ...file, fileId: sameNote ? file.fileId : "second-note" },
-      });
+      useLayoutStore.getState().setPaneA(file);
+      useLayoutStore.getState().setPaneB({ ...file, fileId: sameNote ? file.fileId : "second-note" });
       function Workspace() {
         const paneA = useLayoutStore((state) => state.paneA);
         const paneB = useLayoutStore((state) => state.paneB);
@@ -539,7 +539,8 @@ describe("markdown editor recovery ownership", () => {
       });
 
       act(() => {
-        useLayoutStore.getState().swapPanes();
+        const { paneA, placeFileInPane } = useLayoutStore.getState();
+        placeFileInPane(paneA, "B", "A");
       });
       await waitFor(() => {
         expect(

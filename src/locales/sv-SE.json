@@ -476,7 +476,6 @@
   "Get all": "Få alla",
   "GitHub": "GitHub",
   "Global": "Global",
-  "Global Tasks": "Alla uppgifter",
   "Green (U)": "Grön (U)",
   "Greenwich Mean Time": "Greenwich-tid",
   "Guides": "Guider",
@@ -577,7 +576,6 @@
   "Mermaid fences render as diagrams while preserving editable Markdown source.": "Mermaid-block återges som diagram samtidigt som den redigerbara Markdown-källan bevaras.",
   "Message": "Meddelande",
   "Message sent successfully!": "Meddelandet har skickats!",
-  "Meta": "Meta",
   "minutes": "minuter",
   "Model": "Modell",
   "Modified": "Ändrad",
@@ -767,7 +765,6 @@
   "Resend verification email": "Skicka verifieringse-post igen",
   "Reset Password": "Återställ lösenord",
   "Resetting...": "Återställer...",
-  "Resize details panel": "Resize details panel",
   "Resize notes panel": "Resize notes panel",
   "Resize tasks panel": "Resize tasks panel",
   "Restore all archived": "Återställ alla arkiverade",
@@ -1486,5 +1483,10 @@
   "achievements.pomodoros": "{count} avslutade pomodoror",
   "Couldn't load this source.": "Det gick inte att läsa in den här källan.",
   "Couldn't check your export or import.": "Det gick inte att kontrollera exporten eller importen.",
-  "Move the image with the arrow keys.": "Flytta bilden med piltangenterna."
+  "Move the image with the arrow keys.": "Flytta bilden med piltangenterna.",
+  "Details": "Detaljer",
+  "Side panel": "Sidopanel",
+  "Resize side panel": "Ändra storlek på sidopanelen",
+  "Fill the window": "Fyll fönstret",
+  "Swap with the main note": "Byt plats med huvudanteckningen"
 }

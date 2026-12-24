@@ -476,7 +476,6 @@
   "Get all": "Faigh go léir",
   "GitHub": "GitHub",
   "Global": "Domhanda",
-  "Global Tasks": "Tascanna domhanda",
   "Green (U)": "Glas (U)",
   "Greenwich Mean Time": "Meán-am Greenwich",
   "Guides": "Treoraithe",
@@ -577,7 +576,6 @@
   "Mermaid fences render as diagrams while preserving editable Markdown source.": "Rindreáiltear bloic theorannaithe Mermaid mar léaráidí agus coinnítear foinse Markdown ineagarthóireachta.",
   "Message": "Teachtaireacht",
   "Message sent successfully!": "D'éirigh leis an teachtaireacht a sheoladh!",
-  "Meta": "Meta",
   "minutes": "nóiméad",
   "Model": "Samhail",
   "Modified": "Athraithe",
@@ -767,7 +765,6 @@
   "Resend verification email": "Seol ríomhphost fíorúcháin arís",
   "Reset Password": "Athshocraigh Pasfhocal",
   "Resetting...": "Á athshocrú...",
-  "Resize details panel": "Resize details panel",
   "Resize notes panel": "Resize notes panel",
   "Resize tasks panel": "Resize tasks panel",
   "Restore all archived": "Athchóirigh gach cartlainne",
@@ -1486,5 +1483,10 @@
   "achievements.pomodoros": "Pomodoros críochnaithe: {count}",
   "Couldn't load this source.": "Níorbh fhéidir an fhoinse seo a lódáil.",
   "Couldn't check your export or import.": "Níorbh fhéidir an easpórtáil ná an iompórtáil a sheiceáil.",
-  "Move the image with the arrow keys.": "Bog an íomhá leis na heochracha saighead."
+  "Move the image with the arrow keys.": "Bog an íomhá leis na heochracha saighead.",
+  "Details": "Sonraí",
+  "Side panel": "Painéal taoibh",
+  "Resize side panel": "Athraigh méid an phainéil taoibh",
+  "Fill the window": "Líon an fhuinneog",
+  "Swap with the main note": "Malartaigh leis an bpríomhnóta"
 }

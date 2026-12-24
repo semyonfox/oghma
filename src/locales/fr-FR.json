@@ -476,7 +476,6 @@
   "Get all": "Obtenez tout",
   "GitHub": "GitHub",
   "Global": "Mondiale",
-  "Global Tasks": "Tâches globales",
   "Green (U)": "Vert (U)",
   "Greenwich Mean Time": "Heure de Greenwich",
   "Guides": "Guides",
@@ -577,7 +576,6 @@
   "Mermaid fences render as diagrams while preserving editable Markdown source.": "Les blocs de code Mermaid s'affichent sous forme de diagrammes tout en conservant une source Markdown modifiable.",
   "Message": "Message",
   "Message sent successfully!": "Message envoyé avec succès !",
-  "Meta": "Méta",
   "minutes": "minutes",
   "Model": "Modèle",
   "Modified": "Modifié",
@@ -767,7 +765,6 @@
   "Resend verification email": "Renvoyer l'e-mail de vérification",
   "Reset Password": "Réinitialiser le mot de passe",
   "Resetting...": "Réinitialisation...",
-  "Resize details panel": "Resize details panel",
   "Resize notes panel": "Resize notes panel",
   "Resize tasks panel": "Resize tasks panel",
   "Restore all archived": "Restaurer tous les fichiers archivés",
@@ -1486,5 +1483,10 @@
   "achievements.pomodoros": "{count} pomodoros terminés",
   "Couldn't load this source.": "Impossible de charger cette source.",
   "Couldn't check your export or import.": "Impossible de vérifier l'exportation ou l'importation.",
-  "Move the image with the arrow keys.": "Déplacez l'image avec les touches fléchées."
+  "Move the image with the arrow keys.": "Déplacez l'image avec les touches fléchées.",
+  "Details": "Détails",
+  "Side panel": "Panneau latéral",
+  "Resize side panel": "Redimensionner le panneau latéral",
+  "Fill the window": "Remplir la fenêtre",
+  "Swap with the main note": "Échanger avec la note principale"
 }

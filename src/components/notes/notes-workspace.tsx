@@ -29,8 +29,8 @@ import { buildFileSpec } from "@/lib/notes/utils/file-spec";
 const NoteTreePanel = dynamic(
   () => import("@/components/notes/note-tree-panel"),
 );
-const SplitEditorPane = dynamic(
-  () => import("@/components/editor/split-editor-pane"),
+const MainEditorPane = dynamic(
+  () => import("@/components/editor/main-editor-pane"),
 );
 const NoteInspectorPanel = dynamic(
   () => import("@/components/notes/note-inspector-panel"),
@@ -49,7 +49,7 @@ const routeNoteSchema = z.object({
   mimeType: z.string().nullish(),
 });
 
-let narrowPanelChecked = false;
+let lastLayoutWasDesktop: boolean | null = null;
 
 export default function NotesWorkspace({
   view = "notes",
@@ -58,34 +58,40 @@ export default function NotesWorkspace({
   const pathname = usePathname();
   const router = useRouter();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
-  const hasInspectorSpace = useMediaQuery("(min-width: 1280px)");
   const noteDependenciesReady = useNoteTreeInitialization();
   const treeWidth = useLayoutStore((s) => s.treeWidth);
   const rightPanelWidth = useLayoutStore((s) => s.rightPanelWidth);
   const rightPanelOpen = useLayoutStore((s) => s.rightPanelOpen);
   const rightPanelTab = useLayoutStore((s) => s.rightPanelTab);
   const setRightPanelOpen = useLayoutStore((s) => s.setRightPanelOpen);
-  const splitPosition = useLayoutStore((s) => s.splitPosition);
+  const sidePanelWidth = useLayoutStore((s) => s.sidePanelWidth);
+  const rightPanelExpanded = useLayoutStore((s) => s.rightPanelExpanded);
+  const hasSideFiles = useLayoutStore((s) => s.sideFiles.length > 0);
   const setSizes = useLayoutStore((s) => s.setSizes);
   const setPaneA = useLayoutStore((s) => s.setPaneA);
   const paneAFileId = useLayoutStore((s) => s.paneA.fileId);
   const treeGeneration = useNoteTreeStore((s) => s.generation);
   const [handledRoute, setHandledRoute] = useState<string>();
   const treeWidthRef = useRef(treeWidth);
-  const rightPanelWidthRef = useRef(rightPanelWidth);
+  const sidePanelWidthRef = useRef(sidePanelWidth);
   const isTrashView = view === "trash";
 
-  // the panel defaults open for wide screens, below that it is an explicit
-  // drawer. close a carried-over open panel once per page load, not per mount:
-  // opening the drawer lazy-loads the inspector, which can remount this
-  // component, and a per-mount check would close the drawer just opened
+  const sidePanelShown = rightPanelOpen && !isTrashView && (!!paneAFileId || hasSideFiles);
+
+  const fillsWindow = sidePanelShown && rightPanelExpanded;
+
+  // the panel defaults open on desktop, below that it is an explicit drawer.
+  // close it on arriving at the narrow layout, by loading there or by rotating
+  // a tablet. not per mount: opening the drawer lazy-loads the inspector, which
+  // can remount this component and would close the drawer just opened
   useEffect(() => {
-    if (hasInspectorSpace === null || narrowPanelChecked) return;
-    narrowPanelChecked = true;
-    if (!hasInspectorSpace && useLayoutStore.getState().rightPanelOpen) {
+    if (isDesktop === null) return;
+    const arrivedNarrow = !isDesktop && lastLayoutWasDesktop !== false;
+    lastLayoutWasDesktop = isDesktop;
+    if (arrivedNarrow && useLayoutStore.getState().rightPanelOpen) {
       setRightPanelOpen(false);
     }
-  }, [hasInspectorSpace, setRightPanelOpen]);
+  }, [isDesktop, setRightPanelOpen]);
   const showMobileLibrary = !isTrashView && pathname === "/notes";
 
   const routeKey = `${treeGeneration}:${pathname ?? ""}`;
@@ -168,6 +174,8 @@ export default function NotesWorkspace({
         isDesktop === true &&
         canSwitchPane &&
         state.paneB &&
+        state.rightPanelOpen &&
+        state.rightPanelTab === "file" &&
         !event.ctrlKey &&
         !event.metaKey &&
         !event.shiftKey
@@ -176,9 +184,11 @@ export default function NotesWorkspace({
         state.setActivePane(state.activePane === "A" ? "B" : "A");
       }
 
-      // a popover inside that already handled Escape keeps the inspector open
+      // a popover inside that already handled Escape keeps the panel open, and
+      // Escape in the note never puts away a file someone is reading beside it
       if (event.key === "Escape" && state.rightPanelOpen && !event.defaultPrevented) {
-        state.setRightPanelOpen(false);
+        if (state.rightPanelExpanded) state.setRightPanelExpanded(false);
+        else if (state.rightPanelTab !== "file") state.setRightPanelOpen(false);
       }
     };
 
@@ -187,11 +197,11 @@ export default function NotesWorkspace({
   }, [isDesktop]);
 
   const inspectorTitle =
-    rightPanelTab === "ai"
-      ? t("AI Chat")
+    rightPanelTab === "meta"
+      ? t("Details")
       : rightPanelTab === "tasks"
-        ? t("Global Tasks")
-        : t("Meta");
+        ? t("Tasks")
+        : t("AI Chat");
 
   return (
     <div className="relative flex h-app w-screen flex-col bg-background">
@@ -200,7 +210,7 @@ export default function NotesWorkspace({
         <MobileAppHeader title={isTrashView ? t("Trash") : t("Notes")} />
       )}
 
-      {hasInspectorSpace === false && (
+      {isDesktop === false && (
         <>
           {!isTrashView && (
             <MobileDrawer
@@ -208,7 +218,7 @@ export default function NotesWorkspace({
               onClose={() => setRightPanelOpen(false)}
               title={inspectorTitle}
               side="right"
-              className="xl:hidden"
+              className="lg:hidden"
               panelClassName="sm:w-[94vw] sm:max-w-md"
             >
               <NoteInspectorPanel presentation="drawer" />
@@ -226,13 +236,14 @@ export default function NotesWorkspace({
             onLayoutChanged={() => {
               setSizes(
                 treeWidthRef.current,
-                rightPanelWidthRef.current,
-                splitPosition,
+                rightPanelWidth,
+                sidePanelWidthRef.current,
               );
             }}
           >
             <Panel
               id="note-tree"
+              inert={fillsWindow}
               defaultSize={`${treeWidth}px`}
               minSize="240px"
               maxSize="600px"
@@ -250,11 +261,12 @@ export default function NotesWorkspace({
             </Panel>
 
             <PanelResizeHandle
+              inert={fillsWindow}
               aria-label={t("Resize notes panel")}
               className="w-px cursor-col-resize bg-border transition-colors hover:bg-accent/40 active:bg-accent/60"
             />
 
-            <Panel id="note-editor" minSize="320px" className="flex min-w-0 flex-col">
+            <Panel id="note-editor" inert={fillsWindow} minSize="320px" className="flex min-w-0 flex-col">
               <CanvasTokenBanner />
               <main
                 aria-label={isTrashView ? t("Trash") : t("Note editor")}
@@ -267,31 +279,32 @@ export default function NotesWorkspace({
                 ) : isTrashView ? (
                   <TrashPage />
                 ) : (
-                  <SplitEditorPane primaryLoading={primaryLoading} />
+                  <MainEditorPane primaryLoading={primaryLoading} />
                 )}
               </main>
             </Panel>
 
-            {rightPanelOpen && hasInspectorSpace === true && !isTrashView && !!paneAFileId && (
+            {sidePanelShown && (
               <PanelResizeHandle
-                aria-label={t("Resize details panel")}
+                inert={fillsWindow}
+                aria-label={t("Resize side panel")}
                 className="w-px cursor-col-resize bg-border transition-colors hover:bg-accent/40 active:bg-accent/60"
               />
             )}
 
-            {rightPanelOpen && hasInspectorSpace === true && !isTrashView && !!paneAFileId && (
+            {sidePanelShown && (
               <Panel
                 id="note-inspector"
-                defaultSize={`${rightPanelWidth}px`}
-                minSize="250px"
-                maxSize="600px"
+                defaultSize={`${sidePanelWidth}px`}
+                minSize="300px"
+                maxSize="1400px"
                 groupResizeBehavior="preserve-pixel-size"
                 onResize={({ inPixels }) => {
-                  rightPanelWidthRef.current = inPixels;
+                  sidePanelWidthRef.current = inPixels;
                 }}
                 className="flex min-w-0"
               >
-                <div className="glass-panel flex h-full w-full flex-col overflow-hidden">
+                <div className={`glass-panel flex flex-col overflow-hidden ${fillsWindow ? "fixed inset-x-0 top-0 z-50 h-app" : "h-full w-full"}`}>
                   <NoteInspectorPanel />
                 </div>
               </Panel>
@@ -319,7 +332,7 @@ export default function NotesWorkspace({
             ) : showMobileLibrary ? (
               <MobileLibrary />
             ) : (
-              <SplitEditorPane primaryLoading={primaryLoading} />
+              <MainEditorPane primaryLoading={primaryLoading} />
             )}
           </main>
         )}

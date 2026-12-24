@@ -63,7 +63,7 @@ vi.mock("@/components/notes/mobile-library", () => ({
 vi.mock("@/components/notes/note-tree-panel", () => ({
   default: () => React.createElement("div", null, "Library content"),
 }));
-vi.mock("@/components/editor/split-editor-pane", () => ({
+vi.mock("@/components/editor/main-editor-pane", () => ({
   default: ({ primaryLoading }: { primaryLoading?: boolean }) =>
     primaryLoading
       ? React.createElement("div", { role: "status" }, "Loading note")
@@ -125,7 +125,7 @@ describe("NotesWorkspace note route synchronization", () => {
     render(React.createElement(NotesWorkspace));
 
     expect(screen.getByRole("separator", { name: "Resize notes panel" })).toBeTruthy();
-    expect(screen.getByRole("separator", { name: "Resize details panel" })).toBeTruthy();
+    expect(screen.getByRole("separator", { name: "Resize side panel" })).toBeTruthy();
   });
 
   it("keeps a directly opened mobile note in the editor", () => {

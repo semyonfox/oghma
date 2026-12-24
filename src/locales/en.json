@@ -476,7 +476,6 @@
   "Get all": "Get all",
   "GitHub": "GitHub",
   "Global": "Global",
-  "Global Tasks": "Global Tasks",
   "Green (U)": "Green (U)",
   "Greenwich Mean Time": "Greenwich Mean Time",
   "Guides": "Guides",
@@ -577,7 +576,6 @@
   "Mermaid fences render as diagrams while preserving editable Markdown source.": "Mermaid fences render as diagrams while preserving editable Markdown source.",
   "Message": "Message",
   "Message sent successfully!": "Message sent successfully!",
-  "Meta": "Meta",
   "minutes": "minutes",
   "Model": "Model",
   "Modified": "Modified",
@@ -767,7 +765,6 @@
   "Resend verification email": "Resend verification email",
   "Reset Password": "Reset Password",
   "Resetting...": "Resetting...",
-  "Resize details panel": "Resize details panel",
   "Resize notes panel": "Resize notes panel",
   "Resize tasks panel": "Resize tasks panel",
   "Restore all archived": "Restore all archived",
@@ -1486,5 +1483,10 @@
   "achievements.pomodoros": "{count} completed Pomodoros",
   "Couldn't load this source.": "Couldn't load this source.",
   "Couldn't check your export or import.": "Couldn't check your export or import.",
-  "Move the image with the arrow keys.": "Move the image with the arrow keys."
+  "Move the image with the arrow keys.": "Move the image with the arrow keys.",
+  "Details": "Details",
+  "Side panel": "Side panel",
+  "Resize side panel": "Resize side panel",
+  "Fill the window": "Fill the window",
+  "Swap with the main note": "Swap with the main note"
 }

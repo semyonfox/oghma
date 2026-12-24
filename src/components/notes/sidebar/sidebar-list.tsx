@@ -256,7 +256,9 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
       setPaneA(bundle.noteId
         ? { fileId: bundle.noteId, fileType: "note", title: title ? `${title}.md` : undefined }
         : pdf);
-      if (bundle.noteId && isDesktop === true) setPaneB(pdf);
+      // a lecture opened before keeps the tabs it was left with
+      const hasPdfTab = useLayoutStore.getState().sideFiles.some((file) => file.fileId === pdf.fileId);
+      if (bundle.noteId && isDesktop === true && !hasPdfTab) setPaneB(pdf);
       setActivePane("A");
       router.push(pathname?.startsWith("/notes") ? `/notes/${primaryId}` : `/${primaryId}`);
       onOpenNote?.();
