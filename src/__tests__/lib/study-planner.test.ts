@@ -79,6 +79,26 @@ describe("backwards study planning", () => {
       ] });
   });
 
+  it("counts focus time once and only for its own task", () => {
+    const run = (focus: [string, string, string][], blocks: Block[] = []) => {
+      const { add } = planStudy(
+        prefs, [{ ...task, estimatedHours: 3 }], blocks, [], now,
+        focus.map(([assignmentId, start, end]) => ({ assignmentId, start: at(start), end: at(end) })),
+      );
+      return add.reduce((total, b) => total + (b.end - b.start) / 60_000, 0);
+    };
+    const ticked = { ...block, completed: true, start: at("24T10:00"), end: at("24T11:00") };
+    const missed = { ...ticked, completed: false };
+
+    expect(run([["a", "24T14:00", "24T14:30"]])).toBe(150);
+    expect(run([["b", "24T14:00", "24T14:30"]])).toBe(180);
+    expect(run([["a", "24T10:00", "24T10:30"]], [ticked])).toBe(120);
+    expect(run([["a", "24T10:45", "24T11:15"]], [ticked])).toBe(105);
+    expect(run([["a", "24T10:00", "24T10:30"]], [missed])).toBe(150);
+    expect(run([["a", "24T10:33", "24T11:03"]], [ticked])).toBe(120);
+    expect(run([["a", "24T14:00", "24T14:30"], ["a", "24T14:15", "24T14:45"]])).toBe(135);
+  });
+
   it.each([
     ["2026-03-29", ["01:00", "00:00"]],
     ["2026-10-25", ["02:00", "01:00", "00:00", "23:00"]],

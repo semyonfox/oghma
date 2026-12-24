@@ -11,8 +11,6 @@ const DEFAULT_LLM_MAX_TOOL_STEPS = 10;
 const DEFAULT_COHERE_TIMEOUT_MS = 8_000;
 const DEFAULT_LLM_MODEL = "deepseek/deepseek-v4-flash";
 const DEFAULT_LLM_REASONING_EFFORT = "high";
-const DEFAULT_RERANK_TOP_N = 5;
-const DEFAULT_RERANK_MIN_RELEVANCE = 0.25;
 const DEFAULT_CHAT_MAX_DISTANCE = 0.75;
 const DEFAULT_EMBEDDING_BATCH_SIZE = 96;
 const DEFAULT_RAG_CHUNK_SIZE = 500;
@@ -40,8 +38,6 @@ export interface LlmEnvironment {
   LLM_MAX_TOKENS?: string;
   LLM_MAX_TOOL_STEPS?: string;
   COHERE_TIMEOUT_MS?: string;
-  RERANK_TOP_N?: string;
-  RERANK_MIN_RELEVANCE?: string;
   CHAT_MAX_DISTANCE?: string;
   EMBEDDING_BATCH_SIZE?: string;
   RAG_CHUNK_SIZE?: string;
@@ -159,21 +155,6 @@ export function getCohereTimeoutMs(
     DEFAULT_COHERE_TIMEOUT_MS,
     1_000,
     20_000,
-  );
-}
-
-export function getRerankTopN(env: LlmEnvironment = process.env): number {
-  return readBoundedInt(env.RERANK_TOP_N, DEFAULT_RERANK_TOP_N, 1, 100);
-}
-
-export function getRerankMinRelevance(
-  env: LlmEnvironment = process.env,
-): number {
-  return readBoundedFloat(
-    env.RERANK_MIN_RELEVANCE,
-    DEFAULT_RERANK_MIN_RELEVANCE,
-    0,
-    1,
   );
 }
 

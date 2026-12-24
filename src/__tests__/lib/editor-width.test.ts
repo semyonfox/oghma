@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_EDITOR_SIZE,
-  getEditorSizeFromIndex,
-  getEditorWidthIndex,
   getEditorMaxWidth,
   normalizeEditorSize,
 } from "@/lib/notes/editor-width";
@@ -27,13 +25,5 @@ describe("editor width settings", () => {
 
   it("removes the max width for full", () => {
     expect(getEditorMaxWidth("full")).toBe("none");
-  });
-
-  it("maps slider stops to editor sizes", () => {
-    expect(getEditorWidthIndex("large")).toBe(0);
-    expect(getEditorWidthIndex("full")).toBe(1);
-    expect(getEditorSizeFromIndex("0")).toBe("large");
-    expect(getEditorSizeFromIndex("1")).toBe("full");
-    expect(getEditorSizeFromIndex("99")).toBe(DEFAULT_EDITOR_SIZE);
   });
 });

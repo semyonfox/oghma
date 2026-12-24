@@ -158,18 +158,6 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === "POST" && req.url?.includes("/rerank")) {
-      const body = await readJson(req);
-      const documents = Array.isArray(body.documents) ? body.documents : [];
-      json(res, 200, {
-        results: documents.map((_, index) => ({
-          index,
-          relevance_score: 1 - index / 100,
-        })),
-      });
-      return;
-    }
-
     if (req.method === "POST" && req.url?.includes("/chat/completions")) {
       const body = await readJson(req);
       if (body.stream) {

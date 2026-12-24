@@ -2,6 +2,7 @@ import sql from "@/database/pgsql";
 import { loadCanvasAssignment } from "@/lib/canvas/load-assignment";
 import { discoverAssignmentMaterials } from "@/lib/canvas/assignment-materials";
 import { PROCESSABLE_TYPES, resolveMimeType } from "@/lib/canvas/file-types";
+import { isFailedCanvasImport } from "@/lib/canvas/import-state";
 import type { RouteParamsContext } from "@/lib/api-error";
 
 interface MaterialImport {
@@ -41,7 +42,7 @@ export async function loadMaterials(context: RouteParamsContext<{ id: string }>)
       : imported?.status === "complete" ? (imported.note_id ? "imported" : "unavailable")
       : unavailable ? "unavailable"
       : !supported ? "unsupported"
-      : imported && !["error", "forbidden", "cancelled"].includes(imported.status) ? "importing"
+      : imported && !isFailedCanvasImport(imported.status) ? "importing"
       : "available";
     const noteId = status === "imported" ? imported?.note_id ?? null : null;
     const pdfNoteId = noteId && imported?.pdf_key ? imported.pdf_note_id : null;

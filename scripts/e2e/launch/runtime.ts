@@ -83,7 +83,7 @@ function managedProcess(args: string[], env: NodeJS.ProcessEnv) {
 
 function checkLocalServices() {
   assertDisposableDatabaseUrl(process.env.DATABASE_URL);
-  for (const key of ["DATABASE_URL", "STORAGE_ENDPOINT", "QDRANT_URL", "LLM_API_URL", "EMBEDDING_API_URL", "RERANK_API_URL"]) {
+  for (const key of ["DATABASE_URL", "STORAGE_ENDPOINT", "QDRANT_URL", "LLM_API_URL", "EMBEDDING_API_URL"]) {
     if (new URL(requireEnv(key)).hostname !== "127.0.0.1") {
       throw new CheckFailure(`${key} must point to the disposable loopback stack`);
     }

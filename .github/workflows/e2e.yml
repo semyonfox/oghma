@@ -66,9 +66,6 @@ env:
   EMBEDDING_API_URL: http://127.0.0.1:8787/v1
   EMBEDDING_API_KEY: e2e
   EMBEDDING_MODEL: e2e-embedding-4096
-  RERANK_API_URL: http://127.0.0.1:8787/v1
-  RERANK_API_KEY: e2e
-  RERANK_MODEL: e2e-rerank
   QDRANT_URL: http://127.0.0.1:6333
   QDRANT_COLLECTION: oghma_e2e_chunks
   QDRANT_IMAGE: qdrant/qdrant:latest

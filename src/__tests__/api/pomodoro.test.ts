@@ -47,7 +47,7 @@ function focusSession(startedAt: string, endedAt: string) {
 }
 
 // routes each transaction query by its leading statement
-function arrange(rows: { endUpdate: unknown[]; existing?: unknown[] }) {
+function arrange(rows: { endUpdate: unknown[]; existing?: unknown[]; blocks?: unknown[] }) {
   const queries: { text: string; values: unknown[] }[] = [];
   mocks.tx.mockImplementation(async (parts: TemplateStringsArray, ...values: unknown[]) => {
     const text = parts.join("?");
@@ -55,6 +55,9 @@ function arrange(rows: { endUpdate: unknown[]; existing?: unknown[] }) {
     if (text.includes("UPDATE app.pomodoro_sessions")) return rows.endUpdate;
     if (text.includes("SELECT * FROM app.pomodoro_sessions")) return rows.existing ?? [];
     if (text.includes("UPDATE app.assignments")) return [];
+    if (text.includes("FROM app.time_blocks")) return rows.blocks ?? [];
+    if (text.includes("FROM app.pomodoro_sessions")) return rows.endUpdate;
+    if (text.includes("UPDATE app.time_blocks")) return [];
     throw new Error(`Unexpected query: ${text}`);
   });
   return queries;
@@ -102,6 +105,21 @@ describe("PATCH /api/pomodoro", () => {
     const credit = queries.find((query) => query.text.includes("UPDATE app.assignments"));
     // two minutes elapsed plus the one-minute start grace, not the planned 25
     expect(credit?.values[0]).toBeCloseTo(3 / 60);
+  });
+
+  it("ticks a study block the session covers and leaves the next one open", async () => {
+    const block = (id: string, start: string, end: string) => ({
+      id, starts_at: new Date(`2026-10-06T${start}:00Z`), ends_at: new Date(`2026-10-06T${end}:00Z`),
+    });
+    const queries = arrange({
+      endUpdate: [focusSession("2026-10-06T09:02:00Z", "2026-10-06T09:27:00Z")],
+      blocks: [block("covered", "09:00", "09:30"), block("started", "09:25", "10:25")],
+    });
+
+    await endSession(true);
+
+    const ticks = queries.filter((query) => query.text.includes("UPDATE app.time_blocks"));
+    expect(ticks.map((query) => query.values[1])).toEqual([["covered"]]);
   });
 
   it("returns 404 for a session the caller doesn't own", async () => {

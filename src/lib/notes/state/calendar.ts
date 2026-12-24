@@ -13,7 +13,7 @@ import useAssignmentStore from "./assignments";
 
 type CalendarView = "month" | "week";
 
-interface TimeBlock {
+export interface TimeBlock {
   id: string;
   assignment_id: string | null;
   title: string | null;
@@ -52,6 +52,7 @@ interface CalendarState {
     starts_at: string;
     ends_at: string;
   }) => Promise<TimeBlock | null>;
+  moveTimeBlock: (id: string, start: Date, end: Date) => Promise<boolean>;
   toggleTimeBlockCompleted: (id: string) => Promise<boolean>;
   deleteTimeBlock: (id: string) => Promise<boolean>;
 }
@@ -197,6 +198,26 @@ const useCalendarStore = create<CalendarState>()(
           return linked;
         } catch {
           return null;
+        }
+      },
+
+      moveTimeBlock: async (id, start, end) => {
+        try {
+          const res = await fetch(`/api/time-blocks/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ starts_at: start.toISOString(), ends_at: end.toISOString() }),
+          });
+          if (!res.ok) return false;
+          const { starts_at, ends_at, pomodoro_count }: TimeBlock = await res.json();
+          set((state) => ({
+            timeBlocks: state.timeBlocks.map((block) =>
+              block.id === id ? { ...block, starts_at, ends_at, pomodoro_count } : block,
+            ),
+          }));
+          return true;
+        } catch {
+          return false;
         }
       },
 

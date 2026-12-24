@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import {
+  CANVAS_IMPORT_STATUSES,
+  isFailedCanvasImport,
+  type CanvasImportStatus,
+} from "@/lib/canvas/import-state";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { serverEventsConnected, subscribeServerEvents } from "@/lib/server-events/client";
 import { createPoller } from "@/lib/server-events/poller";
@@ -13,25 +18,30 @@ const statusSchema = z.object({
     .array(
       z.object({
         filename: z.string().nullable(),
-        status: z.string(),
+        status: z.enum(CANVAS_IMPORT_STATUSES),
         noteId: z.string().nullable().optional(),
       }),
     )
     .optional(),
 });
 
-// canvas_imports moves a file through these, see import-extraction.ts
-const STAGE_BY_STATUS: Record<string, number> = {
+const MAX_ROWS = 8;
+
+// failed files show their own label instead of a stage
+const STAGE_BY_STATUS: Record<CanvasImportStatus, number> = {
   pending: 0,
   pending_retry: 0,
   pending_cache: 0,
+  downloading: 1,
   processing: 1,
   pending_extract: 2,
+  pending_marker: 2,
   indexing: 3,
-  done: 4,
-  ready: 4,
+  complete: 4,
+  error: 0,
+  forbidden: 0,
+  cancelled: 0,
 };
-const FAILED = new Set(["error", "forbidden", "failed", "cancelled"]);
 
 interface Row {
   key: string;
@@ -39,6 +49,8 @@ interface Row {
   stage: number;
   failed: boolean;
 }
+
+const isInFlight = (row: Row) => !row.failed && row.stage < 4;
 
 // the "Processing N files" table from the Atlas states mockup, fed by the
 // existing canvas status route. it only shows while an import is running
@@ -56,13 +68,12 @@ export default function ProcessingFilesCard() {
       const active = Boolean(parsed.data.activeJob);
       const next = active
         ? (parsed.data.recentLogs ?? [])
-            .filter((log) => log.filename && (log.status in STAGE_BY_STATUS || FAILED.has(log.status)))
-            .slice(0, 8)
+            .filter((log) => log.filename)
             .map((log, index) => ({
               key: `${log.noteId ?? log.filename}-${index}`,
               filename: log.filename ?? "",
-              stage: STAGE_BY_STATUS[log.status] ?? 0,
-              failed: FAILED.has(log.status),
+              stage: STAGE_BY_STATUS[log.status],
+              failed: isFailedCanvasImport(log.status),
             }))
         : [];
       setRows(next);
@@ -80,8 +91,10 @@ export default function ProcessingFilesCard() {
     };
   }, []);
 
-  const inFlight = rows.filter((row) => !row.failed && row.stage < 4).length;
-  if (inFlight === 0) return null;
+  const inFlight = rows.filter(isInFlight);
+  if (inFlight.length === 0) return null;
+  // finished files must not push the ones still running out of the table
+  const visible = [...inFlight, ...rows.filter((row) => !isInFlight(row))].slice(0, MAX_ROWS);
 
   const stages = [t("Upload"), t("OCR"), t("Embedding"), t("Ready")];
   const statusLabel = (row: Row) =>
@@ -93,7 +106,7 @@ export default function ProcessingFilesCard() {
     <section className="w-full max-w-3xl rounded-radius-xl border border-border bg-surface">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-subtle px-5 py-3">
         <h2 className="text-sm font-semibold text-text">
-          {t("Processing {count} files", { count: inFlight })}
+          {t("Processing {count} files", { count: inFlight.length })}
         </h2>
         <p className="text-xs text-text-secondary">{t("You can keep working while these finish.")}</p>
       </header>
@@ -108,7 +121,7 @@ export default function ProcessingFilesCard() {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {visible.map((row) => (
             <tr key={row.key} className="border-t border-border-subtle">
               <td className="truncate px-5 py-2.5 text-text">{row.filename}</td>
               {stages.map((stage, index) => (

@@ -112,7 +112,7 @@ describe("assignment API contracts", () => {
       { params: Promise.resolve({ id: ITEM_ID }) },
     );
     expect(await detailResponse.json()).toMatchObject({ assignment_type: "manual" });
-    expect((mocks.sql.mock.calls[0][0] as TemplateStringsArray).join(" ")).toContain("assignment_type");
+    expect((mocks.sql.mock.calls.at(-1)?.[0] as TemplateStringsArray).join(" ")).toContain("assignment_type");
 
     const patchResponse = await patchAssignment(
       request(`/api/assignments/${ITEM_ID}`, "PATCH", JSON.stringify({ title: "Revised essay" })),

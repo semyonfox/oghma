@@ -17,12 +17,6 @@ export const APP_GUIDE_TOPIC_IDS = [
 
 export type AppGuideTopicId = (typeof APP_GUIDE_TOPIC_IDS)[number];
 
-export const SUGGESTED_APP_HELP_PROMPTS = [
-  "What does Canvas import include?",
-  "Can OghmaNotes make flashcards and quizzes?",
-  "Can I integrate Canvas deadlines?",
-] as const;
-
 export interface AppGuideTopic {
   id: AppGuideTopicId;
   title: string;
@@ -157,7 +151,7 @@ export const APP_GUIDE_TOPICS: readonly AppGuideTopic[] = [
     steps: [
       "Open Calendar to see assignments and scheduled study blocks.",
       "Create a time block with a start and end time, optionally linked to an assignment.",
-      "Use the focus timer or Pomodoro tracking while studying and mark the block complete afterward.",
+      "Use the focus timer while studying. Finished sessions count towards the assignment, and a study block is ticked once they cover it. You can also tick it yourself.",
     ],
     tips: ["The chat can inspect, create, and complete time blocks when you give it clear dates and times."],
     limitations: ["A calendar time block is different from a note; ask to schedule study rather than save written content."],

@@ -16,6 +16,7 @@ import {
   type CanvasId,
 } from "./client";
 import { canvasIdForBigintColumn, canvasModuleIdForBigintColumn } from "./id";
+import { isFailedCanvasImport } from "./import-state";
 
 import { findOrCreateNote } from "./import-notes";
 
@@ -313,7 +314,7 @@ async function _runFileImport(
         `;
         if (existing) {
           const reusable =
-            ["error", "forbidden", "cancelled"].includes(existing.status) ||
+            isFailedCanvasImport(existing.status) ||
             (existing.status === "pending" && existing.job_id === opts.jobId);
           if (!reusable) return false;
           const updated = await tx`
