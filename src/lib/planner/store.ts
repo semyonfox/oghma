@@ -43,7 +43,9 @@ async function loadPlan(tx: postgres.TransactionSql, userId: string): Promise<St
 
 async function loadAssignments(tx: postgres.TransactionSql, userId: string) {
   return tx<Assignment[]>`
-    SELECT id AS "assignmentId", title, due_at AS "dueAt", unlock_at AS "unlockAt",
+    SELECT id AS "assignmentId", title, due_at AS "dueAt",
+           -- a locked assignment can't be started, but a quiz is revised for before it opens
+           CASE WHEN assignment_type IS DISTINCT FROM 'quiz' THEN unlock_at END AS "unlockAt",
            estimated_hours AS "estimatedHours"
     FROM app.assignments a
     WHERE user_id = ${userId}::uuid AND due_at > statement_timestamp()
