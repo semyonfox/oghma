@@ -287,12 +287,12 @@ export default function NoteContextMenuPortal({
 
           {!isFolder && (
             <>
-              <Separator className="hidden md:block" />
+              <Separator className="hidden lg:block" />
               <MenuItem
                 label={t("Open in split view")}
                 icon={icons.split}
                 onClick={() => run(() => onOpenInSplit(openMenuId))}
-                className="hidden md:flex"
+                className="hidden lg:flex"
               />
             </>
           )}

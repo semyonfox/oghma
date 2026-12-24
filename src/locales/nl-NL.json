@@ -476,7 +476,6 @@
   "Get all": "Krijg alles",
   "GitHub": "GitHub",
   "Global": "Globaal",
-  "Global Tasks": "Algemene taken",
   "Green (U)": "Groen (U)",
   "Greenwich Mean Time": "Greenwich Mean-tijd",
   "Guides": "Gidsen",
@@ -577,7 +576,6 @@
   "Mermaid fences render as diagrams while preserving editable Markdown source.": "Mermaid-codeblokken worden als diagrammen weergegeven terwijl de Markdown-bron bewerkbaar blijft.",
   "Message": "Bericht",
   "Message sent successfully!": "Bericht succesvol verzonden!",
-  "Meta": "Meta",
   "minutes": "notulen",
   "Model": "Model",
   "Modified": "Gewijzigd",
@@ -767,7 +765,6 @@
   "Resend verification email": "Verificatie-e-mail opnieuw verzenden",
   "Reset Password": "Wachtwoord opnieuw instellen",
   "Resetting...": "Resetten...",
-  "Resize details panel": "Resize details panel",
   "Resize notes panel": "Resize notes panel",
   "Resize tasks panel": "Resize tasks panel",
   "Restore all archived": "Herstel alle gearchiveerde bestanden",
@@ -1486,5 +1483,10 @@
   "achievements.pomodoros": "{count} voltooide pomodoro’s",
   "Couldn't load this source.": "Deze bron kon niet worden geladen.",
   "Couldn't check your export or import.": "Export of import kon niet worden gecontroleerd.",
-  "Move the image with the arrow keys.": "Verplaats de afbeelding met de pijltoetsen."
+  "Move the image with the arrow keys.": "Verplaats de afbeelding met de pijltoetsen.",
+  "Details": "Details",
+  "Side panel": "Zijpaneel",
+  "Resize side panel": "Formaat van zijpaneel wijzigen",
+  "Fill the window": "Venster vullen",
+  "Swap with the main note": "Wisselen met de hoofdnotitie"
 }

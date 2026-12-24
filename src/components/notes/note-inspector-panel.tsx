@@ -1,30 +1,32 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import {
-  XMarkIcon,
-  PlusIcon,
-} from "@heroicons/react/24/outline";
-import useLayoutStore, {
-  type RightPanelTab,
-} from "@/lib/notes/state/layout";
-import useI18n from "@/lib/notes/hooks/use-i18n";
-import { addTag as withTag, readTags, removeTag as withoutTag } from "@/lib/notes/frontmatter";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import {
+  ArrowsPointingInIcon,
+  ArrowsPointingOutIcon,
+  ClipboardDocumentCheckIcon,
+  DocumentIcon,
+  DocumentTextIcon,
+  FilmIcon,
+  InformationCircleIcon,
+  PhotoIcon,
+  SparklesIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
+import useLayoutStore, { type FileSpec, type RightPanelTab } from "@/lib/notes/state/layout";
+import useNoteTreeStore from "@/lib/notes/state/tree";
+import useSaveIndicatorStore, { saveIndicatorKey } from "@/lib/notes/state/save-indicator";
+import useI18n from "@/lib/notes/hooks/use-i18n";
+import { FILE_DRAG_MIME, parseFileDragPayload } from "@/lib/notes/utils/file-spec";
+import { placeDroppedFile } from "@/lib/notes/utils/open-linked-file";
 import {
   readSidebarChatSession,
   rememberSidebarChatSession,
 } from "@/lib/chat/sidebar-session";
 import { buildChatSessionHref, buildNewChatHref } from "@/lib/chat/routes";
-import { removeMarkdown } from "@/lib/notes/utils/markdown";
-import useNoteStore from "@/lib/notes/state/note";
-import { NoteConflictError } from "@/lib/notes/api/note";
-import useSaveIndicatorStore, { saveIndicatorKey } from "@/lib/notes/state/save-indicator";
-import { toast } from "sonner";
-import NoteStudyLabels from "@/components/study-map/note-study-labels";
-
-import ManualNoteCards from "./manual-note-cards";
-import NoteSections from "./note-sections";
+import NoteDetails from "./note-details";
 
 const ChatInterface = dynamic(
   () => import("@/components/chat/chat-interface"),
@@ -34,25 +36,24 @@ const TodoTab = dynamic(
   () => import("@/components/notes/todo-tab"),
   { ssr: false }
 );
+const EditorPane = dynamic(() => import("@/components/editor/editor-pane"));
 
-interface InspectorNote {
-  id: string;
-  title?: string;
-  content?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-interface NoteReference {
-  id: string;
-  title?: string;
-  excerpt?: string;
-}
-
-interface NoteReferences {
-  incoming: NoteReference[];
-  outgoing: NoteReference[];
-}
+const TOOL_TABS = ["ai", "meta", "tasks"] as const satisfies readonly RightPanelTab[];
+const TOOL_ICONS = {
+  ai: SparklesIcon,
+  meta: InformationCircleIcon,
+  tasks: ClipboardDocumentCheckIcon,
+};
+const FILE_ICONS = {
+  note: DocumentTextIcon,
+  pdf: DocumentIcon,
+  image: PhotoIcon,
+  video: FilmIcon,
+  text: DocumentTextIcon,
+  attachment: DocumentIcon,
+};
+// a hidden viewer keeps its place, but each one costs memory
+const MAX_LIVE_VIEWERS = 3;
 
 function NoteSidebarChat({
   noteId,
@@ -102,426 +103,285 @@ function NoteSidebarChat({
   );
 }
 
-function formatTimestamp(value?: string) {
-  if (!value) return null;
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  return {
-    iso: date.toISOString(),
-    label: new Intl.DateTimeFormat(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      fractionalSecondDigits: 3,
-      timeZoneName: "shortOffset",
-    }).format(date),
-  };
-}
-
-function ReferenceList({
-  title,
-  emptyLabel,
-  references,
-}: {
-  title: string;
-  emptyLabel: string;
-  references: NoteReference[];
+// hidden views keep their size, so scroll positions and PDF pages survive
+function SideView({ id, tabId, active, children }: {
+  id: string;
+  tabId: string;
+  active: boolean;
+  children: ReactNode;
 }) {
   return (
-    <section>
-      <h4 className="mb-2 text-xs font-medium text-text-tertiary">{title}</h4>
-      {references.length ? (
-        <ul className="space-y-1.5">
-          {references.map((reference) => (
-            <li key={reference.id}>
-              <a
-                href={`/notes/${reference.id}`}
-                className="block rounded-radius-sm border border-border-subtle px-2.5 py-2 transition-colors hover:bg-subtle"
-              >
-                <span className="block truncate text-sm text-text-secondary">
-                  {reference.title || "Untitled"}
-                </span>
-                {reference.excerpt && (
-                  <span className="mt-0.5 block line-clamp-2 text-xs text-text-tertiary">
-                    {removeMarkdown(reference.excerpt)}
-                  </span>
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-xs text-text-tertiary">{emptyLabel}</p>
-      )}
-    </section>
+    <div
+      id={id}
+      role="tabpanel"
+      aria-labelledby={tabId}
+      inert={!active}
+      className={`absolute inset-0 flex min-h-0 flex-col ${active ? "" : "invisible"}`}
+    >
+      {children}
+    </div>
   );
 }
 
+function SideFileTab({ file, active, onShow, onClose }: {
+  file: FileSpec;
+  active: boolean;
+  onShow: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const liveTitle = useNoteTreeStore((s) => s.tree.items[file.fileId]?.data?.title);
+  const unsaved = useSaveIndicatorStore((s) => {
+    const state = s.files[saveIndicatorKey(file.fileId, file.draftOwner ?? "B")]?.state;
+    return state === "dirty" || state === "error";
+  });
+  const title = liveTitle || file.title || t("Untitled");
+  const Icon = FILE_ICONS[file.fileType];
+
+  return (
+    <div
+      role="presentation"
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(FILE_DRAG_MIME, JSON.stringify({ file, sourcePane: "B" }));
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1) onClose();
+      }}
+      className={`group relative flex max-w-48 flex-[0_1_auto] items-stretch border-b-2 -mb-px transition-colors ${
+        active ? "min-w-32 border-accent text-text" : "min-w-20 border-transparent text-text-tertiary hover:text-text"
+      }`}
+    >
+      <button
+        type="button"
+        role="tab"
+        id={`tab-file-${file.fileId}`}
+        data-side-tab={file.fileId}
+        aria-selected={active}
+        aria-controls={active ? `panel-file-${file.fileId}` : undefined}
+        tabIndex={active ? 0 : -1}
+        onClick={onShow}
+        onKeyDown={(event) => {
+          if (event.key === "Delete") onClose();
+        }}
+        title={title}
+        className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 pl-2 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${active ? "pr-7" : "pr-2"}`}
+      >
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">{title.replace(/\.(pdf|md|markdown)$/i, "")}</span>
+        {unsaved && (
+          <>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500" aria-hidden="true" />
+            <span className="sr-only">{t("Unsaved")}</span>
+          </>
+        )}
+      </button>
+      {/* keyboard and screen reader users close with Delete or the button in the file's header */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-radius-sm hover:bg-subtle hover:text-text ${
+          active ? "" : "pointer-events-none bg-sidebar opacity-0 group-hover:pointer-events-auto group-hover:opacity-100"
+        }`}
+      >
+        <XMarkIcon className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+/** Everything that opens beside the main note: files, AI, details and tasks. */
 export default function NoteInspectorPanel({
   presentation = "desktop",
 }: {
   presentation?: "desktop" | "drawer";
 }) {
   const { t } = useI18n();
-  const {
-    activePane,
-    paneA,
-    paneB,
-    rightPanelTab,
-    setRightPanelTab,
-  } = useLayoutStore();
-  const activeFile = activePane === "B" && paneB ? paneB : paneA;
-  const [note, setNote] = useState<InspectorNote | null>(null);
-  const [references, setReferences] = useState<NoteReferences>({
-    incoming: [],
-    outgoing: [],
-  });
-  const [loading, setLoading] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  // tab state is driven by the layout store so icon-nav and file-view-pane can control it
-  const activeTab = rightPanelTab;
+  const router = useRouter();
+  const paneA = useLayoutStore((s) => s.paneA);
+  const paneB = useLayoutStore((s) => s.paneB);
+  const sideFiles = useLayoutStore((s) => s.sideFiles);
+  const savedTab = useLayoutStore((s) => s.rightPanelTab);
+  const expanded = useLayoutStore((s) => s.rightPanelExpanded);
+  const setRightPanelTab = useLayoutStore((s) => s.setRightPanelTab);
+  const setRightPanelExpanded = useLayoutStore((s) => s.setRightPanelExpanded);
+  const showSideFile = useLayoutStore((s) => s.showSideFile);
+  const closeSideFile = useLayoutStore((s) => s.closeSideFile);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const [dropActive, setDropActive] = useState(false);
+
+  // phones open files as pages, so the drawer only holds the tools
+  const isDrawer = presentation === "drawer";
+  const files = isDrawer ? [] : sideFiles;
+  const shownFileId = savedTab === "file" && !isDrawer ? paneB?.fileId : undefined;
+  const activeTool: RightPanelTab | null = shownFileId ? null : savedTab === "file" ? "ai" : savedTab;
+  const activeTab = shownFileId ?? activeTool;
+  const tabs = [...files.map((file) => file.fileId), ...TOOL_TABS];
+
+  const [recentFiles, setRecentFiles] = useState<string[]>([]);
+  useEffect(() => {
+    if (!shownFileId) return;
+    setRecentFiles((recent) => [shownFileId, ...recent.filter((id) => id !== shownFileId)]);
+  }, [shownFileId]);
+  const [chatNoteId, setChatNoteId] = useState<string>();
+  useEffect(() => {
+    if (activeTool === "ai") setChatNoteId(paneA.fileId);
+  }, [activeTool, paneA.fileId]);
+
+  // one live editor beside the main one, plus a few read-only viewers
+  const live = new Set<string>();
+  const recentLive = [...new Set([...(shownFileId ? [shownFileId] : []), ...recentFiles])]
+    .flatMap((id) => files.find((file) => file.fileId === id) ?? []);
+  recentLive.filter((file) => file.fileType === "note").slice(0, 1).forEach((file) => live.add(file.fileId));
+  recentLive.filter((file) => file.fileType !== "note").slice(0, MAX_LIVE_VIEWERS).forEach((file) => live.add(file.fileId));
+
+  const showTab = (tab: string) => {
+    const tool = TOOL_TABS.find((name) => name === tab);
+    if (tool) setRightPanelTab(tool);
+    else showSideFile(tab);
+  };
+  const focusTab = (tab: string) =>
+    tabListRef.current?.querySelector<HTMLButtonElement>(`[data-side-tab="${CSS.escape(tab)}"]`)?.focus();
 
   useEffect(() => {
-    if (!activeFile?.fileId) {
-      setNote(null);
-      setReferences({ incoming: [], outgoing: [] });
-      return;
+    if (activeTab) {
+      tabListRef.current
+        ?.querySelector(`[data-side-tab="${CSS.escape(activeTab)}"]`)
+        ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
+  }, [activeTab]);
 
-    let cancelled = false;
-    const loads = { latest: 0, pending: false };
-    const isStale = (load: number) => cancelled || load !== loads.latest;
-
-    const loadReferences = async () => {
-      const load = loads.latest;
-      const response = await fetch(`/api/notes/${activeFile.fileId}/backlinks`).catch(() => null);
-      if (!response?.ok || isStale(load)) return;
-      const referencesData = await response.json();
-      if (!isStale(load)) setReferences(referencesData);
-    };
-
-    const loadNote = async () => {
-      loads.latest += 1;
-      const load = loads.latest;
-      loads.pending = true;
-      setLoading(true);
-      const run = async () => {
-        const [response, referencesResponse] = await Promise.all([
-          fetch(`/api/notes/${activeFile.fileId}`),
-          fetch(`/api/notes/${activeFile.fileId}/backlinks`),
-        ]);
-        if (!response.ok) {
-          if (!isStale(load)) setNote(null);
-          return;
-        }
-
-        const data = await response.json();
-        const referencesData = referencesResponse.ok
-          ? await referencesResponse.json()
-          : { incoming: [], outgoing: [] };
-        if (!isStale(load)) {
-          setNote(data);
-          setReferences(referencesData);
-        }
-      };
-      await run()
-        .catch(() => {
-          if (!isStale(load)) setNote(null);
-        })
-        .finally(() => {
-          if (isStale(load)) return;
-          loads.pending = false;
-          setLoading(false);
-        });
-    };
-
-    void loadNote();
-    const handleNoteSave = (event: Event) => {
-      const detail = (event as CustomEvent<{ fileId?: string; content?: unknown; updatedAt?: unknown }>).detail;
-      if (detail?.fileId !== activeFile.fileId) return;
-      const { content, updatedAt } = detail;
-      // a load in flight may have read the note before this save
-      if (typeof content !== "string" || loads.pending) {
-        void loadNote();
-        return;
-      }
-      // saves broadcast the stored body and stamp, so only backlinks need a refetch
-      loads.latest += 1;
-      setNote((prev) =>
-        prev && prev.id === detail.fileId
-          ? { ...prev, content, ...(typeof updatedAt === "string" ? { updatedAt } : {}) }
-          : prev,
-      );
-      void loadReferences();
-    };
-    window.addEventListener("note-content-sync", handleNoteSave);
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener("note-content-sync", handleNoteSave);
-    };
-  }, [activeFile?.fileId, reloadKey]);
-
-  const tags = readTags(note?.content);
-  const createdTimestamp = formatTimestamp(note?.createdAt);
-  const updatedTimestamp = formatTimestamp(note?.updatedAt);
-
-  const [newTag, setNewTag] = useState("");
-  const [isSavingTag, setIsSavingTag] = useState(false);
-  const tagInputRef = useRef<HTMLInputElement>(null);
-  const activeFileId = activeFile?.fileId ?? "";
-  // tags rewrite the stored content, so an editor holding unsaved text for
-  // this note would overwrite the tag (or lose its own edits) on its next save
-  const editorHasUnsavedChanges = useSaveIndicatorStore((store) =>
-    [store.files[activeFileId], store.files[saveIndicatorKey(activeFileId, "B")]].some(
-      (indicator) => indicator && (indicator.ready === false || indicator.state !== "saved"),
-    ),
-  );
-  // after switching files the previous note stays in state until the new
-  // read lands; never write its content into the newly active note
-  const tagNote = note && note.id === activeFileId ? note : null;
-  const canEditTags = Boolean(tagNote) && !editorHasUnsavedChanges && !isSavingTag;
-
-  // mutateNote broadcasts the saved body and stamp, which clean editors and this
-  // panel adopt. the fence stops a stale panel overwriting edits made elsewhere
-  const saveTaggedContent = async (fileId: string, content: string, expectedUpdatedAt?: string) => {
-    await useNoteStore.getState().mutateNote(fileId, {
-      content,
-      ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+  const closeFile = (fileId: string) => {
+    const hadFocus = tabListRef.current?.contains(document.activeElement);
+    closeSideFile(fileId);
+    if (!hadFocus) return;
+    requestAnimationFrame(() => {
+      tabListRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
     });
   };
 
-  const tagSaveFailed = (error: unknown) => {
-    if (error instanceof NoteConflictError) {
-      toast.warning(t("Could not complete that action. Please try again."));
-      setReloadKey((key) => key + 1);
-      return;
-    }
-    toast.error(t("Failed to save note"));
-  };
-
-  const addTag = async () => {
-    const tag = newTag.trim().replace(/^#/, "");
-    if (!tag || !tagNote || !canEditTags) return;
-    setIsSavingTag(true);
-    const run = async () => {
-      await saveTaggedContent(tagNote.id, withTag(tagNote.content ?? "", tag), tagNote.updatedAt);
-      setNewTag("");
-    };
-    await run()
-      .catch(tagSaveFailed)
-      .finally(() => {
-        setIsSavingTag(false);
-      });
-  };
-
-  const removeTag = async (tagToRemove: string) => {
-    if (!tagNote?.content || !canEditTags) return;
-    const { id: noteId, content, updatedAt } = tagNote;
-    setIsSavingTag(true);
-    const run = async () => {
-      await saveTaggedContent(noteId, withoutTag(content, tagToRemove), updatedAt);
-    };
-    await run()
-      .catch(tagSaveFailed)
-      .finally(() => {
-        setIsSavingTag(false);
-      });
-  };
-
-  const tabClasses = (tab: RightPanelTab) => `
-    min-h-11 px-2.5 py-1.5 text-sm font-medium transition-colors border-b-2 -mb-px focus-visible:outline-2 focus-visible:outline-accent
-    ${
-      activeTab === tab
-        ? "border-accent text-text"
-        : "border-transparent text-text-tertiary hover:text-text"
-    }
-  `;
+  const toolLabels = { ai: t("AI"), meta: t("Details"), tasks: t("Tasks") };
 
   return (
-    <div className="h-full flex flex-col text-text">
-      <div role="tablist" aria-label={t("Meta")} className="flex min-h-11 shrink-0 flex-wrap items-stretch gap-2 border-b border-border-subtle px-3"
-        onKeyDown={(event) => {
-          const tabs = ["meta", "ai", "tasks"] as const;
-          const index = tabs.indexOf(activeTab);
-          const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
-            : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
-              : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
-          if (next === null) return;
-          event.preventDefault();
-          const tab = tabs[next];
-          setRightPanelTab(tab);
-          event.currentTarget.querySelector<HTMLButtonElement>(`#tab-${tab}`)?.focus();
-        }}>
-        {(["meta", "ai", "tasks"] as const).map((tab) => (
-          <button key={tab} type="button" role="tab" id={`tab-${tab}`}
-            aria-selected={activeTab === tab} aria-controls={`panel-${tab}`}
-            tabIndex={activeTab === tab ? 0 : -1} onClick={() => setRightPanelTab(tab)}
-            className={tabClasses(tab)}>
-            {tab === "meta" ? t("Meta") : tab === "ai" ? t("AI") : t("Global Tasks")}
+    <div
+      className="@container relative flex h-full w-full min-w-0 flex-col text-text"
+      onDragOver={isDrawer ? undefined : (event) => {
+        // files dragged in from the desktop are the editor's to handle
+        if (!event.dataTransfer.types.includes(FILE_DRAG_MIME)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setDropActive(true);
+      }}
+      onDragLeave={isDrawer ? undefined : (event) => {
+        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+        setDropActive(false);
+      }}
+      onDrop={isDrawer ? undefined : (event) => {
+        if (!event.dataTransfer.types.includes(FILE_DRAG_MIME)) return;
+        event.preventDefault();
+        setDropActive(false);
+        const payload = parseFileDragPayload(event.dataTransfer.getData(FILE_DRAG_MIME));
+        if (payload) placeDroppedFile(payload, "B", router.push);
+      }}
+    >
+      {dropActive && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-2 z-30 rounded-radius-md border border-accent/60 bg-accent-soft/60" />
+      )}
+      <div className="flex min-h-11 shrink-0 items-stretch border-b border-border-subtle">
+        <div
+          ref={tabListRef}
+          role="tablist"
+          aria-label={t("Side panel")}
+          className="flex min-w-0 flex-1 items-stretch px-1.5"
+          onKeyDown={(event) => {
+            const index = tabs.indexOf(activeTab ?? "ai");
+            const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
+              : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+                : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
+            if (next === null) return;
+            event.preventDefault();
+            showTab(tabs[next]);
+            focusTab(tabs[next]);
+          }}
+        >
+          {/* only the files scroll, so the tools are always in reach */}
+          {files.length > 0 && (
+            <div role="presentation" className="-mb-px flex min-w-0 items-stretch overflow-x-auto overflow-y-hidden pb-px [scrollbar-width:none]">
+              {files.map((file) => (
+                <SideFileTab
+                  key={file.fileId}
+                  file={file}
+                  active={shownFileId === file.fileId}
+                  onShow={() => showSideFile(file.fileId)}
+                  onClose={() => closeFile(file.fileId)}
+                />
+              ))}
+            </div>
+          )}
+          {TOOL_TABS.map((tab) => {
+            const Icon = TOOL_ICONS[tab];
+            const active = activeTool === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`tab-${tab}`}
+                data-side-tab={tab}
+                aria-selected={active}
+                aria-controls={active ? `panel-${tab}` : undefined}
+                aria-label={toolLabels[tab]}
+                title={toolLabels[tab]}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setRightPanelTab(tab)}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm font-medium -mb-px transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
+                  active ? "border-accent text-text" : "border-transparent text-text-tertiary hover:text-text"
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className={files.length ? "hidden @lg:inline" : ""}>{toolLabels[tab]}</span>
+              </button>
+            );
+          })}
+        </div>
+        {!isDrawer && (
+          <button
+            type="button"
+            onClick={() => setRightPanelExpanded(!expanded)}
+            aria-pressed={expanded}
+            aria-label={t("Fill the window")}
+            title={t("Fill the window")}
+            className="ui-icon-button my-auto mr-1.5 shrink-0"
+          >
+            {expanded
+              ? <ArrowsPointingInIcon className="h-4 w-4" aria-hidden="true" />
+              : <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />}
           </button>
-        ))}
+        )}
       </div>
 
-      <div className="min-h-0 flex-1 flex flex-col overflow-hidden">
-        {activeTab === "meta" && (
-          <div
-            id="panel-meta"
-            role="tabpanel"
-            aria-labelledby="tab-meta"
-            className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-5"
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {files.filter((file) => live.has(file.fileId)).map((file) => (
+          <SideView
+            key={file.fileId}
+            id={`panel-file-${file.fileId}`}
+            tabId={`tab-file-${file.fileId}`}
+            active={shownFileId === file.fileId}
           >
-            {loading ? (
-              <p className="text-xs text-text-tertiary">{t("Loading...")}</p>
-            ) : note ? (
-              <>
-                <dl className="space-y-3">
-                  <div>
-                    <dt className="text-xs text-text-tertiary">{t("Title")}</dt>
-                    <dd className="mt-0.5 break-words text-text-secondary text-sm">
-                      {note.title || activeFile?.title || t("Untitled")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-tertiary">{t("Type")}</dt>
-                    <dd className="mt-0.5 text-text-secondary text-sm">
-                      {activeFile.fileType}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-tertiary">{t("Created")}</dt>
-                    <dd className="mt-0.5 text-text-tertiary text-sm">
-                      {createdTimestamp ? (
-                        <time
-                          dateTime={createdTimestamp.iso}
-                          title={createdTimestamp.iso}
-                        >
-                          {createdTimestamp.label}
-                        </time>
-                      ) : (
-                        t("Unknown")
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-tertiary">{t("Updated")}</dt>
-                    <dd className="mt-0.5 text-text-tertiary text-sm">
-                      {updatedTimestamp ? (
-                        <time
-                          dateTime={updatedTimestamp.iso}
-                          title={updatedTimestamp.iso}
-                        >
-                          {updatedTimestamp.label}
-                        </time>
-                      ) : (
-                        t("Unknown")
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-tertiary">{t("ID")}</dt>
-                    <dd className="mt-0.5 break-all font-mono text-xs text-text-tertiary">
-                      {note.id || activeFile.fileId}
-                    </dd>
-                  </div>
-                </dl>
+            <EditorPane pane="B" file={file} />
+          </SideView>
+        ))}
 
-                {note.id === activeFile.fileId && <NoteSections key={`${note.id}:${note.updatedAt}`} noteId={note.id} revision={note.updatedAt} />}
-
-                <ManualNoteCards key={activeFile.fileId} noteId={activeFile.fileId} />
-
-                <div>
-                  <p className="text-xs text-text-tertiary mb-2">{t("Tags")}</p>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="group flex items-center gap-1 rounded-full border border-border-subtle bg-subtle pl-2 pr-1 py-0.5 text-xs text-text-tertiary"
-                      >
-                        #{tag}
-                        <button
-                          type="button"
-                          onClick={() => void removeTag(tag)}
-                          disabled={!canEditTags}
-                          className={`flex shrink-0 items-center justify-center rounded-full transition-opacity hover:text-error-700 dark:hover:text-error-400 ${presentation === "drawer" ? "h-11 w-11" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
-                          title={t("Remove tag")}
-                          aria-label={`${t("Remove tag")} #${tag}`}
-                        >
-                          <XMarkIcon className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-1.5 bg-input border border-border rounded-radius-md px-2 py-1 focus-within:border-accent/50 transition-colors">
-                    <span className="text-text-tertiary text-xs">#</span>
-                    <input
-                      ref={tagInputRef}
-                      type="text"
-                      value={newTag}
-                      onChange={(e) => setNewTag(e.target.value.replace(/^#/, "").replace(/\s/g, "-"))}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void addTag();
-                      }}
-                      disabled={!canEditTags}
-                      placeholder={t("add tag")}
-                      aria-label={t("add tag")}
-                      className={`flex-1 bg-transparent text-text placeholder:text-text-tertiary focus:outline-none disabled:opacity-50 min-w-0 ${presentation === "drawer" ? "text-base" : "text-xs"}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void addTag()}
-                      aria-label={t("add tag")}
-                      disabled={!newTag.trim() || !canEditTags}
-                      className={`flex shrink-0 items-center justify-center text-text-tertiary hover:text-text-secondary disabled:opacity-30 transition-colors ${presentation === "drawer" ? "h-11 w-11" : ""}`}
-                    >
-                      <PlusIcon className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs text-text-tertiary mb-2">{t("Study map")}</p>
-                  <NoteStudyLabels noteId={activeFile.fileId} compact />
-                </div>
-
-                <div className="space-y-4 border-t border-border-subtle pt-4">
-                  <ReferenceList
-                    title={t("Linked from")}
-                    emptyLabel={t("No backlinks yet")}
-                    references={references.incoming}
-                  />
-                  <ReferenceList
-                    title={t("Links to")}
-                    emptyLabel={t("No note references yet")}
-                    references={references.outgoing}
-                  />
-                </div>
-              </>
-            ) : (
-              <p className="text-xs text-text-tertiary">
-                {t("Select a note to view metadata.")}
-              </p>
-            )}
-          </div>
-        )}
-
-        {activeTab === "ai" && (
-          <div
-            id="panel-ai"
-            role="tabpanel"
-            aria-labelledby="tab-ai"
-            className="flex-1 flex flex-col min-h-0"
-          >
-            {activeFile?.fileId ? (
+        {(activeTool === "ai" || (chatNoteId === paneA.fileId && !!paneA.fileId)) && (
+          <SideView id="panel-ai" tabId="tab-ai" active={activeTool === "ai"}>
+            {paneA.fileId ? (
               <NoteSidebarChat
-                key={activeFile.fileId}
-                noteId={activeFile.fileId}
-                noteTitle={activeFile.title}
+                key={paneA.fileId}
+                noteId={paneA.fileId}
+                noteTitle={paneA.title}
               />
             ) : (
               <div className="p-4 flex flex-col items-center gap-2 text-center">
@@ -536,13 +396,19 @@ export default function NoteInspectorPanel({
                 </a>
               </div>
             )}
-          </div>
+          </SideView>
         )}
 
-        {activeTab === "tasks" && (
-          <div id="panel-tasks" role="tabpanel" aria-labelledby="tab-tasks" className="flex min-h-0 flex-1 flex-col">
-            <TodoTab surface={presentation === "drawer" ? "full" : "compact"} />
-          </div>
+        {activeTool === "meta" && (
+          <SideView id="panel-meta" tabId="tab-meta" active>
+            <NoteDetails file={paneA} presentation={presentation} />
+          </SideView>
+        )}
+
+        {activeTool === "tasks" && (
+          <SideView id="panel-tasks" tabId="tab-tasks" active>
+            <TodoTab surface={isDrawer ? "full" : "compact"} />
+          </SideView>
         )}
       </div>
     </div>

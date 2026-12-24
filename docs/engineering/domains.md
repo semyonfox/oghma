@@ -59,14 +59,14 @@ The notes workspace: create, open, save, move, trash and restore.
 
 ## 3. Editor and Markdown
 
-The Milkdown editor, split panes, the shared Markdown renderer, PDF, image and video viewers.
+The Milkdown editor, side panel tabs, the shared Markdown renderer, PDF, image and video viewers.
 
-- **Entry points:** `SplitEditorPane` inside the notes workspace, `/syntax-guide`, `/api/pdf/annotations` (no client calls it yet). `MarkdownRenderer` is also used by chat, quiz and study maps.
+- **Entry points:** `MainEditorPane` and `NoteInspectorPanel` inside the notes workspace, `/syntax-guide`, `/api/pdf/annotations` (no client calls it yet). `MarkdownRenderer` is also used by chat, quiz and study maps.
 - **Flow:** `MarkdownEditor` shows a draft or cached copy first, fetches the note, and saves through `PUT /api/notes/:id` on Ctrl/Cmd+S, blur or the header button. Drafts are written to IndexedDB after 1 s and flushed on `beforeunload`, `pagehide` and `visibilitychange`. A failed fetch only closes the pane on 400, 403 or 404. PDFs stream from `/api/upload?stream=1` and are cached in IndexedDB.
 - **Data:** `app.pdf_annotations`. IndexedDB `oghma-ui` (drafts), `oghma-notes` (read only here), `oghmanotes-pdf-cache-v2` (50 entries or 500 MB, 100 MB per file).
 - **External:** none at runtime beyond the app's own APIs. Libraries: Milkdown Crepe, react-pdf/pdf.js, Shiki, Mermaid, DOMPurify, KaTeX.
 - **Code:** `src/components/editor/`, `src/lib/markdown/`, `src/lib/notes/pdf-cache/`, `src/lib/notes/draft-cache.ts`, `src/lib/notes/storage/pdf-annotations.ts`.
-- **Docs:** [Markdown editing and rendering](markdown-rendering.md), [split-pane editor](split-pane-editor.md).
+- **Docs:** [Markdown editing and rendering](markdown-rendering.md), [notes side panel](side-panel.md).
 
 ## 4. Storage and upload
 

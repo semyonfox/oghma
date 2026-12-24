@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ mutateNote: vi.fn() }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("@/lib/notes/hooks/use-i18n", () => ({
   default: () => ({ t: (key: string) => key }),
@@ -109,21 +110,21 @@ describe("inspector keyboard recovery", () => {
       rightPanelTab: "tasks",
     });
     render(<NoteInspectorPanel presentation="drawer" />);
-    const tasks = screen.getByRole("tab", { name: "Global Tasks" });
-    const meta = screen.getByRole("tab", { name: "Meta" });
+    const tasks = screen.getByRole("tab", { name: "Tasks" });
+    const ai = screen.getByRole("tab", { name: "AI" });
     expect(tasks.tabIndex).toBe(0);
-    expect(meta.tabIndex).toBe(-1);
+    expect(ai.tabIndex).toBe(-1);
     tasks.focus();
     fireEvent.keyDown(tasks, { key: "ArrowRight" });
-    expect(document.activeElement).toBe(meta);
-    expect(meta.getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(meta, { key: "End" });
+    expect(document.activeElement).toBe(ai);
+    expect(ai.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(ai, { key: "End" });
     expect(document.activeElement).toBe(tasks);
     fireEvent.keyDown(tasks, { key: "ArrowLeft" });
     expect(document.activeElement).toBe(
-      screen.getByRole("tab", { name: "AI" }),
+      screen.getByRole("tab", { name: "Details" }),
     );
     fireEvent.keyDown(document.activeElement!, { key: "Home" });
-    expect(document.activeElement).toBe(meta);
+    expect(document.activeElement).toBe(ai);
   });
 });

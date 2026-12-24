@@ -94,6 +94,7 @@
   "lib/native-app.test.ts": 1,
   "lib/notes/calendar.zustand.test.ts": 2,
   "lib/notes/create-note.test.ts": 2,
+  "lib/notes/layout-pane-coordination.test.ts": 1,
   "lib/notes/tree-coordination.test.ts": 4,
   "lib/notes/vault-cleanup-scope.test.ts": 6,
   "lib/notes/workspace-lifecycle.test.ts": 1,

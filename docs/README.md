@@ -40,7 +40,7 @@ Status means:
 | [Canvas reliability handover](engineering/canvas-import-queue-reliability-handover.md) | Current, rollout gates open | Execution ownership, shared PDF reuse, replacement and Stop contracts, claim-recovery release gates |
 | [File-tree coordination](engineering/file-tree-coordination.md) | Current | Tree request ordering, refresh, restore placement, session resets and import publication |
 | [Markdown rendering](engineering/markdown-rendering.md) | Current | Canonical Markdown, editor, renderer, highlighting and sanitisation contract |
-| [Split-pane editor](engineering/split-pane-editor.md) | Current | Pane drag and swap, save affordance, load failures, the second-editor cost |
+| [Notes side panel](engineering/side-panel.md) | Current | Side tabs, drag and swap, save affordance, load failures, the second-editor cost |
 | [Study maps](engineering/study-map.md) | Current | Topic catalogues, evidence, classification, the course map and exam analysis |
 | [Exam papers](engineering/exam-papers.md) | Current | Galway archive scanning, local extraction and importing past papers into module maps |
 | [Android alpha](engineering/mobile-alpha.md) | Current | Android shell, native sign-in, offline reader, updates and release state |

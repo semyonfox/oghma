@@ -6,10 +6,12 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
@@ -17,12 +19,6 @@ vi.mock("@/lib/notes/hooks/use-i18n", () => ({
   default: () => ({ t: (key: string) => key }),
 }));
 vi.mock("@/lib/hooks/use-media-query", () => ({ default: () => true }));
-vi.mock("react-resizable-panels", () => ({
-  Group: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Panel: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Separator: () => null,
-}));
-import SplitEditorPane from "@/components/editor/split-editor-pane";
 import EditorPane from "@/components/editor/editor-pane";
 import useLayoutStore from "@/lib/notes/state/layout";
 import useSaveIndicatorStore from "@/lib/notes/state/save-indicator";
@@ -33,31 +29,26 @@ beforeEach(() =>
   useLayoutStore.setState({
     paneA: a,
     paneB: b,
+    sideFiles: [b],
     activePane: "A",
     rightPanelOpen: true,
-    rightPanelTab: "meta",
+    rightPanelTab: "file",
   }),
 );
 describe("editor pane context", () => {
-  it("switches inspector context without closing the open tab", () => {
-    render(<EditorPane pane="B" file={b} />);
-    const toggle = screen.getByRole("button", {
-      name: "Toggle side panel",
-    });
-    fireEvent.mouseDown(toggle);
-    fireEvent.focus(toggle);
-    fireEvent.click(toggle);
-    expect(useLayoutStore.getState().activePane).toBe("B");
-    expect(useLayoutStore.getState().rightPanelOpen).toBe(true);
-    fireEvent.click(toggle);
-    expect(useLayoutStore.getState().rightPanelOpen).toBe(false);
-  });
-  it("returns context and focus to A after closing B", () => {
-    render(<SplitEditorPane />);
+  it("returns context and focus to the main note after closing the side file", async () => {
+    render(<><EditorPane pane="A" file={a} /><EditorPane pane="B" file={b} /></>);
     fireEvent.click(screen.getByRole("button", { name: "Close this pane" }));
     expect(useLayoutStore.getState().activePane).toBe("A");
-    expect(useLayoutStore.getState().paneB).toBeNull();
-    expect(document.activeElement?.getAttribute("data-editor-pane")).toBe("A");
+    expect(useLayoutStore.getState().sideFiles).toEqual([]);
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-editor-pane")).toBe("A"));
+  });
+  it("swaps a side file with the main note and moves the URL with it", () => {
+    render(<EditorPane pane="B" file={b} />);
+    fireEvent.click(screen.getByRole("button", { name: "Swap with the main note" }));
+    expect(useLayoutStore.getState().paneA.fileId).toBe(b.fileId);
+    expect(useLayoutStore.getState().sideFiles.map((file) => file.fileId)).toEqual([a.fileId]);
+    expect(push).toHaveBeenCalledWith(`/notes/${b.fileId}`);
   });
   it("keeps the save announcement mounted and exposes an actionable retry", () => {
     const save = vi.fn();

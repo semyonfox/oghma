@@ -32,11 +32,11 @@ test.describe("auth and notes smoke", () => {
       await expect(page.getByRole("main", { name: "Notes", exact: true })).toBeVisible();
       await notesLibrary.locator("li").filter({ hasText: title }).locator("button").first().click();
       await page.getByRole("button", { name: "Note options" }).click();
-      await page.getByRole("button", { name: "Meta", exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "Meta" })).toBeVisible();
-      await page.getByRole("dialog", { name: "Meta" })
-        .getByRole("tab", { name: "Global Tasks" }).click();
-      const inspector = page.getByRole("dialog", { name: "Global Tasks" });
+      await page.getByRole("button", { name: "Details", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Details" })).toBeVisible();
+      await page.getByRole("dialog", { name: "Details" })
+        .getByRole("tab", { name: "Tasks" }).click();
+      const inspector = page.getByRole("dialog", { name: "Tasks" });
       await expect(inspector).toBeVisible();
       await inspector.getByRole("button", { name: "Close", exact: true }).first().click();
       await expect(inspector).not.toBeVisible();

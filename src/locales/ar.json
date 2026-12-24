@@ -476,7 +476,6 @@
   "Get all": "احصل على كل شيء",
   "GitHub": "GitHub",
   "Global": "عالمي",
-  "Global Tasks": "المهام العامة",
   "Green (U)": "أخضر (ش)",
   "Greenwich Mean Time": "متوسط ​​توقيت غرينتش",
   "Guides": "أدلة",
@@ -577,7 +576,6 @@
   "Mermaid fences render as diagrams while preserving editable Markdown source.": "تُعرض كتل Mermaid كمخططات مع الحفاظ على مصدر Markdown قابلًا للتحرير.",
   "Message": "رسالة",
   "Message sent successfully!": "تم إرسال الرسالة بنجاح!",
-  "Meta": "ميتا",
   "minutes": "دقائق",
   "Model": "نموذج",
   "Modified": "معدّل",
@@ -767,7 +765,6 @@
   "Resend verification email": "إعادة إرسال البريد الإلكتروني للتحقق",
   "Reset Password": "إعادة تعيين كلمة المرور",
   "Resetting...": "إعادة الضبط...",
-  "Resize details panel": "Resize details panel",
   "Resize notes panel": "Resize notes panel",
   "Resize tasks panel": "Resize tasks panel",
   "Restore all archived": "استعادة كافة المؤرشفة",
@@ -1486,5 +1483,10 @@
   "achievements.pomodoros": "عدد جلسات بومودورو المكتملة: {count}",
   "Couldn't load this source.": "تعذر تحميل هذا المصدر.",
   "Couldn't check your export or import.": "تعذر التحقق من التصدير أو الاستيراد.",
-  "Move the image with the arrow keys.": "حرّك الصورة بمفاتيح الأسهم."
+  "Move the image with the arrow keys.": "حرّك الصورة بمفاتيح الأسهم.",
+  "Details": "التفاصيل",
+  "Side panel": "اللوحة الجانبية",
+  "Resize side panel": "تغيير حجم اللوحة الجانبية",
+  "Fill the window": "ملء النافذة",
+  "Swap with the main note": "التبديل مع الملاحظة الرئيسية"
 }

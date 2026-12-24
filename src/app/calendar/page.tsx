@@ -66,7 +66,7 @@ export default function CalendarPage() {
   const assignmentsError = useAssignmentStore((state) => state.error);
   const treeWidth = useLayoutStore((state) => state.treeWidth);
   const rightPanelWidth = useLayoutStore((state) => state.rightPanelWidth);
-  const splitPosition = useLayoutStore((state) => state.splitPosition);
+  const sidePanelWidth = useLayoutStore((state) => state.sidePanelWidth);
   const setActiveNav = useLayoutStore((state) => state.setActiveNav);
   const setSizes = useLayoutStore((state) => state.setSizes);
   const taskPanelWidthRef = useRef(rightPanelWidth);
@@ -191,7 +191,7 @@ export default function CalendarPage() {
           orientation="horizontal"
           className="min-w-0 flex-1"
           onLayoutChanged={() => {
-            setSizes(treeWidth, taskPanelWidthRef.current, splitPosition);
+            setSizes(treeWidth, taskPanelWidthRef.current, sidePanelWidth);
           }}
         >
           <Panel id="calendar" minSize="480px" className="flex min-w-0">
