@@ -2,8 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
-// the ports in the example env files, with the name docker-compose.e2e.yml
-// knows each one by
 const DEFAULT_PORTS = {
   E2E_WEB_PORT: 3310,
   E2E_MOCK_PORT: 3311,
@@ -24,7 +22,6 @@ const DEFAULT_PORTS = {
  * shared ports one worktree would test another one's code.
  */
 function worktreePorts(cwd: string) {
-  // .git is a file in a linked worktree and a directory in the main clone
   if (!statSync(resolve(cwd, ".git"), { throwIfNoEntry: false })?.isFile()) return null;
   const slot = createHash("sha256").update(resolve(cwd)).digest().readUInt32BE() % 700;
   return {

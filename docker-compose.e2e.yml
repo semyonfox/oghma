@@ -1,4 +1,3 @@
-# scripts/e2e/lib/env.ts sets the names and ports in a linked worktree
 name: ${COMPOSE_PROJECT_NAME:-oghmanotes-e2e}
 
 services:
