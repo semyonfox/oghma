@@ -57,7 +57,7 @@
   "canvas/status-poll.ts": 1,
   "canvas/submission-text.ts": 1,
   "canvas/submit-assignment.ts": 5,
-  "canvas/sync-assignments.ts": 24,
+  "canvas/sync-assignments.ts": 26,
   "canvas/sync-courses.ts": 12,
   "canvas/text-processing.ts": 1,
   "canvas/tool-policy.ts": 3,
