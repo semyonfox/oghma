@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const mocks = vi.hoisted(() => ({ load: vi.fn(), discover: vi.fn(), sql: vi.fn(), start: vi.fn(), enqueue: vi.fn(), course: vi.fn() }));
+const mocks = vi.hoisted(() => ({ readPdf: vi.fn(), load: vi.fn(), discover: vi.fn(), sql: vi.fn(), start: vi.fn(), enqueue: vi.fn(), course: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ validateSession: vi.fn(), validateSessionLite: vi.fn() }));
 vi.mock("@/database/pgsql", () => ({ default: mocks.sql }));
 vi.mock("@/lib/canvas/load-assignment", () => ({ loadCanvasAssignment: mocks.load }));
@@ -8,10 +8,15 @@ vi.mock("@/lib/canvas/assignment-materials", () => ({ discoverAssignmentMaterial
 vi.mock("@/lib/canvas/import-runs", () => ({ startCanvasRun: mocks.start }));
 vi.mock("@/lib/queue", () => ({ enqueueCanvasDiscoverJob: mocks.enqueue }));
 vi.mock("@/lib/logger", () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/canvas/explain-assignment-file", () => ({ readAssignmentPdf: mocks.readPdf, explainAssignmentFile: vi.fn() }));
+vi.mock("@/lib/rate-limiter", () => ({ checkRateLimit: vi.fn() }));
+import { POST as explain } from "@/app/api/assignments/[id]/materials/[noteId]/explain/route";
 import { GET, POST } from "@/app/api/assignments/[id]/materials/route";
 import { ApiError } from "@/lib/api-error";
 const userId = "123e4567-e89b-42d3-a456-426614174002";
 const context = { params: Promise.resolve({ id: "123e4567-e89b-42d3-a456-426614174001" }) };
+const noteId = "123e4567-e89b-42d3-a456-426614174003";
+const explainContext = { params: context.params.then(params => ({ ...params, noteId })) };
 const request = (method: string) => new NextRequest("http://localhost/api/assignments/task/materials", { method });
 const pdf = { id: "10", file: { id: "10", display_name: "Brief.pdf", content_type: "application/pdf" }, unavailable: false };
 
@@ -34,6 +39,39 @@ describe("assignment materials API", () => {
     expect(await response.json()).toMatchObject({ materials: [{ id: "10", noteId: "note-1", status: "imported", url: "https://canvas.example.edu/courses/7/files/10" }] });
     expect(mocks.sql.mock.calls[0]).toContain(userId);
     expect(mocks.start).not.toHaveBeenCalled();
+  });
+  it("only opens a live imported PDF attached to the owned assignment", async () => {
+    const imported = { file_id: "10", note_id: noteId, status: "complete", deleted: false, pdf_key: "test.pdf" };
+    mocks.load.mockRejectedValueOnce(new ApiError(404, "Not found"));
+    expect((await explain(request("POST"), explainContext)).status).toBe(404);
+
+    for (const row of [
+      { ...imported, file_id: "11" },
+      { ...imported, note_id: null },
+      { ...imported, deleted: true },
+      { ...imported, status: "processing" },
+      { ...imported, pdf_key: null },
+    ]) {
+      mocks.sql.mockResolvedValueOnce([row]);
+      expect((await explain(request("POST"), explainContext)).status).toBe(404);
+    }
+    expect(mocks.readPdf).not.toHaveBeenCalled();
+
+    mocks.sql.mockResolvedValueOnce([imported]);
+    const listing = await (await GET(request("GET"), context)).json();
+    expect(listing.materials[0]).toMatchObject({ noteId, isPdf: true });
+    expect(JSON.stringify(listing)).not.toContain("test.pdf");
+
+    mocks.sql.mockResolvedValueOnce([imported]);
+    const explanation = {
+      summary: "Submit a poster.", pagesRead: [1], totalPages: 1, partialPage: null,
+      points: [{ text: "Make a poster.", quote: "Submit a poster", page: 1 }],
+    };
+    mocks.readPdf.mockResolvedValueOnce(Buffer.from("sample"));
+    mocks.sql.mockResolvedValueOnce([{ explanation }]);
+    const response = await explain(request("POST"), explainContext);
+    expect(await response.json()).toEqual(explanation);
+    expect(mocks.readPdf).toHaveBeenCalledWith("test.pdf");
   });
   it("does not offer trashed, restricted or unsupported files for import", async () => {
     mocks.discover.mockResolvedValue([pdf, { id: "11", file: null, unavailable: true }, { id: "12", file: { id: "12", display_name: "Program.zip" }, unavailable: false }]);
@@ -78,5 +116,6 @@ describe("assignment materials import while content import is paused", () => {
     const response = await POST(request("POST"), context);
     expect(response.status).toBe(403);
     expect(mocks.start).not.toHaveBeenCalled();
+    expect((await explain(request("POST"), explainContext)).status).toBe(403);
   });
 });
