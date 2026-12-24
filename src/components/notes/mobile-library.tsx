@@ -48,11 +48,6 @@ import {
 } from "./sidebar/use-sidebar-actions";
 
 const noop = () => {};
-export function mobileFolderHref(path: string[]) {
-  return path.length
-    ? `/notes?folder=${encodeURIComponent(path.join("/"))}`
-    : "/notes";
-}
 
 // opening a note unmounts the library, so the open branches wait here for the way back
 let remembered: { generation: number; ids: Set<string> } | null = null;

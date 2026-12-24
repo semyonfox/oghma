@@ -147,10 +147,3 @@ export function normalizePlannerItem(item: unknown, options: PlannerOptions = {}
     raw_plannable: Object.keys(plannable).length > 0 ? plannable : null,
   };
 }
-
-export function buildAssignmentDedupeKey(item: unknown) {
-  if (!isRecord(item)) return null;
-  if (item.plannable_type !== "assignment" && item.plannable_type !== "quiz") return null;
-  const id = asCanvasIdOrNull(item.plannable_id);
-  return id ? `assignment:${id}` : null;
-}

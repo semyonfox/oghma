@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAssignmentDedupeKey, choosePlannerDates, normalizePlannerItem, normalizePlannableType } from "@/lib/canvas/planner-items";
+import { choosePlannerDates, normalizePlannerItem, normalizePlannableType } from "@/lib/canvas/planner-items";
 
 describe("Canvas planner-item normalization", () => {
   it("normalizes explicit Canvas plannable types without title heuristics", () => {
@@ -58,11 +58,5 @@ describe("Canvas planner-item normalization", () => {
         plannable_id: "9223372036854775808",
       }),
     ).toThrow("supported Canvas ID range");
-  });
-
-  it("builds assignment-backed dedupe keys from stable assignment identities", () => {
-    expect(buildAssignmentDedupeKey({ plannable_type: "assignment", plannable_id: "123" })).toBe("assignment:123");
-    expect(buildAssignmentDedupeKey({ plannable_type: "quiz", plannable_id: "456" })).toBe("assignment:456");
-    expect(buildAssignmentDedupeKey({ plannable_type: "announcement", plannable_id: "789" })).toBeNull();
   });
 });

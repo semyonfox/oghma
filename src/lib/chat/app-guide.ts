@@ -17,12 +17,6 @@ export const APP_GUIDE_TOPIC_IDS = [
 
 export type AppGuideTopicId = (typeof APP_GUIDE_TOPIC_IDS)[number];
 
-export const SUGGESTED_APP_HELP_PROMPTS = [
-  "What does Canvas import include?",
-  "Can OghmaNotes make flashcards and quizzes?",
-  "Can I integrate Canvas deadlines?",
-] as const;
-
 export interface AppGuideTopic {
   id: AppGuideTopicId;
   title: string;

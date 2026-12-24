@@ -111,9 +111,7 @@ vi.mock("@/components/notes/sidebar/use-tree-view-settings", () => ({
   useTreeViewSettings: () => ({ view: mocks.view, updateView: mocks.updateView }),
 }));
 
-import MobileLibrary, {
-  mobileFolderHref,
-} from "@/components/notes/mobile-library";
+import MobileLibrary from "@/components/notes/mobile-library";
 
 function folder(id: string, title: string, pid: string | null, children: string[], data: Record<string, unknown> = {}): TestItem {
   return {
@@ -157,13 +155,6 @@ describe("MobileLibrary", () => {
       content: "\n",
       isFolder: false,
     });
-  });
-
-  it("encodes folder paths without changing the root destination", () => {
-    expect(mobileFolderHref([])).toBe("/notes");
-    expect(mobileFolderHref(["folder-a", "folder b"])).toBe(
-      "/notes?folder=folder-a%2Ffolder%20b",
-    );
   });
 
   it("creates a named note in the current folder and opens it", async () => {
