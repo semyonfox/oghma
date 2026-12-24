@@ -8,6 +8,7 @@ import { hydrateOwnedNoteChunks } from "@/lib/rag/owned-note-chunks";
 import { searchStudyMaterials } from "@/lib/study-map/search";
 import sql from "@/database/pgsql";
 import { likeContains } from "@/lib/utils/like";
+import { closestDestinations } from "@/lib/global-search/closest-destinations";
 
 type SearchSource = "keyword" | "semantic" | "recent";
 
@@ -478,19 +479,22 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     });
   }
 
-  const limited = await checkRateLimit("global-search", userId);
+  // the palette asks for keyword matches first, then again with meaning once typing pauses
+  const keywordOnly = !query || url.searchParams.get("mode") === "keyword";
+  const limited = await checkRateLimit(keywordOnly ? "global-search-keyword" : "global-search", userId);
   if (limited) return limited;
 
   // the embedding call is the slowest step, so start it now and let the
   // keyword queries run while it is in flight
-  const semanticVector: PendingQueryVector = query
-    ? embedGlobalQuery(query)
-    : Promise.resolve(null);
-  const [notes, chats, quizzes, study] = await Promise.all([
+  const semanticVector: PendingQueryVector = keywordOnly
+    ? Promise.resolve(null)
+    : embedGlobalQuery(query);
+  const [notes, chats, quizzes, study, destinations] = await Promise.all([
     searchNotes(userId, query, semanticVector),
     searchChats(userId, query),
     searchQuizzes(userId, query, semanticVector),
     studyNotes(userId, query),
+    keywordOnly ? [] : closestDestinations(semanticVector),
   ]);
 
   return NextResponse.json({
@@ -500,5 +504,6 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       chats,
       quizzes,
     },
+    destinations,
   });
 });

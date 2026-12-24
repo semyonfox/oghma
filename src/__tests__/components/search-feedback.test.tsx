@@ -62,6 +62,34 @@ describe("search recovery", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(mocks.push).not.toHaveBeenCalled();
   });
+  it("shows keyword results first and keeps the highlight when results by meaning arrive above it", async () => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn((url: string) =>
+      url.endsWith("mode=keyword") || url.endsWith("q=")
+        ? Promise.resolve(response("Binned lecture"))
+        : new Promise((resolve) => { finish = resolve; })));
+    render(<GlobalSearchModal />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "binned" } });
+    const note = await screen.findByRole("option", { name: /Binned lecture/ });
+    expect(note.getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(finish).toBeTypeOf("function"));
+    const body = await response("Binned lecture").json();
+    await act(async () => finish(Response.json({ ...body, destinations: [{ id: "trash", match: true }] })));
+
+    expect(screen.getAllByRole("option").map((row) => row.textContent)[0]).toContain("Trash");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    expect(mocks.push).toHaveBeenCalledWith("/notes/Binned lecture");
+  });
+  it("offers the closest pages when nothing matches", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      results: { notes: [], chats: [], quizzes: [] },
+      destinations: [{ id: "contact", match: false }, { id: "chat", match: false }],
+    })));
+    render(<GlobalSearchModal />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "zzqqxx" } });
+    await screen.findByText("No exact match. These pages are the closest.", {}, { timeout: 3000 });
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+  });
   it("shows an error and retries instead of reporting no matches", async () => {
     const request = vi
       .fn()
