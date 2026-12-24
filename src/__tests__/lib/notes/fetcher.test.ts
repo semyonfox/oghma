@@ -35,6 +35,31 @@ describe("useFetcher", () => {
     expect(init.headers).toBeUndefined();
   });
 
+  it("reads the saved body when a note reopens before its earlier GET finishes", async () => {
+    const old = deferred<ReturnType<typeof jsonResponse>>();
+    const started = deferred<void>();
+    const saved = { content: "saved" };
+    vi.stubGlobal("fetch", vi.fn()
+      .mockImplementationOnce(() => {
+        started.resolve();
+        return old.promise;
+      })
+      .mockResolvedValueOnce(jsonResponse(saved))
+      .mockResolvedValueOnce(jsonResponse(saved)));
+    const { result } = renderHook(() => useFetcher());
+    const url = "/api/notes/lecture";
+
+    await act(async () => {
+      const first = result.current.request({ method: "GET", url });
+      await started.promise;
+      await result.current.request({ method: "PUT", url }, saved);
+      const reopened = result.current.request({ method: "GET", url });
+      old.resolve(jsonResponse({ content: "old" }));
+      await first;
+      await expect(reopened).resolves.toEqual(saved);
+    });
+  });
+
   it("stays loading until every overlapping request has settled", async () => {
     const resolvers: Array<(response: ReturnType<typeof jsonResponse>) => void> = [];
     const fetchMock = vi.fn(
