@@ -190,7 +190,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
           {missingMinutes !== undefined && (
             <p className="text-xs text-warning-700 dark:text-warning-400">
               {t("{hours}h short", {
-                hours: (missingMinutes / 60).toLocaleString(activeLocale, { maximumFractionDigits: 2 }),
+                hours: (Math.ceil(missingMinutes / 6) / 10).toLocaleString(activeLocale),
               })}
             </p>
           )}
@@ -313,13 +313,15 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
                   </div>
                   {plan.hasBusyCalendar && linkAction === "keep" ? (
                     <div className="flex flex-wrap items-center gap-1">
-                      <p className="mr-auto text-sm text-text-secondary">{t("Private calendar connected")}</p>
-                      <button type="button" className={secondaryBtnClass} onClick={() => setLinkAction("replace")}>
-                        {t("Replace")}
-                      </button>
-                      <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("remove")}>
-                        {t("Remove")}
-                      </button>
+                      <p className="flex-1 basis-32 text-sm text-text-secondary">{t("Private calendar connected")}</p>
+                      <div className="flex gap-1">
+                        <button type="button" className={secondaryBtnClass} onClick={() => setLinkAction("replace")}>
+                          {t("Replace")}
+                        </button>
+                        <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("remove")}>
+                          {t("Remove")}
+                        </button>
+                      </div>
                     </div>
                   ) : linkAction === "remove" ? (
                     <div className="flex items-center justify-between gap-2 text-sm text-text-secondary">
