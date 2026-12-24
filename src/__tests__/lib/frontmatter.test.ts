@@ -19,6 +19,7 @@ describe("frontmatter tags", () => {
   it.each([
     ["block list", imported, ["university", "module/ct3531"]],
     ["flow list", "---\ntags: [exam, 'week-3']\n---\nbody", ["exam", "week-3"]],
+    ["flow list with a quoted comma", "---\ntags: [a, \"b, c\", it's, 'd, e']\n---\n", ["a", "b, c", "it's", "d, e"]],
     ["comma list", "---\ntag: exam, #revise\n---\n", ["exam", "revise"]],
     ["unindented list", "---\ntags:\n- exam\n---\n", ["exam"]],
   ])("reads a %s", (_shape, content, tags) => {
@@ -60,6 +61,20 @@ describe("quoted tags", () => {
 });
 
 describe("splitting frontmatter for the editor", () => {
+  it.each([
+    "---\nSome opening text\n---\n\nbody\n",
+    "---\n# Heading\n---\n",
+    "---\nToday: a recap\nof last week\n---\n",
+    "---\n- a list\n---\n",
+  ])("leaves text between two rules in the body: %j", (body) => {
+    expect(splitFrontmatter(body)).toEqual({ frontmatter: "", body });
+  });
+
+  it("keeps every shape of YAML out of the body", () => {
+    const frontmatter = "---\n# made by hand\n\"my key\": 1\nsummary: |\n  two\n\n  lines\ntags:\n- a\naliases: [\n  b\n]\nempty:\n---\n";
+    expect(splitFrontmatter(`${frontmatter}body`)).toEqual({ frontmatter, body: "body" });
+  });
+
   it("round-trips the editor's split and join", () => {
     const { frontmatter, body } = splitFrontmatter(imported);
     expect(frontmatter).toBe(imported.slice(0, imported.indexOf("---\n\n") + 4));

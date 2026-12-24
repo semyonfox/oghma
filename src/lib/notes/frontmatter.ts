@@ -5,10 +5,22 @@
 const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
 const TAG_KEY = /^tags?[ \t]*:[ \t]*(.*)$/i;
 const LIST_ITEM = /^[ \t]+-[ \t]*(.*)$|^-[ \t]+(.*)$/;
+const YAML_KEY = /^[^\s#-][^:]*:(?:\s|$)/;
+// indented values, comments, list items and the end of a multi-line list
+const YAML_REST = /^(?:\s|#|-(?:\s|$)|[\]}]|$)/;
+const FLOW_ITEM = /\s*("(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[^,]*)\s*(?:,|$)/g;
+
+// a rule at the top of a note followed by another one is text, not frontmatter
+function isYaml(inner: string): boolean {
+  const lines = inner.split(/\r?\n/);
+  const first = lines.find((line) => line.trim() && !line.startsWith("#"));
+  return first !== undefined && YAML_KEY.test(first) &&
+    lines.every((line) => YAML_KEY.test(line) || YAML_REST.test(line));
+}
 
 export function splitFrontmatter(markdown: string): { frontmatter: string; body: string } {
   const match = markdown.match(FRONTMATTER);
-  if (!match) return { frontmatter: "", body: markdown };
+  if (!match || (match[1]?.trim() && !isYaml(match[1]))) return { frontmatter: "", body: markdown };
   return { frontmatter: match[0], body: markdown.slice(match[0].length) };
 }
 
@@ -45,7 +57,7 @@ function findTags(lines: readonly string[]) {
   let end = start + 1;
   const values: string[] = [];
   if (inline) {
-    values.push(...inline.replace(/^\[|\]$/g, "").split(","));
+    for (const [, item] of inline.replace(/^\[|\]$/g, "").matchAll(FLOW_ITEM)) values.push(item);
   } else {
     for (; end < lines.length; end += 1) {
       const item = lines[end].match(LIST_ITEM);
