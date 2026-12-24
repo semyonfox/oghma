@@ -32,6 +32,8 @@ import {
   GET as getTimeBlocks,
   POST as postTimeBlock,
 } from "@/app/api/time-blocks/route";
+import { GET as getPlan, PUT as putPlan } from "@/app/api/study-plan/route";
+import { encrypt } from "@/lib/crypto";
 import { PATCH as patchTimeBlock } from "@/app/api/time-blocks/[id]/route";
 
 const USER_ID = "123e4567-e89b-42d3-a456-426614174000";
@@ -262,5 +264,60 @@ describe("time-block API contracts", () => {
     )?.[0] as TemplateStringsArray;
     expect(insertQuery.join(" ")).toContain("RETURNING id, user_id, assignment_id");
     expect(insertQuery.join(" ")).not.toContain("RETURNING *");
+  });
+});
+
+describe("study-plan API contracts", () => {
+  const settings = {
+    enabled: false, timezone: "Europe/Dublin", studyStart: "10:00", studyEnd: "18:00",
+    days: [1, 2, 3, 4, 5], blockMinutes: 60, dailyMinutes: 180,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.queryResults.length = 0;
+    mocks.validateSession.mockResolvedValue({ user_id: USER_ID });
+    mocks.sql.mockImplementation(mockSql);
+  });
+
+  it("returns defaults and missing estimates before the first save", async () => {
+    const dueAt = new Date("2031-02-01T10:00:00Z");
+    mocks.queryResults.push([], [{ assignmentId: ITEM_ID, title: "Draft", dueAt, estimatedHours: null }]);
+    const response = await getPlan(request("/api/study-plan", "GET"));
+    expect(await response.json()).toEqual({
+      ...settings, hasBusyCalendar: false, busyError: false, plannedAt: null, shortfalls: [],
+      needsEstimate: [{ assignmentId: ITEM_ID, title: "Draft", dueAt: dueAt.toISOString() }],
+    });
+  });
+
+  it.each([{ timezone: "Unknown/Zone" }, { studyEnd: "09:59" }, { days: [7] }, { blockMinutes: 45 }])(
+    "rejects invalid settings %o", async change => {
+      await expectTraced400(putPlan(request("/api/study-plan", "PUT", JSON.stringify({ ...settings, ...change }))));
+      expect(mocks.sql).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the previous plan and withholds an unreadable calendar link", async () => {
+    vi.stubEnv("SERVER_ENCRYPTION_SECRET", "synthetic-test-only");
+    try {
+      const busyCalendarUrl = "webcal://calendar.invalid/private";
+      const plannedAt = new Date("2026-03-01T11:00:00Z");
+      const encrypted = encrypt(busyCalendarUrl, USER_ID);
+      const shortfalls = [{ assignmentId: ITEM_ID, title: "Draft", dueAt: "2031-02-01T10:00:00Z", missingMinutes: 15 }];
+      mocks.queryResults.push([], [], [{ ...settings, enabled: true, plannedAt, encrypted, shortfalls }], []);
+      const result = await putPlan(request("/api/study-plan", "PUT", JSON.stringify({
+        ...settings, enabled: true, busyCalendarUrl,
+      })));
+      expect(await result.json()).toEqual({
+        ...settings, enabled: true, busyError: true, hasBusyCalendar: true,
+        plannedAt: plannedAt.toISOString(), shortfalls, needsEstimate: [],
+      });
+      expect(mocks.sql.mock.calls.flat()).not.toContain(busyCalendarUrl);
+      for (const [parts] of mocks.sql.mock.calls) {
+        if (isTemplateStrings(parts)) expect(parts.join(" ")).not.toContain("app.time_blocks");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
