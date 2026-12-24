@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import sql from "@/database/pgsql";
+import { effectiveStatus } from "@/lib/assignments/effective-status";
 import { withErrorHandler, type RouteParamsContext } from "@/lib/api-error";
 import { visibleBlocks } from "@/lib/planner/visible-blocks";
 import { isValidUUID } from "@/lib/utils/uuid";
@@ -43,7 +44,7 @@ export const GET = withErrorHandler(async (
 
   const blocksOnly = new URL(request.url).searchParams.get("only") === "blocks";
   const assignments = blocksOnly ? [] : await sql<FeedAssignment[]>`
-    SELECT id, title, description, course_name, due_at, status
+    SELECT id, title, description, course_name, due_at, ${effectiveStatus()} AS status
     FROM app.assignments a
     WHERE user_id = ${userId}::uuid
       AND due_at IS NOT NULL

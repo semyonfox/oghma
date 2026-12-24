@@ -28,18 +28,22 @@ describe("processing files card", () => {
           { filename: "Lecture 9.pdf", status: "indexing", noteId: "n1" },
           { filename: "Tutorial 4 scan.pdf", status: "pending_extract", noteId: "n2" },
           { filename: "Lecture 10.pdf", status: "pending", noteId: null },
-          { filename: "Lecture 8.pdf", status: "done", noteId: "n3" },
+          { filename: "Lecture 8.pdf", status: "complete", noteId: "n3" },
+          { filename: "Lecture 11.pdf", status: "downloading", noteId: null },
+          { filename: "Exam scan.pdf", status: "pending_marker", noteId: "n4" },
         ],
       }),
     );
     render(<ProcessingFilesCard />);
-    expect(await screen.findByRole("heading", { name: "Processing 3 files" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Processing 5 files" })).toBeTruthy();
     const statusOf = (file: string) =>
       screen.getByText(file).closest("tr")?.querySelector("td:last-child")?.textContent;
     expect(statusOf("Lecture 9.pdf")).toBe("Embedding");
     expect(statusOf("Tutorial 4 scan.pdf")).toBe("OCR");
     expect(statusOf("Lecture 10.pdf")).toBe("Queued");
     expect(statusOf("Lecture 8.pdf")).toBe("Ready");
+    expect(statusOf("Lecture 11.pdf")).toBe("Uploading");
+    expect(statusOf("Exam scan.pdf")).toBe("OCR");
   });
 
   it("stays out of the way when nothing is importing", async () => {

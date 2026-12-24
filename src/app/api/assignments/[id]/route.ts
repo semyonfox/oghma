@@ -8,6 +8,7 @@ import {
   type RouteParamsContext,
 } from '@/lib/api-error';
 import sql from '@/database/pgsql';
+import { effectiveStatus } from "@/lib/assignments/effective-status";
 import { assignmentUpdateSchema, validateBody } from '@/lib/validations/schemas';
 
 export const GET = withErrorHandler(async (
@@ -26,17 +27,13 @@ export const GET = withErrorHandler(async (
            title, description, course_name, course_color,
            -- older databases kept these as NUMERIC, which postgres.js returns as strings
            due_at, estimated_hours::float8 AS estimated_hours, logged_hours::float8 AS logged_hours, source, assignment_type,
-           CASE
-             WHEN status <> 'done' AND due_at IS NOT NULL AND due_at < NOW() THEN 'late'
-             WHEN status = 'late' AND (due_at IS NULL OR due_at >= NOW()) THEN 'upcoming'
-             ELSE status
-           END AS status,
+           ${effectiveStatus()} AS status,
            submitted_at, score::float8 AS score, points_possible::float8 AS points_possible,
            graded_at, grade,
            (SELECT jsonb_build_object('comments', f.comments, 'rubric', f.rubric)
-            FROM app.assignment_feedback f WHERE f.assignment_id = app.assignments.id AND f.user_id = ${user.user_id}::uuid) AS feedback,
+            FROM app.assignment_feedback f WHERE f.assignment_id = a.id AND f.user_id = ${user.user_id}::uuid) AS feedback,
            created_at, updated_at
-    FROM app.assignments
+    FROM app.assignments a
     WHERE id = ${id}::uuid AND user_id = ${user.user_id}::uuid
   `;
 
@@ -71,15 +68,11 @@ export const PATCH = withErrorHandler(async (
            canvas_assignment_id::text AS canvas_assignment_id,
            title, description, course_name, course_color,
            due_at, estimated_hours::float8 AS estimated_hours, logged_hours::float8 AS logged_hours, source, assignment_type,
-           CASE
-             WHEN status <> 'done' AND due_at IS NOT NULL AND due_at < NOW() THEN 'late'
-             WHEN status = 'late' AND (due_at IS NULL OR due_at >= NOW()) THEN 'upcoming'
-             ELSE status
-           END AS status,
+           ${effectiveStatus()} AS status,
            submitted_at, score::float8 AS score, points_possible::float8 AS points_possible,
            graded_at, grade,
            created_at, updated_at
-    FROM updated
+    FROM updated a
   `;
   if (result.length === 0) return tracedError('Not found', 404);
 

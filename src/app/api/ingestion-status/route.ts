@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, requireValidId, withErrorHandler } from "@/lib/api-error";
 import sql from "@/database/pgsql";
+import { isFailedCanvasImport } from "@/lib/canvas/import-state";
 
 interface ExtractedNoteRow {
   note_id: string;
@@ -51,7 +52,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     status = canvasImport
       ? canvasImport.status === "complete"
         ? "done"
-        : ["error", "forbidden", "cancelled"].includes(canvasImport.status)
+        : isFailedCanvasImport(canvasImport.status)
           ? "failed"
           : "processing"
       : "none";

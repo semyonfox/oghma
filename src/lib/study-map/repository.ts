@@ -1,5 +1,6 @@
 import { z } from "zod";
 import sql from "@/database/pgsql";
+import { effectiveStatus } from "@/lib/assignments/effective-status";
 import { ApiError } from "@/lib/api-errors";
 import { isStudyBinary } from "./source-kind";
 import { studyProviderStatus } from "./config";
@@ -457,11 +458,7 @@ async function readAssignments(
       a.estimated_hours::float8 AS estimated_hours, a.logged_hours::float8 AS logged_hours,
       a.source, a.assignment_type, a.submitted_at, a.score::float8 AS score,
       a.points_possible::float8 AS points_possible, a.created_at, a.updated_at,
-      CASE
-        WHEN a.status <> 'done' AND a.due_at IS NOT NULL AND a.due_at < NOW() THEN 'late'
-        WHEN a.status = 'late' AND (a.due_at IS NULL OR a.due_at >= NOW()) THEN 'upcoming'
-        ELSE a.status
-      END AS status,
+      ${effectiveStatus()} AS status,
       COALESCE((SELECT array_agg(n.note_id::text ORDER BY n.note_id) FROM app.notes n
         WHERE n.user_id = a.user_id AND a.canvas_assignment_id IS NOT NULL
           AND n.canvas_assignment_id = a.canvas_assignment_id
