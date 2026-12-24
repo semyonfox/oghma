@@ -244,7 +244,14 @@ describe("PDFViewer page rendering", () => {
     expect(selector.value).toBe("2");
   });
 
-  it("goes back to where a reopened PDF was left, once its page size is known", async () => {
+  it.each([
+    ["", 250],
+    ["?page=6", 500],
+    ["?page=13", 250],
+    ["?page=0", 250],
+    ["?page=2.5", 250],
+    ["?page=3e0", 250],
+  ])("opens a PDF at the requested page or saved position once sized (%s)", async (query, expected) => {
     let scrolled = 250;
     const rects = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const page = Number(this.dataset.pdfPageNumber ?? 0);
@@ -252,7 +259,7 @@ describe("PDFViewer page rendering", () => {
     });
     const scrollBy = vi.fn();
     Object.defineProperty(HTMLElement.prototype, "scrollBy", { configurable: true, value: scrollBy });
-    const viewer = <PDFViewer pane="B" file={{ fileId: "reopened", fileType: "pdf", sourcePath: "slides.pdf" }} />;
+    const viewer = <PDFViewer pane="A" file={{ fileId: "reopened", fileType: "pdf", sourcePath: "slides.pdf" }} />;
 
     const first = render(viewer);
     const slot = await waitFor(() => first.container.querySelector('[data-pdf-page-number="3"]')!);
@@ -263,11 +270,13 @@ describe("PDFViewer page rendering", () => {
 
     scrolled = 0;
     mocks.heldPages = [];
+    window.history.replaceState(null, "", `/notes/reopened${query}`);
     render(viewer);
+    window.history.replaceState(null, "", "/");
     await screen.findByTestId("rendered-pdf-page-1");
     expect(scrollBy).not.toHaveBeenCalled();
     act(() => mocks.heldPages?.forEach((load) => load()));
-    expect(scrollBy).toHaveBeenCalledWith({ top: 250, behavior: "instant" });
+    expect(scrollBy).toHaveBeenCalledWith({ top: expected, behavior: "instant" });
 
     rects.mockRestore();
     Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");

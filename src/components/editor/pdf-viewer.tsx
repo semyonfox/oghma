@@ -190,6 +190,11 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
   const pageCountId = useId();
   // its own copy, because one PDF can be open as the main file and as a tab
   const position = useRef(readingPositions.get(file.fileId));
+  const [linkedPage] = useState(() => {
+    if (pane !== "A" || window.location.pathname !== `/notes/${file.fileId}`) return null;
+    const value = new URLSearchParams(window.location.search).get("page");
+    return value && /^[1-9]\d*$/.test(value) ? Number(value) : null;
+  });
   const jumpPosition = useRef<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [scale, setScale] = useState(1);
@@ -355,6 +360,9 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
   }, [file.fileId, hasPageSize, pageList, pageWidth, scrollRoot]);
 
   const onDocumentLoadSuccess = ({ numPages }: { numPages: number }) => {
+    if (linkedPage !== null && linkedPage <= numPages) {
+      position.current = { page: linkedPage, offset: 0 };
+    }
     setNumPages(numPages);
   };
 
