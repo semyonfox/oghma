@@ -1488,5 +1488,7 @@
   "Side panel": "侧边面板",
   "Resize side panel": "调整侧边面板大小",
   "Fill the window": "填满窗口",
-  "Swap with the main note": "与主笔记互换"
+  "Swap with the main note": "与主笔记互换",
+  "Add to calendar app": "添加到日历应用",
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "请在电脑浏览器中将其添加到 Google 日历，之后手机上也会显示。Google 可能需要一天才能同步更改。"
 }

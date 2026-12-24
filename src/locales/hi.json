@@ -1488,5 +1488,7 @@
   "Side panel": "साइड पैनल",
   "Resize side panel": "साइड पैनल का आकार बदलें",
   "Fill the window": "पूरी विंडो में दिखाएँ",
-  "Swap with the main note": "मुख्य नोट से अदला-बदली करें"
+  "Swap with the main note": "मुख्य नोट से अदला-बदली करें",
+  "Add to calendar app": "कैलेंडर ऐप में जोड़ें",
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "इसे कंप्यूटर के ब्राउज़र से Google Calendar में जोड़ें, फिर यह आपके फ़ोन पर भी दिखेगा। Google को बदलाव दिखाने में एक दिन लग सकता है।"
 }

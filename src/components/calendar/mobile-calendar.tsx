@@ -10,12 +10,13 @@ import {
 } from "@/lib/notes/utils/calendar-date";
 import DayAgenda from "@/components/calendar/day-agenda";
 import DayStrip from "@/components/calendar/day-strip";
-import { ClipboardDocumentListIcon } from "@heroicons/react/20/solid";
+import { CalendarDaysIcon, ClipboardDocumentListIcon } from "@heroicons/react/20/solid";
 
 interface MobileCalendarProps {
   onAddTask: () => void;
   onRetry: () => void;
   onOpenTasks?: () => void;
+  onSubscribe?: () => void;
   monthOpen?: boolean;
   onToggleMonth?: () => void;
 }
@@ -28,6 +29,7 @@ export default function MobileCalendar({
   onAddTask,
   onRetry,
   onOpenTasks,
+  onSubscribe,
   monthOpen = false,
   onToggleMonth = () => {},
 }: MobileCalendarProps) {
@@ -88,16 +90,28 @@ export default function MobileCalendar({
               {t("Week")}
             </button>
           </div>
-          {onOpenTasks && (
-            <button
-              type="button"
-              onClick={onOpenTasks}
-              className="-mr-1 flex min-h-11 items-center justify-center gap-1.5 rounded-radius-md px-2 text-sm font-medium text-text-secondary transition-colors hover:bg-subtle"
-            >
-              <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
-              {t("Tasks")}
-            </button>
-          )}
+          <div className="flex items-center">
+            {onSubscribe && (
+              <button
+                type="button"
+                onClick={onSubscribe}
+                className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle"
+                aria-label={t("Add to calendar app")}
+              >
+                <CalendarDaysIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+            {onOpenTasks && (
+              <button
+                type="button"
+                onClick={onOpenTasks}
+                className="-mr-1 flex min-h-11 items-center justify-center gap-1.5 rounded-radius-md px-2 text-sm font-medium text-text-secondary transition-colors hover:bg-subtle"
+              >
+                <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
+                {t("Tasks")}
+              </button>
+            )}
+          </div>
         </div>
         <div className="-mx-3 pb-1">
           <DayStrip

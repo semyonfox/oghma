@@ -1488,5 +1488,7 @@
   "Side panel": "Seitenbereich",
   "Resize side panel": "Größe des Seitenbereichs ändern",
   "Fill the window": "Fenster ausfüllen",
-  "Swap with the main note": "Mit der Hauptnotiz tauschen"
+  "Swap with the main note": "Mit der Hauptnotiz tauschen",
+  "Add to calendar app": "Zur Kalender-App hinzufügen",
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Fügen Sie ihn in einem Browser am Computer zu Google Kalender hinzu, dann erscheint er auch auf Ihrem Smartphone. Google übernimmt Änderungen teils erst nach einem Tag."
 }
