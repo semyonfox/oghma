@@ -55,5 +55,23 @@ describe("assignment file explanations", () => {
       { text: "Make a poster.", page: 5, quote: "Submit a poster" },
       { text: "Include a key.", page: 5, quote: "Include a key" },
     ]);
+
+    const shortQuotes = verifyBrief({
+      summary: "Submit a poster.",
+      points: [
+        { text: "Too short.", page: 1, quote: "a" },
+        { text: "Still short.", page: 1, quote: "a key" },
+        { text: "One word.", page: 1, quote: "Illustration" },
+        { text: "Worth 40 marks.", page: 1, quote: "40 marks" },
+        { text: "Use a colour poster.", page: 5, quote: "请提交一张彩色海报" },
+      ],
+    }, [
+      { num: 1, text: "Illustration 40 marks. Draw a key." },
+      { num: 5, text: "请提交一张彩色海报" },
+    ]);
+    expect(shortQuotes.points).toEqual([
+      { text: "Worth 40 marks.", page: 1, quote: "40 marks" },
+      { text: "Use a colour poster.", page: 5, quote: "请提交一张彩色海报" },
+    ]);
   });
 });

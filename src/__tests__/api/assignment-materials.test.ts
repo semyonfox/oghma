@@ -41,13 +41,15 @@ describe("assignment materials API", () => {
     expect(mocks.start).not.toHaveBeenCalled();
   });
   it("only opens a live imported PDF attached to the owned assignment", async () => {
-    const imported = { file_id: "10", note_id: noteId, status: "complete", deleted: false, pdf_key: "test.pdf" };
+    const companionId = "123e4567-e89b-42d3-a456-426614174004";
+    const imported = { file_id: "10", note_id: companionId, pdf_note_id: noteId, status: "complete", deleted: false, pdf_key: "test.pdf" };
     mocks.load.mockRejectedValueOnce(new ApiError(404, "Not found"));
     expect((await explain(request("POST"), explainContext)).status).toBe(404);
 
     for (const row of [
       { ...imported, file_id: "11" },
       { ...imported, note_id: null },
+      { ...imported, pdf_note_id: companionId },
       { ...imported, deleted: true },
       { ...imported, status: "processing" },
       { ...imported, pdf_key: null },
@@ -59,7 +61,7 @@ describe("assignment materials API", () => {
 
     mocks.sql.mockResolvedValueOnce([imported]);
     const listing = await (await GET(request("GET"), context)).json();
-    expect(listing.materials[0]).toMatchObject({ noteId, isPdf: true });
+    expect(listing.materials[0]).toMatchObject({ noteId: companionId, pdfNoteId: noteId });
     expect(JSON.stringify(listing)).not.toContain("test.pdf");
 
     mocks.sql.mockResolvedValueOnce([imported]);
@@ -68,7 +70,7 @@ describe("assignment materials API", () => {
       points: [{ text: "Make a poster.", quote: "Submit a poster", page: 1 }],
     };
     mocks.readPdf.mockResolvedValueOnce(Buffer.from("sample"));
-    mocks.sql.mockResolvedValueOnce([{ explanation }]);
+    mocks.sql.mockResolvedValueOnce([]).mockResolvedValueOnce([{ explanation }]);
     const response = await explain(request("POST"), explainContext);
     expect(await response.json()).toEqual(explanation);
     expect(mocks.readPdf).toHaveBeenCalledWith("test.pdf");

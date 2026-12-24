@@ -9,7 +9,7 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 const responseSchema = z.object({ materials: z.array(z.object({
   id: z.string(), name: z.string(),
   status: z.enum(["available", "imported", "importing", "unsupported", "unavailable", "trashed"]),
-  isPdf: z.boolean().optional(), noteId: z.string().uuid().nullable(), url: z.url().refine(value => value.startsWith("https://")),
+  pdfNoteId: z.string().uuid().nullish(), noteId: z.string().uuid().nullable(), url: z.url().refine(value => value.startsWith("https://")),
 })) });
 const importSchema = z.object({ queued: z.boolean(), jobId: z.string().uuid().optional() });
 
@@ -23,6 +23,7 @@ function FileExplanation({ assignmentId, noteId }: { assignmentId: string; noteI
 
   async function explain() {
     setOpen(true);
+    setResult(null);
     setError("");
     const response = await fetch(`/api/assignments/${assignmentId}/materials/${noteId}/explain`, { method: "POST" });
     const data: unknown = await response.json();
@@ -34,8 +35,7 @@ function FileExplanation({ assignmentId, noteId }: { assignmentId: string; noteI
   }
 
   function showExplanation() {
-    if (result) setOpen(true);
-    else void explain().catch(() => setError("Could not explain this PDF. Try again."));
+    void explain().catch(() => setError("Could not explain this PDF. Try again."));
   }
 
   return (
@@ -178,8 +178,8 @@ export default function AssignmentMaterials({ assignmentId, canImport }: { assig
         {materials.map(material => <li key={material.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="min-w-0 grow basis-48"><p className="break-words text-sm text-text-secondary">{material.name}</p><p className="mt-1 text-xs text-text-tertiary">{labels[material.status]}</p></div>
           <a href={material.noteId ? `/notes/${material.noteId}` : material.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">{material.noteId ? t("Open in OghmaNotes") : t("Open in Canvas")}</a>
-          {canImport && material.status === "imported" && material.isPdf && material.noteId && (
-            <FileExplanation key={`${assignmentId}:${material.noteId}:${refresh}`} assignmentId={assignmentId} noteId={material.noteId} />
+          {canImport && material.status === "imported" && material.pdfNoteId && (
+            <FileExplanation key={`${assignmentId}:${material.pdfNoteId}:${refresh}`} assignmentId={assignmentId} noteId={material.pdfNoteId} />
           )}
         </li>)}
       </ul>
