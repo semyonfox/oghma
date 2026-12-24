@@ -185,6 +185,16 @@ describe("processVaultImport", () => {
     expect(mocks.sendVaultImportCompleteEmail).not.toHaveBeenCalled();
   });
 
+  it("names the files it refused and still completes", async () => {
+    serveZip(buildZip([["C: pointers.md", "a"], ["../escape.md", "b"], ["__MACOSX/../x", "junk"]]));
+
+    await run();
+
+    expect(createdNotes().map((note) => note.title)).toEqual(["C: pointers.md"]);
+    const [complete] = sqlCalls("SET status = 'complete'");
+    expect(complete).toContainEqual(expect.stringMatching(/^1 file was not imported: "\.\.\/escape\.md"\./));
+  });
+
   it("records a cancel requested between files and never completes", async () => {
     serveZip(buildZip([["a.md", "a"], ["b.md", "b"]]));
     heartbeats = [{ cancel_requested_at: "2026-10-06T00:00:00Z" }];

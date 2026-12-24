@@ -69,17 +69,22 @@ describe("sanitizePath", () => {
     expect(sanitizePath("folder\\..\\secrets.txt")).toBeNull();
   });
 
-  it("rejects absolute paths", () => {
-    expect(sanitizePath("/etc/passwd")).toBeNull();
-    expect(sanitizePath("C:/Windows/System32/drivers/etc/hosts")).toBeNull();
-    expect(sanitizePath("C:relative.txt")).toBeNull();
+  it("keeps names that look like drives or absolute paths", () => {
+    expect(sanitizePath("C: pointers.md")).toBe("C: pointers.md");
+    expect(sanitizePath("C:/week 1/notes.md")).toBe("C:/week 1/notes.md");
+    expect(sanitizePath("/notes/a.md")).toBe("notes/a.md");
+    expect(sanitizePath("C:\\..\\secrets.txt")).toBeNull();
+    expect(sanitizePath("/../secrets.txt")).toBeNull();
   });
 
-  it("rejects control characters and absurd nesting", () => {
-    expect(sanitizePath("notes\u0000.md")).toBeNull();
-    expect(sanitizePath("notes\n.md")).toBeNull();
-    expect(sanitizePath(`${"a/".repeat(32)}file.md`)).toBeNull();
-    expect(sanitizePath(`${"a/".repeat(31)}file.md`)).not.toBeNull();
+  it("replaces control characters without opening a traversal", () => {
+    expect(sanitizePath("notes\u0000\n.md")).toBe("notes__.md");
+    expect(sanitizePath("..\u0000/secrets.txt")).toBe(".._/secrets.txt");
+  });
+
+  it("rejects absurd nesting and overlong names", () => {
+    expect(sanitizePath(`${"a/".repeat(100)}file.md`)).toBeNull();
+    expect(sanitizePath(`${"a/".repeat(99)}file.md`)).not.toBeNull();
     expect(sanitizePath(`${"x".repeat(256)}.md`)).toBeNull();
   });
 

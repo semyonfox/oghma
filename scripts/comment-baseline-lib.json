@@ -276,7 +276,7 @@
   "vault/import-worker.ts": 38,
   "vault/jobs.ts": 3,
   "vault/tree-builder.ts": 18,
-  "vault/zip-stream.ts": 10,
+  "vault/zip-stream.ts": 11,
   "worker/consumers.ts": 13,
   "worker/heartbeat.ts": 7,
   "worker/maintenance.ts": 6,

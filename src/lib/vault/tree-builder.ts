@@ -17,8 +17,8 @@ const IGNORED_SEGMENTS = new Set([
 ]);
 const IGNORED_FILENAMES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 
-const MAX_PATH_DEPTH = 32;
-const MAX_SEGMENT_LENGTH = 255;
+export const MAX_PATH_DEPTH = 100;
+export const MAX_SEGMENT_LENGTH = 255;
 
 interface VaultFolder {
   note_id: string;
@@ -94,19 +94,15 @@ export function shouldIgnore(entryPath: string): boolean {
 }
 
 /**
- * Normalise a zip entry path into note titles. Returns null for anything that
- * is absolute, escapes upward, carries control characters or is absurdly
- * deep. Entry names are only ever used as titles and object key suffixes,
- * never as filesystem paths, but they still must not smuggle structure.
+ * Normalise a zip entry path into note titles, never filesystem paths. A
+ * leading slash is dropped and "C:" is an ordinary name, because notes can be
+ * called that. Returns null for paths that climb with "..", have an overlong
+ * name or nest deeper than the tree view follows.
  */
 export function sanitizePath(entryPath: string): string | null {
-  const normalized = entryPath.replace(/\\/g, "/");
-  if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized)) {
-    return null;
-  }
-  if (/[\x00-\x1f\x7f]/.test(normalized)) return null;
-  const segments = normalized
-    .split("/")
+  const segments = entryPath
+    .replace(/[\x00-\x1f\x7f]/g, "_")
+    .split(/[/\\]/)
     .filter((segment) => segment !== "" && segment !== ".");
   if (
     segments.length === 0 ||
@@ -248,7 +244,7 @@ function safeSegment(title: string | null): string {
   return cleaned;
 }
 
-// sanitizePath drops longer segments on import, so the stem gives way to the extension and suffix
+// sanitizePath refuses longer segments on import, so the stem gives way to the extension and suffix
 function fitSegment(stem: string, tail: string): string {
   const room = MAX_SEGMENT_LENGTH - tail.length;
   if (stem.length <= room) return `${stem}${tail}`;
