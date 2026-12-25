@@ -1521,5 +1521,7 @@
   "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Níor sheol Canvas aon aiseolas. Oscail an tasc in Canvas chun seiceáil.",
   "This assignment opens on {date}. The instructions and files show here then.": "Osclófar an tasc seo ar {date}. Beidh na treoracha agus na comhaid le feiceáil anseo ansin.",
   "Your lecturer has locked this assignment. Ask them when it opens.": "Chuir do léachtóir an tasc seo faoi ghlas. Fiafraigh cathain a osclófar é.",
-  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Dúnadh na haighneachtaí ar {date}. Téigh i dteagmháil le do léachtóir más gá duit é a chur isteach fós."
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Dúnadh na haighneachtaí ar {date}. Téigh i dteagmháil le do léachtóir más gá duit é a chur isteach fós.",
+  "Show less": "Taispeáin níos lú",
+  "Show full comment": "Taispeáin an nóta tráchta iomlán"
 }

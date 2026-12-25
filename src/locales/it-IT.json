@@ -1521,5 +1521,7 @@
   "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas non ha inviato commenti. Apri il compito in Canvas per controllare.",
   "This assignment opens on {date}. The instructions and files show here then.": "Questo compito si apre il {date}. Le istruzioni e i file appariranno qui in quel momento.",
   "Your lecturer has locked this assignment. Ask them when it opens.": "Il docente ha bloccato questo compito. Chiedi quando si aprirà.",
-  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Le consegne si sono chiuse il {date}. Contatta il docente se devi ancora consegnare."
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Le consegne si sono chiuse il {date}. Contatta il docente se devi ancora consegnare.",
+  "Show less": "Mostra meno",
+  "Show full comment": "Mostra tutto il commento"
 }

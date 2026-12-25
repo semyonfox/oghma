@@ -20,7 +20,7 @@ export default function RecentGraded({ assignments }: { assignments: Assignment[
       <h3 className="mb-2 text-sm font-medium text-text">{t("Recently graded")}</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         {recent.map(assignment => (
-          <AssignmentDetailsTrigger key={assignment.id} assignment={assignment}
+          <AssignmentDetailsTrigger key={assignment.id} assignment={assignment} initialSection="feedback"
             className="min-h-11 rounded-radius-md bg-subtle p-3 text-start hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             <span className="block truncate text-xs text-text-tertiary">{assignment.course_name}</span>
             <span className="block truncate text-sm font-medium text-text">{assignment.title}</span>

@@ -1521,5 +1521,7 @@
   "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas 未发送任何反馈。请在 Canvas 中打开此作业查看。",
   "This assignment opens on {date}. The instructions and files show here then.": "此作业将于 {date} 开放。届时说明和文件将显示在此处。",
   "Your lecturer has locked this assignment. Ask them when it opens.": "你的老师已锁定此作业。请询问何时开放。",
-  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "提交已于 {date} 截止。如果仍需提交，请联系你的老师。"
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "提交已于 {date} 截止。如果仍需提交，请联系你的老师。",
+  "Show less": "收起",
+  "Show full comment": "显示完整评论"
 }

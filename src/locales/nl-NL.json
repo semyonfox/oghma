@@ -1521,5 +1521,7 @@
   "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas heeft geen feedback gestuurd. Open de opdracht in Canvas om dit te controleren.",
   "This assignment opens on {date}. The instructions and files show here then.": "Deze opdracht gaat open op {date}. De instructies en bestanden verschijnen dan hier.",
   "Your lecturer has locked this assignment. Ask them when it opens.": "Je docent heeft deze opdracht vergrendeld. Vraag wanneer deze opengaat.",
-  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inleveren is gesloten op {date}. Neem contact op met je docent als je dit nog moet inleveren."
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inleveren is gesloten op {date}. Neem contact op met je docent als je dit nog moet inleveren.",
+  "Show less": "Minder tonen",
+  "Show full comment": "Volledige opmerking tonen"
 }
