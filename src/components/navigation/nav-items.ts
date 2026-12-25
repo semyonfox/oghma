@@ -19,14 +19,12 @@ export interface NavItem {
 
 export interface NavGroup {
   id: "study" | "plan";
-  labelKey: string;
   items: NavItem[];
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     id: "study",
-    labelKey: "Study",
     items: [
       { id: "notes", labelKey: "Notes", icon: DocumentTextIcon, href: "/notes", section: "notes" },
       { id: "study-map", labelKey: "Study map", icon: Square3Stack3DIcon, href: "/study-map", section: "study-map" },
@@ -36,7 +34,6 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: "plan",
-    labelKey: "Plan",
     items: [
       { id: "coursework", labelKey: "Coursework", icon: ClipboardDocumentCheckIcon, href: "/coursework", section: "coursework" },
       { id: "calendar", labelKey: "Calendar", icon: CalendarIcon, href: "/calendar", section: "calendar" },

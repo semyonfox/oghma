@@ -9,7 +9,6 @@ import FocusMenuCard from "@/components/pomodoro/focus-menu-card";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { postNativeOfflineOpen } from "@/lib/native-app";
 import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "./nav-items";
-import useMenuHeadings from "./use-menu-headings";
 import useSidebarSummary from "./use-sidebar-summary";
 
 interface SidebarNavigationProps {
@@ -39,7 +38,6 @@ export default function SidebarNavigation({
   const { t } = useI18n();
   const { name, email, avatarUrl, dueCount } = useSidebarSummary();
   const accountLabel = name || email;
-  const headings = useMenuHeadings();
   const settingsActive = activeSection === "settings";
 
   return (
@@ -70,15 +68,8 @@ export default function SidebarNavigation({
         {NAV_GROUPS.map((group, index) => (
           <div
             key={group.id}
-            role={headings ? "group" : undefined}
-            aria-labelledby={headings ? `menu-group-${group.id}` : undefined}
-            className={`flex flex-col gap-0.5 ${index > 0 || headings ? "mt-2.5" : ""}`}
+            className={`flex flex-col gap-0.5 ${index > 0 ? "mt-2.5" : ""}`}
           >
-            {headings && (
-              <span id={`menu-group-${group.id}`} className="px-2.5 pb-0.5 text-xs font-semibold text-text-tertiary">
-                {t(group.labelKey)}
-              </span>
-            )}
             {group.items.map((item) => {
               const Icon = item.icon;
               const isActive = activeSection === item.section;
