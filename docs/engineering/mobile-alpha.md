@@ -1,6 +1,6 @@
 # Android alpha
 
-> Status: 0.1.9 released 2026-12-24; 0.1.5 was never released
+> Status: 0.1.10 released 2026-12-25; 0.1.5 was never released
 >
 > Last reviewed: 2026-12-24
 
@@ -216,7 +216,15 @@ OTA delivery have not been checked on a physical phone.
 
 ## 0.1.10 deadline reminders
 
-Status: in source, not released. Needs a new APK, because `expo-notifications` is a native module.
+Status: released 2026-12-25 as GitHub prerelease `android-alpha-v0.1.10`, versionCode 11.
+It needed a new APK, because `expo-notifications` is a native module.
+
+Verification on 2026-12-25: 35 contract tests and type checking passed. The
+signed APK has the same v2 signing certificate as 0.1.9 and passes 16 KB ZIP
+alignment. On an Android 16 emulator it installed over the published 0.1.9, stayed
+signed in and set its reminders. It has not been run on a physical phone.
+`expo-notifications` adds permissions 0.1.9 did not have: notifications, start
+after reboot, wake lock, Google push messages, install referrer and launcher badges.
 
 The phone sets its own reminders 48 and 3 hours before a Canvas assignment is due. No push service or server job is involved. The website reads `GET /api/assignments/reminders` on load, when the app comes back to the front and when planner data changes, then passes the list over the bridge as `oghma:reminders`. The app replaces its whole set each time. The list leaves out work that is handed in, marked done or in an archived course.
 
@@ -226,4 +234,4 @@ The app asks once, the first time there is something to remind about. **Settings
 
 The new app adds `OghmaNotesReminders/1` to its user agent. The website does nothing extra for older apps and browsers.
 
-Android may deliver a reminder a few minutes late, because the app does not ask for exact alarms.
+Android may deliver a reminder up to an hour late, because the app does not ask for exact alarms.
