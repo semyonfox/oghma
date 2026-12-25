@@ -136,7 +136,7 @@
   "src/app/api/notes/[id]/path/route.ts": 1,
   "src/app/api/notes/[id]/route.ts": 11,
   "src/app/api/notes/route.ts": 11,
-  "src/app/api/notes/wiki-links/route.ts": 1,
+  "src/app/api/notes/wiki-links/route.ts": 2,
   "src/app/api/pdf/annotations/route.ts": 2,
   "src/app/api/pomodoro/route.ts": 5,
   "src/app/api/quiz/cards/[id]/route.ts": 1,
