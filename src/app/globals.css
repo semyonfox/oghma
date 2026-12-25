@@ -477,7 +477,15 @@ body {
   font-optical-sizing: auto;
   font-kerning: normal;
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  /* anything else makes Chrome on Linux round every letter to a whole pixel */
+  text-rendering: geometricPrecision;
+}
+
+button,
+input,
+select,
+textarea {
+  text-rendering: inherit;
 }
 
 h1:not(.truncate),
