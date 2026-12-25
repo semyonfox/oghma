@@ -160,7 +160,7 @@
   "notes/state/calendar.ts": 4,
   "notes/state/layout.ts": 29,
   "notes/state/note.ts": 12,
-  "notes/state/pomodoro.ts": 19,
+  "notes/state/pomodoro.ts": 21,
   "notes/state/portal.ts": 1,
   "notes/state/quiz.ts": 2,
   "notes/state/save-indicator.ts": 3,

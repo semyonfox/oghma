@@ -1,8 +1,10 @@
 'use client'
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
-import usePomodoroStore, { restorePomodoro } from '@/lib/notes/state/pomodoro'
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { toast } from "sonner";
+import useI18n from "@/lib/notes/hooks/use-i18n";
+import usePomodoroStore, { FOCUS_ENDED_EARLY, restorePomodoro } from '@/lib/notes/state/pomodoro'
 import { triggerCelebration } from "@/lib/celebration";
 import useFocusTimer from "./use-focus-timer";
 
@@ -15,6 +17,7 @@ const FINISHED_FOR_MS = 6000;
 /** Runs the timer for the whole app and shows the parts that aren't in the menu. */
 export default function PomodoroTimerController() {
   const { phase, paused, active, complete, status, completedFocusSessions, picking, viewing, tick, stop } = useFocusTimer();
+  const { t } = useI18n();
   const prevCompletedRef = useRef(completedFocusSessions);
   // stays set after the session ends so the card and view can animate away
   const [used, setUsed] = useState(false);
@@ -39,6 +42,17 @@ export default function PomodoroTimerController() {
     document.addEventListener('visibilitychange', catchUp);
     return () => document.removeEventListener('visibilitychange', catchUp);
   }, [tick]);
+
+  const announceEarlyEnd = useEffectEvent((event: Event) => {
+    if (!(event instanceof CustomEvent)) return;
+    const minutes = Number(event.detail);
+    toast(minutes > 0 ? t("{count} min logged", { count: minutes }) : t("Under a minute, so nothing was logged"));
+  });
+  useEffect(() => {
+    const listener = (event: Event) => announceEarlyEnd(event);
+    window.addEventListener(FOCUS_ENDED_EARLY, listener);
+    return () => window.removeEventListener(FOCUS_ENDED_EARLY, listener);
+  }, []);
 
   useEffect(() => {
     if (!active || complete || paused) return;

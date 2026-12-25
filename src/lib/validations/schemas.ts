@@ -243,6 +243,7 @@ export const pomodoroStartSchema = z.object({
 export const pomodoroEndSchema = z.object({
   id: z.string().uuid(),
   completed: z.boolean().nullish(),
+  minutes: z.number().int().positive().max(1440).nullish(),
 });
 
 const chatScopeItemSchema = z.object({

@@ -51,7 +51,7 @@ export default function FocusView() {
                 <span className="text-6xl font-semibold tabular-nums tracking-tight min-[380px]:text-7xl">{timer.clock}</span>
               )}
               {complete
-                ? timer.totalMinutesLogged > 0 && <span className="text-sm text-text-secondary">{t("{count}m logged", { count: timer.totalMinutesLogged })}</span>
+                ? timer.totalMinutesLogged > 0 && <span className="text-sm text-text-secondary">{t("{count} min logged", { count: timer.totalMinutesLogged })}</span>
                 : endsAt && <span className="text-sm text-text-secondary">{t("Ends at {time}", { time: endsAt })}</span>}
             </div>
           </div>
