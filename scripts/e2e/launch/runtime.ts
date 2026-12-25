@@ -97,12 +97,13 @@ export async function startLocal() {
     throw new CheckFailure("Build the standalone e2e app first. See the launch checklist");
   }
   const fixtures = await startFixtures();
-  const baseURL = "http://127.0.0.1:3310";
+  const port = process.env.E2E_WEB_PORT ?? "3310";
+  const baseURL = `http://127.0.0.1:${port}`;
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NODE_ENV: "production",
     HOSTNAME: "127.0.0.1",
-    PORT: "3310",
+    PORT: port,
     NEXT_PUBLIC_APP_URL: baseURL,
     APP_BASE_URL: baseURL,
     NEXTAUTH_URL: baseURL,

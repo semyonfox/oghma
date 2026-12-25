@@ -21,8 +21,9 @@ let grantKeyPattern: string;
 beforeAll(async () => {
   const host = process.env.REDIS_HOST;
   const port = Number(process.env.REDIS_PORT);
-  if ((host !== "127.0.0.1" && host !== "localhost") || port !== 56380) {
-    throw new Error("Mobile auth integration tests require disposable Redis on 127.0.0.1:56380");
+  const disposable = Number(process.env.E2E_REDIS_PORT ?? 56380);
+  if ((host !== "127.0.0.1" && host !== "localhost") || port !== disposable) {
+    throw new Error(`Mobile auth integration tests require disposable Redis on 127.0.0.1:${disposable}`);
   }
 
   process.env.MOBILE_AUTH_REDIS_NAMESPACE = `integration-${randomUUID()}`;
