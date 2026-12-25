@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToReadableStream } from "react-dom/server.browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let pathname = "/about";
@@ -57,6 +58,33 @@ describe("I18nRootProvider", () => {
       expect(document.documentElement.lang).toBe(Locale.GA);
     });
   });
+});
+
+describe("I18nRootProvider server HTML", () => {
+  it.each([Locale.EN, Locale.FR_FR])(
+    "sends a large page once, already in %s",
+    async (locale) => {
+      const stream = await renderToReadableStream(
+        <html lang={locale}>
+          <body>
+            <I18nRootProvider initialLocale={locale}>
+              <h1>Large page</h1>
+              <TranslationProbe />
+              <p>{"x".repeat(50_000)}</p>
+            </I18nRootProvider>
+          </body>
+        </html>,
+      );
+      await stream.allReady;
+      const html = await new Response(stream).text();
+
+      expect(html.match(/<h1/g)).toHaveLength(1);
+      expect(html).not.toContain("<div hidden");
+      expect(html).toContain(
+        locale === Locale.EN ? "en:Language" : "fr-FR:Langue",
+      );
+    },
+  );
 });
 
 describe("I18nRootProvider server reconciliation", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, Suspense, use, useEffect, useRef, useState } from "react";
+import { type ReactNode, use, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import I18nProvider from "@/lib/i18n/provider";
 import { isRtlLocale, Locale, normalizeLocale } from "@/locales";
@@ -208,7 +208,9 @@ function I18nRootProviderContent({
   );
 }
 
-function I18nRootProviderWithLocale({
+// no Suspense here: react sends a large boundary's fallback first and swaps the
+// content in later, which drew every page twice and lost early input
+export default function I18nRootProvider({
   children,
   initialLocale = Locale.EN,
 }: Props) {
@@ -218,27 +220,8 @@ function I18nRootProviderWithLocale({
       : use(loadLocaleData(initialLocale));
 
   return (
-    <Suspense
-      fallback={
-        <I18nProvider
-          locale={initialLocaleData.locale}
-          lngDict={initialLocaleData.dict}
-        >
-          {children}
-        </I18nProvider>
-      }
-    >
-      <I18nRootProviderContent initialLocaleData={initialLocaleData}>
-        {children}
-      </I18nRootProviderContent>
-    </Suspense>
-  );
-}
-
-export default function I18nRootProvider(props: Props) {
-  return (
-    <Suspense>
-      <I18nRootProviderWithLocale {...props} />
-    </Suspense>
+    <I18nRootProviderContent initialLocaleData={initialLocaleData}>
+      {children}
+    </I18nRootProviderContent>
   );
 }
