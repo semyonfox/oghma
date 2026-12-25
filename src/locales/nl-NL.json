@@ -1508,7 +1508,6 @@
   "Resize side panel": "Formaat van zijpaneel wijzigen",
   "Fill the window": "Venster vullen",
   "Swap with the main note": "Wisselen met de hoofdnotitie",
-  "Add to calendar app": "Toevoegen aan agenda-app",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Voeg het via een browser op een computer toe aan Google Agenda, dan staat het ook op je telefoon. Het kan een dag duren voordat Google wijzigingen overneemt.",
   "Could not open this file. Try again.": "Dit bestand kon niet worden geopend. Probeer het opnieuw.",
   "Canvas may ask you to sign in.": "Canvas kan je vragen om in te loggen.",
@@ -1525,5 +1524,15 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "Je docent heeft deze opdracht vergrendeld. Vraag wanneer deze opengaat.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inleveren is gesloten op {date}. Neem contact op met je docent als je dit nog moet inleveren.",
   "Show less": "Minder tonen",
-  "Show full comment": "Volledige opmerking tonen"
+  "Show full comment": "Volledige opmerking tonen",
+  "Day": "Dag",
+  "List": "Lijst",
+  "Add": "Toevoegen",
+  "Exam": "Tentamen",
+  "Task": "Taak",
+  "Day view": "Dagweergave",
+  "Calendar view": "Kalenderweergave",
+  "Nothing planned in the next two weeks": "Niets gepland in de komende twee weken",
+  "Use these dates in your own calendar app": "Gebruik deze datums in je eigen agenda-app",
+  "Drag a study block to move it": "Sleep een studieblok om het te verplaatsen"
 }

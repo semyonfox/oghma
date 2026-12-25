@@ -43,7 +43,7 @@ test.describe("calendar responsive smoke", () => {
     await page.goto("/calendar");
     await expect(page.getByRole("main", { name: "Calendar" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Add to calendar app" }).click();
+    await page.getByRole("button", { name: "Use these dates in your own calendar app" }).click();
     const subscription = page.getByRole("dialog", { name: "Calendar Subscription" });
     await expect(subscription.getByRole("button", { name: "Add to Google Calendar" })).toBeEnabled();
     await subscription.getByRole("button", { name: "Close" }).click();
@@ -76,8 +76,8 @@ test.describe("calendar responsive smoke", () => {
       const agenda = page.getByRole("main", { name: "Calendar" });
       await expect(agenda.getByText("Calendar smoke task")).toBeVisible();
       await expect(agenda.getByText("Revision block")).toBeVisible();
-      const monthToggle = page.getByRole("button", { name: "Month" });
-      await expect(monthToggle).toHaveAttribute("aria-expanded", "false");
+      const listToggle = page.getByRole("button", { name: "List", exact: true });
+      await expect(listToggle).toHaveAttribute("aria-pressed", "true");
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -85,15 +85,17 @@ test.describe("calendar responsive smoke", () => {
       ).toBe(true);
       await page.getByRole("button", { name: "Previous period" }).click();
       await page.getByRole("button", { name: "Today" }).click();
-      await monthToggle.click();
+      await page.getByRole("button", { name: "Month", exact: true }).click();
       const monthView = page.locator("#mobile-calendar-month");
       await expect(monthView).toBeVisible();
       await expect(monthView.getByRole("button")).toHaveCount(42);
       await expect(monthView.getByRole("button", { pressed: true })).toHaveCount(1);
       await page.getByRole("button", { name: "Week", exact: true }).click();
       await expect(monthView).not.toBeVisible();
-      await expect(monthToggle).toHaveAttribute("aria-expanded", "false");
-      await page.getByRole("button", { name: "New Task" }).first().click();
+      await expect(page.getByLabel("Week view")).toBeVisible();
+      await listToggle.click();
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Task" }).click();
       const taskDialog = page.getByRole("dialog").last();
       await expect(taskDialog.getByRole("heading", { name: "New Task" })).toBeVisible();
       await expect(taskDialog.locator('input[type="datetime-local"]')).toHaveValue(

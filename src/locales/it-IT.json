@@ -1508,7 +1508,6 @@
   "Resize side panel": "Ridimensiona il pannello laterale",
   "Fill the window": "Riempi la finestra",
   "Swap with the main note": "Scambia con la nota principale",
-  "Add to calendar app": "Aggiungi alla tua app calendario",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Aggiungilo a Google Calendar dal browser di un computer e comparirà anche sul telefono. Google può impiegare un giorno per rilevare le modifiche.",
   "Could not open this file. Try again.": "Impossibile aprire questo file. Riprova.",
   "Canvas may ask you to sign in.": "Canvas potrebbe chiederti di accedere.",
@@ -1525,5 +1524,15 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "Il docente ha bloccato questo compito. Chiedi quando si aprirà.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Le consegne si sono chiuse il {date}. Contatta il docente se devi ancora consegnare.",
   "Show less": "Mostra meno",
-  "Show full comment": "Mostra tutto il commento"
+  "Show full comment": "Mostra tutto il commento",
+  "Day": "Giorno",
+  "List": "Elenco",
+  "Add": "Aggiungi",
+  "Exam": "Esame",
+  "Task": "Attività",
+  "Day view": "Vista giorno",
+  "Calendar view": "Vista calendario",
+  "Nothing planned in the next two weeks": "Niente in programma nelle prossime due settimane",
+  "Use these dates in your own calendar app": "Usa queste date nella tua app calendario",
+  "Drag a study block to move it": "Trascina un blocco di studio per spostarlo"
 }

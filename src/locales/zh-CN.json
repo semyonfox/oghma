@@ -1508,7 +1508,6 @@
   "Resize side panel": "调整侧边面板大小",
   "Fill the window": "填满窗口",
   "Swap with the main note": "与主笔记互换",
-  "Add to calendar app": "添加到日历应用",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "请在电脑浏览器中将其添加到 Google 日历，之后手机上也会显示。Google 可能需要一天才能同步更改。",
   "Could not open this file. Try again.": "无法打开此文件。请重试。",
   "Canvas may ask you to sign in.": "Canvas 可能会要求你登录。",
@@ -1525,5 +1524,15 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "你的老师已锁定此作业。请询问何时开放。",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "提交已于 {date} 截止。如果仍需提交，请联系你的老师。",
   "Show less": "收起",
-  "Show full comment": "显示完整评论"
+  "Show full comment": "显示完整评论",
+  "Day": "日",
+  "List": "列表",
+  "Add": "添加",
+  "Exam": "考试",
+  "Task": "任务",
+  "Day view": "日视图",
+  "Calendar view": "日历视图",
+  "Nothing planned in the next two weeks": "未来两周没有安排",
+  "Use these dates in your own calendar app": "在你自己的日历应用中使用这些日期",
+  "Drag a study block to move it": "拖动学习时段即可移动"
 }

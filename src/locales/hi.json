@@ -1508,7 +1508,6 @@
   "Resize side panel": "साइड पैनल का आकार बदलें",
   "Fill the window": "पूरी विंडो में दिखाएँ",
   "Swap with the main note": "मुख्य नोट से अदला-बदली करें",
-  "Add to calendar app": "कैलेंडर ऐप में जोड़ें",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "इसे कंप्यूटर के ब्राउज़र से Google Calendar में जोड़ें, फिर यह आपके फ़ोन पर भी दिखेगा। Google को बदलाव दिखाने में एक दिन लग सकता है।",
   "Could not open this file. Try again.": "यह फ़ाइल नहीं खुल सकी। फिर से कोशिश करें।",
   "Canvas may ask you to sign in.": "Canvas आपसे साइन इन करने को कह सकता है।",
@@ -1525,5 +1524,15 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "आपके शिक्षक ने यह असाइनमेंट लॉक किया है। उनसे पूछें कि यह कब खुलेगा।",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "सबमिशन {date} को बंद हो गए। अगर आपको अभी भी जमा करना है तो अपने शिक्षक से संपर्क करें।",
   "Show less": "कम दिखाएँ",
-  "Show full comment": "पूरी टिप्पणी दिखाएँ"
+  "Show full comment": "पूरी टिप्पणी दिखाएँ",
+  "Day": "दिन",
+  "List": "सूची",
+  "Add": "जोड़ें",
+  "Exam": "परीक्षा",
+  "Task": "कार्य",
+  "Day view": "दिन का दृश्य",
+  "Calendar view": "कैलेंडर दृश्य",
+  "Nothing planned in the next two weeks": "अगले दो हफ़्तों में कुछ तय नहीं है",
+  "Use these dates in your own calendar app": "इन तारीखों को अपने कैलेंडर ऐप में इस्तेमाल करें",
+  "Drag a study block to move it": "अध्ययन सत्र को खिसकाने के लिए उसे खींचें"
 }

@@ -14,15 +14,6 @@ function clampHour(hour: number): number {
 }
 
 /**
- * Pixel offset of a point in time on the week grid. Times before the first
- * visible hour (Canvas often uses 00:00 deadlines) pin to the top instead of
- * rendering above the grid.
- */
-export function weekGridOffset(date: Date, hourHeight: number): number {
-  return (clampHour(hourOfDay(date)) - WEEK_START_HOUR) * hourHeight;
-}
-
-/**
  * Position of a block in its start day's column. A block that runs past
  * midnight is cut at the end of that day.
  */
