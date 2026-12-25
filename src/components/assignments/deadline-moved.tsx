@@ -22,16 +22,14 @@ export default function DeadlineMoved({
   if (!previous_due_at || !dueAt || !due_at || status === "done") return null;
 
   const sameDay = isoToDateKey(previous_due_at) === isoToDateKey(dueAt);
-  const format = new Intl.DateTimeFormat(
-    activeLocale === "en" ? "en-IE" : activeLocale,
-    sameDay
-      ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
-      : { weekday: "short", day: "numeric", month: "short" },
-  );
-  const show = (value: string) => format.format(new Date(value)).replace(",", "");
+  const locale = activeLocale === "en" ? "en-IE" : activeLocale;
+  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const date = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" });
+  const show = (value: string) => (sameDay ? time : date).format(new Date(value)).replace(",", "");
   const from = show(previous_due_at);
   const to = show(dueAt);
   if (from === to) return null;
+  const day = sameDay ? `, ${date.format(new Date(dueAt)).replace(",", "")}` : "";
   const earlier = Date.parse(dueAt) < Date.parse(previous_due_at);
 
   const dismiss = async () => {
@@ -45,7 +43,7 @@ export default function DeadlineMoved({
           ? "rounded-radius-sm bg-error-500/10 px-1.5 py-0.5 font-medium text-error-700 dark:text-error-300"
           : "text-text-secondary"}
       >
-        {t("Moved from {from} to {to}", { from, to })}
+        {t("Moved from {from} to {to}", { from, to: to + day })}
       </p>
       <button
         type="button"
