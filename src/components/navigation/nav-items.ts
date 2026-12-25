@@ -1,7 +1,6 @@
 import type { FC } from "react";
 import {
   DocumentTextIcon,
-  MagnifyingGlassIcon,
   CalendarIcon,
   ClipboardDocumentCheckIcon,
   SparklesIcon,
@@ -15,46 +14,33 @@ export interface NavItem {
   labelKey: string;
   icon: FC<{ className?: string }>;
   href: string;
-  section: "notes" | "search" | "calendar" | "coursework" | "settings" | "chat" | "quiz" | "study-map";
+  section: "notes" | "calendar" | "coursework" | "settings" | "chat" | "quiz" | "study-map";
 }
 
-export const NAV_ITEMS: NavItem[] = [
+export interface NavGroup {
+  id: "study" | "plan";
+  labelKey: string;
+  items: NavItem[];
+}
+
+export const NAV_GROUPS: NavGroup[] = [
   {
-    id: "notes",
-    labelKey: "Notes",
-    icon: DocumentTextIcon,
-    href: "/notes",
-    section: "notes",
-  },
-  { id: "study-map", labelKey: "Study map", icon: Square3Stack3DIcon, href: "/study-map", section: "study-map" },
-  { id: "coursework", labelKey: "Coursework", icon: ClipboardDocumentCheckIcon, href: "/coursework", section: "coursework" },
-  {
-    id: "search",
-    labelKey: "Search OghmaNotes",
-    icon: MagnifyingGlassIcon,
-    href: "/notes",
-    section: "search",
-  },
-  {
-    id: "calendar",
-    labelKey: "Calendar",
-    icon: CalendarIcon,
-    href: "/calendar",
-    section: "calendar",
+    id: "study",
+    labelKey: "Study",
+    items: [
+      { id: "notes", labelKey: "Notes", icon: DocumentTextIcon, href: "/notes", section: "notes" },
+      { id: "study-map", labelKey: "Study map", icon: Square3Stack3DIcon, href: "/study-map", section: "study-map" },
+      { id: "quiz", labelKey: "quiz.title", icon: AcademicCapIcon, href: "/quiz", section: "quiz" },
+      { id: "chat", labelKey: "AI Chat", icon: SparklesIcon, href: "/chat", section: "chat" },
+    ],
   },
   {
-    id: "chat",
-    labelKey: "AI Chat",
-    icon: SparklesIcon,
-    href: "/chat",
-    section: "chat",
-  },
-  {
-    id: "quiz",
-    labelKey: "quiz.title",
-    icon: AcademicCapIcon,
-    href: "/quiz",
-    section: "quiz",
+    id: "plan",
+    labelKey: "Plan",
+    items: [
+      { id: "coursework", labelKey: "Coursework", icon: ClipboardDocumentCheckIcon, href: "/coursework", section: "coursework" },
+      { id: "calendar", labelKey: "Calendar", icon: CalendarIcon, href: "/calendar", section: "calendar" },
+    ],
   },
 ];
 
