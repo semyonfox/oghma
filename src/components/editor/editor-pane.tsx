@@ -5,7 +5,7 @@ import { z } from "zod";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { FileSpec, PaneId, type RightPanelTab } from "@/lib/notes/state/layout";
+import { FileSpec, PaneId } from "@/lib/notes/state/layout";
 import {
   ArrowPathIcon,
   ArrowsRightLeftIcon,
@@ -106,22 +106,17 @@ const EditorPane: FC<EditorPaneProps> = ({
   );
 
   // granular selectors — only re-render when values this component reads change
-  const setRightPanelTab = useLayoutStore((s) => s.setRightPanelTab);
+  const openRightPanelTab = useLayoutStore((s) => s.openRightPanelTab);
   const setRightPanelOpen = useLayoutStore((s) => s.setRightPanelOpen);
   const rightPanelOpen = useLayoutStore((s) => s.rightPanelOpen);
   const rightPanelTab = useLayoutStore((s) => s.rightPanelTab);
-  const closeSideFile = useLayoutStore((s) => s.closeSideFile);
+  const closeSideTab = useLayoutStore((s) => s.closeSideTab);
   const placeFileInPane = useLayoutStore((s) => s.placeFileInPane);
+  const openNoteSource = useLayoutStore((s) => s.openNoteSource);
   const setActivePane = useLayoutStore((s) => s.setActivePane);
   const saveIndicator = useSaveIndicatorStore((s) =>
     file?.fileId ? s.files[saveIndicatorKey(file.fileId, file.draftOwner ?? pane)] : undefined,
   );
-  const openRightPanelTab = (tab: RightPanelTab) => {
-    const closing = rightPanelOpen && rightPanelTab === tab;
-    setRightPanelTab(tab);
-    setRightPanelOpen(!closing);
-  };
-
   const paneRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dropTarget, setDropTarget] = useState<PaneId | null>(null);
@@ -129,7 +124,7 @@ const EditorPane: FC<EditorPaneProps> = ({
   // all hooks must be called before any early returns
   const handleClose = () => {
     if (!file) return;
-    closeSideFile(file.fileId);
+    closeSideTab(file.fileId);
     // the main note is inert while the panel fills the window
     const { rightPanelExpanded } = useLayoutStore.getState();
     focusAfterRender(rightPanelExpanded ? '[data-side-tab][aria-selected="true"]' : '[data-editor-pane="A"]');
@@ -196,7 +191,7 @@ const EditorPane: FC<EditorPaneProps> = ({
     s.paneB?.fileId === sourceFile?.fileId,
   );
   const openSourceBeside = () => {
-    if (sourceFile) placeFileInPane(sourceFile, "B");
+    if (sourceFile) openNoteSource(sourceFile, true);
   };
   const swapWithMain = () => {
     if (!file) return;

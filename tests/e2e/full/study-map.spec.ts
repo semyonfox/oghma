@@ -1123,7 +1123,8 @@ test("original-note labels, map pickers and all-module facets agree on desktop a
   );
 
   await page.goto(`/notes/${shared.id}`);
-  await page.getByRole("tab", { name: "Details", exact: true }).click();
+  await page.getByRole("button", { name: "Open in the side panel" }).click();
+  await page.getByRole("button", { name: /^Details/ }).click();
   const labels = page.getByRole("region", {
     name: "Note study labels",
     exact: true,

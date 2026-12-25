@@ -117,6 +117,10 @@ interface ChatInterfaceProps {
   onRemoveFolder?: (id: string) => void;
   /** Optional extra class on the wrapper */
   className?: string;
+  /** Keeps a half-written question under this name while the chat is not on screen */
+  draftName?: string;
+  /** Overrides the compact composer's label */
+  placeholder?: string;
   /** Fills the composer without sending, e.g. from "Ask AI Chat" in search */
   initialPrompt?: string;
 }
@@ -129,8 +133,8 @@ function isChatComposerReady(
   return !busy && (!controlledSessionId || restored);
 }
 
-// retain note questions while the inspector closes or changes layout
-const noteComposerDrafts = new Map<string, string>();
+// retain questions while the side panel closes or changes layout
+const composerDrafts = new Map<string, string>();
 
 const ChatInterface: FC<ChatInterfaceProps> = ({
   compact = false,
@@ -144,6 +148,8 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   onRemoveNote,
   onRemoveFolder,
   className = "",
+  draftName,
+  placeholder,
   initialPrompt,
 }) => {
   const { activeLocale, t } = useI18n();
@@ -370,18 +376,18 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   });
 
   const workspaceGeneration = useNoteStore((state) => state.generation);
-  const draftKey = compact && noteId ? `${workspaceGeneration}:${noteId}` : undefined;
+  const draftKey = draftName ? `${workspaceGeneration}:${draftName}` : undefined;
   const [composer, setComposer] = useState({
     key: draftKey,
-    value: draftKey ? noteComposerDrafts.get(draftKey) ?? "" : initialPrompt ?? "",
+    value: draftKey ? composerDrafts.get(draftKey) ?? "" : initialPrompt ?? "",
   });
   const input = composer.key === draftKey
     ? composer.value
-    : draftKey ? noteComposerDrafts.get(draftKey) ?? "" : "";
+    : draftKey ? composerDrafts.get(draftKey) ?? "" : "";
   const setInput = (value: string) => {
     if (draftKey) {
-      if (value) noteComposerDrafts.set(draftKey, value);
-      else noteComposerDrafts.delete(draftKey);
+      if (value) composerDrafts.set(draftKey, value);
+      else composerDrafts.delete(draftKey);
     }
     setComposer({ key: draftKey, value });
   };
@@ -400,10 +406,11 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   useEffect(() => {
     if (previousSessionId.current === controlledSessionId) return;
     previousSessionId.current = controlledSessionId;
-    clearInput();
+    // a named draft belongs to one chat, which only gains its id here
+    if (!draftKey) clearInput();
     pinnedToBottomRef.current = true;
     setEarlierStatus("idle");
-  }, [controlledSessionId]);
+  }, [controlledSessionId, draftKey]);
 
   const thinkingActive = thinkingMode !== "off";
   const thinkingLabel = thinkingActive ? t("Thinking on") : t("Thinking off");
@@ -480,6 +487,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   );
 
   if (compact) {
+    const composerLabel = placeholder ?? t("chat.ask_about_note");
     return (
       <div className={`flex flex-col h-full ${className}`}>
         <div
@@ -549,8 +557,8 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               enterKeyHint="send"
-              placeholder={t("chat.ask_about_note")}
-              aria-label={t("chat.ask_about_note")}
+              placeholder={composerLabel}
+              aria-label={composerLabel}
               aria-invalid={inputTooLong || undefined}
               aria-describedby={inputTooLong ? warningId : undefined}
               disabled={composerFieldDisabled}

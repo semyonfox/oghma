@@ -190,11 +190,11 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
   };
 
   const openTagsViewFile = (file: TagsViewFile) => {
-    const { setPaneA, setPaneB, setActivePane } = useLayoutStore.getState();
+    const { setPaneA, openNoteSource, setActivePane } = useLayoutStore.getState();
     const primary = tagsViewPrimaryFile(file);
     setPaneA(primary);
     if (isDesktop === true && file.isFile && file.noteId) {
-      setPaneB({ fileId: file.id, fileType: file.fileType ?? "pdf", title: file.title });
+      openNoteSource({ fileId: file.id, fileType: file.fileType ?? "pdf", title: file.title });
     }
     setActivePane("A");
     router.push(pathname?.startsWith("/notes") ? `/notes/${primary.fileId}` : `/${primary.fileId}`);
@@ -251,16 +251,14 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
     if (isFolder && bundle) {
       // a PDF bundle opens as one document: the editable note, with the
       // original beside it on desktop. the chevron still expands the folder
-      const { setPaneA, setPaneB, setActivePane } = useLayoutStore.getState();
+      const { setPaneA, openNoteSource, setActivePane } = useLayoutStore.getState();
       const title = nodeData?.title;
       const pdf = { fileId: bundle.pdfId, fileType: "pdf" as const, title: title ? `${title}.pdf` : undefined };
       const primaryId = bundle.noteId ?? bundle.pdfId;
       setPaneA(bundle.noteId
         ? { fileId: bundle.noteId, fileType: "note", title: title ? `${title}.md` : undefined }
         : pdf);
-      // a lecture opened before keeps the tabs it was left with
-      const hasPdfTab = useLayoutStore.getState().sideFiles.some((file) => file.fileId === pdf.fileId);
-      if (bundle.noteId && isDesktop === true && !hasPdfTab) setPaneB(pdf);
+      if (bundle.noteId && isDesktop === true) openNoteSource(pdf);
       setActivePane("A");
       router.push(pathname?.startsWith("/notes") ? `/notes/${primaryId}` : `/${primaryId}`);
       onOpenNote?.();

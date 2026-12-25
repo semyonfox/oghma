@@ -12,7 +12,7 @@ import {
   useId,
 } from "react";
 import { Dialog, Transition } from "@headlessui/react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AcademicCapIcon,
   ChatBubbleLeftRightIcon,
@@ -27,9 +27,11 @@ import { NAV_GROUPS } from "@/components/navigation/nav-items";
 import useMediaQuery from "@/lib/hooks/use-media-query";
 import usePomodoroStore from "@/lib/notes/state/pomodoro";
 import { postNativeOfflineOpen, supportsNativeOffline, useNativeAppBridge } from "@/lib/native-app";
-import { DESTINATIONS, destinationTitle, matchDestinations, type Destination } from "@/lib/global-search/destinations";
+import { DESTINATIONS, SIDE_PANEL_DESTINATIONS, destinationTitle, matchDestinations, type Destination } from "@/lib/global-search/destinations";
 import useGlobalSearchStore from "@/lib/global-search/state";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import useLayoutStore, { type RightPanelTab } from "@/lib/notes/state/layout";
+import { resolveNoteRoute } from "@/lib/notes/utils/note-route";
 import { isRecord } from "@/lib/utils/is-record";
 
 type ResultType = "destination" | "note" | "chat" | "quiz";
@@ -44,6 +46,7 @@ interface SearchResult {
   href?: string;
   action?: Destination["action"];
   source: ResultSource;
+  sideTool?: RightPanelTab;
 }
 
 interface ResultsBySection {
@@ -168,6 +171,9 @@ export function normalizeApiResults(
 export default function GlobalSearchModal() {
   const { t } = useI18n();
   const router = useRouter();
+  const pathname = usePathname();
+  const setRightPanelTab = useLayoutStore((state) => state.setRightPanelTab);
+  const setRightPanelOpen = useLayoutStore((state) => state.setRightPanelOpen);
   const { visible, close } = useGlobalSearchStore();
   const [query, setQuery] = useState("");
   const [remoteResults, setRemoteResults] = useState<
@@ -197,8 +203,25 @@ export default function GlobalSearchModal() {
     ? matchDestinations(trimmedQuery, t).filter(usable).slice(0, 5).map((page) => page.id)
     : HOME_PAGES;
   const meantPages = current ? pages.filter((page) => page.match).map((page) => page.id) : [];
+  const sideMatches = trimmedQuery && resolveNoteRoute(pathname).type === "load"
+    ? matchDestinations(trimmedQuery, t, SIDE_PANEL_DESTINATIONS).map((page) => page.id)
+    : [];
+  const sideResults = SIDE_PANEL_DESTINATIONS
+    .filter((page) => sideMatches.includes(page.id))
+    .sort((a, b) => sideMatches.indexOf(a.id) - sideMatches.indexOf(b.id))
+    .map((page): SearchResult => ({
+      id: `side-${page.id}`,
+      type: "destination",
+      title: t(page.title),
+      subtitle: page.subtitle,
+      source: "destination",
+      sideTool: page.id,
+    }));
+  const pageMatches = pageResults([...new Set([...typedPages, ...meantPages])], usable, t);
+  const best = matchDestinations(trimmedQuery, t, [...DESTINATIONS, ...SIDE_PANEL_DESTINATIONS]).filter(usable)[0];
+  const sideFirst = SIDE_PANEL_DESTINATIONS.some((page) => page === best);
   const results: ResultsBySection = {
-    destinations: pageResults([...new Set([...typedPages, ...meantPages])], usable, t),
+    destinations: sideFirst ? [...sideResults, ...pageMatches] : [...pageMatches, ...sideResults],
     ...(current ? remoteResults : { notes: [], chats: [], quizzes: [] }),
   };
   const onlyClosest = current && !loading && flattenResults(results).length === 0;
@@ -225,7 +248,10 @@ export default function GlobalSearchModal() {
   const openResult = (result: SearchResult | null) => {
     if (!result) return;
     handleClose();
-    if (result.action === "offline") {
+    if (result.sideTool) {
+      setRightPanelTab(result.sideTool);
+      setRightPanelOpen(true);
+    } else if (result.action === "offline") {
       postNativeOfflineOpen();
     } else if (result.action === "focus") {
       const focus = usePomodoroStore.getState();
