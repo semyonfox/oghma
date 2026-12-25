@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import { publishWorkspaceInvalidation } from "@/lib/notes/workspace-invalidation";
 
@@ -54,7 +55,7 @@ function formatDate(date: string, locale: string) {
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return "";
 
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",

@@ -5,6 +5,8 @@ import { useSignedUrl } from "@/components/editor/use-signed-url";
 import { pdfPageImage, rememberedPdfPage } from "./pdf-page-image";
 import { CARD_WIDTH, type FlowItem } from "@/lib/study-map/flow";
 import type { StudyMaterial } from "@/lib/study-map/types";
+import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 export type PreviewKind = "image" | "pdf";
 const MAX_SVG_PREVIEW_BYTES = 5 * 1024 * 1024;
@@ -274,11 +276,6 @@ function reviewNeeded(item: FlowItem): boolean {
   );
 }
 
-const dueFormat = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-});
-
 export interface StudyFlowCardProps {
   item: FlowItem;
   compact: boolean;
@@ -292,6 +289,7 @@ export const StudyFlowCard = memo(function StudyFlowCard({
   compact,
   pinned,
 }: StudyFlowCardProps) {
+  const { activeLocale } = useI18n();
   const cardRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const preview = item.material ? previewKind(item.material) : null;
@@ -314,7 +312,7 @@ export const StudyFlowCard = memo(function StudyFlowCard({
   }, [preview]);
 
   const meta = assignment?.due_at
-    ? `${cardLabel(item)} · Due ${dueFormat.format(new Date(assignment.due_at))}`
+    ? `${cardLabel(item)} · Due ${new Date(assignment.due_at).toLocaleDateString(dateLocale(activeLocale), { day: "numeric", month: "short" })}`
     : cardLabel(item);
   const reviewDot = review && (
     <span

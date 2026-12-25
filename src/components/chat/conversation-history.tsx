@@ -11,6 +11,8 @@ import {
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import BrandLogo from "@/components/brand-logo";
+import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 export interface ConversationHistoryConversation {
   id: string;
@@ -55,6 +57,7 @@ function PushPinIcon({ className = "" }: { className?: string }) {
 
 function relativeDate(
   ms: number,
+  locale: string,
   t: (key: string, params?: Record<string, unknown>) => string,
 ): string {
   const diff = Date.now() - ms;
@@ -65,7 +68,7 @@ function relativeDate(
   if (h < 24) return t("{count}h ago", { count: h });
   const d = Math.floor(h / 24);
   if (d < 7) return t("{count}d ago", { count: d });
-  return new Date(ms).toLocaleDateString([], {
+  return new Date(ms).toLocaleDateString(dateLocale(locale), {
     month: "short",
     day: "numeric",
   });
@@ -85,6 +88,7 @@ export function ConversationHistory({
   onDismiss,
   showHeader = true,
 }: ConversationHistoryProps) {
+  const { activeLocale } = useI18n();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [pinnedOpen, setPinnedOpen] = useState(true);
@@ -275,7 +279,7 @@ export function ConversationHistory({
                             className="shrink-0 whitespace-nowrap text-right font-mono text-[11px] text-text-tertiary transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0"
                             suppressHydrationWarning
                           >
-                            {relativeDate(conv.createdAt, t)}
+                            {relativeDate(conv.createdAt, activeLocale, t)}
                           </span>
                         </div>
                       )}
