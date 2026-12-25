@@ -184,7 +184,6 @@ export default function AssignmentDetails({
                 </p>
                 {details && !sent && <WorkStatus item={item} now={now} dateShown />}
               </div>
-              {/* two lines are always reserved so the tabs sit in the same place for every assignment */}
               <div className="mt-1 min-h-[2lh] text-xl leading-tight sm:text-2xl sm:leading-tight [@media(max-height:30rem)]:min-h-0">
                 <DialogTitle
                   title={item.name}

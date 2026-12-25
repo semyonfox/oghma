@@ -1,8 +1,7 @@
 import type { CanvasAssignment, CanvasClient, CanvasFile } from "./client";
 import { canvasIdForBigintColumn } from "./id";
 
-// hidden files are left out of the course file list but still open from a link,
-// so they only count as restricted when canvas gives no download address
+// a hidden file is only missing from the course file list, a link to it can still work
 export function isCanvasFileRestricted(file: Pick<CanvasFile, "url" | "locked_for_user" | "hidden_for_user">) {
   return file.locked_for_user === true || (file.hidden_for_user === true && !file.url);
 }
