@@ -13,14 +13,11 @@ import DayAgenda from "@/components/calendar/day-agenda";
 import DayStrip from "@/components/calendar/day-strip";
 import WeekView from "@/components/calendar/week-view";
 import AgendaList from "@/components/calendar/agenda-list";
-import { ChevronLeftIcon, ChevronRightIcon, ClipboardDocumentListIcon, ClockIcon } from "@heroicons/react/20/solid";
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 
 interface MobileCalendarProps {
   onAddTask: (date: string, time?: string) => void;
   onRetry: () => void;
-  onOpenTasks: () => void;
-  onPlanStudy: () => void;
-  onSubscribe: () => void;
   onMove: (direction: -1 | 1) => void;
 }
 
@@ -32,7 +29,7 @@ const VIEWS = [
 ] as const;
 
 const toolClass =
-  "flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+  "flex h-11 w-9 shrink-0 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
 function dayOfMonth(dateKey: string): string {
   return String(Number(dateKey.split("-")[2]));
@@ -41,9 +38,6 @@ function dayOfMonth(dateKey: string): string {
 export default function MobileCalendar({
   onAddTask,
   onRetry,
-  onOpenTasks,
-  onPlanStudy,
-  onSubscribe,
   onMove,
 }: MobileCalendarProps) {
   const { activeLocale, t } = useI18n();
@@ -56,7 +50,6 @@ export default function MobileCalendar({
     exams,
     phoneView: view,
     setPhoneView,
-    goToToday,
   } = useCalendarStore();
   const assignments = useAssignmentStore((state) => state.assignments);
   const anchor = new Date(currentDate);
@@ -83,58 +76,30 @@ export default function MobileCalendar({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="sticky top-0 z-10 shrink-0 border-b border-border-subtle bg-surface px-3 pt-2">
-        <div
-          role="group"
-          aria-label={t("Calendar view")}
-          className="flex gap-0.5 rounded-[9px] border border-border bg-subtle p-[3px]"
-        >
-          {VIEWS.map(({ view: option, label }) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setPhoneView(option)}
-              aria-pressed={view === option}
-              className={`h-9 min-w-0 flex-1 truncate rounded-[6px] px-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${view === option ? "atlas-raised font-semibold text-text" : "text-text-secondary"}`}
-            >
-              {t(label)}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="-ml-2 flex items-center">
-            <button type="button" onClick={() => onMove(-1)} className={toolClass} aria-label={t("Previous period")}>
-              <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={goToToday}
-              className="min-h-11 rounded-radius-md px-2 text-sm font-medium text-accent transition-colors hover:bg-accent-soft"
-            >
-              {t("Today")}
-            </button>
-            <button type="button" onClick={() => onMove(1)} className={toolClass} aria-label={t("Next period")}>
-              <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
+        <div className="-mx-2 flex items-center pb-1">
+          <button type="button" onClick={() => onMove(-1)} className={toolClass} aria-label={t("Previous period")}>
+            <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+          </button>
+          <div
+            role="group"
+            aria-label={t("Calendar view")}
+            className="flex min-w-0 flex-1 gap-0.5 rounded-[9px] border border-border bg-subtle p-[3px]"
+          >
+            {VIEWS.map(({ view: option, label }) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setPhoneView(option)}
+                aria-pressed={view === option}
+                className={`h-9 min-w-0 flex-1 truncate rounded-[6px] px-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${view === option ? "atlas-raised font-semibold text-text" : "text-text-secondary"}`}
+              >
+                {t(label)}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={onPlanStudy}
-              className={toolClass}
-              aria-label={t("Plan study time")}
-              title={t("Plan study time")}
-            >
-              <ClockIcon className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={onOpenTasks}
-              className="-mr-1 flex min-h-11 items-center justify-center gap-1.5 rounded-radius-md px-2 text-sm font-medium text-text-secondary transition-colors hover:bg-subtle"
-            >
-              <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
-              {t("Tasks")}
-            </button>
-          </div>
+          <button type="button" onClick={() => onMove(1)} className={toolClass} aria-label={t("Next period")}>
+            <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+          </button>
         </div>
         {(view === "list" || view === "day") && (
           <div className="-mx-3 pb-1">
@@ -204,13 +169,6 @@ export default function MobileCalendar({
       {view === "list" && (
         <div className="mobile-dock-clearance">
           <AgendaList onRetry={onRetry} />
-          <button
-            type="button"
-            onClick={onSubscribe}
-            className="mx-auto mb-4 block min-h-11 px-4 text-sm text-text-tertiary underline underline-offset-4"
-          >
-            {t("Use these dates in your own calendar app")}
-          </button>
         </div>
       )}
       {(view === "day" || view === "week") && (

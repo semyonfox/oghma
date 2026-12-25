@@ -28,7 +28,7 @@ import MobileCalendar from "@/components/calendar/mobile-calendar";
 import CalendarSubscriptionDialog from "@/components/calendar/calendar-subscription-dialog";
 import StudyPlanDialog from "@/components/calendar/study-plan-dialog";
 import DayAgendaDialog from "@/components/calendar/day-agenda-dialog";
-import AddMenu, { type AddKind } from "@/components/calendar/add-menu";
+import AddMenu, { PhoneCalendarMenu, type AddKind } from "@/components/calendar/add-menu";
 import ExamDialog from "@/components/calendar/exam-dialog";
 import StudyBlockDialog from "@/components/calendar/study-block-dialog";
 import NewTaskModal from "@/components/assignments/new-task-modal";
@@ -168,7 +168,15 @@ export default function CalendarPage() {
       <MobileAppHeader
         title={<span aria-label={monthYear}>{mobileMonthYear}</span>}
         actions={
-          <AddMenu onAdd={add} />
+          <>
+            <PhoneCalendarMenu
+              onToday={goToToday}
+              onOpenTasks={() => setTasksOpen(true)}
+              onPlanStudy={() => setPlannerOpen(true)}
+              onSubscribe={() => setSubscribeOpen(true)}
+            />
+            <AddMenu onAdd={add} />
+          </>
         }
       />
 
@@ -295,9 +303,6 @@ export default function CalendarPage() {
                 ) : isDesktop === false ? (
                   <MobileCalendar
                     onAddTask={openNewTask}
-                    onOpenTasks={() => setTasksOpen(true)}
-                    onPlanStudy={() => setPlannerOpen(true)}
-                    onSubscribe={() => setSubscribeOpen(true)}
                     onMove={moveMobilePeriod}
                     onRetry={() => {
                       void fetchAssignments();

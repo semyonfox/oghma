@@ -43,15 +43,21 @@ test.describe("calendar responsive smoke", () => {
     await page.goto("/calendar");
     await expect(page.getByRole("main", { name: "Calendar" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Use these dates in your own calendar app" }).click();
+    const width = page.viewportSize()?.width ?? 1280;
+    const choose = async (name: string) => {
+      await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.getByRole("menuitem", { name }).click();
+    };
+    const calendarApp = "Use these dates in your own calendar app";
+    if (width < 1024) await choose(calendarApp);
+    else await page.getByRole("button", { name: calendarApp }).click();
     const subscription = page.getByRole("dialog", { name: "Calendar Subscription" });
     await expect(subscription.getByRole("button", { name: "Add to Google Calendar" })).toBeEnabled();
     await subscription.getByRole("button", { name: "Close" }).click();
     await expect(subscription).toBeHidden();
 
-    const width = page.viewportSize()?.width ?? 1280;
     if (width < 1024) {
-      await page.getByRole("button", { name: "Tasks" }).click();
+      await choose("Tasks");
       const tasksDrawer = page.getByRole("dialog").first();
       await expect(tasksDrawer.getByText("All Courses")).toBeVisible();
       await tasksDrawer.getByRole("button", { name: "New Task" }).first().click();
@@ -84,7 +90,7 @@ test.describe("calendar responsive smoke", () => {
         ),
       ).toBe(true);
       await page.getByRole("button", { name: "Previous period" }).click();
-      await page.getByRole("button", { name: "Today" }).click();
+      await choose("Today");
       await page.getByRole("button", { name: "Month", exact: true }).click();
       const monthView = page.locator("#mobile-calendar-month");
       await expect(monthView).toBeVisible();

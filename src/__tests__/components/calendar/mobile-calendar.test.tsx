@@ -22,7 +22,6 @@ vi.mock("@/lib/notes/state/calendar", () => {
     get phoneView() { return mocks.phoneView; },
     get exams() { return mocks.exams; },
     setPhoneView: mocks.setPhoneView,
-    goToToday: vi.fn(),
     currentDate: "2026-08-15T12:00:00.000Z",
     selectedDate: "2026-08-15",
     setSelectedDate: vi.fn(),
@@ -52,9 +51,6 @@ vi.mock("@/components/calendar/day-agenda", () => ({
 const props = {
   onAddTask: vi.fn(),
   onRetry: vi.fn(),
-  onOpenTasks: vi.fn(),
-  onPlanStudy: vi.fn(),
-  onSubscribe: vi.fn(),
   onMove: vi.fn(),
 };
 
