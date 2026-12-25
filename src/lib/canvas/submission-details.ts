@@ -8,6 +8,7 @@ import { studentAssignment, submissionMark } from "@/lib/canvas-mcp/src/tools/co
 import { canvasFeedbackSubmissionSchema } from "./assignment-feedback";
 import { assignmentFeedback, stripHtmlToText } from "./content-formatting";
 import type { LoadedAssignment } from "./load-assignment";
+import { listPledges } from "./pledge-records";
 import { submissionTypes, type SubmissionAttempt, type SubmissionDetails } from "./submission";
 
 const timestamp = z.iso.datetime({ offset: true }).nullish();
@@ -140,7 +141,7 @@ export async function readSubmissionDetails(loaded: LoadedAssignment) {
   }
   const pledge = rules.academic_integrity_pledge?.trim() ? rules.academic_integrity_pledge : null;
   const draftKey = fingerprint([userId, url, submission?.user_id]);
-  const details: SubmissionDetails = {
+  const details: Omit<SubmissionDetails, "pledges"> = {
     url,
     trackerId: id,
     contentImport: canvasContentEnabled(),
@@ -179,4 +180,9 @@ export async function readSubmissionDetails(loaded: LoadedAssignment) {
       : null,
   };
   return { details, studentId: submission?.user_id };
+}
+
+export async function readSubmissionView(loaded: LoadedAssignment): Promise<SubmissionDetails> {
+  const [{ details }, pledges] = await Promise.all([readSubmissionDetails(loaded), listPledges(loaded)]);
+  return { ...details, pledges };
 }

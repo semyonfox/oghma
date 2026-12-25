@@ -16,6 +16,7 @@ import {
   rejectedSubmission,
   submissionInput,
   submissionReceipt,
+  unsentSubmission,
   validateFiles,
   type SubmissionDetails,
   type SubmissionReceipt,
@@ -83,7 +84,7 @@ export default function SubmissionForm({
   const [files, setFiles] = useState<File[]>([]);
   const [picking, setPicking] = useState(false);
   const [review, setReview] = useState(false);
-  const [failed, setFailed] = useState<"check" | "changed" | "upload" | "staging" | "limited" | "rejected" | null>(null);
+  const [failed, setFailed] = useState<"check" | "changed" | "upload" | "staging" | "limited" | "rejected" | "unsaved" | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
   const submitting = useRef(false);
@@ -151,6 +152,7 @@ export default function SubmissionForm({
           setReason(rejectedSubmission.parse(await response.json()).reason);
           setFailed("rejected");
         }
+        else if (response.status === 503 && unsentSubmission.safeParse(await response.clone().json()).success) setFailed("unsaved");
         else if (isFile && (response.status === 413 || response.status === 400)) setFailed("upload");
         else if (isFile && failedUpload.safeParse(await response.json()).success) setFailed("staging");
         else setFailed("check");
@@ -224,6 +226,8 @@ export default function SubmissionForm({
                         ? t("Too many uploads. Try again later.")
                         : failed === "rejected"
                           ? t("Canvas did not accept this submission.")
+                          : failed === "unsaved"
+                            ? t("Your pledge could not be saved, so nothing was sent. Try again.")
                         : t("Submission could not be confirmed. Check Canvas before trying again.")}
               </p>
               {failed === "rejected" && reason && <p className="[overflow-wrap:anywhere]">{reason}</p>}
@@ -258,6 +262,9 @@ export default function SubmissionForm({
                 />
                 <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{details.pledge}</span>
               </label>
+              <p className="text-xs leading-relaxed text-text-secondary">
+                {t("OghmaNotes keeps a record of this. Canvas does not get a separate tick.")}
+              </p>
             </fieldset>
           )}
           <div className="flex flex-wrap gap-2">

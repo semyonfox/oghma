@@ -37,7 +37,20 @@ async function exportPaths(rows: Row[]) {
 
 describe("buildExportPathMap", () => {
   beforeEach(() => {
-    vi.mocked(sql).mockReset();
+    vi.mocked(sql).mockReset().mockResolvedValue([]);
+  });
+
+  it("adds accepted pledges without replacing a note of the same name", async () => {
+    vi.mocked(sql).mockResolvedValueOnce([row("a", "Academic integrity pledges")]).mockResolvedValueOnce([{
+      id: "p1", pledge: "This is my own work", accepted_at: new Date("2026-12-01T10:01:00Z"), outcome: "sent", attempt: 1,
+      assignment_name: "Essay", canvas_domain: "canvas.example.edu", canvas_course_id: "7", canvas_assignment_id: "8", canvas_submission_id: "9",
+    }]);
+    const [note, pledges] = await buildExportPathMap("user-1");
+    expect(note.path).toBe("Academic integrity pledges.md");
+    expect(pledges).toMatchObject({
+      path: "Academic integrity pledges (2).md",
+      source: { kind: "text", text: expect.stringMatching(/Essay[\s\S]*2026-12-01T10:01[\s\S]*Sent to Canvas[\s\S]*This is my own work/) },
+    });
   });
 
   it("never loads note bodies up front", async () => {

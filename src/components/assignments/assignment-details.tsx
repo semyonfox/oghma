@@ -14,7 +14,7 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import { isRtlLocale } from "@/locales";
 import AssignmentMaterials from "./assignment-materials";
 import SubmissionForm from "./submission-form";
-import { AssignmentPanel, AttemptRecord, FeedbackRecord } from "./assignment-record";
+import { AssignmentPanel, AttemptRecord, FeedbackRecord, PledgeAcceptance } from "./assignment-record";
 import { formatDate, WorkStatus } from "./coursework-labels";
 
 export interface CourseworkSelection {
@@ -156,6 +156,8 @@ export default function AssignmentDetails({
     history: t("Attempts"),
   };
   const unopened = !!item.unlock_at && Date.parse(item.unlock_at) > now;
+  const loosePledges =
+    details?.pledges.filter(({ attempt }) => !details.history.some((entry) => entry.attempt === attempt)) ?? [];
   const showForm = details && endpoint && !details.restriction && !sent;
 
   function dateLabel(label: string, value: string | null | undefined, empty?: string, className = "") {
@@ -319,7 +321,7 @@ export default function AssignmentDetails({
                       <CheckCircleIcon className="size-5" />
                       {t("Submitted to Canvas")}
                     </p>
-                    <AttemptRecord record={sent.receipt} possible={item.points_possible} />
+                    <AttemptRecord record={sent.receipt} possible={item.points_possible} pledge={sent.pledge} />
                     <p className="text-xs tabular-nums text-text-secondary">
                       {t("Submission ID")} · {sent.id}
                     </p>
@@ -332,13 +334,21 @@ export default function AssignmentDetails({
               )}
               {section === "history" && details && (
                 <section className="space-y-3">
-                  {sent && <AttemptRecord record={sent.receipt} possible={item.points_possible} />}
+                  {sent && <AttemptRecord record={sent.receipt} possible={item.points_possible} pledge={sent.pledge} />}
                   {details.history.map((entry) => (
-                    <AttemptRecord key={entry.attempt} record={entry} possible={item.points_possible} />
+                    <AttemptRecord
+                      key={entry.attempt}
+                      record={entry}
+                      possible={item.points_possible}
+                      pledge={details.pledges.find((pledge) => pledge.attempt === entry.attempt)}
+                    />
                   ))}
                   {!sent && !count && (
                     <p className="text-sm text-text-secondary">{t("No attempts recorded")}</p>
                   )}
+                  {loosePledges.map((pledge) => (
+                    <PledgeAcceptance key={pledge.id} record={pledge} />
+                  ))}
                 </section>
               )}
             </AssignmentPanel>

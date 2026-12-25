@@ -185,6 +185,12 @@ async function* objectChunks(key: string): AsyncGenerator<Uint8Array> {
   }
 }
 
+async function* entryChunks(userId: string, source: ExportEntry["source"]): AsyncGenerator<Uint8Array> {
+  if (source.kind === "text") yield Buffer.from(source.text, "utf-8");
+  else if (source.kind === "object") yield* objectChunks(source.s3Key);
+  else yield* noteContentChunks(userId, source.noteId);
+}
+
 /**
  * Stream one entry into the archive, uploading parts as they fill. A failed
  * source still closes its entry so the archive stream stays well-formed and
@@ -260,9 +266,7 @@ export async function processVaultExport(
     const failedPaths: string[] = [];
 
     for (const entry of entries) {
-      const chunks = entry.source.kind === "object"
-        ? objectChunks(entry.source.s3Key)
-        : noteContentChunks(userId, entry.source.noteId);
+      const chunks = entryChunks(userId, entry.source);
       try {
         await writeZipEntry(zip, uploader, entry, chunks);
       } catch (error) {

@@ -2,7 +2,7 @@
 
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { AssignmentFeedback } from "@/lib/canvas/assignment-feedback";
-import type { SubmissionAttempt, SubmissionDetails } from "@/lib/canvas/submission";
+import type { PledgeRecord, SubmissionAttempt, SubmissionDetails } from "@/lib/canvas/submission";
 import type { StudentAssignment } from "@/lib/canvas-mcp/src/tools/coursework";
 import type { ReactNode } from "react";
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
@@ -44,7 +44,37 @@ export function AssignmentPanel({
   );
 }
 
-export function AttemptRecord({ record, possible }: { record: SubmissionAttempt; possible?: number | null }) {
+export function PledgeAcceptance({ record }: { record: PledgeRecord }) {
+  const { t, activeLocale } = useI18n();
+  return (
+    <div className="space-y-1 rounded-radius-md bg-subtle px-3 py-2 text-sm leading-relaxed">
+      <p className="font-medium">
+        {t("You accepted the pledge on {date}", { date: formatDate(record.acceptedAt, activeLocale) })}
+      </p>
+      {record.outcome !== "sent" && (
+        <p>
+          {record.outcome === "refused"
+            ? t("Canvas did not accept this submission.")
+            : t("Canvas did not confirm this submission.")}
+        </p>
+      )}
+      <p className="whitespace-pre-wrap text-text-secondary [overflow-wrap:anywhere]">{record.pledge}</p>
+      <p className="text-xs text-text-secondary">
+        {t("OghmaNotes keeps a record of this. Canvas does not get a separate tick.")}
+      </p>
+    </div>
+  );
+}
+
+export function AttemptRecord({
+  record,
+  possible,
+  pledge,
+}: {
+  record: SubmissionAttempt;
+  possible?: number | null;
+  pledge?: PledgeRecord | null;
+}) {
   const { t, activeLocale } = useI18n();
   const types: Record<string, string> = {
     online_text_entry: t("Text entry"),
@@ -83,6 +113,7 @@ export function AttemptRecord({ record, possible }: { record: SubmissionAttempt;
           <p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{record.text}</p>
         </details>
       )}
+      {pledge && <PledgeAcceptance record={pledge} />}
     </article>
   );
 }
