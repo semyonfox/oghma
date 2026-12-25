@@ -292,7 +292,7 @@ export default function SettingsPage() {
         (candidate) => candidate.offsetParent !== null,
       );
       if (!row) return;
-      row.scrollIntoView({ behavior: "auto", block: "center" });
+      row.scrollIntoView({ behavior: "auto", block: "center", inline: "center" });
       if (row !== focused) row.focus({ preventScroll: true });
       focused = row;
     };
