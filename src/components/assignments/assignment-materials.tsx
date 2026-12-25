@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import { explanationSchema, type Explanation } from "@/lib/canvas/assignment-file-explanation";
 import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-conflict";
+import { CanvasLink, DownloadLink, type AssignmentFile } from "./assignment-file";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 const responseSchema = z.object({ materials: z.array(z.object({
@@ -96,7 +97,19 @@ function FileExplanation({ assignmentId, noteId }: { assignmentId: string; noteI
   );
 }
 
-export default function AssignmentMaterials({ assignmentId, canImport }: { assignmentId: string; canImport: boolean }) {
+export default function AssignmentMaterials({
+  assignmentId,
+  canImport: importsOn,
+  query,
+  onFile,
+}: {
+  assignmentId: string | null;
+  canImport: boolean;
+  query: string;
+  onFile: (file: AssignmentFile) => void;
+}) {
+  const canImport = importsOn && !!assignmentId;
+  const endpoint = assignmentId ? `/api/assignments/${assignmentId}/materials` : `/api/canvas/coursework/assignment/materials?${query}`;
   const { t } = useI18n();
   const [materials, setMaterials] = useState<z.infer<typeof responseSchema>["materials"]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,7 +124,7 @@ export default function AssignmentMaterials({ assignmentId, canImport }: { assig
     async function load() {
       setLoading(true);
       const run = async () => {
-        const response = await fetch(`/api/assignments/${assignmentId}/materials`, { signal: controller.signal });
+        const response = await fetch(endpoint, { signal: controller.signal });
         if (!response.ok) {
           const conflict = await readCanvasAssignmentInstanceConflict(response);
           if (!conflict) throw new Error();
@@ -137,13 +150,13 @@ export default function AssignmentMaterials({ assignmentId, canImport }: { assig
     }
     void load();
     return () => controller.abort();
-  }, [assignmentId, refresh]);
+  }, [endpoint, refresh]);
 
   async function importMaterials() {
     setSaving(true);
     setError("");
     const run = async () => {
-      const response = await fetch(`/api/assignments/${assignmentId}/materials`, { method: "POST" });
+      const response = await fetch(endpoint, { method: "POST" });
       if (!response.ok) {
         const body: unknown = await response.json();
         const result = z.object({ error: z.string() }).safeParse(body);
@@ -163,8 +176,8 @@ export default function AssignmentMaterials({ assignmentId, canImport }: { assig
   }
 
   const labels = {
-    available: canImport ? t("Ready to import") : t("Open this file in Canvas"), imported: t("Imported"), importing: t("Importing..."),
-    unsupported: t("Open this file in Canvas"), unavailable: t("Unavailable in Canvas"), trashed: t("Restore from Trash to open"),
+    available: canImport ? t("Ready to import") : "", imported: t("Imported"), importing: t("Importing..."),
+    unsupported: "", unavailable: t("Unavailable in Canvas"), trashed: t("Restore from Trash to open"),
   };
   return (
     <section aria-label={t("Materials")} className="space-y-3 border-t border-border-subtle pt-5">
@@ -175,10 +188,18 @@ export default function AssignmentMaterials({ assignmentId, canImport }: { assig
       {loading && <p role="status" className="text-sm text-text-tertiary">{t("Loading materials...")}</p>}
       {loaded && !loading && materials.length === 0 && <p className="text-sm text-text-tertiary">{t("No attached Canvas files found. Other links remain in the instructions above.")}</p>}
       <ul className="divide-y divide-border-subtle">
-        {materials.map(material => <li key={material.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0 grow basis-48"><p className="break-words text-sm text-text-secondary">{material.name}</p><p className="mt-1 text-xs text-text-tertiary">{labels[material.status]}</p></div>
-          <a href={material.noteId ? `/notes/${material.noteId}` : material.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">{material.noteId ? t("Open in OghmaNotes") : t("Open in Canvas")}</a>
-          {canImport && material.status === "imported" && material.pdfNoteId && (
+        {materials.map(material => <li key={material.id} className="flex flex-wrap items-center justify-between gap-x-3 py-1.5">
+          <div className="min-w-0 flex-1 text-sm">
+            {material.status === "unavailable" ? (
+              <p className="break-words text-text-secondary">{material.name}</p>
+            ) : (
+              <button type="button" onClick={() => onFile(material)} className="min-h-11 max-w-full break-words text-start text-accent underline underline-offset-4">{material.name}</button>
+            )}
+            {labels[material.status] && <p className="text-xs text-text-tertiary">{labels[material.status]}</p>}
+          </div>
+          {material.noteId && <a href={`/notes/${material.noteId}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-text-secondary underline underline-offset-4">{t("Open note")}</a>}
+          {material.status === "unavailable" ? <CanvasLink url={material.url} /> : <DownloadLink query={query} file={material} />}
+          {canImport && assignmentId && material.status === "imported" && material.pdfNoteId && (
             <FileExplanation key={`${assignmentId}:${material.pdfNoteId}:${refresh}`} assignmentId={assignmentId} noteId={material.pdfNoteId} />
           )}
         </li>)}

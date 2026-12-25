@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "ملء النافذة",
   "Swap with the main note": "التبديل مع الملاحظة الرئيسية",
   "Add to calendar app": "إضافة إلى تطبيق التقويم",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "أضفه إلى تقويم Google من متصفح على الكمبيوتر وسيظهر على هاتفك أيضًا. قد يستغرق Google يومًا لالتقاط التغييرات."
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "أضفه إلى تقويم Google من متصفح على الكمبيوتر وسيظهر على هاتفك أيضًا. قد يستغرق Google يومًا لالتقاط التغييرات.",
+  "Could not open this file. Try again.": "تعذر فتح هذا الملف. حاول مرة أخرى.",
+  "Canvas may ask you to sign in.": "قد يطلب منك Canvas تسجيل الدخول.",
+  "Your lecturer has not made this file available in Canvas.": "لم يُتح المحاضر هذا الملف في Canvas.",
+  "This file is not part of this assignment.": "هذا الملف ليس جزءًا من هذا الواجب.",
+  "Your lecturer has removed this file from Canvas.": "أزال المحاضر هذا الملف من Canvas.",
+  "This file is too large to open here. Open it in Canvas.": "هذا الملف كبير جدًا ولا يمكن فتحه هنا. افتحه في Canvas."
 }

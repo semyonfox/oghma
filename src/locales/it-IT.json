@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "Riempi la finestra",
   "Swap with the main note": "Scambia con la nota principale",
   "Add to calendar app": "Aggiungi alla tua app calendario",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Aggiungilo a Google Calendar dal browser di un computer e comparirà anche sul telefono. Google può impiegare un giorno per rilevare le modifiche."
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Aggiungilo a Google Calendar dal browser di un computer e comparirà anche sul telefono. Google può impiegare un giorno per rilevare le modifiche.",
+  "Could not open this file. Try again.": "Impossibile aprire questo file. Riprova.",
+  "Canvas may ask you to sign in.": "Canvas potrebbe chiederti di accedere.",
+  "Your lecturer has not made this file available in Canvas.": "Il docente non ha reso disponibile questo file in Canvas.",
+  "This file is not part of this assignment.": "Questo file non fa parte di questo compito.",
+  "Your lecturer has removed this file from Canvas.": "Il docente ha rimosso questo file da Canvas.",
+  "This file is too large to open here. Open it in Canvas.": "Questo file è troppo grande per essere aperto qui. Aprilo in Canvas."
 }

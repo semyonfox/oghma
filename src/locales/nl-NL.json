@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "Venster vullen",
   "Swap with the main note": "Wisselen met de hoofdnotitie",
   "Add to calendar app": "Toevoegen aan agenda-app",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Voeg het via een browser op een computer toe aan Google Agenda, dan staat het ook op je telefoon. Het kan een dag duren voordat Google wijzigingen overneemt."
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Voeg het via een browser op een computer toe aan Google Agenda, dan staat het ook op je telefoon. Het kan een dag duren voordat Google wijzigingen overneemt.",
+  "Could not open this file. Try again.": "Dit bestand kon niet worden geopend. Probeer het opnieuw.",
+  "Canvas may ask you to sign in.": "Canvas kan je vragen om in te loggen.",
+  "Your lecturer has not made this file available in Canvas.": "Je docent heeft dit bestand niet beschikbaar gemaakt in Canvas.",
+  "This file is not part of this assignment.": "Dit bestand hoort niet bij deze opdracht.",
+  "Your lecturer has removed this file from Canvas.": "Je docent heeft dit bestand uit Canvas verwijderd.",
+  "This file is too large to open here. Open it in Canvas.": "Dit bestand is te groot om hier te openen. Open het in Canvas."
 }

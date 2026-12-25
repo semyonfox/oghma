@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "Ocupar toda la ventana",
   "Swap with the main note": "Intercambiar con la nota principal",
   "Add to calendar app": "Añadir a tu app de calendario",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Añádelo a Google Calendar desde el navegador de un ordenador y también aparecerá en tu móvil. Google puede tardar un día en mostrar los cambios."
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Añádelo a Google Calendar desde el navegador de un ordenador y también aparecerá en tu móvil. Google puede tardar un día en mostrar los cambios.",
+  "Could not open this file. Try again.": "No se pudo abrir este archivo. Inténtalo de nuevo.",
+  "Canvas may ask you to sign in.": "Es posible que Canvas te pida iniciar sesión.",
+  "Your lecturer has not made this file available in Canvas.": "Tu profesor no ha publicado este archivo en Canvas.",
+  "This file is not part of this assignment.": "Este archivo no forma parte de esta tarea.",
+  "Your lecturer has removed this file from Canvas.": "Tu profesor ha eliminado este archivo de Canvas.",
+  "This file is too large to open here. Open it in Canvas.": "Este archivo es demasiado grande para abrirlo aquí. Ábrelo en Canvas."
 }

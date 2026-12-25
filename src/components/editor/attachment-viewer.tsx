@@ -8,12 +8,12 @@ import { useSignedUrl } from "./use-signed-url";
 
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
 
-type Preview =
+export type Preview =
   | { status: "loading" }
   | { status: "ready"; text: string }
   | { status: "error" | "too-large" | "binary" };
 
-async function readPreview(response: Response): Promise<Preview> {
+export async function readPreview(response: Response): Promise<Preview> {
   if (!response.ok || !response.body) return { status: "error" };
   const reader = response.body.getReader();
   try {
