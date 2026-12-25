@@ -124,7 +124,6 @@ export async function readSubmissionDetails(loaded: LoadedAssignment) {
     )
       return "locked";
     if (rules.group_category_id) return "group";
-    if (rules.academic_integrity_pledge) return "pledge";
     if (
       rules.is_quiz_assignment ||
       rules.require_lockdown_browser ||
@@ -139,6 +138,7 @@ export async function readSubmissionDetails(loaded: LoadedAssignment) {
     if (!rules.can_submit || !submission || (submission.submitted_at && !attempt)) return "unavailable";
     return null;
   }
+  const pledge = rules.academic_integrity_pledge?.trim() ? rules.academic_integrity_pledge : null;
   const draftKey = fingerprint([userId, url, submission?.user_id]);
   const details: SubmissionDetails = {
     url,
@@ -157,6 +157,7 @@ export async function readSubmissionDetails(loaded: LoadedAssignment) {
       allowedAttempts,
       attempt,
       submission?.submitted_at,
+      pledge,
     ]),
     assignment,
     description: typeof raw.description === "string" ? raw.description : null,
@@ -164,6 +165,7 @@ export async function readSubmissionDetails(loaded: LoadedAssignment) {
     extensions,
     maxBytes: config.upload.maxFileSizeBytes,
     restriction: restriction(),
+    pledge,
     attempt,
     allowedAttempts,
     history: [...history.values()].sort((a, b) => b.attempt - a.attempt),
