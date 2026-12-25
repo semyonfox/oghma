@@ -298,6 +298,26 @@ describe("DataExportSection", () => {
     }
   });
 
+  it("imports only after the preview is confirmed", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
+      requestUrl(input) === "/api/vault/status?type=vault-import"
+        ? jsonResponse({
+          job: { jobId: "job-1", status: "ready" },
+          preview: [
+            { title: "Folding.md", action: "add", changed: false, folders: ["Paper Boats", "Week 2"] },
+            { title: "Old.md", action: "skip", changed: false, folders: [] },
+          ],
+        })
+        : jsonResponse({}));
+    render(React.createElement(DataExportSection));
+
+    expect(await screen.findByText("Paper Boats / Week 2")).toBeTruthy();
+    const confirmed = () => fetchMock.mock.calls.some(([url]) => requestUrl(url) === "/api/vault/jobs/job-1/confirm");
+    expect(confirmed()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(confirmed()).toBe(true));
+  });
+
   it("restores an outstanding cancel request after returning to settings", async () => {
     replyWithImportStatus({ cancelRequested: true });
 

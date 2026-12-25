@@ -102,6 +102,7 @@ describe("processVaultImport", () => {
     mocks.sql.mockImplementation(async (...call: unknown[]) => {
       const text = queryText(call);
       if (text.includes("SET status = 'processing'")) return [{ id: JOB }];
+      if (text.includes("FROM app.vault_import_plans")) return [{ plan: { files: [] } }];
       if (text.includes("FROM app.canvas_import_jobs") && text.includes("FOR KEY SHARE")) return [{ id: JOB }];
       if (text.includes("RETURNING cancel_requested_at")) {
         const next = heartbeats.length > 0 ? heartbeats.shift() : { cancel_requested_at: null };
@@ -244,6 +245,7 @@ describe("processVaultImport", () => {
     mocks.sql.mockImplementation(async (...call: unknown[]) => {
       const text = queryText(call);
       if (text.includes("SET status = 'processing'")) return [{ id: JOB }];
+      if (text.includes("FROM app.vault_import_plans")) return [{ plan: { files: [] } }];
       if (text.includes("FROM app.canvas_import_jobs") && text.includes("FOR KEY SHARE")) return [{ id: JOB }];
       if (text.includes("RETURNING cancel_requested_at")) return [{ cancel_requested_at: null }];
       if (text.includes("INSERT INTO app.notes")) throw new Error("deadlock detected");

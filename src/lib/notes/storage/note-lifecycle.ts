@@ -210,6 +210,33 @@ async function cancelNoteProcessing(
   `;
 }
 
+/** Puts notes in Trash as one bundle under a root that is one of them. The caller holds the user's tree lock. */
+export async function trashNotes(
+  tx: TransactionSql,
+  userId: string,
+  rootNoteId: string,
+  noteIds: string[],
+): Promise<Date | string | null> {
+  const [updated] = await tx`
+    UPDATE app.notes
+    SET deleted_at = NOW(),
+        trash_root_id = ${rootNoteId}::uuid,
+        trash_expires_at = NOW() + (${trashRetentionDays()}::int * INTERVAL '1 day'),
+        updated_at = NOW()
+    WHERE user_id = ${userId}::uuid
+      AND note_id = ANY(${noteIds}::uuid[])
+      AND deleted_at IS NULL
+    RETURNING trash_expires_at
+  `;
+  await cancelNoteProcessing(
+    tx,
+    userId,
+    noteIds,
+    "Note moved to Trash before processing completed",
+  );
+  return updated?.trash_expires_at ?? null;
+}
+
 /** Move a note or folder and every active descendant into one Trash bundle. */
 export async function moveSubtreeToTrash(
   userId: string,
@@ -224,30 +251,12 @@ export async function moveSubtreeToTrash(
     if (!root) return null;
 
     const noteIds = rows.map((row) => String(row.note_id));
-    const retentionDays = trashRetentionDays();
-    const [updated] = await tx`
-      UPDATE app.notes
-      SET deleted_at = NOW(),
-          trash_root_id = ${rootNoteId}::uuid,
-          trash_expires_at = NOW() + (${retentionDays}::int * INTERVAL '1 day'),
-          updated_at = NOW()
-      WHERE user_id = ${userId}::uuid
-        AND note_id = ANY(${noteIds}::uuid[])
-        AND deleted_at IS NULL
-      RETURNING trash_expires_at
-    `;
-
-    await cancelNoteProcessing(
-      tx,
-      userId,
-      noteIds,
-      "Note moved to Trash before processing completed",
-    );
+    const purgeAt = await trashNotes(tx, userId, rootNoteId, noteIds);
 
     return {
       rootId: rootNoteId,
       noteIds,
-      purgeAt: asIsoDate(updated?.trash_expires_at),
+      purgeAt: asIsoDate(purgeAt),
     };
   });
 

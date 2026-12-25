@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import sql from "@/database/pgsql";
 import { parseJsonObject, requireAuth, withErrorHandler } from "@/lib/api-error";
 import {
+  isVaultPath,
   pickWikiTarget,
   wikiLinksRequestSchema,
   wikiTargetNames,
@@ -14,6 +15,7 @@ import { validateBody } from "@/lib/validations/schemas";
 interface CandidateRow {
   id: string;
   title: string;
+  vault_path: string | null;
   s3_key: string | null;
   mime_type: string | null;
   canvas_file_ids: string[];
@@ -55,16 +57,19 @@ export const POST = withErrorHandler(async (request) => {
         AND note.is_import_cache_source = FALSE
       GROUP BY 1
     )
-    SELECT n.note_id AS id, n.title, n.s3_key,
+    SELECT n.note_id AS id, n.title, item.vault_path, n.s3_key,
            (SELECT a.mime_type FROM app.attachments a
             WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
             LIMIT 1) AS mime_type,
            COALESCE(canvas.file_ids, '{}') AS canvas_file_ids
     FROM app.notes n
     LEFT JOIN canvas ON canvas.note_id = n.note_id
+    LEFT JOIN app.vault_import_items item ON item.note_id = n.note_id AND item.user_id = n.user_id
     WHERE n.user_id = ${user.user_id}::uuid
       AND n.deleted_at IS NULL AND n.is_folder = FALSE AND n.is_import_cache_source = FALSE
-      AND (canvas.note_id IS NOT NULL OR lower(n.title) = ANY(${names}::text[]))
+      AND (canvas.note_id IS NOT NULL OR lower(n.title) = ANY(${names}::text[])
+           OR lower(regexp_replace(item.vault_path, '^.*/', '')) = ANY(${names}::text[]))
+    ORDER BY n.created_at DESC, n.note_id
   `;
 
   const parents = await sql<{ id: string; title: string }[]>`
@@ -98,7 +103,7 @@ export const POST = withErrorHandler(async (request) => {
   const links = Object.fromEntries(wanted.map(({ target, folders: path, names: titles, canvasFileId }) => {
     const exact = canvasFileId
       ? candidates.find((candidate) => candidate.canvas_file_ids.includes(canvasFileId))
-      : undefined;
+      : candidates.find((candidate) => candidate.vault_path && isVaultPath(target, candidate.vault_path));
     const picked = exact ?? pickWikiTarget(
       path,
       titles.flatMap((title) => byName.get(title) ?? []),

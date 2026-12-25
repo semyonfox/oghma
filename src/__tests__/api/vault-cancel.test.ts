@@ -51,13 +51,13 @@ describe("DELETE /api/vault/jobs/[jobId]/cancel", () => {
     expect(vi.mocked(sql).mock.calls[0]).toContain("u1");
   });
 
-  it("finishes a queued job immediately because no worker will ever claim it", async () => {
+  it("finishes a queued job or a waiting preview immediately because no worker will ever claim it", async () => {
     vi.mocked(sql).mockResolvedValueOnce([{ id: JOB_ID, status: "cancelled" }] as never);
 
     const res = await cancel(JOB_ID);
 
     await expect(res.json()).resolves.toMatchObject({ status: "cancelled" });
-    expect(queryText()).toContain("CASE WHEN status = 'queued' THEN 'cancelled'");
+    expect(queryText()).toContain("CASE WHEN status IN ('queued', 'ready') THEN 'cancelled'");
   });
 
   it("returns 404 when job not found or not owned by user", async () => {

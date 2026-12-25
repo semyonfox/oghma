@@ -45,6 +45,8 @@ function input(storage: ReturnType<typeof createStorageMock>) {
     buffer: Buffer.from("pdf"),
     claim: { jobId: "job-1", token: "claim-1" },
     entry: { archive: "archive-1", index: 0 },
+    vaultPath: "Week 1/lecture.pdf",
+    course: null,
   };
 }
 
@@ -83,7 +85,7 @@ describe("persistVaultSourceFile", () => {
     expect(storage.putObject).toHaveBeenCalledOnce();
     expect(mocks.sql.begin).toHaveBeenCalledOnce();
     const queries = mocks.tx.mock.calls.map(queryText);
-    for (const table of ["notes", "tree_items", "attachments", "vault_import_entries"]) {
+    for (const table of ["notes", "tree_items", "attachments", "vault_import_entries", "vault_import_items"]) {
       expect(queries.filter((query) => query.includes(`INSERT INTO app.${table} `))).toHaveLength(1);
     }
     expect(storage.deleteObject).not.toHaveBeenCalled();

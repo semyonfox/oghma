@@ -1,7 +1,14 @@
 import { useEffect, useRef } from "react";
 import { isRecord } from "@/lib/utils/is-record";
 
-interface PollingJobData {
+export interface PreviewFile {
+  title: string;
+  action: "add" | "skip";
+  changed: boolean;
+  folders: string[];
+}
+
+export interface PollingJobData {
   job?: {
     status?: string;
     error?: string;
@@ -13,6 +20,8 @@ interface PollingJobData {
     percent?: number;
   };
   downloadUrl?: string;
+  preview?: PreviewFile[];
+  canUndo?: boolean;
 }
 
 const INVALID = Symbol("invalid");
@@ -28,6 +37,14 @@ function optionalString(value: unknown): Field<string> {
 function optionalNumber(value: unknown): Field<number> {
   if (value === undefined || value === null) return undefined;
   return typeof value === "number" ? value : INVALID;
+}
+
+function isPreviewFile(value: unknown): value is PreviewFile {
+  return isRecord(value) &&
+    typeof value.title === "string" &&
+    (value.action === "add" || value.action === "skip") &&
+    typeof value.changed === "boolean" &&
+    Array.isArray(value.folders) && value.folders.every((folder) => typeof folder === "string");
 }
 
 /**
@@ -65,6 +82,12 @@ export function parsePollingJobData(value: unknown): PollingJobData | null {
   const downloadUrl = optionalString(value.downloadUrl);
   if (downloadUrl === INVALID) return null;
   data.downloadUrl = downloadUrl;
+
+  if (value.preview !== undefined && value.preview !== null) {
+    if (!Array.isArray(value.preview) || !value.preview.every(isPreviewFile)) return null;
+    data.preview = value.preview;
+  }
+  if (typeof value.canUndo === "boolean") data.canUndo = value.canUndo;
   return data;
 }
 

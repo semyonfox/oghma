@@ -15,17 +15,21 @@ import {
   successNoticeClass,
   warningNoticeClass,
 } from "./settings-utils";
+import VaultImportPreview from "./vault-import-preview";
 import { SettingsCard, SettingsCardBody } from "./settings-card";
-import { usePollingJob } from "@/lib/hooks/use-polling-job";
+import { type PollingJobData, type PreviewFile, usePollingJob } from "@/lib/hooks/use-polling-job";
 
 type ExportStatus = "uploading" | "processing" | "complete" | "failed" | "cancelled";
+type ImportStatus = ExportStatus | "checking" | "ready";
 type Progress = { completed: number; total: number; percent?: number };
-type JobData = { job?: { status?: string; error?: string; jobId?: string }; progress?: Progress; downloadUrl?: string };
 
 export default function DataExportSection() {
   const { t } = useI18n();
 
-  const [importStatus, setImportStatus] = useState<ExportStatus | null>(null);
+  const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
+  const [importPreview, setImportPreview] = useState<PreviewFile[]>([]);
+  const [importCanUndo, setImportCanUndo] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const [importProgress, setImportProgress] = useState<Progress | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importJobId, setImportJobId] = useState<string | null>(null);
@@ -52,6 +56,8 @@ export default function DataExportSection() {
 
     const run = async () => {
       setImportStatus("uploading");
+      setImportCanUndo(false);
+      setImportProgress(null);
       setUploadProgress(0);
       setImportError(null);
 
@@ -87,7 +93,7 @@ export default function DataExportSection() {
         xhr.send(file);
       });
 
-      setImportStatus("processing");
+      setImportStatus("checking");
       setUploadProgress(100);
 
       async function startImport(force = false) {
@@ -118,10 +124,8 @@ export default function DataExportSection() {
       if (!result) return;
       const { jobId } = result;
       // a confirmed replacement went through the 409 branch, which cleared the status
-      setImportStatus("processing");
+      setImportStatus("checking");
       setImportJobId(jobId);
-
-      toast.success(t("Import started! Processing your vault..."));
     };
     await run()
       .catch((err: unknown) => {
@@ -190,6 +194,58 @@ export default function DataExportSection() {
     }
   }
 
+  async function handleConfirmImport() {
+    if (!importJobId) return;
+    setImportBusy(true);
+    const run = async () => {
+      const response = await fetch(`/api/vault/jobs/${importJobId}/confirm`, { method: "POST" });
+      if (!response.ok) throw new Error(await readResponseError(response, t("Failed to start import")));
+      setImportError(null);
+      setImportProgress(null);
+      setImportStatus("processing");
+      toast.success(t("Import started! Processing your vault..."));
+    };
+    await run()
+      .catch((err: unknown) => {
+        toast.error(err instanceof Error ? err.message : t("Failed to start import"));
+      })
+      .finally(() => setImportBusy(false));
+  }
+
+  async function handleDismissPreview() {
+    if (!importJobId) return;
+    setImportBusy(true);
+    await cancelVaultJob(importJobId)
+      .then(() => {
+        setImportStatus(null);
+        setImportError(null);
+        // brings back the undo button of the import before this one
+        setJobsAttempt((value) => value + 1);
+      })
+      .catch(() => toast.error(t("Failed to cancel import")))
+      .finally(() => setImportBusy(false));
+  }
+
+  async function handleUndoImport() {
+    if (!importJobId) return;
+    if (!confirm(t("Move everything this import added to Trash? Files you have edited stay."))) return;
+    setImportBusy(true);
+    const run = async () => {
+      const response = await fetch(`/api/vault/jobs/${importJobId}/undo`, { method: "POST" });
+      if (!response.ok) throw new Error(await readResponseError(response, t("Couldn't undo the import")));
+      const { removed, kept } = await response.json();
+      setImportCanUndo(false);
+      setImportStatus(null);
+      setImportError(null);
+      toast.success(t("Import undone. Moved to Trash: {removed}. Kept: {kept}.", { removed, kept }));
+    };
+    await run()
+      .catch((err: unknown) => {
+        toast.error(err instanceof Error ? err.message : t("Couldn't undo the import"));
+      })
+      .finally(() => setImportBusy(false));
+  }
+
   async function handleCancelImport() {
     if (!importJobId) return;
     if (!confirm(t("Stop this import? Files processed so far will remain."))) return;
@@ -220,18 +276,24 @@ export default function DataExportSection() {
       });
   }
 
-  const importPollingActive =
-    !!importJobId &&
-    importStatus !== "complete" &&
-    importStatus !== "failed" &&
-    importStatus !== "cancelled";
+  const importWorking = importStatus === "uploading" || importStatus === "checking" || importStatus === "processing";
 
-  const handleImportPollData = (data: JobData) => {
+  const importPollingActive =
+    !!importJobId && (importStatus === "checking" || importStatus === "processing");
+
+  const handleImportPollData = (data: PollingJobData) => {
     const { job, progress } = data;
     if (!job) {
       // the job row is gone (Clear Vault deletes it), so there is nothing left to watch
       setImportStatus(null);
       setImportCancelRequested(false);
+      return true;
+    }
+    setImportCanUndo(Boolean(data.canUndo));
+    if (job.status === "ready") {
+      setImportStatus("ready");
+      setImportPreview(data.preview ?? []);
+      setImportError(job.error || null);
       return true;
     }
     if (job.status === "complete") {
@@ -276,7 +338,7 @@ export default function DataExportSection() {
     exportStatus !== "failed" &&
     exportStatus !== "cancelled";
 
-  const handleExportPollData = (data: JobData) => {
+  const handleExportPollData = (data: PollingJobData) => {
     const { job, downloadUrl, progress } = data;
     if (!job) {
       setExportStatus(null);
@@ -332,10 +394,15 @@ export default function DataExportSection() {
         if (cancelled) return;
         if (!importRes.ok || !exportRes.ok) setJobsUnavailable(true);
         if (importRes.ok) {
-          const { job, progress } = await importRes.json();
-          if (job && ["queued", "processing"].includes(job.status)) {
+          const { job, progress, preview, canUndo } = await importRes.json();
+          if (job) setImportJobId(job.jobId);
+          setImportCanUndo(Boolean(canUndo));
+          if (job?.status === "ready") {
+            setImportStatus("ready");
+            setImportPreview(preview ?? []);
+            setImportError(job.error || null);
+          } else if (job && ["queued", "processing"].includes(job.status)) {
             setImportStatus("processing");
-            setImportJobId(job.jobId);
             setImportProgress(progress ?? null);
             setImportCancelRequested(Boolean(job.cancelRequested));
             // an old successful import isn't news, so only a failure or files left out are restored
@@ -424,6 +491,19 @@ export default function DataExportSection() {
               </div>
             )}
 
+            {importStatus === "checking" && (
+              <p role="status" className="mb-4 text-sm text-text-secondary">{t("Checking your files...")}</p>
+            )}
+
+            {importStatus === "ready" && (
+              <VaultImportPreview
+                files={importPreview}
+                busy={importBusy}
+                onImport={() => void handleConfirmImport()}
+                onCancel={() => void handleDismissPreview()}
+              />
+            )}
+
             {importStatus === "processing" && (
               <div className="mb-4">
                 <div className="flex items-center justify-between text-sm text-text-secondary mb-1">
@@ -464,7 +544,7 @@ export default function DataExportSection() {
               </div>
             )}
 
-            {importStatus === "complete" && importError && (
+            {(importStatus === "complete" || importStatus === "ready") && importError && (
               <div role="alert" className={`mb-4 break-words ${warningNoticeClass}`}>
                 {importError}
               </div>
@@ -482,7 +562,7 @@ export default function DataExportSection() {
                 accept=".zip"
                 onChange={handleVaultImport}
                 disabled={
-                  importStatus === "uploading" || importStatus === "processing"
+                  importWorking
                 }
                 // sr-only rather than hidden keeps the input in the tab order
                 className="peer sr-only"
@@ -493,18 +573,28 @@ export default function DataExportSection() {
                 className={cn(
                   secondaryBtnClass,
                   "cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-accent/50",
-                  importStatus === "uploading" || importStatus === "processing"
+                  importWorking
                     ? "opacity-50 cursor-not-allowed"
                     : "",
                 )}
               >
                 {importStatus === "uploading"
                   ? t("Uploading...")
-                  : importStatus === "processing"
+                  : importWorking
                     ? t("Processing...")
                     : t("Select .zip file")}
               </label>
-              {importStatus === "processing" && (
+              {importCanUndo && importStatus !== "uploading" && (
+                <button
+                  type="button"
+                  disabled={importBusy}
+                  onClick={() => void handleUndoImport()}
+                  className={secondaryBtnClass}
+                >
+                  {t("Undo this import")}
+                </button>
+              )}
+              {(importStatus === "processing" || importStatus === "checking") && (
                 <button
                   type="button"
                   onClick={handleCancelImport}
