@@ -397,6 +397,17 @@ body {
     animation: scroll-fade-x linear both;
     animation-timeline: scroll(self inline);
   }
+
+  .scroll-fade-y-auto {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--fade-start) calc(100% - var(--fade-end)),
+      transparent
+    );
+    animation: scroll-fade-x linear both;
+    animation-timeline: scroll(self block);
+  }
 }
 
 @keyframes scroll-fade-x {
@@ -1440,8 +1451,8 @@ html.light .glass-card-active {
   display: none;
 }
 
-:root:has([data-native-dock]) .settings-with-rail {
-  padding-left: 0;
+:root:has([data-native-dock]) .settings-section-bar {
+  display: block;
 }
 
 /* the dock floats over scrolling pages, so their last item needs room to clear it */
