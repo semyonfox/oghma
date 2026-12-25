@@ -506,7 +506,7 @@ export default function AssignmentTracker({
               onSchedule={() => setTaskToSchedule(assignment)}
             />
           </div>
-          <DeadlineMoved assignment={assignment} className={detailsIndent} />
+          <DeadlineMoved assignment={assignment} className={`justify-between ${detailsIndent}`} />
 
           {hoursEstimated > 0 && (
             <div className={`${compact ? "mt-1.5" : "mt-2"} flex items-center gap-2 ${detailsIndent}`}>

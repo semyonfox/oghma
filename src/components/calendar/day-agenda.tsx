@@ -328,7 +328,7 @@ export default function DayAgenda({
                               </>
                             )}
                           </p>
-                          <DeadlineMoved assignment={assignment} className="mt-1" />
+                          <DeadlineMoved assignment={assignment} className="mt-1 justify-between" />
                         </div>
                         {!completed && (
                           <button

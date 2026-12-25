@@ -137,7 +137,7 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
                         <p className="-mt-2 truncate px-1 pb-1 text-[13px] text-text-tertiary">
                           {t("Due")}{task.course_name ? ` · ${task.course_name}` : ""}
                         </p>
-                        <DeadlineMoved assignment={task} className="px-1" />
+                        <DeadlineMoved assignment={task} className="justify-between px-1" />
                       </div>
                     </li>
                   );

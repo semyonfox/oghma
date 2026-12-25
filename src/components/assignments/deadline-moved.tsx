@@ -26,7 +26,7 @@ export default function DeadlineMoved({
     activeLocale === "en" ? "en-IE" : activeLocale,
     sameDay
       ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
-      : { weekday: "short", day: "numeric", month: "long" },
+      : { weekday: "short", day: "numeric", month: "short" },
   );
   const show = (value: string) => format.format(new Date(value)).replace(",", "");
   const from = show(previous_due_at);
