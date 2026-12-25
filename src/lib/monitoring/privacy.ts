@@ -12,7 +12,7 @@ export const routeSegments = new Set(
   info.md ingestion-status internal items jobs llms-full.txt llms.txt login logout logs marker marketing
   materials mcp me messages mobile names notes oauth-authorization-server oauth-protected-resource offline
   onboarding openapi.json openrouter papers password-reset path pdf planner pomodoro pricing pricing.md privacy
-  progress questions quiz refresh register related request resend-verification reset-password retry
+  progress questions quiz refresh register related reminders request resend-verification reset-password retry
   review-dates search sections session sessions settings setup shown-in start status streak stream study-map
   study-maps study-plan summary sync syntax-guide tags terms time-blocks token token-state topics trash tree undo upload
   vault verify verify-email welcome wiki-links`.split(/\s+/),
