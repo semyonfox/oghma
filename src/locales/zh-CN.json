@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "未来两周没有安排",
   "Use these dates in your own calendar app": "在你自己的日历应用中使用这些日期",
   "Drag a study block to move it": "拖动学习时段即可移动",
-  "Calendar options": "日历选项"
+  "Calendar options": "日历选项",
+  "Search tasks": "搜索任务",
+  "Sort by": "排序方式",
+  "No time planned": "未安排时间",
+  "About {hours} h of study still to plan": "还有约 {hours} 小时的学习待安排",
+  "Actions for {title}": "{title} 的操作",
+  "Task deleted": "任务已删除",
+  "Couldn’t delete the task. Try again.": "无法删除任务。请重试。",
+  "Delete this task?": "删除此任务？",
+  "“{title}” will be gone for good.": "“{title}”将被永久删除。",
+  "No tasks match your search": "没有符合搜索条件的任务",
+  "No course": "无课程",
+  "Another course...": "其他课程..."
 }

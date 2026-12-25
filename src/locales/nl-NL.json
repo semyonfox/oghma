@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "Niets gepland in de komende twee weken",
   "Use these dates in your own calendar app": "Gebruik deze datums in je eigen agenda-app",
   "Drag a study block to move it": "Sleep een studieblok om het te verplaatsen",
-  "Calendar options": "Agendaopties"
+  "Calendar options": "Agendaopties",
+  "Search tasks": "Taken zoeken",
+  "Sort by": "Sorteren op",
+  "No time planned": "Geen tijd gepland",
+  "About {hours} h of study still to plan": "Nog ongeveer {hours} u studie te plannen",
+  "Actions for {title}": "Acties voor {title}",
+  "Task deleted": "Taak verwijderd",
+  "Couldn’t delete the task. Try again.": "Kan de taak niet verwijderen. Probeer het opnieuw.",
+  "Delete this task?": "Deze taak verwijderen?",
+  "“{title}” will be gone for good.": "‘{title}’ wordt definitief verwijderd.",
+  "No tasks match your search": "Geen taken gevonden voor je zoekopdracht",
+  "No course": "Geen vak",
+  "Another course...": "Ander vak..."
 }

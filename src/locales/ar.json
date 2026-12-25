@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "لا شيء مخطط خلال الأسبوعين القادمين",
   "Use these dates in your own calendar app": "استخدم هذه التواريخ في تطبيق التقويم الخاص بك",
   "Drag a study block to move it": "اسحب فترة دراسة لنقلها",
-  "Calendar options": "خيارات التقويم"
+  "Calendar options": "خيارات التقويم",
+  "Search tasks": "البحث في المهام",
+  "Sort by": "ترتيب حسب",
+  "No time planned": "لا وقت مخطط",
+  "About {hours} h of study still to plan": "حوالي {hours} ساعة من الدراسة لم تُخطَّط بعد",
+  "Actions for {title}": "إجراءات {title}",
+  "Task deleted": "تم حذف المهمة",
+  "Couldn’t delete the task. Try again.": "تعذّر حذف المهمة. حاول مرة أخرى.",
+  "Delete this task?": "هل تريد حذف هذه المهمة؟",
+  "“{title}” will be gone for good.": "سيتم حذف «{title}» نهائيًا.",
+  "No tasks match your search": "لا توجد مهام تطابق بحثك",
+  "No course": "بدون مقرر",
+  "Another course...": "مقرر آخر..."
 }

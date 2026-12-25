@@ -47,6 +47,10 @@ export const GET = withErrorHandler(async (request) => {
            ${effectiveStatus()} AS status,
            a.submitted_at, a.score::float8 AS score, a.points_possible::float8 AS points_possible,
            a.graded_at, a.grade,
+           (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM tb.ends_at - GREATEST(tb.starts_at, now())) / 60), 0)::float8
+            FROM app.time_blocks tb
+            WHERE tb.assignment_id = a.id AND tb.user_id = ${user.user_id}::uuid
+              AND NOT tb.completed AND tb.ends_at > now()) AS planned_minutes,
            (SELECT jsonb_build_object('comments', f.comments, 'rubric', f.rubric)
             FROM app.assignment_feedback f WHERE f.assignment_id = a.id AND f.user_id = ${user.user_id}::uuid) AS feedback,
            a.created_at, a.updated_at

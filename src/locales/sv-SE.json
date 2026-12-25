@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "Inget planerat de kommande två veckorna",
   "Use these dates in your own calendar app": "Använd datumen i din egen kalenderapp",
   "Drag a study block to move it": "Dra ett studiepass för att flytta det",
-  "Calendar options": "Kalenderalternativ"
+  "Calendar options": "Kalenderalternativ",
+  "Search tasks": "Sök uppgifter",
+  "Sort by": "Sortera efter",
+  "No time planned": "Ingen tid planerad",
+  "About {hours} h of study still to plan": "Cirka {hours} h studietid kvar att planera",
+  "Actions for {title}": "Åtgärder för {title}",
+  "Task deleted": "Uppgiften togs bort",
+  "Couldn’t delete the task. Try again.": "Det gick inte att ta bort uppgiften. Försök igen.",
+  "Delete this task?": "Ta bort den här uppgiften?",
+  "“{title}” will be gone for good.": "”{title}” tas bort för alltid.",
+  "No tasks match your search": "Inga uppgifter matchar din sökning",
+  "No course": "Ingen kurs",
+  "Another course...": "Annan kurs..."
 }

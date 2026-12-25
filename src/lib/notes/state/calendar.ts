@@ -91,6 +91,11 @@ function movedDate(
   return addDaysToDateKey(dateKey, view === "week" ? direction * 7 : direction);
 }
 
+function refreshPlannedTime(block?: Pick<TimeBlock, "assignment_id">) {
+  if (!block?.assignment_id) return;
+  void useAssignmentStore.getState().fetchAssignments({ quiet: true });
+}
+
 const today = formatDateKey(new Date());
 
 const useCalendarStore = create<CalendarState>()(
@@ -249,6 +254,7 @@ const useCalendarStore = create<CalendarState>()(
             assignment_type: assignment.assignment_type,
           } : created;
           set((state) => ({ timeBlocks: [...state.timeBlocks, linked] }));
+          refreshPlannedTime(linked);
           return linked;
         } catch {
           return null;
@@ -269,6 +275,7 @@ const useCalendarStore = create<CalendarState>()(
               block.id === id ? { ...block, starts_at, ends_at, pomodoro_count } : block,
             ),
           }));
+          refreshPlannedTime(get().timeBlocks.find((block) => block.id === id));
           return true;
         } catch {
           return false;
@@ -296,6 +303,7 @@ const useCalendarStore = create<CalendarState>()(
           if (res.ok) {
             // a refresh already in flight may still return the old value
             activeTimeBlockFetch?.set(id, completed);
+            refreshPlannedTime(block);
             return true;
           }
         } catch {
@@ -313,6 +321,7 @@ const useCalendarStore = create<CalendarState>()(
       },
 
       deleteTimeBlock: async (id) => {
+        const removed = get().timeBlocks.find((block) => block.id === id);
         try {
           const res = await fetch(`/api/time-blocks/${id}`, {
             method: "DELETE",
@@ -321,6 +330,7 @@ const useCalendarStore = create<CalendarState>()(
           set((state) => ({
             timeBlocks: state.timeBlocks.filter((block) => block.id !== id),
           }));
+          refreshPlannedTime(removed);
           return true;
         } catch {
           return false;

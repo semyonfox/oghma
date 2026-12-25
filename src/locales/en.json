@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "Nothing planned in the next two weeks",
   "Use these dates in your own calendar app": "Use these dates in your own calendar app",
   "Drag a study block to move it": "Drag a study block to move it",
-  "Calendar options": "Calendar options"
+  "Calendar options": "Calendar options",
+  "Search tasks": "Search tasks",
+  "Sort by": "Sort by",
+  "No time planned": "No time planned",
+  "About {hours} h of study still to plan": "About {hours} h of study still to plan",
+  "Actions for {title}": "Actions for {title}",
+  "Task deleted": "Task deleted",
+  "Couldn’t delete the task. Try again.": "Couldn’t delete the task. Try again.",
+  "Delete this task?": "Delete this task?",
+  "“{title}” will be gone for good.": "“{title}” will be gone for good.",
+  "No tasks match your search": "No tasks match your search",
+  "No course": "No course",
+  "Another course...": "Another course..."
 }
