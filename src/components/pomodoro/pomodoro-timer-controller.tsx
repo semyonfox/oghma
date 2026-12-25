@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import usePomodoroStore, { restorePomodoro } from '@/lib/notes/state/pomodoro'
 import { triggerCelebration } from "@/lib/celebration";
 
+const FocusPicker = dynamic(() => import("./focus-picker"), { ssr: false });
 const PomodoroStatusBar = dynamic(() => import("./pomodoro-status-bar"), {
   ssr: false,
 });
@@ -30,6 +31,7 @@ export default function PomodoroTimerController() {
     resume,
     skip,
     stop,
+    picking,
   } = usePomodoroStore()
   const prevCompletedRef = useRef(completedFocusSessions);
 
@@ -53,7 +55,7 @@ export default function PomodoroTimerController() {
     return () => document.removeEventListener('visibilitychange', catchUp);
   }, [tick]);
 
-  if (phase === 'idle') return null
+  if (phase === 'idle') return picking ? <FocusPicker /> : null
 
   return (
     <PomodoroStatusBar

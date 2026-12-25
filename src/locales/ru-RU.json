@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "«{title}» будет удалена навсегда.",
   "No tasks match your search": "Нет задач по вашему запросу",
   "No course": "Без курса",
-  "Another course...": "Другой курс..."
+  "Another course...": "Другой курс...",
+  "What are you working on?": "Над чем вы работаете?",
+  "No task, just the timer": "Без задачи, только таймер",
+  "Due {date}": "Срок: {date}"
 }

@@ -19,10 +19,9 @@ export default function NotesError({
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[50dvh] p-8 bg-app-page">
-      <h2 className="font-serif text-2xl font-semibold mb-2">
+      <h2 className="font-serif text-2xl font-semibold mb-4">
         {t("error.editor_error")}
       </h2>
-      <p className="text-sm text-text-tertiary mb-4">{error.message}</p>
       <button
         onClick={reset}
         className="px-4 py-2 text-sm bg-action text-on-action rounded-radius-md hover:bg-action-hover transition-colors"

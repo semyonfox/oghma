@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "“{title}” हमेशा के लिए हट जाएगा।",
   "No tasks match your search": "आपकी खोज से कोई कार्य मेल नहीं खाता",
   "No course": "कोई कोर्स नहीं",
-  "Another course...": "दूसरा कोर्स..."
+  "Another course...": "दूसरा कोर्स...",
+  "What are you working on?": "आप किस पर काम कर रहे हैं?",
+  "No task, just the timer": "कोई कार्य नहीं, सिर्फ़ टाइमर",
+  "Due {date}": "नियत तिथि: {date}"
 }

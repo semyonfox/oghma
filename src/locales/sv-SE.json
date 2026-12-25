@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "”{title}” tas bort för alltid.",
   "No tasks match your search": "Inga uppgifter matchar din sökning",
   "No course": "Ingen kurs",
-  "Another course...": "Annan kurs..."
+  "Another course...": "Annan kurs...",
+  "What are you working on?": "Vad arbetar du med?",
+  "No task, just the timer": "Ingen uppgift, bara timern",
+  "Due {date}": "Inlämning {date}"
 }

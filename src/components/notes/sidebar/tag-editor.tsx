@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -421,7 +422,7 @@ function TagEditorPanel({
     setError(null);
     await work()
       .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : t("This change could not be saved. Try again."));
+        setError(userMessage(cause, t("This change could not be saved. Try again.")));
       })
       .finally(() => setBusy(false));
   };
