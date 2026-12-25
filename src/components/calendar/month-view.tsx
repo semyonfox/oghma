@@ -12,6 +12,7 @@ import useAssignmentDrop from "./use-assignment-drop";
 import useCalendarItemActions from "./use-calendar-item-actions";
 import { buildMonthCells, nextFreeStudyHour } from "@/components/calendar/month-view-utils";
 import DoneCircle from "./done-circle";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 function dayOfMonth(dateStr: string): string {
   return String(Number(dateStr.split("-")[2]));
@@ -37,8 +38,8 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
 
   const anchor = new Date(currentDate);
 
-  const weekdayFormatter = new Intl.DateTimeFormat(activeLocale, { weekday: "short" });
-  const dateFormatter = new Intl.DateTimeFormat(activeLocale, {
+  const weekdayFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), { weekday: "short" });
+  const dateFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     weekday: "long",
     year: "numeric",
     month: "long",

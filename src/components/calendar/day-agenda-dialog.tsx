@@ -11,6 +11,7 @@ import DayAgenda from "@/components/calendar/day-agenda";
 import { parseLocalDateKey } from "@/lib/notes/utils/calendar-date";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 interface DayAgendaDialogProps {
   open: boolean;
@@ -31,7 +32,7 @@ export default function DayAgendaDialog({
   const { t, activeLocale } = useI18n();
   const date = parseLocalDateKey(dateKey);
   const title = date
-    ? new Intl.DateTimeFormat(activeLocale, {
+    ? new Intl.DateTimeFormat(dateLocale(activeLocale), {
         weekday: "long",
         day: "numeric",
         month: "long",

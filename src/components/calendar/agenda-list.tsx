@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/lib/i18n/date-locale";
 import { useState } from "react";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 import DeadlineMoved from "@/components/assignments/deadline-moved";
@@ -35,9 +36,9 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
   const { toggleBlock, toggleAssignment } = useCalendarItemActions();
   const [blockToMove, setBlockToMove] = useState<TimeBlock | null>(null);
   const today = formatDateKey(new Date());
-  const time = new Intl.DateTimeFormat(activeLocale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const weekday = new Intl.DateTimeFormat(activeLocale, { weekday: "long" });
-  const dayMonth = new Intl.DateTimeFormat(activeLocale, { day: "numeric", month: "long" });
+  const time = new Intl.DateTimeFormat(dateLocale(activeLocale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const weekday = new Intl.DateTimeFormat(dateLocale(activeLocale), { weekday: "long" });
+  const dayMonth = new Intl.DateTimeFormat(dateLocale(activeLocale), { day: "numeric", month: "long" });
 
   const byDate = new Map<string, Item[]>();
   const place = (item: Item) => {
