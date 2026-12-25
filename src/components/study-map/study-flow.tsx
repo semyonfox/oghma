@@ -1065,8 +1065,8 @@ export default function StudyFlow({
             fit={fit}
           />
           {model.ordered.length === 0 && (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center">
-              <p className="max-w-sm text-sm text-text-secondary">
+            <div className="pointer-events-none absolute inset-x-3 bottom-20 z-20 flex justify-center">
+              <p className="max-w-sm rounded-radius-lg border border-border-subtle bg-surface-overlay px-4 py-3 text-center text-sm text-text-secondary shadow-float">
                 Add notes, slides or files to this module and they will appear
                 here, grouped by topic.
               </p>

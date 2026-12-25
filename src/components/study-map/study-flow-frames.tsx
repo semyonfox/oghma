@@ -56,7 +56,7 @@ export function ModulePanels({
       style={panel}
     >
       <header
-        className="absolute left-10 flex items-baseline gap-4 whitespace-nowrap"
+        className="absolute left-10 right-10 flex items-baseline gap-4 whitespace-nowrap"
         style={{
           top: deckMode ? lerp(30, 32, unfolded) : 32,
           fontSize: deckMode
@@ -66,10 +66,10 @@ export function ModulePanels({
               : 34,
         }}
       >
-        <h2 className="font-semibold tracking-tight text-text">
+        <h2 className="min-w-0 truncate font-semibold tracking-tight text-text">
           {module.name}
         </h2>
-        <span className="text-[0.45em] text-text-tertiary">
+        <span className="shrink-0 text-[0.45em] text-text-tertiary">
           {module.year} ·{" "}
           {
             module.items.filter((item) => item.kind !== "assignment")
@@ -87,7 +87,7 @@ export function ModulePanels({
           <button
             type="button"
             data-open-module={module.mapId}
-            className="self-center rounded-radius-md border border-border-subtle bg-surface px-2.5 py-1 text-[0.4em] font-medium text-text-secondary hover:text-text"
+            className="shrink-0 self-center rounded-radius-md border border-border-subtle bg-surface px-2.5 py-1 text-[0.4em] font-medium text-text-secondary hover:text-text"
           >
             Open module
           </button>
