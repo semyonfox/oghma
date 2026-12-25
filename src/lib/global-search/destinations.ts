@@ -18,7 +18,7 @@ export interface Destination {
 }
 
 export const DESTINATIONS: readonly Destination[] = [
-  { id: "coursework", title: "Coursework", subtitle: "Assignments, grades and feedback", href: "/coursework", keywords: "homework essay project lab marks results score submit submission hand in rubric canvas due" },
+  { id: "coursework", title: "Coursework", subtitle: "Assignments, grades and feedback", href: "/coursework", keywords: "homework essay project lab submit submission hand in rubric canvas due" },
   { id: "coursework-grades", title: "Grades", subtitle: "Coursework marks for each course", href: "/coursework?tab=grades", keywords: "marks results score percentage average breakdown", minor: true },
   { id: "coursework-feedback", title: "Feedback", subtitle: "Coursework comments from your lecturers", href: "/coursework?tab=feedback", keywords: "comments marked graded returned rubric", minor: true },
   { id: "coursework-finished", title: "Finished courses", subtitle: "Coursework from courses that are over", href: "/coursework?finished=1", keywords: "old past completed last semester year previous", minor: true },
@@ -28,7 +28,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: "study-map-topics", title: "Topics", subtitle: "Study map, the module you had open", href: openHref("study-map", "topics"), keywords: "syllabus list approve", minor: true },
   { id: "study-map-materials", title: "Materials", subtitle: "Study map, the module you had open", href: openHref("study-map", "materials"), keywords: "files lectures slides sources list", minor: true },
   { id: "study-map-add", title: "Add materials", subtitle: "Study map, the module you had open", href: openHref("study-map", "add"), keywords: "files lectures slides sources", minor: true },
-  { id: "study-map-exams", title: "Exam history", subtitle: "Study map, the module you had open", href: openHref("study-map", "exams"), keywords: "past papers previous questions", minor: true },
+  { id: "study-map-exams", title: "Exam history", subtitle: "Study map, the module you had open", href: openHref("study-map", "exams"), keywords: "past papers old previous questions", minor: true },
   { id: "study-map-settings", title: "Module settings", subtitle: "Study map, the module you had open", href: openHref("study-map", "settings"), keywords: "rename delete module folder", minor: true },
   { id: "notes", title: "Notes", subtitle: "Open the notes workspace", href: "/notes", keywords: "markdown documents files library folders write lectures pdf slides" },
   { id: "notes-note", title: "New note", subtitle: "Notes", href: openHref("notes", "note"), keywords: "create add write blank page document", minor: true },

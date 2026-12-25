@@ -30,10 +30,10 @@ interface SettingsSection {
 // the settings page and Ctrl K both read this, so a row can't be on one and missing from the other
 export const SETTINGS_SECTIONS = [
   {
-    id: "account", label: "Account", icon: UserCircleIcon, subtitle: "Profile and account details", keywords: "profile personal information details me",
+    id: "account", label: "Account", icon: UserCircleIcon, subtitle: "Profile and account details", keywords: "edit profile personal information details me",
     rows: [
       { id: "avatar", label: "Change avatar", keywords: "profile picture photo image icon" },
-      { id: "name", label: "First name", keywords: "last name surname rename display called" },
+      { id: "name", label: "First name", keywords: "change edit last surname rename display called" },
       { id: "email", label: "Email address", keywords: "mail login" },
       { id: "timezone", label: "Timezone", keywords: "time zone clock hours location" },
       { id: "language", label: "Language", keywords: "translate locale irish gaeilge english spanish french german" },
