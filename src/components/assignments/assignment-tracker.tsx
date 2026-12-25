@@ -3,32 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  PlayIcon,
-  CalendarDaysIcon,
   PlusIcon,
   ArrowPathIcon,
   ChevronRightIcon,
-  PencilSquareIcon,
   AdjustmentsHorizontalIcon,
-  EllipsisHorizontalIcon,
   MagnifyingGlassIcon,
-  TrashIcon,
   CheckIcon,
 } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
 import {
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
   Listbox,
   ListboxButton,
   ListboxOption,
   ListboxOptions,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
   Popover,
   PopoverButton,
   PopoverPanel,
@@ -45,7 +32,6 @@ import useAssignmentStore, {
   type AssignmentTab,
 } from "@/lib/notes/state/assignments";
 import useCourseStore from "@/lib/notes/state/courses";
-import usePomodoroStore from "@/lib/notes/state/pomodoro";
 import {
   getAssignmentDueDayDifference,
   getEffectiveAssignmentStatus,
@@ -58,6 +44,8 @@ import {
   type CourseVisibilityItem,
 } from "@/components/course-visibility/course-visibility-manager";
 import NewTaskModal from "./new-task-modal";
+import CourseRings from "./course-rings";
+import TaskMenu from "./task-menu";
 import RecentGraded from "./recent-graded";
 import AssignmentDetailsTrigger from "./assignment-details-trigger";
 import AssignmentTypeIcon from "./assignment-type-icon";
@@ -73,100 +61,7 @@ interface AssignmentTrackerProps {
   showNewTaskButton?: boolean;
 }
 
-interface CourseRingData {
-  name: string;
-  color: string;
-  done: number;
-  total: number;
-}
-
-function toCourseRings(assignments: Assignment[]): CourseRingData[] {
-  const rings = new Map<string, CourseRingData>();
-  for (const assignment of assignments) {
-    const name = assignment.course_name ?? "Other";
-    const ring = rings.get(name) ?? {
-      name,
-      color: assignment.course_color ?? "var(--color-accent)",
-      done: 0,
-      total: 0,
-    };
-    ring.total += 1;
-    if (assignment.status === "done") ring.done += 1;
-    rings.set(name, ring);
-  }
-  return Array.from(rings.values()).sort((a, b) => a.name.localeCompare(b.name));
-}
-
 const tabs: AssignmentTab[] = ["upcoming", "done", "late"];
-
-function ConcentricRings({ courses }: { courses: CourseRingData[] }) {
-  if (courses.length === 0) return null;
-
-  const size = 120;
-  const center = size / 2;
-  const strokeWidth = 6;
-  const gap = 3;
-  const outerRadius = center - strokeWidth / 2 - 1;
-
-  return (
-    <div className="hidden flex-col items-center gap-2 px-3 py-3 sm:flex">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        {courses.map((course, index) => {
-          const radius = outerRadius - index * (strokeWidth + gap);
-          if (radius <= 0) return null;
-          const circumference = 2 * Math.PI * radius;
-          const progress = course.total > 0 ? course.done / course.total : 0;
-
-          return (
-            <g key={course.name}>
-              <circle
-                cx={center}
-                cy={center}
-                r={radius}
-                fill="none"
-                strokeWidth={strokeWidth}
-                className="stroke-border-subtle"
-              />
-              {progress > 0 && (
-                <circle
-                  cx={center}
-                  cy={center}
-                  r={radius}
-                  fill="none"
-                  strokeWidth={strokeWidth}
-                  stroke={course.color}
-                  strokeDasharray={`${circumference * progress} ${circumference * (1 - progress)}`}
-                  strokeLinecap="round"
-                  transform={`rotate(-90 ${center} ${center})`}
-                />
-              )}
-            </g>
-          );
-        })}
-      </svg>
-
-      <div className="flex max-w-full flex-col gap-1">
-        {courses.map((course) => {
-          const progress =
-            course.total > 0 ? Math.round((course.done / course.total) * 100) : 0;
-          return (
-            <div
-              key={course.name}
-              className="flex items-center gap-1.5 text-xs leading-4 text-text-tertiary"
-            >
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: course.color }}
-              />
-              <span className="max-w-[120px] truncate">{course.name}</span>
-              <span className="ml-auto font-mono tabular-nums opacity-70">{progress}%</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 function urgencyLabel(
   assignment: Assignment,
@@ -239,13 +134,6 @@ function isVisibleInTab(assignment: Assignment, tab: AssignmentTab, now: Date) {
   return status === "late";
 }
 
-interface TaskAction {
-  label: string;
-  icon: typeof PlayIcon;
-  run: () => void;
-  danger?: boolean;
-}
-
 /** estimated study time that is neither done nor in the calendar yet */
 function unplannedMinutes({ estimated_hours, logged_hours, planned_minutes = 0 }: Assignment) {
   return Math.max(0, ((estimated_hours ?? 0) - logged_hours) * 60 - planned_minutes);
@@ -281,15 +169,12 @@ export default function AssignmentTracker({
     setIncludeAll,
     setIncludeArchived,
     updateAssignment,
-    deleteAssignment,
     sort,
     setSort,
   } = useAssignmentStore();
-  const pomodoroStart = usePomodoroStore((state) => state.start);
   const [showNewTask, setShowNewTask] = useState(false);
   const [taskToSchedule, setTaskToSchedule] = useState<Assignment | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<Assignment | null>(null);
-  const [taskToDelete, setTaskToDelete] = useState<Assignment | null>(null);
   const [showPlanner, setShowPlanner] = useState(false);
   const [search, setSearch] = useState("");
   const [showCourseManager, setShowCourseManager] = useState(false);
@@ -346,7 +231,6 @@ export default function AssignmentTracker({
         : t("{count} courses", { count: selectedCourses.length });
 
   const base = assignments.filter(matchesCourse);
-  const courseRings = toCourseRings(base);
   const counts = {
     upcoming: base.filter((assignment) => isVisibleInTab(assignment, "upcoming", now))
       .length,
@@ -462,31 +346,6 @@ export default function AssignmentTracker({
   const handleRestoreArchivedCourses = async (items: CourseVisibilityItem[]) => {
     await Promise.all(items.map((item) => unarchiveCourse(item.courseId)));
     await refreshAssignmentsAndSettings();
-  };
-
-  const taskActions = (assignment: Assignment): TaskAction[] => {
-    const own = assignment.source === "manual";
-    return [
-      ...(own ? [{ label: t("Edit task"), icon: PencilSquareIcon, run: () => setTaskToEdit(assignment) }] : []),
-      { label: t("Add study block"), icon: CalendarDaysIcon, run: () => setTaskToSchedule(assignment) },
-      ...(assignment.status === "done" ? [] : [{
-        label: t("Start Focus"),
-        icon: PlayIcon,
-        run: () => void pomodoroStart({
-          assignmentId: assignment.id,
-          assignmentTitle: assignment.title,
-          courseName: assignment.course_name ?? undefined,
-          courseColor: assignment.course_color ?? undefined,
-        }),
-      }]),
-      ...(own ? [{ label: t("Delete"), icon: TrashIcon, run: () => setTaskToDelete(assignment), danger: true }] : []),
-    ];
-  };
-
-  const handleDelete = async (assignment: Assignment) => {
-    setTaskToDelete(null);
-    if (await deleteAssignment(assignment.id)) toast.success(t("Task deleted"));
-    else toast.error(t("Couldn’t delete the task. Try again."));
   };
 
   const renderAssignments = (tab: AssignmentTab) => {
@@ -639,33 +498,12 @@ export default function AssignmentTracker({
                 </span>
               )}
             </div>
-            <div className="flex shrink-0 items-center">
-              <Menu>
-                <MenuButton
-                  className={`relative z-20 flex ${actionSize} shrink-0 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
-                  aria-label={t("Actions for {title}", { title: assignment.title })}
-                >
-                  <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
-                </MenuButton>
-                <MenuItems
-                  anchor="bottom end"
-                  className="z-[80] w-52 rounded-radius-lg border border-border-subtle bg-surface-overlay p-1 text-sm text-text shadow-float [--anchor-gap:4px] [--anchor-padding:8px] focus:outline-none"
-                >
-                  {taskActions(assignment).map(({ label, icon: Icon, run, danger }) => (
-                    <MenuItem key={label}>
-                      <button
-                        type="button"
-                        onClick={run}
-                        className={`flex min-h-11 w-full items-center gap-2.5 rounded-radius-sm px-2.5 text-left data-[focus]:bg-subtle-hover lg:min-h-9 ${danger ? "text-error-700 dark:text-error-400" : ""}`}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {label}
-                      </button>
-                    </MenuItem>
-                  ))}
-                </MenuItems>
-              </Menu>
-            </div>
+            <TaskMenu
+              assignment={assignment}
+              buttonClassName={actionSize}
+              onEdit={() => setTaskToEdit(assignment)}
+              onSchedule={() => setTaskToSchedule(assignment)}
+            />
           </div>
 
           {hoursEstimated > 0 && (
@@ -831,7 +669,7 @@ export default function AssignmentTracker({
       </div>
 
       {surface === "full" && <RecentGraded assignments={base} />}
-      {surface === "full" && <ConcentricRings courses={courseRings} />}
+      {surface === "full" && <CourseRings assignments={base} />}
 
       {error && assignments.length > 0 && (
         <div
@@ -941,29 +779,6 @@ export default function AssignmentTracker({
           onRefresh={() => window.dispatchEvent(new CustomEvent("oghma:time-block-changed"))}
         />
       )}
-      <Dialog open={taskToDelete !== null} onClose={() => setTaskToDelete(null)} role="alertdialog" className="relative z-[90]">
-        <DialogBackdrop className="fixed inset-0 bg-black/50" />
-        <div className="fixed inset-0 flex items-center justify-center p-4">
-          <DialogPanel className="w-full max-w-sm rounded-radius-lg border border-border-subtle bg-surface-overlay p-5 shadow-xl">
-            <DialogTitle className="text-base font-semibold text-text">{t("Delete this task?")}</DialogTitle>
-            <p className="mt-2 break-words text-sm text-text-secondary">
-              {t("“{title}” will be gone for good.", { title: taskToDelete?.title ?? "" })}
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" autoFocus onClick={() => setTaskToDelete(null)} className="min-h-11 rounded-radius-md px-3 text-sm font-medium text-text-secondary hover:bg-subtle lg:min-h-9">
-                {t("Cancel")}
-              </button>
-              <button
-                type="button"
-                onClick={() => taskToDelete && void handleDelete(taskToDelete)}
-                className="min-h-11 rounded-radius-md bg-error-600 px-3 text-sm font-medium text-white hover:bg-error-700 lg:min-h-9"
-              >
-                {t("Delete")}
-              </button>
-            </div>
-          </DialogPanel>
-        </div>
-      </Dialog>
       <CourseVisibilityDialog
         open={showCourseManager}
         onClose={() => setShowCourseManager(false)}

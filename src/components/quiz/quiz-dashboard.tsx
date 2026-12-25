@@ -233,64 +233,64 @@ export default function QuizDashboard({
 
   return (
     <>
-    <PageBar
-      title={t("quiz.title")}
-      detail={t("quiz.cards_due_summary", {
-        dueCount: visibleDashboard.dueCount,
-        totalCards: visibleDashboard.totalCards,
-      })}
-      actions={startButton("h-8 rounded-radius-md px-3 text-xs")}
-    />
-    <div className="max-w-container-content mx-auto px-4 py-5 sm:px-6 lg:py-6">
-      {/* phones show the title and counts in the app header, as in the mockup */}
-      {startButton("mb-4 min-h-12 w-full rounded-radius-lg px-5 text-sm sm:mb-6 lg:hidden")}
-
-      <ExamStrip courses={courses} onReview={(id) => startReview("all", undefined, id)} disabled={!!startingSession} />
-
-      <StatsRow
-        mastery={visibleDashboard.mastery}
-        dueCount={visibleDashboard.dueCount}
-        reviewedToday={visibleDashboard.reviewedToday}
-        weekAccuracy={visibleDashboard.weekAccuracy}
-        currentStreak={visibleDashboard.currentStreak}
+      <PageBar
+        title={t("quiz.title")}
+        detail={t("quiz.cards_due_summary", {
+          dueCount: visibleDashboard.dueCount,
+          totalCards: visibleDashboard.totalCards,
+        })}
+        actions={startButton("h-8 rounded-radius-md px-3 text-xs")}
       />
+      <div className="max-w-container-content mx-auto px-4 py-5 sm:px-6 lg:py-6">
+        {/* phones show the title and counts in the app header, as in the mockup */}
+        {startButton("mb-4 min-h-12 w-full rounded-radius-lg px-5 text-sm sm:mb-6 lg:hidden")}
 
-      <div className="mt-6">
-        <CourseList
-          courses={visibleCourses}
-          onSelectCourse={(courseId) => {
-            if (courseId === null) startReview("all");
-            else startReview("course", courseId);
-          }}
-          allNotesStats={
-            visibleDashboard.totalCards > 0
-              ? {
-                  totalCards: visibleDashboard.totalCards,
-                  dueCount: visibleDashboard.dueCount,
-                  mastery: visibleDashboard.mastery,
-                }
-              : null
-          }
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          loadingCourseId={startingSession}
-          showArchived={showArchived}
-          onToggleArchived={toggleShowArchived}
-          onOpenManager={() => setManagerOpen(true)}
+        <ExamStrip courses={courses} onReview={(id) => startReview("all", undefined, id)} disabled={!!startingSession} />
+
+        <StatsRow
+          mastery={visibleDashboard.mastery}
+          dueCount={visibleDashboard.dueCount}
+          reviewedToday={visibleDashboard.reviewedToday}
+          weekAccuracy={visibleDashboard.weekAccuracy}
+          currentStreak={visibleDashboard.currentStreak}
+        />
+
+        <div className="mt-6">
+          <CourseList
+            courses={visibleCourses}
+            onSelectCourse={(courseId) => {
+              if (courseId === null) startReview("all");
+              else startReview("course", courseId);
+            }}
+            allNotesStats={
+              visibleDashboard.totalCards > 0
+                ? {
+                    totalCards: visibleDashboard.totalCards,
+                    dueCount: visibleDashboard.dueCount,
+                    mastery: visibleDashboard.mastery,
+                  }
+                : null
+            }
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            loadingCourseId={startingSession}
+            showArchived={showArchived}
+            onToggleArchived={toggleShowArchived}
+            onOpenManager={() => setManagerOpen(true)}
+          />
+        </div>
+
+        <AchievementsSection />
+
+        <CourseVisibilityDialog
+          open={managerOpen}
+          onClose={() => setManagerOpen(false)}
+          items={visibilityItems}
+          onToggleCourse={handleSetCourseVisibility}
+          onArchiveAllNoDue={handleArchiveNoDueCourses}
+          onRestoreAll={handleRestoreArchivedCourses}
         />
       </div>
-
-      <AchievementsSection />
-
-      <CourseVisibilityDialog
-        open={managerOpen}
-        onClose={() => setManagerOpen(false)}
-        items={visibilityItems}
-        onToggleCourse={handleSetCourseVisibility}
-        onArchiveAllNoDue={handleArchiveNoDueCourses}
-        onRestoreAll={handleRestoreArchivedCourses}
-      />
-    </div>
     </>
   );
 }

@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "In den nächsten zwei Wochen ist nichts geplant",
   "Use these dates in your own calendar app": "Diese Termine in der eigenen Kalender-App verwenden",
   "Drag a study block to move it": "Lernblock ziehen, um ihn zu verschieben",
-  "Calendar options": "Kalenderoptionen"
+  "Calendar options": "Kalenderoptionen",
+  "Search tasks": "Aufgaben suchen",
+  "Sort by": "Sortieren nach",
+  "No time planned": "Keine Zeit eingeplant",
+  "About {hours} h of study still to plan": "Noch etwa {hours} Std. Lernzeit einzuplanen",
+  "Actions for {title}": "Aktionen für {title}",
+  "Task deleted": "Aufgabe gelöscht",
+  "Couldn’t delete the task. Try again.": "Die Aufgabe konnte nicht gelöscht werden. Versuche es erneut.",
+  "Delete this task?": "Diese Aufgabe löschen?",
+  "“{title}” will be gone for good.": "„{title}“ wird endgültig gelöscht.",
+  "No tasks match your search": "Keine Aufgaben passen zu deiner Suche",
+  "No course": "Kein Kurs",
+  "Another course...": "Anderer Kurs..."
 }

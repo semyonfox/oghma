@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "Níl aon rud beartaithe don choicís seo chugainn",
   "Use these dates in your own calendar app": "Úsáid na dátaí seo i d’aip féilire féin",
   "Drag a study block to move it": "Tarraing bloc staidéir chun é a bhogadh",
-  "Calendar options": "Roghanna féilire"
+  "Calendar options": "Roghanna féilire",
+  "Search tasks": "Cuardaigh tascanna",
+  "Sort by": "Sórtáil de réir",
+  "No time planned": "Gan am pleanáilte",
+  "About {hours} h of study still to plan": "Tuairim is {hours} u staidéir fós le pleanáil",
+  "Actions for {title}": "Gníomhartha do {title}",
+  "Task deleted": "Scriosadh an tasc",
+  "Couldn’t delete the task. Try again.": "Níorbh fhéidir an tasc a scriosadh. Bain triail eile as.",
+  "Delete this task?": "Scrios an tasc seo?",
+  "“{title}” will be gone for good.": "Scriosfar “{title}” go buan.",
+  "No tasks match your search": "Níl aon tasc ag teacht le do chuardach",
+  "No course": "Gan chúrsa",
+  "Another course...": "Cúrsa eile..."
 }

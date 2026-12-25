@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "अगले दो हफ़्तों में कुछ तय नहीं है",
   "Use these dates in your own calendar app": "इन तारीखों को अपने कैलेंडर ऐप में इस्तेमाल करें",
   "Drag a study block to move it": "अध्ययन सत्र को खिसकाने के लिए उसे खींचें",
-  "Calendar options": "कैलेंडर विकल्प"
+  "Calendar options": "कैलेंडर विकल्प",
+  "Search tasks": "कार्य खोजें",
+  "Sort by": "इसके अनुसार क्रमित करें",
+  "No time planned": "कोई समय तय नहीं",
+  "About {hours} h of study still to plan": "लगभग {hours} घंटे की पढ़ाई की योजना बाकी है",
+  "Actions for {title}": "{title} के लिए कार्रवाइयाँ",
+  "Task deleted": "कार्य हटाया गया",
+  "Couldn’t delete the task. Try again.": "कार्य हटाया नहीं जा सका। फिर से कोशिश करें।",
+  "Delete this task?": "यह कार्य हटाएँ?",
+  "“{title}” will be gone for good.": "“{title}” हमेशा के लिए हट जाएगा।",
+  "No tasks match your search": "आपकी खोज से कोई कार्य मेल नहीं खाता",
+  "No course": "कोई कोर्स नहीं",
+  "Another course...": "दूसरा कोर्स..."
 }

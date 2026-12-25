@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "No hay nada previsto en las próximas dos semanas",
   "Use these dates in your own calendar app": "Usa estas fechas en tu propia app de calendario",
   "Drag a study block to move it": "Arrastra un bloque de estudio para moverlo",
-  "Calendar options": "Opciones del calendario"
+  "Calendar options": "Opciones del calendario",
+  "Search tasks": "Buscar tareas",
+  "Sort by": "Ordenar por",
+  "No time planned": "Sin tiempo planificado",
+  "About {hours} h of study still to plan": "Quedan unas {hours} h de estudio por planificar",
+  "Actions for {title}": "Acciones para {title}",
+  "Task deleted": "Tarea eliminada",
+  "Couldn’t delete the task. Try again.": "No se pudo eliminar la tarea. Inténtalo de nuevo.",
+  "Delete this task?": "¿Eliminar esta tarea?",
+  "“{title}” will be gone for good.": "«{title}» se eliminará para siempre.",
+  "No tasks match your search": "Ninguna tarea coincide con tu búsqueda",
+  "No course": "Sin curso",
+  "Another course...": "Otro curso..."
 }

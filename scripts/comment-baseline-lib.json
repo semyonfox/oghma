@@ -243,6 +243,7 @@
   "server-events/hub.ts": 7,
   "server-events/poller.ts": 2,
   "server-events/types.ts": 1,
+  "src/lib/notes/state/assignments.ts": 7,
   "storage/base.ts": 14,
   "storage/file-names.ts": 5,
   "storage/init.ts": 1,

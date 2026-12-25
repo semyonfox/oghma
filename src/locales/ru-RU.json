@@ -1535,5 +1535,17 @@
   "Nothing planned in the next two weeks": "На ближайшие две недели ничего не запланировано",
   "Use these dates in your own calendar app": "Использовать эти даты в своём календаре",
   "Drag a study block to move it": "Перетащите учебный блок, чтобы переместить его",
-  "Calendar options": "Параметры календаря"
+  "Calendar options": "Параметры календаря",
+  "Search tasks": "Поиск задач",
+  "Sort by": "Сортировать по",
+  "No time planned": "Время не запланировано",
+  "About {hours} h of study still to plan": "Осталось запланировать около {hours} ч учёбы",
+  "Actions for {title}": "Действия для {title}",
+  "Task deleted": "Задача удалена",
+  "Couldn’t delete the task. Try again.": "Не удалось удалить задачу. Попробуйте ещё раз.",
+  "Delete this task?": "Удалить эту задачу?",
+  "“{title}” will be gone for good.": "«{title}» будет удалена навсегда.",
+  "No tasks match your search": "Нет задач по вашему запросу",
+  "No course": "Без курса",
+  "Another course...": "Другой курс..."
 }
