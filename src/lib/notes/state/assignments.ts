@@ -15,6 +15,7 @@ export interface Assignment {
   course_name: string | null;
   course_color: string | null;
   due_at: string | null;
+  previous_due_at?: string | null;
   unlock_at?: string | null;
   lock_at?: string | null;
   status: "upcoming" | "in_progress" | "done" | "late";
@@ -76,7 +77,7 @@ interface AssignmentState {
   createAssignment: (data: Partial<Assignment>) => Promise<Assignment | null>;
   updateAssignment: (
     id: string,
-    data: Partial<Assignment>,
+    data: Partial<Assignment> & { seen_due_at?: string },
     options?: { replan?: boolean },
   ) => Promise<Assignment | null>;
   deleteAssignment: (id: string) => Promise<boolean>;

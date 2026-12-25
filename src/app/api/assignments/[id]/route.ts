@@ -26,7 +26,7 @@ export const GET = withErrorHandler(async (
            canvas_assignment_id::text AS canvas_assignment_id,
            title, description, course_name, course_color,
            -- older databases kept these as NUMERIC, which postgres.js returns as strings
-           due_at, estimated_hours::float8 AS estimated_hours, logged_hours::float8 AS logged_hours, source, assignment_type,
+           due_at, previous_due_at, estimated_hours::float8 AS estimated_hours, logged_hours::float8 AS logged_hours, source, assignment_type,
            ${effectiveStatus()} AS status,
            submitted_at, score::float8 AS score, points_possible::float8 AS points_possible,
            graded_at, grade,
@@ -52,14 +52,16 @@ export const PATCH = withErrorHandler(async (
 
   const validation = validateBody(assignmentUpdateSchema, await parseJson(request));
   if (!validation.success) return validation.response;
-  const updates: Record<string, unknown> = { ...validation.data };
-
-  updates.updated_at = new Date();
+  const { seen_due_at, ...changes } = validation.data;
+  const updates: Record<string, unknown> = { ...changes, updated_at: new Date() };
 
   const result = await sql`
     WITH updated AS (
       UPDATE app.assignments
       SET ${sql(updates, ...Object.keys(updates))}
+        ${seen_due_at
+          ? sql`, previous_due_at = CASE WHEN due_at = ${seen_due_at}::timestamptz THEN NULL ELSE ${seen_due_at}::timestamptz END`
+          : sql``}
       WHERE id = ${id}::uuid AND user_id = ${user.user_id}::uuid
       RETURNING *
     )
@@ -67,7 +69,7 @@ export const PATCH = withErrorHandler(async (
            canvas_course_id::text AS canvas_course_id,
            canvas_assignment_id::text AS canvas_assignment_id,
            title, description, course_name, course_color,
-           due_at, estimated_hours::float8 AS estimated_hours, logged_hours::float8 AS logged_hours, source, assignment_type,
+           due_at, previous_due_at, estimated_hours::float8 AS estimated_hours, logged_hours::float8 AS logged_hours, source, assignment_type,
            ${effectiveStatus()} AS status,
            submitted_at, score::float8 AS score, points_possible::float8 AS points_possible,
            graded_at, grade,

@@ -18,6 +18,7 @@ import AssignmentMaterials from "./assignment-materials";
 import { AssignmentFileView, type AssignmentFile } from "./assignment-file";
 import SubmissionForm from "./submission-form";
 import { AssignmentPanel, AttemptRecord, FeedbackRecord, PledgeAcceptance } from "./assignment-record";
+import DeadlineMoved from "./deadline-moved";
 import { formatDate, WorkStatus } from "./coursework-labels";
 
 export interface CourseworkSelection {
@@ -169,6 +170,9 @@ export default function AssignmentDetails({
   }, [details, now, sent]);
 
   const live = assignment.source === "coursework";
+  const savedId = live ? details?.trackerId : assignment.id;
+  const { assignments } = useAssignmentStore();
+  const saved = assignments.find(({ id }) => id === savedId);
   const item: StudentAssignment =
     details?.assignment ??
     (live
@@ -247,6 +251,7 @@ export default function AssignmentDetails({
                     )}
                   {unopened && dateLabel(t("Available from"), item.unlock_at)}
                 </dl>
+                {saved && <DeadlineMoved assignment={saved} shownDueAt={item.due_at} className="mt-1" />}
               </div>
               <button
                 type="button"

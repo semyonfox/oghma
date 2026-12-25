@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
+import DeadlineMoved from "@/components/assignments/deadline-moved";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useCalendarStore, { type CalendarExam, type TimeBlock } from "@/lib/notes/state/calendar";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -136,6 +137,7 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
                         <p className="-mt-2 truncate px-1 pb-1 text-[13px] text-text-tertiary">
                           {t("Due")}{task.course_name ? ` · ${task.course_name}` : ""}
                         </p>
+                        <DeadlineMoved assignment={task} className="justify-between px-1" />
                       </div>
                     </li>
                   );

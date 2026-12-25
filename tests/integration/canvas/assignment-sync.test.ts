@@ -57,6 +57,23 @@ describe("Canvas assignment sync with PostgreSQL", () => {
     expect(count).toBe(1);
   });
 
+  it("keeps the due date the student last saw until Canvas moves it back", async () => {
+    const userId = await user();
+    const sync = async (due_at: string) => {
+      await syncAssignmentMetadata("42", userId, "Course", client([{ id: "1", name: "Lab", due_at }]));
+      const [row] = await sql<{ previous_due_at: Date | null }[]>`
+        SELECT previous_due_at FROM app.assignments WHERE user_id = ${userId}::uuid
+      `;
+      return row.previous_due_at?.toISOString() ?? null;
+    };
+
+    expect(await sync("2030-03-06T23:59:00Z")).toBeNull();
+    expect(await sync("2030-03-06T23:59:59Z")).toBeNull();
+    expect(await sync("2030-03-09T17:00:00Z")).toBe("2030-03-06T23:59:59.000Z");
+    expect(await sync("2030-03-10T17:00:00Z")).toBe("2030-03-06T23:59:59.000Z");
+    expect(await sync("2030-03-06T23:59:00Z")).toBeNull();
+  });
+
   it("removes assignments deleted in Canvas but keeps other courses and manual tasks", async () => {
     const userId = await user();
     const kept = { id: "1", name: "Kept", due_at: "2030-01-01T00:00:00Z" };

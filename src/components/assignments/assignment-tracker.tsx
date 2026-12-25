@@ -48,6 +48,7 @@ import CourseRings from "./course-rings";
 import TaskMenu from "./task-menu";
 import RecentGraded from "./recent-graded";
 import AssignmentDetailsTrigger from "./assignment-details-trigger";
+import DeadlineMoved from "./deadline-moved";
 import AssignmentTypeIcon from "./assignment-type-icon";
 import { formatDate } from "./coursework-labels";
 
@@ -505,6 +506,7 @@ export default function AssignmentTracker({
               onSchedule={() => setTaskToSchedule(assignment)}
             />
           </div>
+          <DeadlineMoved assignment={assignment} className={`justify-between ${detailsIndent}`} />
 
           {hoursEstimated > 0 && (
             <div className={`${compact ? "mt-1.5" : "mt-2"} flex items-center gap-2 ${detailsIndent}`}>

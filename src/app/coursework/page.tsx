@@ -133,8 +133,8 @@ function Coursework({ userId }: { userId: string | null }) {
   }, [setActiveNav]);
   useEffect(preloadAssignmentDetails, []);
   useEffect(() => {
-    if ((!courseId && !completed && tab === "feedback") || overview.error != null) void fetchAssignments();
-  }, [fetchAssignments, tab, courseId, completed, overview.error, version]);
+    void fetchAssignments();
+  }, [fetchAssignments, version]);
 
   function navigate(nextTab: Tab, id = courseId, finished = completed) {
     const query = new URLSearchParams();

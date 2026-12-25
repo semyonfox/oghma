@@ -1579,5 +1579,6 @@
   "{count} min": "{count} मिनट",
   "Start {count} min": "{count} मिनट शुरू करें",
   "Hours to revise": "दोहराने के घंटे",
-  "Plan study time uses this to add revision blocks before the exam.": "अध्ययन योजना इससे परीक्षा से पहले दोहराने के सत्र जोड़ती है।"
+  "Plan study time uses this to add revision blocks before the exam.": "अध्ययन योजना इससे परीक्षा से पहले दोहराने के सत्र जोड़ती है।",
+  "Moved from {from} to {to}": "{from} से {to} पर बदला गया"
 }
