@@ -156,12 +156,13 @@ export default function AssignmentDetails({
     feedback: t("Feedback"),
     history: t("Attempts"),
   };
+  const unopened = !!item.unlock_at && Date.parse(item.unlock_at) > now;
   const showForm = details && endpoint && !details.restriction && !sent;
 
-  function dateLabel(label: string, value: string | null | undefined, empty?: string) {
+  function dateLabel(label: string, value: string | null | undefined, empty?: string, className = "") {
     if (!value && !empty) return null;
     return (
-      <div className="min-w-0">
+      <div className={`min-w-0 ${className}`}>
         <dt className="text-text-tertiary">{label}</dt>
         <dd>{value ? <time dateTime={value}>{formatDate(value, activeLocale)}</time> : empty}</dd>
       </div>
@@ -195,8 +196,13 @@ export default function AssignmentDetails({
               <dl className="mt-2 flex gap-x-4 text-xs tabular-nums text-text-secondary sm:gap-x-8 sm:text-sm [@media(max-height:30rem)]:hidden">
                 {dateLabel(t("Due"), item.due_at, t("No due date"))}
                 {endpoint &&
-                  dateLabel(t("Available until"), item.lock_at, details ? t("No closing date") : "–")}
-                {dateLabel(t("Available from"), item.unlock_at)}
+                  dateLabel(
+                    t("Available until"),
+                    item.lock_at,
+                    details ? t("No closing date") : "–",
+                    unopened ? "max-sm:hidden" : "",
+                  )}
+                {unopened && dateLabel(t("Available from"), item.unlock_at)}
               </dl>
             </div>
             <button
