@@ -39,7 +39,7 @@ Version 0.1.2 was the first build with the updater. Earlier installations need a
 
 ## Limits and verification
 
-The web workspace requires a connection for initial loading and sync. This does not add offline library sync, native notifications or silent installation. Rendering and keyboard behaviour depend on Android System WebView. Browser viewport tests cannot establish physical-device keyboard, OAuth return or APK installer behaviour.
+The web workspace requires a connection for initial loading and sync. It has no offline library sync, push notifications or silent installation. Rendering and keyboard behaviour depend on Android System WebView. Browser viewport tests cannot establish physical-device keyboard, OAuth return or APK installer behaviour.
 
 For a release, run mobile type checking and contract tests, root type checking and focused web tests, then build and inspect a signed non-debuggable APK. Verify editor input/save, inline PDF canvases, light/dark themes and phone-width overflow with rendered browser evidence. Check the APK package, version, signing certificate, declared permissions and 16 KB alignment before staging.
 
@@ -213,3 +213,17 @@ debuggable and passes 16 KB ZIP alignment. The only permission added since 0.1.4
 is `ACCESS_NETWORK_STATE`. Google's Digital Asset Links API returns the package
 and fingerprint for `oghmanotes.ie`. Installation, provider sign-in return and
 OTA delivery have not been checked on a physical phone.
+
+## 0.1.10 deadline reminders
+
+Status: in source, not released. Needs a new APK, because `expo-notifications` is a native module.
+
+The phone sets its own reminders 48 and 3 hours before a Canvas assignment is due. No push service or server job is involved. The website reads `GET /api/assignments/reminders` on load, when the app comes back to the front and when planner data changes, then passes the list over the bridge as `oghma:reminders`. The app replaces its whole set each time. The list leaves out work that is handed in, marked done or in an archived course.
+
+A phone reminder cannot ask Canvas again when it fires, so its text says when Canvas was last checked. `app.assignments.canvas_checked_at` holds that time. If any listed assignment was checked more than 6 hours ago, the website runs a normal assignment sync first, at most every 30 minutes. Assignments with no check time get no reminder until the next sync.
+
+The app asks once, the first time there is something to remind about. **Settings → Deadline reminders** opens the choice again. Signing out or changing account clears every reminder. Tapping one opens the planner.
+
+The new app adds `OghmaNotesReminders/1` to its user agent. The website does nothing extra for older apps and browsers.
+
+Android may deliver a reminder a few minutes late, because the app does not ask for exact alarms.

@@ -1,6 +1,6 @@
 # OghmaNotes Android alpha
 
-Status: 0.1.9 is the published Android alpha, as of 2026-12-24. It fixes starting the app offline. 0.1.8 moved the app to Expo SDK 58 and React Native 0.88. 0.1.7 shipped the Atlas design pass and the native clean-up made since 0.1.6. 0.1.6 added EAS Update support and the verified App Link that native Google and GitHub sign-in needs. 0.1.5 was never released. The tracked download manifest identifies the APK served by a website deployment. See [mobile engineering notes](../../docs/engineering/mobile-alpha.md) for supported flows, verification and release boundaries.
+Status: 0.1.9 is the published Android alpha, as of 2026-12-24. The source is at 0.1.10, which adds [deadline reminders](../../docs/engineering/mobile-alpha.md#0110-deadline-reminders) and is not released yet. It fixes starting the app offline. 0.1.8 moved the app to Expo SDK 58 and React Native 0.88. 0.1.7 shipped the Atlas design pass and the native clean-up made since 0.1.6. 0.1.6 added EAS Update support and the verified App Link that native Google and GitHub sign-in needs. 0.1.5 was never released. The tracked download manifest identifies the APK served by a website deployment. See [mobile engineering notes](../../docs/engineering/mobile-alpha.md) for supported flows, verification and release boundaries.
 
 This is a separate Expo application using React Native WebView to load the full existing OghmaNotes website, including its rich editor and PDF.js viewer. The existing Next.js website stays at the repository root. It has its own npm lockfile so native dependency versions do not change the web application's React version.
 
@@ -33,7 +33,7 @@ Output: `apps/mobile/dist/oghmanotes-alpha.apk`. It is a release APK with bundle
 
 ## Offline notes
 
-Version 0.1.4 adds explicit read-only downloads for ordinary notes. Save a note with the download action in its editor header, then open Offline notes from navigation or the native loading/error screen. Refresh a copy by downloading it again. PDFs, images, attachments and offline editing are not included. Copies are removed on sign-out, arrival at login/register or an account change. No notifications are requested. See the [mobile engineering notes](../../docs/engineering/mobile-alpha.md#014-offline-notes-and-mobile-navigation) for limits and verification.
+Version 0.1.4 adds explicit read-only downloads for ordinary notes. Save a note with the download action in its editor header, then open Offline notes from navigation or the native loading/error screen. Refresh a copy by downloading it again. PDFs, images, attachments and offline editing are not included. Copies are removed on sign-out, arrival at login/register or an account change. See the [mobile engineering notes](../../docs/engineering/mobile-alpha.md#014-offline-notes-and-mobile-navigation) for limits and verification.
 
 ## In-app updates
 

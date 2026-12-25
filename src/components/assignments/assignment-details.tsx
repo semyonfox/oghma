@@ -10,6 +10,7 @@ import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-co
 import { assignmentFeedbackSchema, type AssignmentFeedback } from "@/lib/canvas/assignment-feedback";
 import { submissionDetails, type SubmissionDetails, type SubmissionReceipt } from "@/lib/canvas/submission";
 import type { StudentAssignment } from "@/lib/canvas-mcp/src/tools/coursework";
+import { syncNativeReminders } from "@/lib/native-app";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -113,6 +114,7 @@ export default function AssignmentDetails({
     if (sent) {
       // a submitted row can leave the tracker and unmount its dialog
       void useAssignmentStore.getState().fetchAssignments();
+      void syncNativeReminders().catch(() => {});
       onSubmitted?.();
     }
   }

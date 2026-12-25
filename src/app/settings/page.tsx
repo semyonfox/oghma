@@ -33,7 +33,7 @@ import CourseVisibilityManager, {
 import EditorThemeSection from "@/components/settings/editor-theme-section";
 import PasswordSection from "@/components/settings/password-section";
 import useCourseStore from "@/lib/notes/state/courses";
-import { postNativeUpdates, postNativeOfflineAccount, useNativeAppBridge } from "@/lib/native-app";
+import { postNativeRemindersOpen, postNativeUpdates, postNativeOfflineAccount, supportsNativeReminders, useNativeAppBridge } from "@/lib/native-app";
 import { useWorkspaceSession } from "@/components/providers/workspace-lifecycle-provider";
 import { resetWorkspaceClientState } from "@/lib/notes/workspace-lifecycle";
 import { publishWorkspaceInvalidation } from "@/lib/notes/workspace-invalidation";
@@ -554,7 +554,12 @@ export default function SettingsPage() {
               </button>
             </div>
             {nativeAppBridge && (
-              <div {...settingRow("updates")} className="flex justify-end">
+              <div {...settingRow("updates")} className="flex flex-wrap justify-end gap-2">
+                {supportsNativeReminders() && (
+                  <button type="button" onClick={postNativeRemindersOpen} className={secondaryBtnClass}>
+                    {t("Deadline reminders")}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={postNativeUpdates}

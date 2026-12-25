@@ -16,6 +16,8 @@ import { bottomInsetScript, navigationAction, parseWebMessage } from "./src/lib/
 import { oauthReturnUrl } from "./src/lib/oauth-contracts";
 import { AppUpdateLink, UpdateBanner, UpdatesProvider, useUpdates } from "./src/components/AppUpdates";
 import { Button, Loading, message } from "./src/ui";
+import * as Notifications from "expo-notifications";
+import { openReminderSettings, setReminderAccount, setReminders } from "./src/lib/reminders";
 import { OfflineNotesProvider, useOfflineNotes } from "./src/components/OfflineNotes";
 
 export default function App() {
@@ -171,6 +173,13 @@ function Workspace() {
     return () => subscription.remove();
   }, [loadError]);
 
+  const reminderTap = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!reminderTap) return;
+    Notifications.clearLastNotificationResponse();
+    setSource({ uri: `${origin}/calendar` });
+  }, [reminderTap]);
+
   const signIn = async (provider: "google" | "github") => {
     if (signingIn.current) return;
     signingIn.current = true;
@@ -194,15 +203,20 @@ function Workspace() {
       case "oghma:updates": openUpdates(); break;
       case "oghma:theme": setWebTheme(action.theme); break;
       case "oghma:offline-open": offline.open(); break;
-      case "oghma:offline-account": offline.setAccount(action.ownerId); break;
+      case "oghma:offline-account": offline.setAccount(action.ownerId); setReminderAccount(action.ownerId); break;
       case "oghma:offline-save": offline.save(action.snapshot); break;
+      case "oghma:reminders": setReminders(action); break;
+      case "oghma:reminders-open": openReminderSettings(); break;
     }
   };
   const navigate = (url: string, newWindow = false) => {
     switch (navigationAction(url, origin)) {
       case "home": setSource({ uri: `${origin}/notes` }); return false;
       case "workspace":
-        if (["/login", "/register"].includes(new URL(url).pathname)) offline.setAccount(null);
+        if (["/login", "/register"].includes(new URL(url).pathname)) {
+          offline.setAccount(null);
+          setReminderAccount(null);
+        }
         if (newWindow) setSource({ uri: url });
         return !newWindow;
       case "update": openUpdates(); return false;
@@ -233,7 +247,7 @@ function Workspace() {
         source={source}
         style={{ flex: 1, backgroundColor: colors.background }}
         // the website keys native features off these tokens; the version comes from the installed APK
-        applicationNameForUserAgent={`OghmaNotesAndroid/${updates.installed.version} OghmaNotesOffline/1`}
+        applicationNameForUserAgent={`OghmaNotesAndroid/${updates.installed.version} OghmaNotesOffline/1 OghmaNotesReminders/1`}
         injectedJavaScriptBeforeContentLoaded={bottomInsetScript(bottomInset)}
         originWhitelist={["*"]}
         onShouldStartLoadWithRequest={(request) => navigate(request.url)}
