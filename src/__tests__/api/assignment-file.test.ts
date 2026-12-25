@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  session: async () => ({ user_id: "123e4567-e89b-42d3-a456-426614174002" }),
+}));
 vi.mock("@/lib/rate-limiter", () => ({ checkRateLimit: async () => null }));
 vi.mock("@/database/pgsql", () => ({ default: async () => [] }));
-const session = async () => ({ user_id: "123e4567-e89b-42d3-a456-426614174002" });
-vi.mock("@/lib/auth/session", () => ({ validateSession: session, validateSessionLite: session }));
+vi.mock("@/lib/auth/session", () => ({ validateSession: mocks.session, validateSessionLite: mocks.session }));
 vi.mock("@/lib/logger", () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/canvas/credentials", () => ({
   loadCanvasCredentials: async () => ({ domain: "school.instructure.com", token: "test-token" }),
