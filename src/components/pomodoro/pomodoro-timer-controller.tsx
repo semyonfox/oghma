@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import usePomodoroStore, { restorePomodoro } from '@/lib/notes/state/pomodoro'
 import { triggerCelebration } from "@/lib/celebration";
 import useFocusTimer from "./use-focus-timer";
@@ -16,6 +16,9 @@ const FINISHED_FOR_MS = 6000;
 export default function PomodoroTimerController() {
   const { phase, paused, active, complete, status, completedFocusSessions, picking, viewing, tick, stop } = useFocusTimer();
   const prevCompletedRef = useRef(completedFocusSessions);
+  // stays set after the session ends so the card and view can animate away
+  const [used, setUsed] = useState(false);
+  if (active && !used) setUsed(true);
 
   useEffect(() => {
     if (completedFocusSessions > prevCompletedRef.current) {
@@ -53,8 +56,8 @@ export default function PomodoroTimerController() {
     <>
       <p role="status" className="sr-only">{active && status}</p>
       {!active && picking && <FocusPicker />}
-      <FocusFloat />
-      <FocusView />
+      {used && <FocusFloat />}
+      {used && <FocusView />}
     </>
   );
 }
