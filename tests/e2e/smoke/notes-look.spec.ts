@@ -90,8 +90,8 @@ test("look at imported notes", async ({ loggedInPage: page }) => {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await go.click();
-  await expect(page.getByText("Import complete!")).toBeVisible({ timeout: 60_000 });
-  await page.getByText("Import complete!").scrollIntoViewIfNeeded();
+  await expect(page.getByText("Import complete!").first()).toBeVisible({ timeout: 60_000 });
+  await page.getByText("Import complete!").first().scrollIntoViewIfNeeded();
   await shot("import-done");
 
   const sql = postgres(process.env.DATABASE_URL!.split("?")[0]);
