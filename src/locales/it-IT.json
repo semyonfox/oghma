@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "Inizia a scrivere o digita / per i blocchi e [[ per le note",
   "Paragraph": "Paragrafo",
   "Reference note": "Collega nota",
+  "No note matches this link": "Nessuna nota corrisponde a questo link",
+  "More than one note matches this link": "Più note corrispondono a questo link",
   "Bold": "Grassetto",
   "Italic": "Corsivo",
   "Strikethrough": "Barrato",

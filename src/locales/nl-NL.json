@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "Begin met schrijven of typ / voor blokken en [[ voor notities",
   "Paragraph": "Alinea",
   "Reference note": "Notitie koppelen",
+  "No note matches this link": "Geen notitie komt overeen met deze link",
+  "More than one note matches this link": "Meerdere notities komen overeen met deze link",
   "Bold": "Vet",
   "Italic": "Cursief",
   "Strikethrough": "Doorhalen",

@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "Начните писать или введите / для блоков и [[ для заметок",
   "Paragraph": "Абзац",
   "Reference note": "Ссылка на заметку",
+  "No note matches this link": "Нет заметки для этой ссылки",
+  "More than one note matches this link": "Этой ссылке соответствует несколько заметок",
   "Bold": "Полужирный",
   "Italic": "Курсив",
   "Strikethrough": "Зачёркнутый",

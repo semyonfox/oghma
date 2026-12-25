@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { fireEvent } from "@testing-library/dom";
-import { act, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import DOMPurify from "dompurify";
 import { createElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import MilkdownWriteEditor, {
@@ -75,6 +75,75 @@ describe("editing a note written in Obsidian", () => {
   it("still escapes brackets that would turn into a link", async () => {
     expect(await editNote("EDIT \\[\\[x]](y) and [see \\[\\[x\\]\\]](https://a.b)\n"))
       .toBe("DONE \\[\\[x]]\\(y) and [see \\[\\[x\\]\\]](https://a.b)\n");
+  });
+});
+
+describe("showing a note written in Obsidian", () => {
+  const lecture = "11111111-1111-4111-8111-111111111111";
+  const picture = "22222222-2222-4222-8222-222222222222";
+
+  async function openNote(value: string) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(
+      url === "/api/notes/wiki-links"
+        ? { links: {
+          "year-1/fox-studies/2. Dens": { status: "found", id: lecture, media: null },
+          "den.png": { status: "found", id: picture, media: { kind: "image", s3Key: "den" } },
+          Lost: { status: "missing" },
+        } }
+        : { url: "/den.png" },
+    )));
+    const onOpenNote = vi.fn();
+    const onChange = vi.fn();
+    const view = render(createElement(MilkdownWriteEditor, {
+      value, onChange, onOpenNote, currentNoteId: "33333333-3333-4333-8333-333333333333",
+    }));
+    const crepe = opened.crepe;
+    if (!crepe) throw new Error("The editor did not open");
+    await vi.waitFor(() => expect(crepe.editor.status).toBe("Created"));
+    return { ...view, crepe, onOpenNote, onChange };
+  }
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("keeps an answer closed until it is opened, and saves nothing", async () => {
+    const note = "> [!success]- Answer\n> A fox\n>\n> > [!tip]\n> > Look down\n";
+    const { container, crepe, getByRole, onChange } = await openNote(note);
+    const answer = container.querySelector("blockquote");
+    expect(answer?.dataset.callout).toBe("success");
+    expect(answer?.classList.contains("is-closed")).toBe(true);
+    expect(container.querySelector(".oghma-syntax-hidden")?.textContent).toBe("[!success]- ");
+    expect(container.querySelector("blockquote blockquote")?.textContent).toContain("Tip");
+
+    fireEvent.click(getByRole("button", { name: "Answer" }));
+    expect(container.querySelector("blockquote")?.classList.contains("is-closed")).toBe(false);
+    fireEvent.click(getByRole("button", { name: "Answer" }));
+    expect(container.querySelector("blockquote")?.classList.contains("is-closed")).toBe(true);
+    expect(crepe.getMarkdown()).toBe(note);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("leaves plain and escaped quotes alone", async () => {
+    const { container } = await openNote("> A quote\n\ntext\n\n> \\[!note] Not a callout\n");
+    expect(container.querySelector("[data-callout]")).toBeNull();
+  });
+
+  it("opens links, shows pictures and marks links that go nowhere", async () => {
+    const note = "[[year-1/fox-studies/2. Dens#Digging|dens]] [[Lost]] `[[code]]`\n\n| a |\n| - |\n| [[year-1/fox-studies/2. Dens\\|cell]] |\n\n![[den.png|300]]\n";
+    const { container, crepe, findByRole, onOpenNote } = await openNote(note);
+    const link = await findByRole("link", { name: "dens" });
+    expect(await findByRole("link", { name: "cell" })).toBeTruthy();
+    fireEvent.click(link);
+    expect(onOpenNote).toHaveBeenCalledWith(lecture);
+
+    const lost = container.querySelector<HTMLElement>(".is-missing");
+    expect(lost?.textContent).toBe("Lost");
+    expect(lost?.title).toBe("No note matches this link");
+    expect(container.querySelector("code")?.textContent).toBe("[[code]]");
+    const image = await findByRole("img", { name: "den.png" });
+    await vi.waitFor(() => expect(image.getAttribute("src")).toBe("/den.png"));
+    expect(image.style.width).toBe("300px");
+    expect(crepe.getMarkdown()).toBe(note);
   });
 });
 

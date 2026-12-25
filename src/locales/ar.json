@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "ابدأ الكتابة أو اكتب / لإدراج كتلة و[[ للإشارة إلى ملاحظة",
   "Paragraph": "فقرة",
   "Reference note": "ربط بملاحظة",
+  "No note matches this link": "لا توجد ملاحظة تطابق هذا الرابط",
+  "More than one note matches this link": "أكثر من ملاحظة تطابق هذا الرابط",
   "Bold": "عريض",
   "Italic": "مائل",
   "Strikethrough": "يتوسطه خط",

@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "लिखना शुरू करें या ब्लॉक के लिए / और नोट्स के लिए [[ टाइप करें",
   "Paragraph": "अनुच्छेद",
   "Reference note": "नोट का लिंक दें",
+  "No note matches this link": "इस लिंक से कोई नोट मेल नहीं खाता",
+  "More than one note matches this link": "इस लिंक से एक से ज़्यादा नोट मेल खाते हैं",
   "Bold": "बोल्ड",
   "Italic": "इटैलिक",
   "Strikethrough": "बीच से काटें",

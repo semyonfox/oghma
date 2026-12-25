@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "Börja skriva eller skriv / för block och [[ för anteckningar",
   "Paragraph": "Stycke",
   "Reference note": "Länka anteckning",
+  "No note matches this link": "Ingen anteckning matchar länken",
+  "More than one note matches this link": "Flera anteckningar matchar länken",
   "Bold": "Fetstil",
   "Italic": "Kursiv",
   "Strikethrough": "Genomstruken",

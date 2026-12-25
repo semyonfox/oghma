@@ -198,6 +198,7 @@
   "notes/utils/note-route.ts": 2,
   "notes/utils/open-linked-file.ts": 3,
   "notes/utils/upload-beside.ts": 1,
+  "notes/wiki-links.ts": 6,
   "notes/workspace-invalidation.ts": 3,
   "notes/workspace-lifecycle.ts": 10,
   "openrouter-key.ts": 4,

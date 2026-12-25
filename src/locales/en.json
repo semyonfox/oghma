@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "Start writing, or type / for blocks and [[ for notes",
   "Paragraph": "Paragraph",
   "Reference note": "Reference note",
+  "No note matches this link": "No note matches this link",
+  "More than one note matches this link": "More than one note matches this link",
   "Bold": "Bold",
   "Italic": "Italic",
   "Strikethrough": "Strikethrough",

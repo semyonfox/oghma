@@ -1213,6 +1213,8 @@
   "Start writing, or type / for blocks and [[ for notes": "Tosaigh ag scríobh, nó clóscríobh / le haghaidh bloc agus [[ le haghaidh nótaí",
   "Paragraph": "Alt",
   "Reference note": "Nasc le nóta",
+  "No note matches this link": "Níl aon nóta ag teacht leis an nasc seo",
+  "More than one note matches this link": "Tá níos mó ná nóta amháin ag teacht leis an nasc seo",
   "Bold": "Trom",
   "Italic": "Cló iodálach",
   "Strikethrough": "Líne tríd",
