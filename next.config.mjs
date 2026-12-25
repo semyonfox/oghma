@@ -72,9 +72,10 @@ export default withSentryConfig(nextConfig, {
     project: 'oghma',
     authToken: process.env.SENTRY_AUTH_TOKEN,
     silent: !process.env.CI,
-    sourcemaps: {
-        disable: !process.env.SENTRY_AUTH_TOKEN,
-        deleteSourcemapsAfterUpload: true,
-    },
+    // images built on GitHub have no upload token, so they keep their maps and
+    // the deploy uploads them
+    sourcemaps: process.env.SENTRY_KEEP_SOURCEMAPS === '1'
+        ? { upload: false, injectDebugIds: true, delete: false }
+        : { disable: !process.env.SENTRY_AUTH_TOKEN, deleteSourcemapsAfterUpload: true },
     release: { name: process.env.SENTRY_RELEASE },
 });

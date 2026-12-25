@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ApiError, withErrorHandler, type RouteParamsContext } from "@/lib/api-error";
+import { loadCanvasAssignment } from "@/lib/canvas/load-assignment";
 import { loadMaterials } from "@/lib/canvas/load-assignment-materials";
 import { normalizeCanvasCourseSelection } from "@/lib/canvas/id";
 import { startCanvasRun } from "@/lib/canvas/import-runs";
@@ -9,13 +10,13 @@ import logger from "@/lib/logger";
 import { assertCanvasContentEnabled } from "@/lib/canvas/content-policy";
 
 export const GET = withErrorHandler(async (_request, context: RouteParamsContext<{ id: string }>) => {
-  const { materials } = await loadMaterials(context);
+  const { materials } = await loadMaterials(await loadCanvasAssignment(context));
   return NextResponse.json({ materials });
 });
 
 export const POST = withErrorHandler(async (_request, context: RouteParamsContext<{ id: string }>) => {
   assertCanvasContentEnabled();
-  const { client, userId, courseId, assignmentId, materials } = await loadMaterials(context);
+  const { client, userId, courseId, assignmentId, materials } = await loadMaterials(await loadCanvasAssignment(context));
   if (!materials.some(material => material.status === "available")) {
     return NextResponse.json({ queued: false });
   }

@@ -173,7 +173,7 @@ export default function StudyWorkspace({
   };
   // rendered once at page level so an open switcher menu survives the map loading or changing
   const island = (
-    <div className="pointer-events-none absolute left-3 top-3 z-40 flex max-w-[calc(100%-1.5rem)]">
+    <div className="pointer-events-none absolute left-3 top-3 z-40 flex max-w-[calc(100%-12.25rem)] sm:max-w-[calc(100%-1.5rem)] xl:max-w-[calc(100%-35.75rem)]">
       <div className={islandClass}>
         <ModuleSwitcher
           maps={maps}
@@ -230,7 +230,6 @@ export default function StudyWorkspace({
 
   return (
     <main className="relative h-full min-h-0 overflow-hidden bg-app-page text-text">
-      <h1 className="sr-only">Study maps</h1>
       {mapId ? (
         <ModuleWorkspace
           key={mapId}

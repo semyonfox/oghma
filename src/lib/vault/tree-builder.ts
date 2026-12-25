@@ -7,6 +7,7 @@ import type postgres from "postgres";
 import sql from "../../database/pgsql";
 import { lockUserTree } from "../notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
+import { pledgeExport } from "../canvas/pledge-records";
 
 // any path segment with one of these names is OS, VCS or app metadata
 const IGNORED_SEGMENTS = new Set([
@@ -167,6 +168,10 @@ export async function findOrCreateVaultFolder(
       VALUES (${userId}::uuid, ${noteId}::uuid, ${parentId}::uuid)
       ON CONFLICT (user_id, note_id) DO NOTHING
     `;
+    await tx`
+      INSERT INTO app.vault_import_items (user_id, note_id, job_id)
+      VALUES (${userId}::uuid, ${noteId}::uuid, ${claim.jobId}::uuid)
+    `;
     return noteId;
   });
   return folderId;
@@ -218,9 +223,10 @@ interface ExportTreeRow {
   is_folder: boolean;
 }
 
-type ExportSource =
+type NoteSource =
   | { kind: "object"; s3Key: string }
   | { kind: "content"; noteId: string };
+type ExportSource = NoteSource | { kind: "text"; text: string };
 
 export interface ExportEntry {
   path: string;
@@ -252,7 +258,7 @@ function fitSegment(stem: string, tail: string): string {
   return `${stem.slice(0, cut).trimEnd()}${tail}`;
 }
 
-function exportFilename(row: ExportTreeRow, source: ExportSource): string {
+function exportFilename(row: ExportTreeRow, source: NoteSource): string {
   const name = safeSegment(row.title);
   const ext = extensionOf(name);
   if (source.kind === "content") {
@@ -268,7 +274,7 @@ function exportFilename(row: ExportTreeRow, source: ExportSource): string {
  * and still has an empty body needs its original object. A body the user
  * cleared after indexing stays empty.
  */
-function exportSource(row: ExportTreeRow): ExportSource {
+function exportSource(row: ExportTreeRow): NoteSource {
   if (row.s3_key) {
     const ext = extensionOf(row.s3_key);
     const mime = row.mime_type?.split(";")[0].trim().toLowerCase();
@@ -354,6 +360,14 @@ export async function buildExportPathMap(userId: string): Promise<ExportEntry[]>
   walk(children.get(null) ?? [], "", usedAtRoot);
   // parent cycles are never reachable from the root; export them there rather than drop them
   walk(rows.filter((row) => !visited.has(row.note_id)), "", usedAtRoot);
+
+  const pledges = await pledgeExport(userId);
+  if (pledges) {
+    entries.push({
+      path: claimName(usedAtRoot, "Academic integrity pledges.md"),
+      source: { kind: "text", text: pledges },
+    });
+  }
 
   return entries;
 }

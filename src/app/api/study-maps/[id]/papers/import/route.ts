@@ -1,3 +1,4 @@
+import { issueMessage } from "@/lib/user-message";
 import { NextResponse } from "next/server";
 import {
   ApiError,
@@ -43,7 +44,7 @@ export const POST = withErrorHandler(
     if (!result.success)
       throw new ApiError(
         400,
-        result.error.issues[0]?.message ?? "Invalid exam import file",
+        issueMessage(result.error, "Invalid exam import file"),
       );
     return NextResponse.json(
       await importExamPaper(user.user_id, mapId, result.data),

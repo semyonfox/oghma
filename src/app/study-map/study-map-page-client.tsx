@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import PrimaryNavigation from "@/components/navigation/primary-navigation";
+import PageBar from "@/components/navigation/page-bar";
 import MobileAppHeader from "@/components/navigation/mobile-app-header";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
 import StudyWorkspace from "@/components/study-map/study-workspace";
@@ -30,6 +31,7 @@ export default function StudyMapPageClient(props: {
         </div>
         {/* the canvas fills this column and stops above the mobile dock */}
         <div className="mobile-dock-clearance flex min-w-0 flex-1 flex-col overflow-hidden">
+          <PageBar title={t("Study map")} />
           <div className="relative min-h-0 flex-1">
             {initialMaps ? (
               <StudyWorkspace initialMaps={initialMaps} initialMapId={initialMapId} initialNoteId={initialNoteId} />

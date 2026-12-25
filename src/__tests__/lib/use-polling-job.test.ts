@@ -165,6 +165,11 @@ describe("usePollingJob", () => {
 });
 
 describe("parsePollingJobData", () => {
+  it("keeps the import preview and whether the import can be undone", () => {
+    const preview = [{ title: "a.md", action: "add", changed: false, folders: ["Week 1"] }];
+    expect(parsePollingJobData({ preview, canUndo: true })).toMatchObject({ preview, canUndo: true });
+  });
+
   // the vault status API used to send null for absent fields, and the old guard
   // rejected every one of those polls so the settings page never updated
   it("treats null fields as absent instead of rejecting the response", () => {
@@ -186,6 +191,7 @@ describe("parsePollingJobData", () => {
 
   it("still rejects fields of the wrong type", () => {
     expect(parsePollingJobData({ job: { status: 3 } })).toBeNull();
+    expect(parsePollingJobData({ preview: [{ title: "a.md" }] })).toBeNull();
     expect(parsePollingJobData({ progress: { completed: "2", total: 2 } })).toBeNull();
     expect(parsePollingJobData({ downloadUrl: 5 })).toBeNull();
     expect(parsePollingJobData([])).toBeNull();

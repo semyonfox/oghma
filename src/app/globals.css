@@ -1366,22 +1366,74 @@ html.light .glass-card-active {
 /* room the mobile dock takes at the bottom, including the inset below it */
 @media (max-width: 1023px) {
   :root:has([data-mobile-dock]:not(.hidden)) {
-    --mobile-dock-space: calc(5rem + var(--safe-bottom));
+    --mobile-dock-space: calc(5rem + var(--safe-bottom) + var(--focus-float-space, 0px));
   }
 }
 
 :root:has([data-mobile-dock][data-native-dock]:not(.hidden)) {
-  --mobile-dock-space: calc(5rem + var(--safe-bottom));
+  --mobile-dock-space: calc(5rem + var(--safe-bottom) + var(--focus-float-space, 0px));
 }
 
-/* the focus timer strip is fixed to the bottom, so app shells and the dock
-   give up its height instead of sliding under it */
-:root:has([data-focus-bar]) {
-  --focus-bar-space: calc(2.125rem + var(--safe-bottom));
+/* the floating focus card sits above the dock, or at the bottom of a page without
+   one, and only shows where the menu with its own focus card is out of sight */
+:root:has([data-focus-float]) {
+  --focus-float-space: 8.25rem;
+  --focus-float-bottom: calc(0.75rem + var(--safe-bottom));
+}
+
+@media (min-width: 640px) {
+  :root:has([data-focus-float]) {
+    --focus-float-space: 5.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root:has([data-focus-nav]):not(:has([data-native-dock])):not(:has([data-panel][inert] [data-focus-nav])) {
+    --focus-float-space: 0px;
+
+    [data-focus-float] {
+      display: none;
+    }
+  }
+}
+
+:root:has([data-mobile-dock]:not(.hidden)) {
+  --focus-page-space: 0px;
+  --focus-float-bottom: calc(5.25rem + var(--safe-bottom));
+}
+
+@media (min-width: 1024px) {
+  :root:has([data-mobile-dock]:not([data-native-dock])) {
+    --focus-page-space: var(--focus-float-space, 0px);
+    --focus-float-bottom: calc(0.75rem + var(--safe-bottom));
+  }
 }
 
 @utility h-app {
-  height: calc(100dvh - var(--focus-bar-space, 0px));
+  height: calc(100dvh - var(--focus-page-space, var(--focus-float-space, 0px)));
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: height 200ms ease-out;
+  }
+}
+
+/* scrolling down shrinks the dock, so the card above it drops to its time and controls */
+[data-focus-detail] {
+  overflow: hidden;
+  transition: height 200ms ease-out, opacity 200ms ease-out;
+}
+
+@media (max-width: 639px) {
+  :root:has([data-mobile-dock]:not(.hidden) nav[data-expanded="false"]) [data-focus-detail] {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-focus-detail] {
+    transition: none;
+  }
 }
 
 :root:has([data-native-dock]) .desktop-navigation-rail {
@@ -1797,6 +1849,142 @@ html.light .glass-card-active {
 
 .oghma-milkdown-editor .milkdown .ProseMirror blockquote::before {
   display: none;
+}
+
+/* Obsidian callouts and wikilinks, drawn over the text without changing it */
+.oghma-milkdown-editor {
+  --callout-blue: var(--color-primary-400);
+  --callout-green: var(--color-success-400);
+  --callout-amber: var(--color-warning-400);
+  --callout-red: var(--color-error-400);
+  --callout-grey: var(--color-text-tertiary);
+}
+
+html.light .oghma-milkdown-editor {
+  --callout-blue: var(--color-primary-600);
+  --callout-green: var(--color-success-600);
+  --callout-amber: var(--color-warning-600);
+  --callout-red: var(--color-error-600);
+}
+
+.oghma-milkdown-editor .milkdown .ProseMirror blockquote.oghma-callout {
+  --callout: var(--callout-blue);
+  background: color-mix(in srgb, var(--callout) 9%, var(--color-background));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--callout) 24%, transparent);
+}
+
+.oghma-milkdown-editor .milkdown .ProseMirror blockquote.oghma-callout:is([data-callout="success"], [data-callout="tip"]) {
+  --callout: var(--callout-green);
+}
+
+.oghma-milkdown-editor .milkdown .ProseMirror blockquote.oghma-callout:is([data-callout="question"], [data-callout="warning"]) {
+  --callout: var(--callout-amber);
+}
+
+.oghma-milkdown-editor .milkdown .ProseMirror blockquote.oghma-callout:is([data-callout="failure"], [data-callout="danger"], [data-callout="bug"]) {
+  --callout: var(--callout-red);
+}
+
+.oghma-milkdown-editor .milkdown .ProseMirror blockquote.oghma-callout[data-callout="quote"] {
+  --callout: var(--callout-grey);
+}
+
+.oghma-milkdown-editor .oghma-callout-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-end: 0.4rem;
+  border-radius: var(--radius-radius-sm);
+  color: var(--callout);
+  font-weight: 600;
+  vertical-align: -0.15em;
+  user-select: none;
+}
+
+button.oghma-callout-head {
+  position: relative;
+  cursor: pointer;
+}
+
+/* a full size touch target around a small control */
+button.oghma-callout-head::after {
+  position: absolute;
+  inset: -0.75rem;
+  content: "";
+}
+
+button.oghma-callout-head:focus-visible {
+  outline: 2px solid var(--callout);
+  outline-offset: 3px;
+}
+
+.oghma-callout-icon,
+.oghma-callout-chevron {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.oghma-callout-chevron { transition: transform 150ms; }
+.oghma-callout-head[aria-expanded="true"] .oghma-callout-chevron { transform: rotate(90deg); }
+
+.oghma-callout-title {
+  color: var(--callout);
+  font-weight: 600;
+}
+
+.oghma-callout.is-closed .oghma-callout-title { cursor: pointer; }
+
+.oghma-callout-break {
+  display: block;
+  height: 0.35rem;
+}
+
+.oghma-callout.is-closed > :not(:first-child),
+.oghma-callout.is-closed > p:first-child :is(.oghma-callout-body, .oghma-callout-break) {
+  display: none;
+}
+
+.oghma-syntax-hidden { display: none; }
+
+.oghma-wiki-link {
+  color: var(--md-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--md-link) 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+a.oghma-wiki-link,
+.oghma-wiki-link.is-missing { cursor: pointer; }
+
+.oghma-wiki-link.is-missing {
+  color: var(--color-text-tertiary);
+  text-decoration: underline dashed;
+}
+
+.oghma-wiki-link.is-missing::after {
+  margin-inline-start: 0.1em;
+  content: "?";
+  font-size: 0.75em;
+  vertical-align: super;
+}
+
+.oghma-wiki-source { color: var(--color-text-tertiary); }
+
+.oghma-wiki-media {
+  max-width: 100%;
+  border-radius: var(--radius-radius-md);
+}
+
+audio.oghma-wiki-media { width: min(100%, 24rem); }
+
+@media (prefers-reduced-motion: reduce) {
+  .oghma-callout-chevron { transition: none; }
 }
 
 .md-rendered blockquote blockquote,

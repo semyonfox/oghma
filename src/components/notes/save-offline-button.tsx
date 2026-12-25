@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { useState } from "react";
 import { ArrowDownTrayIcon, ArrowPathIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
@@ -42,9 +43,7 @@ export default function SaveOfflineButton({
         void saveNativeOfflineNote(noteId)
           .catch((error: unknown) =>
             toast.error(
-              error instanceof Error
-                ? error.message
-                : t("Could not save offline"),
+              userMessage(error, t("Could not save offline")),
             ),
           )
           .finally(() => setBusy(false));

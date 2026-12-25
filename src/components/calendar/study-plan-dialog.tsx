@@ -19,6 +19,7 @@ import {
 } from "@/components/settings/settings-utils";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useAssignmentStore from "@/lib/notes/state/assignments";
+import useCalendarStore from "@/lib/notes/state/calendar";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
 
 const blockLengths = [30, 60, 90, 120] as const;
@@ -26,6 +27,8 @@ const taskSchema = z.object({
   assignmentId: z.string().min(1),
   title: z.string(),
   dueAt: z.iso.datetime({ offset: true }),
+  // plans saved before exams were planned do not have it
+  exam: z.boolean().default(false),
 });
 const planSchema = z.object({
   enabled: z.boolean(),
@@ -43,7 +46,7 @@ const planSchema = z.object({
 });
 
 type Plan = z.infer<typeof planSchema>;
-type Estimate = { id: string; hours: number };
+type Estimate = { id: string; hours: number; exam: boolean };
 
 async function requestPlan(init: RequestInit) {
   const response = await fetch("/api/study-plan", init);
@@ -71,6 +74,9 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   const results = useRef<HTMLDivElement>(null);
   const assignments = useAssignmentStore((state) => state.assignments);
   const updateAssignment = useAssignmentStore((state) => state.updateAssignment);
+  const exams = useCalendarStore((state) => state.exams);
+  const fetchExams = useCalendarStore((state) => state.fetchExams);
+  const saveExam = useCalendarStore((state) => state.saveExam);
   const loadError = t("Couldn’t load your study plan.");
   const busy = pending !== null;
   const close = () => {
@@ -96,16 +102,31 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
     return () => controller.abort();
   }, [attempt, loadError, plan]);
 
+  useEffect(() => {
+    void fetchExams();
+  }, [fetchExams]);
+
   const timezone = plan?.timezone || browserTimeZone();
   const edited = status === "edited" || linkAction !== "keep";
+
+  async function saveEstimate({ id, hours, exam }: Estimate) {
+    if (!exam) return updateAssignment(id, { estimated_hours: hours }, { replan: false });
+    const saved = exams.find((item) => item.id === id);
+    if (!saved) return false;
+    const { name, exam_at, canvas_course_id, study_map_id, note_ids } = saved;
+    return saveExam(
+      { name, exam_at, canvas_course_id, study_map_id, note_ids, estimated_hours: hours },
+      id,
+      { replan: false },
+    );
+  }
 
   async function submit(init: RequestInit, estimate?: Estimate) {
     setPending(estimate ?? (init.method === "PUT" ? "save" : "replan"));
     setError(null);
     const run = async () => {
       if (estimate) {
-        const updated = await updateAssignment(estimate.id, { estimated_hours: estimate.hours });
-        if (!updated) {
+        if (!(await saveEstimate(estimate))) {
           setError(t("This change could not be saved. Try again."));
           return;
         }
@@ -161,10 +182,10 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
 
   const shortDay = new Intl.DateTimeFormat(activeLocale, { weekday: "short" });
   const fullDay = new Intl.DateTimeFormat(activeLocale, { weekday: "long" });
-  const estimates = new Map(assignments.map((task) => [task.id, task.estimated_hours]));
+  const estimates = new Map([...assignments, ...exams].map((item) => [item.id, item.estimated_hours]));
 
   function estimateRow(task: z.infer<typeof taskSchema> & { missingMinutes?: number }) {
-    const { assignmentId, title, dueAt, missingMinutes } = task;
+    const { assignmentId, title, dueAt, exam, missingMinutes } = task;
     const titleId = `study-plan-task-${assignmentId}`;
     const due = new Date(dueAt).toLocaleDateString(activeLocale, {
       day: "numeric",
@@ -179,13 +200,13 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
         onSubmit={(event) => {
           event.preventDefault();
           const hours = Number(new FormData(event.currentTarget).get("hours"));
-          void submit({ method: "POST" }, { id: assignmentId, hours });
+          void submit({ method: "POST" }, { id: assignmentId, hours, exam });
         }}
       >
         <div className="min-w-0 flex-1 basis-24 self-center">
           <p id={titleId} className="wrap-anywhere text-sm text-text">{title}</p>
           <p className="text-xs text-text-tertiary">
-            {t("Due")} <time dateTime={dueAt}>{due}</time>
+            {exam ? t("Exam") : t("Due")} <time dateTime={dueAt}>{due}</time>
           </p>
           {missingMinutes !== undefined && (
             <p className="text-xs text-warning-700 dark:text-warning-400">

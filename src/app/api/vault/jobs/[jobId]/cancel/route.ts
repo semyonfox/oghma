@@ -11,7 +11,7 @@ import { isUuid } from "@/lib/vault/jobs";
 /**
  * DELETE /api/vault/jobs/:jobId/cancel
  *
- * A queued job has no worker yet, so it is cancelled now (the worker's claim
+ * A queued job or an import waiting on its preview has no worker, so it is cancelled now (the worker's claim
  * only takes queued rows). A processing job stops at its next heartbeat.
  */
 export const DELETE = withErrorHandler(
@@ -25,13 +25,13 @@ export const DELETE = withErrorHandler(
     const [updated] = await sql<{ id: string; status: string }[]>`
       UPDATE app.canvas_import_jobs
       SET cancel_requested_at = NOW(),
-          status = CASE WHEN status = 'queued' THEN 'cancelled' ELSE status END,
-          completed_at = CASE WHEN status = 'queued' THEN NOW() ELSE completed_at END,
-          updated_at = CASE WHEN status = 'queued' THEN NOW() ELSE updated_at END
+          status = CASE WHEN status IN ('queued', 'ready') THEN 'cancelled' ELSE status END,
+          completed_at = CASE WHEN status IN ('queued', 'ready') THEN NOW() ELSE completed_at END,
+          updated_at = CASE WHEN status IN ('queued', 'ready') THEN NOW() ELSE updated_at END
       WHERE id = ${jobId}::uuid
         AND user_id = ${user.user_id}::uuid
         AND type IN ('vault-import', 'vault-export')
-        AND status IN ('queued', 'processing')
+        AND status IN ('queued', 'ready', 'processing')
         AND cancel_requested_at IS NULL
       RETURNING id, status
     `;

@@ -20,6 +20,8 @@ export interface Assignment {
   status: "upcoming" | "in_progress" | "done" | "late";
   estimated_hours: number | null;
   logged_hours: number;
+  // study time still ahead in the calendar. only the list request returns it
+  planned_minutes?: number;
   source: "canvas" | "manual";
   assignment_type: AssignmentType;
   submitted_at: string | null;
@@ -32,6 +34,7 @@ export interface Assignment {
   updated_at: string;
 }
 
+export type AssignmentSort = "due" | "course";
 export type AssignmentTab = "upcoming" | "done" | "late";
 
 type CanvasSyncResult =
@@ -61,22 +64,26 @@ interface AssignmentState {
   // course names to show; empty shows every course
   courseFilter: string[];
   activeTab: AssignmentTab;
+  sort: AssignmentSort;
   includeAll: boolean;
   includeArchived: boolean;
 
   fetchAssignments: (opts?: {
     all?: boolean;
     includeArchived?: boolean;
+    quiet?: boolean;
   }) => Promise<void>;
   createAssignment: (data: Partial<Assignment>) => Promise<Assignment | null>;
   updateAssignment: (
     id: string,
     data: Partial<Assignment>,
+    options?: { replan?: boolean },
   ) => Promise<Assignment | null>;
   deleteAssignment: (id: string) => Promise<boolean>;
   syncFromCanvas: () => Promise<CanvasSyncResult | null>;
   setCourseFilter: (courses: string[]) => void;
   setActiveTab: (tab: AssignmentTab) => void;
+  setSort: (sort: AssignmentSort) => void;
   setIncludeAll: (all: boolean) => void;
   setIncludeArchived: (value: boolean) => Promise<void>;
 }
@@ -85,6 +92,13 @@ let assignmentFetchSequence = 0;
 
 function refreshCalendarBlocks() {
   window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+}
+
+// only does anything for people who turned study planning on. the task or exam itself
+// is already saved, so a failed replan waits for the next one
+export async function replanStudy() {
+  await fetch("/api/study-plan", { method: "POST" }).catch(() => {});
+  refreshCalendarBlocks();
 }
 
 const useAssignmentStore = create<AssignmentState>()(
@@ -96,12 +110,13 @@ const useAssignmentStore = create<AssignmentState>()(
       error: null,
       courseFilter: [],
       activeTab: "upcoming",
+      sort: "due",
       includeAll: false,
       includeArchived: false,
 
       fetchAssignments: async (opts) => {
         const requestSequence = ++assignmentFetchSequence;
-        set({ loading: true, error: null });
+        if (!opts?.quiet) set({ loading: true, error: null });
         try {
           const all = opts?.all ?? get().includeAll;
           const includeArchived = opts?.includeArchived ?? get().includeArchived;
@@ -116,6 +131,10 @@ const useAssignmentStore = create<AssignmentState>()(
           set({ assignments: data, loading: false, hasLoaded: true, error: null });
         } catch (error) {
           if (requestSequence !== assignmentFetchSequence) return;
+          if (opts?.quiet) {
+            set({ loading: false });
+            return;
+          }
           set({
             loading: false,
             hasLoaded: true,
@@ -134,13 +153,14 @@ const useAssignmentStore = create<AssignmentState>()(
           if (!res.ok) return null;
           const created = await res.json();
           set((s) => ({ assignments: [created, ...s.assignments] }));
+          if (created.estimated_hours !== null && created.due_at) void replanStudy();
           return created;
         } catch {
           return null;
         }
       },
 
-      updateAssignment: async (id, data) => {
+      updateAssignment: async (id, data, { replan = true } = {}) => {
         try {
           const res = await fetch(`/api/assignments/${id}`, {
             method: "PATCH",
@@ -152,7 +172,9 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.map((a) => (a.id === id ? { ...a, ...updated } : a)),
           }));
-          if (data.status !== undefined) refreshCalendarBlocks();
+          if (replan && (data.estimated_hours !== undefined || data.due_at !== undefined)) {
+            void replanStudy();
+          } else if (data.status !== undefined) refreshCalendarBlocks();
           return updated;
         } catch {
           return null;
@@ -168,7 +190,7 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.filter((a) => a.id !== id),
           }));
-          refreshCalendarBlocks();
+          void replanStudy();
           return true;
         } catch {
           return false;
@@ -191,6 +213,7 @@ const useAssignmentStore = create<AssignmentState>()(
 
       setCourseFilter: (courses) => set({ courseFilter: courses }),
       setActiveTab: (tab) => set({ activeTab: tab }),
+      setSort: (sort) => set({ sort }),
       setIncludeAll: (all) => set({ includeAll: all }),
       setIncludeArchived: async (value) => {
         set({ includeArchived: value });
@@ -220,6 +243,7 @@ const useAssignmentStore = create<AssignmentState>()(
       partialize: (state) => ({
         courseFilter: state.courseFilter,
         activeTab: state.activeTab,
+        sort: state.sort,
         includeAll: state.includeAll,
         includeArchived: state.includeArchived,
       }),

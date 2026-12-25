@@ -2,23 +2,20 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDownTrayIcon, ClockIcon, Cog6ToothIcon } from "@heroicons/react/24/outline";
+import { ArrowDownTrayIcon, Cog6ToothIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import BrandLogo from "@/components/brand-logo";
 import CanvasImportIndicator from "@/components/canvas/canvas-import-indicator";
+import FocusMenuCard from "@/components/pomodoro/focus-menu-card";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import usePomodoroStore from "@/lib/notes/state/pomodoro";
 import { postNativeOfflineOpen } from "@/lib/native-app";
-import { NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
+import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 import useSidebarSummary from "./use-sidebar-summary";
 
 interface SidebarNavigationProps {
   activeSection: NavItem["section"];
   homeHref: string;
   onNavClick: (item: NavItem) => void;
-  onFocusClick: () => void;
-  focusActive: boolean;
-  focusStarting: boolean;
-  focusTitle: string;
+  onSearchClick: () => void;
   offlineAvailable: boolean;
   children?: ReactNode;
 }
@@ -28,27 +25,17 @@ const ROW =
 const ROW_ACTIVE = "atlas-raised font-medium text-text";
 const ROW_IDLE = "text-text-secondary hover:bg-subtle hover:text-text";
 
-function formatClock(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
 // desktop shell from the Atlas mockups: labelled nav, the page's own section,
 // then the signed-in account with Canvas import status beside it
 export default function SidebarNavigation({
   activeSection,
   homeHref,
   onNavClick,
-  onFocusClick,
-  focusActive,
-  focusStarting,
-  focusTitle,
+  onSearchClick,
   offlineAvailable,
   children,
 }: SidebarNavigationProps) {
   const { t } = useI18n();
-  const secondsRemaining = usePomodoroStore((state) => state.secondsRemaining);
   const { name, email, avatarUrl, dueCount } = useSidebarSummary();
   const accountLabel = name || email;
   const settingsActive = activeSection === "settings";
@@ -66,65 +53,49 @@ export default function SidebarNavigation({
       </Link>
 
       <nav aria-label={t("Main navigation")} className="desktop-navigation-rail flex flex-col gap-0.5">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeSection === item.section;
-          const className = `${ROW} ${isActive ? ROW_ACTIVE : ROW_IDLE}`;
-          const content = (
-            <>
-              <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">
-                {item.section === "search" ? t("Search") : t(item.labelKey)}
-              </span>
-              {item.section === "search" && (
-                <kbd aria-hidden="true" className="inline-flex items-center gap-0.5 rounded-[5px] border border-border px-1.5 font-mono text-[11px] text-text-tertiary">
-                  <span>⌘</span>
-                  <span>K</span>
-                </kbd>
-              )}
-              {item.section === "quiz" && dueCount !== null && dueCount > 0 && (
-                <span className="rounded-full bg-accent-soft px-2 text-xs font-semibold text-accent-soft-text">
-                  {t("{count} due", { count: dueCount })}
-                </span>
-              )}
-            </>
-          );
-          if (item.section === "search") {
-            return (
-              <button key={item.id} type="button" onClick={() => onNavClick(item)} className={className}>
-                {content}
-              </button>
-            );
-          }
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              onClick={() => onNavClick(item)}
-              aria-current={isActive ? "page" : undefined}
-              className={className}
-            >
-              {content}
-            </Link>
-          );
-        })}
         <button
           type="button"
-          onClick={onFocusClick}
-          disabled={focusActive || focusStarting}
-          aria-pressed={focusActive}
-          aria-busy={focusStarting}
-          title={focusStarting ? t("Loading...") : focusTitle}
-          className={`${ROW} ${focusActive ? ROW_ACTIVE : ROW_IDLE}`}
+          onClick={onSearchClick}
+          className="mb-1.5 flex h-9 w-full items-center gap-2.5 rounded-radius-md border border-border-strong bg-input px-2.5 text-left text-[15px] text-text-tertiary transition-colors hover:border-accent/50 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          <ClockIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-left">{t("Focus")}</span>
-          {focusActive && (
-            <span className="font-mono text-[11px] tabular-nums text-text-tertiary">
-              {formatClock(secondsRemaining)}
-            </span>
-          )}
+          <MagnifyingGlassIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">{t("Search")}</span>
+          <kbd aria-hidden="true" className="inline-flex items-center gap-0.5 rounded-[5px] border border-border px-1.5 font-mono text-[11px] text-text-tertiary">
+            <span>⌘</span>
+            <span>K</span>
+          </kbd>
         </button>
+        {NAV_GROUPS.map((group, index) => (
+          <div
+            key={group.id}
+            className={`flex flex-col gap-0.5 ${index > 0 ? "mt-2.5" : ""}`}
+          >
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.section;
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => onNavClick(item)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`${ROW} ${isActive ? ROW_ACTIVE : ROW_IDLE}`}
+                >
+                  <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>
+                  {item.section === "quiz" && dueCount !== null && dueCount > 0 && (
+                    <span className="rounded-full bg-accent-soft px-2 text-xs font-semibold text-accent-soft-text">
+                      {t("{count} due", { count: dueCount })}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+            {group.id === "plan" && (
+              <FocusMenuCard rowClassName={ROW} />
+            )}
+          </div>
+        ))}
       </nav>
 
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
@@ -291,7 +292,7 @@ function FileRow({
                         })
                           .then(onChanged)
                           .catch((error: unknown) =>
-                            toast.error(error instanceof Error ? error.message : t("This change could not be saved. Try again.")),
+                            toast.error(userMessage(error, t("This change could not be saved. Try again."))),
                           );
                       }}
                     >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import type { Assignment } from "@/lib/notes/state/assignments";
 import AssignmentDetails, { preloadAssignmentDetails } from "./lazy-assignment-details";
 
@@ -8,10 +8,12 @@ export default function AssignmentDetailsTrigger({
   assignment,
   className,
   children,
+  initialSection,
 }: {
   assignment: Assignment;
   className?: string;
   children?: ReactNode;
+  initialSection?: ComponentProps<typeof AssignmentDetails>["initialSection"];
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -29,7 +31,7 @@ export default function AssignmentDetailsTrigger({
       >
         {children ?? assignment.title}
       </button>
-      {open && <AssignmentDetails assignment={assignment} onClose={() => setOpen(false)} />}
+      {open && <AssignmentDetails assignment={assignment} initialSection={initialSection} onClose={() => setOpen(false)} />}
     </>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
-import { FC, ReactNode, useRef, useState } from "react";
+import { FC, Fragment, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import CanvasImportIndicator from "@/components/canvas/canvas-import-indicator";
 import SidebarNavigation from "./sidebar-navigation";
-import { NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
+import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 import BrandLogo from "@/components/brand-logo";
 import useLayoutStore from "@/lib/notes/state/layout";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -15,6 +15,7 @@ import { useNativeAppBridge, supportsNativeOffline, postNativeOfflineOpen } from
 import {
   Cog6ToothIcon,
   ClockIcon,
+  MagnifyingGlassIcon,
   ArrowDownTrayIcon,
 } from "@heroicons/react/24/outline";
 
@@ -33,26 +34,12 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
   const activeNav = useLayoutStore((state) => state.activeNav);
   const setActiveNav = useLayoutStore((state) => state.setActiveNav);
   const { t } = useI18n();
-  const pomodoroPhase = usePomodoroStore((state) => state.phase);
-  const startPomodoro = usePomodoroStore((state) => state.start);
-
-  const focusStartPending = useRef(false);
-  const [focusStarting, setFocusStarting] = useState(false);
-  const focusActive = pomodoroPhase !== "idle";
-  const focusLabel = t("Focus");
-  const focusTitle = focusActive ? t("Focus session in progress") : focusLabel;
+  const focusActive = usePomodoroStore((state) => state.phase !== "idle");
+  const focusMinutes = usePomodoroStore((state) => Math.ceil(state.secondsRemaining / 60));
+  const openFocusPicker = usePomodoroStore((state) => state.openPicker);
+  const openFocusView = usePomodoroStore((state) => state.openView);
+  const focusTitle = focusActive ? t("Focus session in progress") : t("Focus");
   const offlineAvailable = !!nativeAppBridge && supportsNativeOffline();
-
-  const handleFocusClick = async () => {
-    if (focusActive || focusStartPending.current) return;
-    focusStartPending.current = true;
-    setFocusStarting(true);
-    await startPomodoro({})
-      .finally(() => {
-        focusStartPending.current = false;
-        setFocusStarting(false);
-      });
-  };
 
   const derivedActiveSection: NavItem["section"] = pathname?.startsWith(
     "/settings",
@@ -72,12 +59,9 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
             ? "notes"
             : activeNav;
 
-  const handleNavClick = (item: NavItem) => {
-    if (item.section === "search") {
-      useGlobalSearchStore.getState().open();
-      return;
-    }
+  const openSearch = () => useGlobalSearchStore.getState().open();
 
+  const handleNavClick = (item: NavItem) => {
     setActiveNav(item.section);
   };
 
@@ -87,10 +71,7 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
         activeSection={derivedActiveSection}
         homeHref={nativeAppBridge ? "/notes" : "/"}
         onNavClick={handleNavClick}
-        onFocusClick={handleFocusClick}
-        focusActive={focusActive}
-        focusStarting={focusStarting}
-        focusTitle={focusTitle}
+        onSearchClick={openSearch}
         offlineAvailable={offlineAvailable}
       >
         {children}
@@ -111,73 +92,64 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
       </Link>
 
       <div className="flex flex-1 flex-col gap-1">
-        {NAV_ITEMS.map((item) => {
-          const IconComp = item.icon;
-          const isActive = derivedActiveSection === item.section;
-          const translatedLabel = t(item.labelKey);
-
-          const className = `group relative flex h-10 min-h-[44px] w-10 min-w-[44px] items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${isActive ? "atlas-raised text-text" : "text-text-secondary hover:bg-subtle hover:text-text"}`;
-          if (item.section !== "search") {
-            return (
-              <Link key={item.id} href={item.href}
-                onClick={() => handleNavClick(item)}
-                aria-label={translatedLabel}
-                aria-current={isActive ? "page" : undefined}
-                title={translatedLabel} className={className}>
-                <IconComp className="h-5 w-5" aria-hidden="true" />
-                <span className="pointer-events-none absolute left-full z-50 ml-2 whitespace-nowrap rounded-radius-md border border-border bg-surface-elevated px-2 py-1 text-xs text-text-secondary shadow-float opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                  {translatedLabel}
-                </span>
-              </Link>
-            );
-          }
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleNavClick(item)}
-              aria-label={translatedLabel}
-              aria-current={isActive ? "page" : undefined}
-              aria-describedby={`tooltip-${item.id}`}
-              className={`group relative flex h-10 min-h-[44px] w-10 min-w-[44px] items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
-                isActive
-                  ? "atlas-raised text-text"
-                  : "text-text-secondary hover:bg-subtle hover:text-text"
-              }`}
-              title={translatedLabel}
-            >
-              <IconComp className="h-5 w-5" aria-hidden="true" />
-              <div
-                id={`tooltip-${item.id}`}
-                role="tooltip"
-                className="pointer-events-none absolute left-full z-50 ml-2 flex items-center gap-2 whitespace-nowrap rounded-radius-md border border-border bg-surface-elevated px-2 py-1 text-xs text-text-secondary shadow-float opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-              >
-                {translatedLabel}
-                <kbd aria-hidden="true" className="inline-flex items-center gap-0.5 rounded-radius-sm border border-border bg-surface px-1 font-mono text-[10px] leading-4 text-text-tertiary">
-                  <span>⌘</span>
-                  <span>K</span>
-                </kbd>
-              </div>
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          onClick={openSearch}
+          aria-label={t("Search OghmaNotes")}
+          title={t("Search OghmaNotes")}
+          className="group relative flex h-10 min-h-[44px] w-10 min-w-[44px] items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 text-text-secondary hover:bg-subtle hover:text-text"
+        >
+          <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+          <span className="pointer-events-none absolute left-full z-50 ml-2 flex items-center gap-2 whitespace-nowrap rounded-radius-md border border-border bg-surface-elevated px-2 py-1 text-xs text-text-secondary shadow-float opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            {t("Search OghmaNotes")}
+            <kbd aria-hidden="true" className="inline-flex items-center gap-0.5 rounded-radius-sm border border-border bg-surface px-1 font-mono text-[10px] leading-4 text-text-tertiary">
+              <span>⌘</span>
+              <span>K</span>
+            </kbd>
+          </span>
+        </button>
+        {NAV_GROUPS.map((group) => (
+          <Fragment key={group.id}>
+            <span aria-hidden="true" className="mx-auto my-1.5 h-px w-6 shrink-0 bg-border-strong" />
+            {group.items.map((item) => {
+              const IconComp = item.icon;
+              const isActive = derivedActiveSection === item.section;
+              const translatedLabel = t(item.labelKey);
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => handleNavClick(item)}
+                  aria-label={translatedLabel}
+                  aria-current={isActive ? "page" : undefined}
+                  title={translatedLabel}
+                  className={`group relative flex h-10 min-h-[44px] w-10 min-w-[44px] items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${isActive ? "atlas-raised text-text" : "text-text-secondary hover:bg-subtle hover:text-text"}`}
+                >
+                  <IconComp className="h-5 w-5" aria-hidden="true" />
+                  <span className="pointer-events-none absolute left-full z-50 ml-2 whitespace-nowrap rounded-radius-md border border-border bg-surface-elevated px-2 py-1 text-xs text-text-secondary shadow-float opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    {translatedLabel}
+                  </span>
+                </Link>
+              );
+            })}
+          </Fragment>
+        ))}
 
         <button
           type="button"
-          onClick={handleFocusClick}
-          disabled={focusActive || focusStarting}
-          aria-label={focusLabel}
-          aria-pressed={focusActive}
-          aria-busy={focusStarting}
+          data-focus-nav
+          onClick={focusActive ? openFocusView : openFocusPicker}
+          aria-label={focusTitle}
           aria-describedby="tooltip-focus"
-          className={`group relative flex h-10 min-h-[44px] w-10 min-w-[44px] items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+          className={`group relative flex min-h-[44px] w-10 min-w-[44px] flex-col items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
             focusActive
-              ? "atlas-raised text-text"
+              ? "bg-accent-soft py-1.5 text-text ring-[1.5px] ring-accent"
               : "text-text-secondary hover:bg-subtle hover:text-text"
           }`}
-          title={focusStarting ? t("Loading...") : focusTitle}
+          title={focusTitle}
         >
           <ClockIcon className="h-5 w-5" aria-hidden="true" />
+          {focusActive && <span className="text-sm font-semibold tabular-nums">{t("{count}m", { count: focusMinutes })}</span>}
           <div
             id="tooltip-focus"
             role="tooltip"

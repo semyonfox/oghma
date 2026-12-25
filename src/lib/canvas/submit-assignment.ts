@@ -10,7 +10,8 @@ import { ensureRedisReady, redis } from "@/lib/redis";
 import { canvasIdSchema } from "@/lib/canvas-mcp/src/tools/canvas-id";
 import type { LoadedAssignment } from "./load-assignment";
 import { safeCanvasFetch } from "./safe-fetch";
-import { submissionInput, validateFiles, type SubmissionDetails } from "./submission";
+import { submissionInput, validateFiles, type PledgeRecord, type SubmissionDetails } from "./submission";
+import { markPledgeRefused, markPledgeSent, savePledge } from "./pledge-records";
 import { canvasAttempt, readSubmissionDetails, toAttempt } from "./submission-details";
 import { submissionHtml } from "./submission-text";
 import { stripHtmlToText } from "./content-formatting";
@@ -61,7 +62,9 @@ async function responseData(response: CanvasResponse): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-async function readFiles(request: Request, details: SubmissionDetails): Promise<File[]> {
+type ReviewedDetails = Omit<SubmissionDetails, "pledges">;
+
+async function readFiles(request: Request, details: ReviewedDetails): Promise<File[]> {
   try {
     const bytes = await readBoundedBody(request, details.maxBytes + 64 * 1024);
     const form = await new Response(bytes, {
@@ -123,7 +126,7 @@ type Submission =
   | { submission_type: "online_url"; url: string }
   | { submission_type: "online_upload"; file_ids: string[] };
 
-async function prepareSubmission(request: Request, loaded: LoadedAssignment, details: SubmissionDetails) {
+async function prepareSubmission(request: Request, loaded: LoadedAssignment, details: ReviewedDetails) {
   if (request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")) {
     if (!details.types.includes("online_upload"))
       throw new ApiError(400, "Canvas does not accept files here");
@@ -219,6 +222,10 @@ async function checkReview(request: Request, loaded: LoadedAssignment) {
   return { loaded, details, studentId };
 }
 
+function pledgeUpdateFailed() {
+  logger.warn("canvas pledge record update failed");
+}
+
 export async function submitAssignment(request: Request, load: () => Promise<LoadedAssignment>) {
   const initial = await checkReview(request, await load());
   const prepared = await prepareSubmission(request, initial.loaded, initial.details);
@@ -234,6 +241,20 @@ export async function submitAssignment(request: Request, load: () => Promise<Loa
   const claimed = await redis.set(key, "1", "EX", 60, "NX").catch(() => undefined);
   if (claimed !== "OK") throw new ApiError(claimed === null ? 409 : 503, noConfirmation);
 
+  const { id, userId, domain, courseId, assignmentId } = loaded;
+  let pledge: PledgeRecord | null = null;
+  if (details.pledge) {
+    try {
+      pledge = await savePledge(loaded, details.assignment.name, details.pledge);
+    } catch {
+      await redis.del(key).catch(() => undefined);
+      return NextResponse.json(
+        { code: "pledge_not_saved", error: "Your pledge could not be saved, so nothing was sent. Try again." },
+        { status: 503 },
+      );
+    }
+  }
+
   let result: Awaited<ReturnType<typeof sendOnce>>;
   try {
     result = await sendOnce(loaded, prepared.submission, prepared.files, details.attempt, studentId);
@@ -241,12 +262,16 @@ export async function submitAssignment(request: Request, load: () => Promise<Loa
     if (!(error instanceof SubmissionRefused)) throw error;
     // if this fails the claim still expires after a minute
     await redis.del(key).catch(() => undefined);
+    if (pledge) await markPledgeRefused(pledge.id, userId).catch(pledgeUpdateFailed);
     return NextResponse.json(
       { code: "canvas_rejected", reason: error.reason, error: "Canvas did not accept this submission." },
       { status: 422 },
     );
   }
-  const { id, userId, domain, courseId, assignmentId } = loaded;
+  if (pledge) {
+    pledge = { ...pledge, outcome: "sent", attempt: result.receipt.attempt };
+    await markPledgeSent(pledge.id, userId, result.receipt.attempt, result.id).catch(pledgeUpdateFailed);
+  }
   if (id) {
     try {
       await sql`
@@ -260,5 +285,5 @@ export async function submitAssignment(request: Request, load: () => Promise<Loa
       logger.warn("canvas submission tracker update failed");
     }
   }
-  return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ ...result, pledge }, { headers: { "Cache-Control": "private, no-store" } });
 }

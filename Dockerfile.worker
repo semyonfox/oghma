@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS worker
 WORKDIR /app
 COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
@@ -14,3 +14,8 @@ ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
 ENV NODE_EXTRA_CA_CERTS=/app/certs/vast-jvastai-root.cer
 CMD ["npm", "run", "worker"]
+
+FROM worker AS image-check
+RUN sh scripts/check-image-contents.sh /app
+
+FROM worker

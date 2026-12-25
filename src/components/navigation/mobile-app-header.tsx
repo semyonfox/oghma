@@ -1,7 +1,12 @@
 "use client";
 
 import { type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import clsx from "clsx";
+import { MagnifyingGlassIcon, SparklesIcon } from "@heroicons/react/24/outline";
+import useGlobalSearchStore from "@/lib/global-search/state";
+import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useNativeAppBridge } from "@/lib/native-app";
 
 interface MobileAppHeaderProps {
@@ -20,6 +25,8 @@ export default function MobileAppHeader({
   className,
 }: MobileAppHeaderProps) {
   const nativeApp = !!useNativeAppBridge();
+  const { t } = useI18n();
+  const onChat = usePathname()?.startsWith("/chat");
   return (
     <header
       className={clsx(
@@ -38,9 +45,27 @@ export default function MobileAppHeader({
           <p className="truncate text-xs leading-snug text-text-tertiary">{subtitle}</p>
         )}
       </div>
-      {actions && (
-        <div className="flex shrink-0 items-center gap-1">{actions}</div>
-      )}
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => useGlobalSearchStore.getState().open()}
+          aria-label={t("Search OghmaNotes")}
+          className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <MagnifyingGlassIcon className="h-[22px] w-[22px]" aria-hidden="true" />
+        </button>
+        {!onChat && (
+          <Link
+            href="/chat"
+            aria-label={t("AI Chat")}
+            className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-radius-md px-1 text-text-secondary hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <SparklesIcon className="h-5 w-5" aria-hidden="true" />
+            <span aria-hidden="true" className="text-xs font-semibold leading-none">{t("AI")}</span>
+          </Link>
+        )}
+        {actions}
+      </div>
     </header>
   );
 }

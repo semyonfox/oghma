@@ -356,7 +356,8 @@ Active vault import/export routes intentionally reject conflicting work unless
 the caller explicitly chooses the supported replacement/cancellation path.
 A failed, cancelled or expired import is safe to start again with the same ZIP:
 `app.vault_import_entries` records what it published. Changing the ZIP makes it
-a new archive, and importing a ZIP that already completed makes a second copy.
+a new archive. Importing a ZIP that already completed adds only new or changed files.
+An import waits in `ready` until the user confirms its preview, and its upload is kept for 24 hours.
 Folders merge by title.
 
 When a worker dies, BullMQ redelivers its import within about two minutes and

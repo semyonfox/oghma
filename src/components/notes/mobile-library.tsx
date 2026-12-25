@@ -14,7 +14,6 @@ import {
   EllipsisHorizontalIcon,
   FolderIcon,
   FolderPlusIcon,
-  MagnifyingGlassIcon,
   PlusIcon,
   StarIcon,
   TrashIcon,
@@ -26,7 +25,6 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useNoteStore from "@/lib/notes/state/note";
 import useLayoutStore from "@/lib/notes/state/layout";
-import useGlobalSearchStore from "@/lib/global-search/state";
 import { buildFileSpec, inferFileType } from "@/lib/notes/utils/file-spec";
 import { NOTE_PINNED } from "@/lib/notes/types/meta";
 import { ROOT_ID, type TreeItemModel, type TreeModel } from "@/lib/notes/types/tree";
@@ -524,27 +522,16 @@ export default function MobileLibrary() {
         title={t("Notes")}
         actions={
           !selecting && (
-            <>
-              <button
-                type="button"
-                onClick={() => useGlobalSearchStore.getState().open()}
-                aria-label={t("Search OghmaNotes")}
-                title={t("Search OghmaNotes")}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-subtle text-text hover:bg-subtle-hover"
-              >
-                <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => startCreate("note", target)}
-                disabled={!initLoaded || resolving || invalidPath || busy || uploading}
-                aria-label={t("New note")}
-                title={t("New note")}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-action text-on-action hover:bg-action-hover disabled:opacity-50"
-              >
-                <PlusIcon className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => startCreate("note", target)}
+              disabled={!initLoaded || resolving || invalidPath || busy || uploading}
+              aria-label={t("New note")}
+              title={t("New note")}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-action text-on-action hover:bg-action-hover disabled:opacity-50"
+            >
+              <PlusIcon className="h-5 w-5" aria-hidden="true" />
+            </button>
           )
         }
       />

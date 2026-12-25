@@ -24,18 +24,21 @@ export const examInput = z
       .default(null),
     study_map_id: z.uuid().nullable().default(null),
     note_ids: z.array(z.uuid()).max(500).nullable().default(null),
+    // left out means unchanged
+    estimated_hours: z.number().min(0).nullable().optional(),
   })
   .strict();
 export interface StudyExam extends z.output<typeof examInput> {
   id: string;
   created_at: string;
+  estimated_hours: number | null;
 }
 async function listExams(userId: string): Promise<StudyExam[]> {
   return sql<StudyExam[]>`
     SELECT id, name,
       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
       to_char(exam_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS exam_at,
-      canvas_course_id::text, study_map_id, note_ids
+      canvas_course_id::text, study_map_id, note_ids, estimated_hours
     FROM app.study_exams WHERE user_id = ${userId}::uuid ORDER BY exam_at, id
   `;
 }

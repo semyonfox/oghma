@@ -27,12 +27,21 @@ ENV NEXT_PUBLIC_SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 ENV NEXT_PUBLIC_SENTRY_RELEASE=$SENTRY_RELEASE
 ENV NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE=$SENTRY_TRACES_SAMPLE_RATE
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
+# set to 1 where the upload token is not available: the maps go to the
+# sourcemaps stage below and the deploy uploads them
+ARG SENTRY_KEEP_SOURCEMAPS
 # the upload token exists only for this build step, never in an image layer
 # .next/cache holds the Turbopack build cache between image builds. it is a
 # mount, so it never lands in an image layer
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     --mount=type=cache,target=/app/.next/cache,id=oghma-next-cache,sharing=locked \
     npm run build
+# maps never reach the browser files, whichever way they are uploaded
+RUN mkdir -p /sourcemaps/.next \
+    && cp -r .next/server .next/static /sourcemaps/.next/ \
+    && find .next/static -name '*.map' -delete \
+    && find .next/static \( -name '*.js' -o -name '*.css' \) -exec \
+        sed -i -E '/^\/\/[#@] sourceMappingURL=/d; s#/\*[\#@] sourceMappingURL=[^*]*\*/##' {} +
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runner
 WORKDIR /app
@@ -71,3 +80,23 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
   CMD node -e "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
 
 CMD ["node", "server.js"]
+
+# run with SENTRY_AUTH_TOKEN set to upload this build's source maps
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS sourcemaps
+WORKDIR /sourcemaps
+ARG SENTRY_RELEASE
+ENV SENTRY_RELEASE=$SENTRY_RELEASE SENTRY_ORG=semyon-g7 SENTRY_PROJECT=oghma
+COPY --from=builder /app/node_modules/sentry /opt/sentry
+COPY --from=builder /sourcemaps ./
+CMD ["sh", "-ec", "sentry() { node /opt/sentry/dist/bin.cjs \"$@\"; }; sentry release create \"$SENTRY_ORG/$SENTRY_RELEASE\" --project \"$SENTRY_PROJECT\" --finalize; sentry sourcemap upload .next/server --release \"$SENTRY_RELEASE\" --allow-empty; sentry sourcemap upload .next/static --release \"$SENTRY_RELEASE\""]
+
+FROM runner AS image-check
+USER root
+RUN sh scripts/check-image-contents.sh /app
+
+FROM sourcemaps AS sourcemaps-check
+COPY scripts/check-image-contents.sh /tmp/
+RUN sh /tmp/check-image-contents.sh /sourcemaps
+
+# a build without --target gets the app
+FROM runner

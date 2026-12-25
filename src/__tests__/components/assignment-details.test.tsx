@@ -24,11 +24,11 @@ const assignment: Assignment = {
 const details = {
   url: "https://school.instructure.com/courses/1/assignments/2", description: "<p>Write an essay</p>",
   types: ["online_text_entry"], trackerId: null, draftKey: "test-draft", reviewKey: "review-a",
-  assignment: { id: "2", name: "Essay" }, extensions: [], maxBytes: 12000, restriction: null, pledge: null, attempt: 0,
+  assignment: { id: "2", name: "Essay" }, extensions: [], maxBytes: 12000, restriction: null, pledge: null, pledges: [], attempt: 0,
   allowedAttempts: 2, history: [], feedback: null, contentImport: false,
 };
 const submitted = {
-  submitted: true, id: "456", receipt: {
+  submitted: true, id: "456", pledge: null, receipt: {
     attempt: 1, submittedAt: "2026-12-01T10:01:00Z", type: "online_text_entry",
     files: [], text: "My essay", url: null, late: false, grade: null, score: null,
   },
@@ -125,6 +125,30 @@ describe("assignment details", () => {
     drag();
     expect(close).toHaveBeenCalledOnce();
   });
+  it("opens linked and submitted files in the window and returns to where they were opened", async () => {
+    const fetch = vi.fn().mockImplementation(async (path: string) => path.includes("/file?")
+      ? new Response("Draw a lighthouse", { headers: { "Content-Type": "text/plain" } })
+      : Response.json({
+          ...details, description: '<a href="/courses/1/files/3">Poster brief</a><a href="/courses/9/files/4">Other course</a>',
+          history: [{ ...submitted.receipt, type: "online_upload", files: [{ id: "8", name: "poster.txt", size: 9 }] }],
+        }));
+    vi.stubGlobal("fetch", fetch);
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
+    const link = await screen.findByRole("link", { name: "Poster brief" });
+    expect(fireEvent.click(screen.getByRole("link", { name: "Other course" }))).toBe(true);
+    link.focus();
+    fireEvent.click(link);
+    await screen.findByText("Draw a lighthouse");
+    const opened = () => new URL(fetch.mock.lastCall?.[0], "http://localhost").searchParams;
+    expect(Object.fromEntries(opened())).toEqual({ domain: "school.instructure.com", courseId: "1", assignmentId: "2", fileId: "3" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByText("Draw a lighthouse")).toBeNull();
+    expect(document.activeElement).toBe(link);
+    fireEvent.click(screen.getByRole("button", { name: /Attempts/ }));
+    fireEvent.click(screen.getByRole("button", { name: "poster.txt" }));
+    await screen.findByText("Draw a lighthouse");
+    expect(opened().get("attempt")).toBe("1");
+  });
   it("sanitizes imported HTML and links unsupported submission types to Canvas", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...details, types: [], restriction: "external", description: '<p>Instructions</p><a href="/courses/1/files/3">Reading</a><script>alert(1)</script><a href="javascript:alert(1)">Bad link</a><div style="position:fixed;inset:0" class="fixed inset-0 z-50">Overlay</div>' }))));
     render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
@@ -174,6 +198,17 @@ describe("assignment details", () => {
     expect(screen.queryByRole("button", { name: "Confirm submission" })).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+  it("shows an accepted pledge with its attempt, and one that never became an attempt", async () => {
+    const pledge = { id: "123e4567-e89b-42d3-a456-426614174001", pledge: "This is my own work", acceptedAt: "2026-12-01T10:01:00.000Z", outcome: "sent", attempt: 1 };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      ...details, history: [submitted.receipt],
+      pledges: [{ ...pledge, id: "123e4567-e89b-42d3-a456-426614174002", pledge: "Older wording", outcome: "refused", attempt: null }, pledge],
+    })));
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} initialSection="history" />);
+    expect((await screen.findByRole("article")).textContent).toContain("This is my own work");
+    expect(screen.getByRole("article").textContent).not.toContain("Older wording");
+    expect(screen.getByText("Older wording").parentElement?.textContent).toContain("Canvas did not accept this submission.");
+  });
   it("shows manual task notes without calling Canvas", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
@@ -198,6 +233,27 @@ describe("assignment details", () => {
     expect(body).toContain(details.url);
     expect(body).not.toContain("Check timing.");
     expect(body).not.toContain("Add a trace.");
+  });
+  it("explains marked work that is not released, and work that opens later", async () => {
+    const task = { ...details.assignment, unlock_at: "2099-01-20T09:00:00Z", submission: { posted_at: null, unreleased: true } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...details, description: null, restriction: "locked", assignment: task })));
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} initialSection="feedback" />);
+    await screen.findByText("Marked, not released yet");
+    expect(screen.queryByText("No grade yet")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
+    expect(screen.getByText(/This assignment opens on/)).toBeTruthy();
+    expect(screen.queryByText("No description")).toBeNull();
+  });
+  it.each([
+    [404, "This assignment is gone", "This assignment is gone", false, false],
+    [409, "Token expired", "Please reconnect", true, false],
+    [502, "Internal wording", "Could not load Canvas details", false, true],
+  ])("offers the right next step after a %i", async (status, error, message, reconnect, retry) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error }, { status })));
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
+    expect((await screen.findByRole("alert")).textContent).toContain(message);
+    expect(!!screen.queryByRole("link", { name: "Reconnect Canvas in Settings" })).toBe(reconnect);
+    expect(!!screen.queryByRole("button", { name: "Try again" })).toBe(retry);
   });
   it("shows the reconnect message without a Canvas link or submission form on an instance conflict", async () => {
     const error = "Reconnect to the Canvas instance this assignment came from, or sync assignments again.";

@@ -39,6 +39,15 @@ import {
   type VaultArchiveEntry,
 } from "./zip-stream";
 import {
+  hashContent,
+  importPlanSchema,
+  loadVaultContents,
+  planImport,
+  scanFile,
+  type PlannedFile,
+  type ScannedFile,
+} from "./import-plan";
+import {
   heartbeatVaultJob,
   markVaultJobCancelled,
   markVaultJobFailed,
@@ -196,8 +205,12 @@ async function ensureCompanionNote(
       requestReindex: false,
     });
     await tx`
-      UPDATE app.notes SET extracted_from_note_id = ${sourceNoteId}::uuid
-      WHERE note_id = ${noteId}::uuid AND user_id = ${userId}::uuid
+      UPDATE app.notes n
+      SET extracted_from_note_id = source.note_id, canvas_course_id = source.canvas_course_id,
+          canvas_academic_year = source.canvas_academic_year
+      FROM app.notes source
+      WHERE n.note_id = ${noteId}::uuid AND n.user_id = ${userId}::uuid
+        AND source.note_id = ${sourceNoteId}::uuid AND source.user_id = n.user_id
     `;
     return { noteId, content };
   });
@@ -214,6 +227,8 @@ interface PersistVaultSourceFileInput {
   buffer: Buffer;
   claim: VaultImportClaim;
   entry: VaultArchiveEntry;
+  vaultPath: string;
+  course: PlannedFile["course"];
 }
 
 /**
@@ -231,6 +246,8 @@ export async function persistVaultSourceFile({
   buffer,
   claim,
   entry,
+  vaultPath,
+  course,
 }: PersistVaultSourceFileInput): Promise<PublishedEntry> {
   await storage.putObject(s3Key, buffer, { contentType: mimeType });
 
@@ -251,6 +268,8 @@ export async function persistVaultSourceFile({
         isFolder: false,
         parentId,
         s3Key,
+        canvasCourseId: course?.id,
+        canvasAcademicYear: course?.year,
         requestReindex: false,
       });
       await tx`
@@ -275,6 +294,10 @@ export async function persistVaultSourceFile({
         )
         ON CONFLICT (user_id, archive_fingerprint, entry_index)
         DO UPDATE SET note_id = EXCLUDED.note_id, finished_at = NULL
+      `;
+      await tx`
+        INSERT INTO app.vault_import_items (user_id, note_id, job_id, vault_path, content_hash)
+        VALUES (${userId}::uuid, ${noteId}::uuid, ${claim.jobId}::uuid, ${vaultPath}, ${hashContent(buffer)})
       `;
       return null;
     });
@@ -505,6 +528,61 @@ async function streamAndProcessZip(
   }, processEntry, {}, isCancelled);
 }
 
+async function confirmedPlan(jobId: string): Promise<Map<number, PlannedFile> | null> {
+  const [row] = await sql<{ plan: unknown }[]>`
+    SELECT plan FROM app.vault_import_plans
+    WHERE job_id = ${jobId}::uuid AND confirmed_at IS NOT NULL
+  `;
+  return row ? new Map(importPlanSchema.parse(row.plan).files.map((file) => [file.index, file])) : null;
+}
+
+/** Works out what the import would do and leaves the job waiting for the user. Adds nothing. */
+async function previewImport(userId: string, s3Key: string, claim: VaultImportClaim): Promise<void> {
+  const scanned: ScannedFile[] = [];
+  let archive = "";
+  let stopped = false;
+  const { refused } = await streamAndProcessZip(
+    s3Key,
+    async (entryPath, buffer, entry) => {
+      archive = entry.archive;
+      const text = getMimeType(entryPath)?.startsWith("text/") ? decodeTextFile(buffer) : null;
+      scanned.push(scanFile(entry.index, entryPath, buffer, text));
+      const state = await heartbeatVaultJob(claim.jobId, userId, scanned.length, claim.token);
+      if (state === "cancel-requested") await markVaultJobCancelled(claim.jobId, 0, claim.token);
+      if (state !== "active") stopped = true;
+    },
+    () => stopped,
+  ).catch((error: unknown) => {
+    if (stopped) return { refused: { count: 0, examples: [] } };
+    throw error;
+  });
+  if (stopped) return;
+
+  scanned.sort((a, b) => a.index - b.index);
+  const files = planImport(scanned, await loadVaultContents(userId, archive, scanned));
+  await sql.begin(async (tx: postgres.TransactionSql) => {
+    const [job] = await tx`
+      UPDATE app.canvas_import_jobs
+      SET status = 'ready', claim_token = NULL, processed_files = 0,
+          error_message = ${refused.count > 0 ? refusedEntriesMessage(refused) : null}, updated_at = NOW()
+      WHERE id = ${claim.jobId}::uuid AND status = 'processing' AND claim_token = ${claim.token}::uuid
+        AND cancel_requested_at IS NULL
+      RETURNING id
+    `;
+    if (!job) return;
+    await tx`
+      INSERT INTO app.vault_import_plans (job_id, plan)
+      VALUES (${claim.jobId}::uuid, ${JSON.stringify({ files })}::text::jsonb)
+      ON CONFLICT (job_id) DO UPDATE SET plan = EXCLUDED.plan
+    `;
+    await tx`
+      UPDATE app.vault_artifacts SET expires_at = NOW() + INTERVAL '24 hours'
+      WHERE job_id = ${claim.jobId}::uuid AND kind = 'upload'
+    `;
+  });
+  logger.info("vault import preview ready");
+}
+
 async function seedQuizFromImport(userId: string, jobId: string): Promise<void> {
   const chunks = await sql<Array<{ id: string }>>`
     SELECT c.id FROM app.chunks c
@@ -554,9 +632,13 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       return;
     }
 
+    const plan = await confirmedPlan(jobId);
+    if (!plan) return await previewImport(userId, s3Key, claim);
+
     const storage = getStorageProvider();
     const folderCache = new Map<string, string>();
     let totalFiles = 0;
+    let addedFiles = 0;
     let failedFiles = 0;
     let archive: string | null = null;
 
@@ -579,6 +661,15 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         if (cancelled) return;
         const filename = entryPath.slice(entryPath.lastIndexOf("/") + 1);
 
+        // the upload can be replaced while its link is valid, so the path must match too
+        const listed = plan.get(entry.index);
+        const planned = listed?.path === entryPath ? listed : undefined;
+        if (planned?.action === "skip") {
+          totalFiles++;
+          return stopIfNoLongerActive();
+        }
+        const title = planned?.title ?? filename;
+
         let uploadedFileKey: string | null = null;
         try {
           const mimeType = getMimeType(filename);
@@ -590,7 +681,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
             await storage.putObject(published.s3Key, buffer, { contentType });
           }
           if (!published) {
-            const parentId = await ensureFolderPath(
+            const parentId = planned?.parentId ?? await ensureFolderPath(
               userId,
               entryPath,
               folderCache,
@@ -601,7 +692,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
             published = await persistVaultSourceFile({
               storage,
               userId,
-              title: filename,
+              title,
               parentId,
               s3Key: s3FileKey,
               content: mimeType?.startsWith("text/")
@@ -611,13 +702,15 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
               buffer,
               claim,
               entry,
+              vaultPath: entryPath,
+              course: planned?.course ?? null,
             });
           }
 
           if (!published.finished && isProcessable(filename)) {
             try {
               await processRagPipeline(published.noteId, userId, published.parentId, buffer, {
-                filename,
+                filename: title,
                 mimeType,
                 claim,
                 s3Key: published.s3Key,
@@ -632,6 +725,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
 
           if (!published.finished) await finishEntry(userId, entry);
           totalFiles++;
+          addedFiles++;
           logger.info("vault import file imported");
         } catch (err) {
           if (
@@ -690,7 +784,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         WHERE id = ${jobId}::uuid AND status = 'processing' AND claim_token = ${claim.token}::uuid
         RETURNING id
       `;
-      // importing a finished archive again is a deliberate second copy
+      // these only help an unfinished import; vault_import_items recognises the files later
       if (job && archive) {
         await tx`
           DELETE FROM app.vault_import_entries
@@ -709,7 +803,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         await sql`SELECT email FROM app.login WHERE user_id = ${userId}::uuid`;
       if (user?.email) {
         await sendVaultImportCompleteEmail(user.email, {
-          totalFiles,
+          totalFiles: addedFiles,
           totalFolders: folderCache.size,
           skippedFiles: refused.count,
         });
