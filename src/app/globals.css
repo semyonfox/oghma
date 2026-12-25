@@ -899,7 +899,7 @@ select option:disabled {
 /* strip all library chrome - we do our own rendering */
 .rct-tree-root {
   background-color: transparent !important;
-  font-family: inherit;
+  font-family: inherit !important;
   padding: 0 !important;
   outline: none !important;
 }

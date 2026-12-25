@@ -15,6 +15,11 @@ const label = "grid min-w-0 gap-1 text-xs font-medium text-text-secondary";
 const rowAction =
   "rounded-radius-md px-2 py-1 text-text-secondary transition-colors hover:bg-subtle hover:text-text disabled:opacity-50";
 
+function calendarDaysUntil(at: string) {
+  const midnight = (date: Date) => date.setHours(0, 0, 0, 0);
+  return Math.round((midnight(new Date(at)) - midnight(new Date())) / 86_400_000);
+}
+
 export default function ExamStrip({
   courses,
   onReview,
@@ -160,7 +165,7 @@ export default function ExamStrip({
               <p className="text-sm text-text-secondary">
                 {t("exam.summary", {
                   count: exam.plan.total,
-                  when: relativeDay.format(exam.daysLeft, "day"),
+                  when: relativeDay.format(calendarDaysUntil(exam.exam_at), "day"),
                 })}
               </p>
               {exam.weighted && (
