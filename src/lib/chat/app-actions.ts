@@ -142,10 +142,14 @@ const organiseFiles = action({
     }
     if (!groups.size) throw new Error("Those files are already named and placed like that");
     const noun = files.some((file) => known.get(file.id)!.isFolder) ? "item" : "file";
-    const n = Math.max(moved, renamed, [...groups.values()].reduce((sum, group) => sum + group.items.length, 0));
-    const verb = moved && renamed ? "Move and rename" : moved ? "Move" : "Rename";
-    const past = moved && renamed ? "Moved and renamed" : moved ? "Moved" : "Renamed";
-    return { title: `${verb} ${count(n, noun)}?`, confirm: verb, done: `${past} ${count(n, noun)}`, groups: [...groups.values()] };
+    const parts = (move: string, name: string) =>
+      [moved && `${move} ${count(moved, noun)}`, renamed && `${name} ${moved ? renamed : count(renamed, noun)}`].filter(Boolean).join(" and ");
+    return {
+      title: `${parts("Move", moved ? "rename" : "Rename")}?`,
+      confirm: moved && renamed ? "Move and rename" : moved ? "Move" : "Rename",
+      done: parts("Moved", moved ? "renamed" : "Renamed"),
+      groups: [...groups.values()],
+    };
   },
   async run({ userId }, { files, newFoldersInside }) {
     return sql.begin(async (tx) => {

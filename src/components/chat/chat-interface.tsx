@@ -361,7 +361,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   };
 
   useLayoutEffect(() => {
-    if (scrollAnchorRef.current || !pinnedToBottomRef.current) return;
+    if (!messages.length || scrollAnchorRef.current || !pinnedToBottomRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, busy]);

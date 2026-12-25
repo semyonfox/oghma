@@ -131,6 +131,8 @@ interface CardProps {
   decide: (decision: Decision) => Promise<void>;
 }
 
+const showWhole = (card: HTMLElement | null) => card?.scrollIntoView({ block: "nearest" });
+
 const quietButton =
   "min-h-11 rounded-radius-md px-3 text-sm font-medium text-text-secondary hover:bg-subtle hover:text-text disabled:opacity-50 lg:min-h-9";
 
@@ -153,7 +155,7 @@ function ChangeCard({ action, preview, busy, decide }: CardProps & { preview: Ac
     );
   }
   return (
-    <section aria-label={preview.title} className="my-3 rounded-radius-lg border border-border-subtle bg-surface">
+    <section ref={showWhole} aria-label={preview.title} className="my-3 scroll-my-4 rounded-radius-lg border border-border-subtle bg-surface">
       <p className="px-4 pt-4 font-semibold text-text">{preview.title}</p>
       <div className="max-h-96 space-y-4 overflow-y-auto px-4 py-3">
         {preview.groups.map((group, index) => <ChangeGroup key={index} {...group} />)}
@@ -202,7 +204,7 @@ function ChangeGroup({ label, items }: ActionPreview["groups"][number]) {
                 )}
                 <span className="min-w-0 break-words text-text">
                   {item.text}
-                  {item.detail && <span className="text-text-secondary"> {item.detail}</span>}
+                  {item.detail && <span className={`text-text-secondary ${item.start ? "block" : ""}`}> {item.detail}</span>}
                 </span>
               </div>
             </li>

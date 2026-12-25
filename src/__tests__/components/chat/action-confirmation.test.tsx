@@ -34,6 +34,7 @@ const change = {
     groups: [{ label: "To Databases", items: [{ text: "Lab 1" }] }],
   },
 };
+Element.prototype.scrollIntoView = vi.fn();
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

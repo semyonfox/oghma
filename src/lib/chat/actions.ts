@@ -89,7 +89,7 @@ export async function proposeToolAction(
     actionId: action.id,
     reviewUrl: `/chat/actions/${action.id}`,
     message:
-      "Nothing has changed yet. The user sees a card with the details and a button to approve it, so do not repeat them.",
+      "Nothing has changed yet. The user sees a card with the details and a button to approve it, so do not repeat them. Say what you suggest, not what you did.",
   };
 }
 
