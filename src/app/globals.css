@@ -564,132 +564,6 @@ select option:disabled {
   .ui-icon-button {
     @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 lg:h-8 lg:w-8;
   }
-
-  .editor-input {
-    @apply w-full bg-surface text-text outline-none border-none rounded-lg;
-    @apply transition-colors duration-200;
-  }
-
-  .editor-input:focus {
-    @apply bg-surface-elevated ring-2 ring-accent;
-  }
-
-  .editor-placeholder {
-    @apply absolute text-text-tertiary pointer-events-none select-none;
-  }
-
-  .lexical-editor-wrapper {
-    @apply w-full;
-  }
-
-  .editor-theme-light {
-    @apply bg-surface text-text;
-  }
-
-  .editor-theme-dark {
-    @apply bg-surface text-text;
-  }
-
-  .lexical-editor {
-    @apply font-sans text-base leading-relaxed;
-  }
-
-  .lexical-editor p {
-    @apply my-2;
-  }
-
-  .lexical-editor h1 {
-    @apply font-serif tracking-tight text-4xl font-bold my-4 mt-6;
-    line-height: 1.1;
-  }
-
-  .lexical-editor h2 {
-    @apply font-serif tracking-tight text-3xl font-semibold my-3 mt-5;
-    line-height: 1.1;
-  }
-
-  .lexical-editor h3 {
-    @apply font-serif tracking-tight text-2xl font-semibold my-2 mt-4;
-    line-height: 1.15;
-  }
-
-  .lexical-editor ul,
-  .lexical-editor ol {
-    @apply my-2 ml-6;
-  }
-
-  .lexical-editor li {
-    @apply my-1;
-  }
-
-  .lexical-editor a {
-    @apply text-accent underline underline-offset-2 hover:text-accent-hover cursor-pointer;
-  }
-
-  .lexical-editor blockquote {
-    @apply my-2 rounded-radius-md px-4 py-2 text-text-secondary;
-    background: var(--md-quote-bg);
-  }
-
-  .lexical-editor code {
-    @apply bg-surface-elevated px-2 py-1 rounded font-mono text-sm;
-  }
-
-  .lexical-editor pre {
-    @apply bg-background text-text font-mono p-4 rounded-radius-lg border border-border overflow-x-auto;
-  }
-
-  .editor-paragraph {
-    @apply my-2;
-  }
-
-  .editor-heading-h1 {
-    @apply font-serif tracking-tight text-4xl font-bold my-4 mt-6;
-    line-height: 1.1;
-  }
-
-  .editor-heading-h2 {
-    @apply font-serif tracking-tight text-3xl font-semibold my-3 mt-5;
-    line-height: 1.1;
-  }
-
-  .editor-heading-h3 {
-    @apply font-serif tracking-tight text-2xl font-semibold my-2 mt-4;
-    line-height: 1.15;
-  }
-
-  .editor-list-ul {
-    @apply list-disc my-2 ml-6;
-  }
-
-  .editor-list-ol {
-    @apply list-decimal my-2 ml-6;
-  }
-
-  .editor-listitem {
-    @apply my-1;
-  }
-
-  .editor-link {
-    @apply text-accent underline underline-offset-2 hover:text-accent-hover cursor-pointer;
-  }
-
-  .editor-code {
-    @apply bg-surface-elevated text-text-secondary px-2 py-1 rounded font-mono text-sm;
-  }
-
-  .editor-quote {
-    @apply my-2 rounded-radius-md px-4 py-2 text-text-secondary;
-    background: var(--md-quote-bg);
-  }
-
-  .card-hover {
-    @apply transition-shadow duration-150 ease-in-out hover:shadow-lg;
-  }
-
-  .btn-hover {
-    @apply transition-opacity duration-150 ease-in-out hover:opacity-90;
-  }
 }
 
 .md-rendered {
@@ -1643,12 +1517,6 @@ html.light .glass-card-active {
   margin: 0.35rem 0.25rem;
 }
 
-@container (min-width: 52rem) {
-  .oghma-milkdown-editor .milkdown .top-bar-heading-selector:has(.oghma-format-menu) {
-    display: none;
-  }
-}
-
 @container (width < 52rem) {
   .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item:not(
     [data-top-bar-item="undo"], [data-top-bar-item="redo"],
@@ -2445,7 +2313,6 @@ audio.oghma-wiki-media { width: min(100%, 24rem); }
 :root {
   --study-glass: color-mix(in srgb, var(--color-surface) 94%, transparent);
   --study-glass-edge: var(--color-border);
-  --study-glass-hi: transparent;
   --study-glass-shadow: transparent;
   --study-glass-caption: color-mix(in srgb, var(--color-surface) 92%, transparent);
 }
