@@ -2,9 +2,9 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { submissionDetails, submissionReceipt } from "@/lib/canvas/submission";
 
-const mocks = vi.hoisted(() => ({ sql: vi.fn(), auth: vi.fn(), credentials: vi.fn(), assignment: vi.fn(), record: vi.fn(), fetch: vi.fn(), claim: vi.fn() }));
+const mocks = vi.hoisted(() => ({ sql: vi.fn(), auth: vi.fn(), credentials: vi.fn(), assignment: vi.fn(), record: vi.fn(), fetch: vi.fn(), claim: vi.fn(), release: vi.fn() }));
 vi.mock("@/lib/rate-limiter", () => ({ checkRateLimit: async () => null }));
-vi.mock("@/lib/redis", () => ({ ensureRedisReady: async () => true, redis: { set: mocks.claim } }));
+vi.mock("@/lib/redis", () => ({ ensureRedisReady: async () => true, redis: { set: mocks.claim, del: mocks.release } }));
 vi.mock("@/database/pgsql", () => ({ default: mocks.sql }));
 vi.mock("@/lib/auth/session", () => ({ validateSession: mocks.auth, validateSessionLite: mocks.auth }));
 vi.mock("@/lib/logger", () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -59,6 +59,7 @@ describe("Canvas assignment submissions", () => {
       claimed.add(key);
       return "OK";
     });
+    mocks.release.mockImplementation(async (key: string) => Number(claimed.delete(key)));
     mocks.auth.mockResolvedValue({ user_id: userId, email: "student@example.com" });
     mocks.sql.mockResolvedValue([canvasRow]);
     mocks.credentials.mockResolvedValue({ domain: "school.instructure.com", token: "test-token" });
@@ -161,10 +162,29 @@ describe("Canvas assignment submissions", () => {
       .mockRejectedValueOnce(new Error("db down"));
     expect((await POST(request({ type: "online_text_entry", content: "Essay" }), context)).status).toBe(200);
   });
-  it("does not mark the tracker when Canvas rejects the submission", async () => {
-    mocks.fetch.mockResolvedValue(new Response("{}", { status: 400 }));
-    expect((await POST(request({ type: "online_text_entry", content: "Essay" }), context)).status).toBe(502);
+  it("passes on why Canvas refused and lets the student send again", async () => {
+    mocks.fetch.mockResolvedValueOnce(Response.json({ errors: [{ message: "Submissions are <b>paused</b>" }] }, { status: 400 }));
+    const refused = await POST(request({ type: "online_text_entry", content: "Essay" }), context);
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ code: "canvas_rejected", reason: "Submissions are paused" });
     expect(mocks.sql.mock.calls.some(([query]) => query.join("").includes("UPDATE"))).toBe(false);
+    expect((await POST(request({ type: "online_text_entry", content: "Essay" }), context)).status).toBe(200);
+  });
+  it("only submits once the pledge the student saw is accepted", async () => {
+    mocks.assignment.mockResolvedValue({ data: { ...assignment, academic_integrity_pledge: "This is my own work" } });
+    expect(await review()).toMatchObject({ pledge: "This is my own work", restriction: null });
+    const send = (accepted?: string) => {
+      const post = request({ type: "online_text_entry", content: "Essay" });
+      if (accepted) post.headers.set("X-Pledge-Accepted", accepted);
+      return POST(post, context);
+    };
+    expect((await send()).status).toBe(400);
+    expect((await send("false")).status).toBe(400);
+    mocks.assignment.mockResolvedValue({ data: { ...assignment, academic_integrity_pledge: "New wording" } });
+    expect((await send("true")).status).toBe(409);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    await review();
+    expect((await send("true")).status).toBe(200);
   });
   it("asks the user to reconnect when the stored token is revoked", async () => {
     mocks.assignment.mockResolvedValue({ data: null, forbidden: false, unauthorized: true, error: "Invalid or expired Canvas token" });
@@ -177,6 +197,7 @@ describe("Canvas assignment submissions", () => {
     const response = await POST(request({ type: "online_text_entry", content: "Essay" }), context);
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ error: expect.stringContaining("Check Canvas") });
+    expect((await POST(request({ type: "online_text_entry", content: "Essay" }), context)).status).toBe(409);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -227,7 +248,7 @@ describe("Canvas assignment submissions", () => {
 
   it.each([
     [{ can_submit: false }, "unavailable"],
-    [{ academic_integrity_pledge: "I agree" }, "pledge"],
+    [{ academic_integrity_pledge: "I agree", group_category_id: 44 }, "group"],
     [{ group_category_id: 44 }, "group"],
     [{ turnitin_enabled: true }, "external"],
     [{ require_lockdown_browser: true }, "external"],

@@ -27,7 +27,6 @@ import {
   finalizeChatGeneration,
   heartbeatChatGeneration,
   isChatGenerationCancelRequested,
-  loadChatGeneration,
   loadOwnedChatGeneration,
   readChatGenerationEvents,
   recoverStaleChatGenerations,
@@ -106,7 +105,7 @@ describe("resumable chat generation store", () => {
       },
     ]);
 
-    await expect(loadChatGeneration("11111111-1111-1111-1111-111111111111"))
+    await expect(loadOwnedChatGeneration("11111111-1111-1111-1111-111111111111", payload.userId))
       .resolves.toEqual(expect.objectContaining({ request_payload: payload }));
   });
 

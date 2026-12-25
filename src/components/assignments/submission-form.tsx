@@ -13,6 +13,7 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
   maxSubmissionFiles,
   maxSubmissionUrl,
+  rejectedSubmission,
   submissionInput,
   submissionReceipt,
   validateFiles,
@@ -82,7 +83,9 @@ export default function SubmissionForm({
   const [files, setFiles] = useState<File[]>([]);
   const [picking, setPicking] = useState(false);
   const [review, setReview] = useState(false);
-  const [failed, setFailed] = useState<"check" | "changed" | "upload" | "staging" | "limited" | null>(null);
+  const [failed, setFailed] = useState<"check" | "changed" | "upload" | "staging" | "limited" | "rejected" | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const submitting = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const text = useSubmissionDraft(`submission:${details.draftKey}:text`);
@@ -111,6 +114,7 @@ export default function SubmissionForm({
   const preview = review && markdown ? submissionHtml(text.content, "markdown") : null;
   const emptyPreview = preview !== null && !preview.trim();
   const { due_at, lock_at } = details.assignment;
+  const unaccepted = details.pledge !== null && !accepted;
   const late = !!due_at && Date.parse(due_at) < now;
   const closed = !!lock_at && Date.parse(lock_at) <= now;
   const closedMessage = (
@@ -124,11 +128,12 @@ export default function SubmissionForm({
   }, [review, failed]);
 
   async function submit() {
-    if (submitting.current || !review || !valid || failed || closed || emptyPreview) return;
+    if (submitting.current || !review || !valid || failed || closed || emptyPreview || unaccepted) return;
     submitting.current = true;
     setSaving(true);
     try {
       const headers = new Headers({ "X-Assignment-Review": details.reviewKey });
+      if (details.pledge) headers.set("X-Pledge-Accepted", String(accepted));
       let body: BodyInit;
       if (isFile) {
         const form = new FormData();
@@ -142,6 +147,10 @@ export default function SubmissionForm({
       if (!response.ok) {
         if (response.status === 409) setFailed("changed");
         else if (response.status === 429) setFailed("limited");
+        else if (response.status === 422) {
+          setReason(rejectedSubmission.parse(await response.json()).reason);
+          setFailed("rejected");
+        }
         else if (isFile && (response.status === 413 || response.status === 400)) setFailed("upload");
         else if (isFile && failedUpload.safeParse(await response.json()).success) setFailed("staging");
         else setFailed("check");
@@ -213,8 +222,11 @@ export default function SubmissionForm({
                       ? t("File upload failed. No submission was sent. Check Canvas for uploaded files.")
                       : failed === "limited"
                         ? t("Too many uploads. Try again later.")
+                        : failed === "rejected"
+                          ? t("Canvas did not accept this submission.")
                         : t("Submission could not be confirmed. Check Canvas before trying again.")}
               </p>
+              {failed === "rejected" && reason && <p className="[overflow-wrap:anywhere]">{reason}</p>}
               {(failed === "changed" || failed === "check") && (
                 <button type="button" onClick={onRecheck} className="min-h-11 text-accent underline">
                   {t("Check submission status")}
@@ -230,12 +242,30 @@ export default function SubmissionForm({
               )}
             </p>
           )}
+          {details.pledge && !failed && (!closed || saving) && (
+            <fieldset className="rounded-radius-lg border border-border bg-background px-4 py-3">
+              <legend className="px-1 text-xs font-medium text-text-secondary">
+                {t("Academic integrity pledge")}
+              </legend>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm leading-relaxed">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 shrink-0 accent-accent"
+                  autoComplete="off"
+                  checked={accepted}
+                  disabled={saving}
+                  onChange={(event) => setAccepted(event.target.checked)}
+                />
+                <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{details.pledge}</span>
+              </label>
+            </fieldset>
+          )}
           <div className="flex flex-wrap gap-2">
             {!failed && (!closed || saving) && (
               <button
                 type="button"
                 className={primary}
-                disabled={saving || emptyPreview}
+                disabled={saving || emptyPreview || unaccepted}
                 onClick={() => void submit()}
               >
                 {saving ? t("Submitting...") : t("Confirm submission")}
@@ -249,6 +279,7 @@ export default function SubmissionForm({
                 onClick={() => {
                   setReview(false);
                   setFailed(null);
+                  setAccepted(false);
                 }}
               >
                 {t("Back to editing")}
@@ -262,7 +293,7 @@ export default function SubmissionForm({
 
   return (
     <form
-      className="flex min-h-0 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
       onSubmit={(event) => {
         event.preventDefault();
         if (valid && !picking && !closed) setReview(true);

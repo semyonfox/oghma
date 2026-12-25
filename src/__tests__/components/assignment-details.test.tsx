@@ -24,7 +24,7 @@ const assignment: Assignment = {
 const details = {
   url: "https://school.instructure.com/courses/1/assignments/2", description: "<p>Write an essay</p>",
   types: ["online_text_entry"], trackerId: null, draftKey: "test-draft", reviewKey: "review-a",
-  assignment: { id: "2", name: "Essay" }, extensions: [], maxBytes: 12000, restriction: null, attempt: 0,
+  assignment: { id: "2", name: "Essay" }, extensions: [], maxBytes: 12000, restriction: null, pledge: null, attempt: 0,
   allowedAttempts: 2, history: [], feedback: null, contentImport: false,
 };
 const submitted = {
@@ -54,6 +54,28 @@ describe("assignment details", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     expect(fetch.mock.calls[2][0]).toMatch(/^\/api\/assignments/);
+  });
+  it("needs the pledge ticked again after Canvas refuses, and keeps the answer", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ ...details, pledge: "This is my own work" }))
+      .mockResolvedValueOnce(Response.json({ code: "canvas_rejected", reason: "Submissions are paused" }, { status: 422 }));
+    vi.stubGlobal("fetch", fetch);
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} initialSection="submit" />);
+    const input = await screen.findByLabelText("Your submission");
+    await waitFor(() => expect(input.hasAttribute("disabled")).toBe(false));
+    fireEvent.change(input, { target: { value: "Final text" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review submission" }));
+    const confirm = () => screen.getByRole("button", { name: "Confirm submission" });
+    fireEvent.click(confirm());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("checkbox", { name: "This is my own work" }));
+    fireEvent.click(confirm());
+    await screen.findByText("Submissions are paused");
+    expect(fetch.mock.calls[1][1].headers.get("X-Pledge-Accepted")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Back to editing" }));
+    expect(screen.getByLabelText("Your submission")).toHaveProperty("value", "Final text");
+    fireEvent.click(screen.getByRole("button", { name: "Review submission" }));
+    expect(screen.getByRole("checkbox", { name: "This is my own work" })).toHaveProperty("checked", false);
+    expect(confirm()).toHaveProperty("disabled", true);
   });
   it("warns when review runs past the deadline and keeps the answer when Canvas closes", async () => {
     vi.useFakeTimers();

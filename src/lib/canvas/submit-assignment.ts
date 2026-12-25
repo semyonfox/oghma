@@ -13,6 +13,7 @@ import { safeCanvasFetch } from "./safe-fetch";
 import { submissionInput, validateFiles, type SubmissionDetails } from "./submission";
 import { canvasAttempt, readSubmissionDetails, toAttempt } from "./submission-details";
 import { submissionHtml } from "./submission-text";
+import { stripHtmlToText } from "./content-formatting";
 
 const uploadTicket = z.object({
   upload_url: z.url({ protocol: /^https$/ }),
@@ -22,6 +23,32 @@ const uploadedFile = z.object({ id: canvasIdSchema });
 const acceptedSubmission = canvasAttempt.extend({ id: canvasIdSchema });
 const noConfirmation = "Submission could not be confirmed. Check Canvas before trying again.";
 const accept = "application/json+canvas-string-ids";
+// canvas checks these before it records an attempt, so the student can safely send again
+const refusals = new Set([400, 401, 403, 404, 422, 429]);
+const canvasMessage = z.object({ message: z.string() });
+const canvasErrors = z.object({
+  errors: z.union([z.array(canvasMessage), z.record(z.string(), z.array(canvasMessage))]),
+});
+
+class SubmissionRefused extends Error {
+  constructor(readonly reason: string | null) {
+    super("Canvas refused the submission");
+  }
+}
+
+async function refusalReason(response: CanvasResponse) {
+  try {
+    const body: unknown = JSON.parse(new TextDecoder().decode(await readBoundedBody(response, 64 * 1024)));
+    const listed = canvasErrors.safeParse(body);
+    const single = canvasMessage.safeParse(body);
+    const messages = listed.success
+      ? Object.values(listed.data.errors).flat().map((error) => error.message)
+      : single.success ? [single.data.message] : [];
+    return stripHtmlToText(messages.join(" ")).slice(0, 500) || null;
+  } catch {
+    return null;
+  }
+}
 
 type CanvasResponse = Awaited<ReturnType<typeof safeCanvasFetch>>;
 
@@ -147,6 +174,7 @@ async function sendOnce(
       false,
       { method: "POST", body: JSON.stringify({ submission }), signal: AbortSignal.timeout(30_000) },
     );
+    if (refusals.has(response.status)) throw new SubmissionRefused(await refusalReason(response));
     const result = acceptedSubmission.parse(await responseData(response));
     const receipt = toAttempt(result);
     if (
@@ -171,7 +199,8 @@ async function sendOnce(
       }
     }
     return { submitted: true, id: result.id, receipt };
-  } catch {
+  } catch (error) {
+    if (error instanceof SubmissionRefused) throw error;
     // a timeout, a partial receipt and a lost response may all have used an attempt
     throw new ApiError(502, noConfirmation);
   }
@@ -183,6 +212,9 @@ async function checkReview(request: Request, loaded: LoadedAssignment) {
     throw new ApiError(409, "Canvas is not accepting this submission here");
   if (request.headers.get("x-assignment-review") !== details.reviewKey) {
     throw new ApiError(409, "The assignment or your attempt changed. Check Canvas and review it again.");
+  }
+  if (details.pledge && request.headers.get("x-pledge-accepted") !== "true") {
+    throw new ApiError(400, "Accept the academic integrity pledge before submitting.");
   }
   return { loaded, details, studentId };
 }
@@ -202,7 +234,18 @@ export async function submitAssignment(request: Request, load: () => Promise<Loa
   const claimed = await redis.set(key, "1", "EX", 60, "NX").catch(() => undefined);
   if (claimed !== "OK") throw new ApiError(claimed === null ? 409 : 503, noConfirmation);
 
-  const result = await sendOnce(loaded, prepared.submission, prepared.files, details.attempt, studentId);
+  let result: Awaited<ReturnType<typeof sendOnce>>;
+  try {
+    result = await sendOnce(loaded, prepared.submission, prepared.files, details.attempt, studentId);
+  } catch (error) {
+    if (!(error instanceof SubmissionRefused)) throw error;
+    // if this fails the claim still expires after a minute
+    await redis.del(key).catch(() => undefined);
+    return NextResponse.json(
+      { code: "canvas_rejected", reason: error.reason, error: "Canvas did not accept this submission." },
+      { status: 422 },
+    );
+  }
   const { id, userId, domain, courseId, assignmentId } = loaded;
   if (id) {
     try {

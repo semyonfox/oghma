@@ -6,7 +6,6 @@ import { openRouterKeyErrors } from "@/lib/openrouter-key-status";
 import {
   buildReasoningOptions,
   createLlmProvider,
-  getCohereTimeoutMs,
   getLlmMaxToolSteps,
   getRagChunkSize,
   getLlmMaxTokens,
@@ -29,7 +28,6 @@ describe("ai-config", () => {
     expect(getLlmTimeoutMs(env)).toBe(300_000);
     expect(getLlmMaxTokens(env)).toBe(8_192);
     expect(getLlmMaxToolSteps(env)).toBe(10);
-    expect(getCohereTimeoutMs(env)).toBe(8_000);
     expect(getChatMaxDistance(env)).toBe(0.75);
     expect(getEmbeddingBatchSize(env)).toBe(96);
     expect(getRagChunkSize(env)).toBe(500);
@@ -40,13 +38,11 @@ describe("ai-config", () => {
       LLM_TIMEOUT_MS: "nope",
       LLM_MAX_TOKENS: "-1",
       LLM_MAX_TOOL_STEPS: "0",
-      COHERE_TIMEOUT_MS: "0",
     };
 
     expect(getLlmTimeoutMs(env)).toBe(300_000);
     expect(getLlmMaxTokens(env)).toBe(8_192);
     expect(getLlmMaxToolSteps(env)).toBe(10);
-    expect(getCohereTimeoutMs(env)).toBe(8_000);
     expect(getChatMaxDistance(env)).toBe(0.75);
     expect(getEmbeddingBatchSize(env)).toBe(96);
     expect(getRagChunkSize(env)).toBe(500);
@@ -57,7 +53,6 @@ describe("ai-config", () => {
       LLM_TIMEOUT_MS: "9999999",
       LLM_MAX_TOKENS: "999999",
       LLM_MAX_TOOL_STEPS: "999",
-      COHERE_TIMEOUT_MS: "200000",
       CHAT_MAX_DISTANCE: "2",
       EMBEDDING_BATCH_SIZE: "900",
       RAG_CHUNK_SIZE: "9999",
@@ -66,7 +61,6 @@ describe("ai-config", () => {
     expect(getLlmTimeoutMs(env)).toBe(600_000);
     expect(getLlmMaxTokens(env)).toBe(32_768);
     expect(getLlmMaxToolSteps(env)).toBe(200);
-    expect(getCohereTimeoutMs(env)).toBe(20_000);
     expect(getChatMaxDistance(env)).toBe(1);
     expect(getEmbeddingBatchSize(env)).toBe(500);
     expect(getRagChunkSize(env)).toBe(4_000);
