@@ -5,6 +5,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ConversationHistory } from "@/components/chat/conversation-history";
 
+vi.mock("@/lib/notes/hooks/use-i18n", () => ({
+  default: () => ({ t: (key: string) => key, activeLocale: "en" }),
+}));
+
 const conversations = [
   {
     id: "pinned-1",

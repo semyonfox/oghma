@@ -7,6 +7,7 @@ import {
 } from "@heroicons/react/24/outline";
 import type { FileSpec } from "@/lib/notes/state/layout";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 import { secondaryBtnClass } from "@/components/settings/settings-utils";
 import { addTag as withTag, readTags, removeTag as withoutTag } from "@/lib/notes/frontmatter";
 import { removeMarkdown } from "@/lib/notes/utils/markdown";
@@ -38,7 +39,7 @@ interface NoteReferences {
   outgoing: NoteReference[];
 }
 
-function formatTimestamp(value?: string) {
+function formatTimestamp(locale: string, value?: string) {
   if (!value) return null;
 
   const date = new Date(value);
@@ -46,7 +47,7 @@ function formatTimestamp(value?: string) {
 
   return {
     iso: date.toISOString(),
-    label: new Intl.DateTimeFormat(undefined, {
+    label: new Intl.DateTimeFormat(dateLocale(locale), {
       year: "numeric",
       month: "short",
       day: "2-digit",
@@ -107,7 +108,7 @@ export default function NoteDetails({
   file: FileSpec;
   presentation: "desktop" | "drawer";
 }) {
-  const { t } = useI18n();
+  const { t, activeLocale } = useI18n();
   const [note, setNote] = useState<InspectorNote | null>(null);
   const [references, setReferences] = useState<NoteReferences>({
     incoming: [],
@@ -206,8 +207,8 @@ export default function NoteDetails({
   }, [activeFile?.fileId, reloadKey]);
 
   const tags = readTags(note?.content);
-  const createdTimestamp = formatTimestamp(note?.createdAt);
-  const updatedTimestamp = formatTimestamp(note?.updatedAt);
+  const createdTimestamp = formatTimestamp(activeLocale, note?.createdAt);
+  const updatedTimestamp = formatTimestamp(activeLocale, note?.updatedAt);
 
   const [newTag, setNewTag] = useState("");
   const [isSavingTag, setIsSavingTag] = useState(false);

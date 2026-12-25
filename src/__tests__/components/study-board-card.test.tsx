@@ -24,6 +24,10 @@ import {
   type StudyTopic,
 } from "@/lib/study-map/types";
 
+vi.mock("@/lib/notes/hooks/use-i18n", () => ({
+  default: () => ({ t: (key: string) => key, activeLocale: "en" }),
+}));
+
 const pdfBoundary = vi.hoisted(() => ({
   workerOptions: { workerSrc: "" },
   getDocument: vi.fn(),

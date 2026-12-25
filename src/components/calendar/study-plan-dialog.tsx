@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
-} from "@headlessui/react";
-import { XMarkIcon } from "@heroicons/react/24/outline";
+import CalendarDialog from "@/components/calendar/calendar-dialog";
 import { z } from "zod";
-import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import {
   errorNoticeClass,
   ghostBtnClass,
@@ -83,7 +76,6 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   const close = () => {
     if (!busy) onClose();
   };
-  const swipe = useSwipeDismiss({ open: true, onClose: close });
 
   useEffect(() => {
     if (plan) return;
@@ -240,187 +232,168 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   }
 
   return (
-    <Dialog open onClose={close} className="relative z-[70]">
-      <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
-      <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel {...swipe} className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:max-w-lg sm:rounded-radius-lg">
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
-            <DialogTitle className="truncate text-sm font-medium text-text-secondary">
-              {t("Plan study time")}
-            </DialogTitle>
-            <button
-              type="button"
-              onClick={close}
-              disabled={busy}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-text-secondary disabled:opacity-50"
-              aria-label={t("Close")}
-            >
-              <XMarkIcon className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-          <div
-            className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4 max-lg:[&_button]:min-h-11"
-            style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}
+    <CalendarDialog open onClose={close} title={t("Plan study time")} closeDisabled={busy}>
+      <div
+        className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4 max-lg:[&_button]:min-h-11"
+        style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}
+      >
+        {!plan && !error && <p role="status" className="text-sm text-text-tertiary">{t("Loading...")}</p>}
+        {plan && (
+          <form
+            onSubmit={saveSettings}
+            onChange={(event) => {
+              setError(null);
+              if (linkAction === "replace" && event.target instanceof HTMLInputElement && event.target.type === "url") return;
+              setStatus("edited");
+            }}
           >
-            {!plan && !error && <p role="status" className="text-sm text-text-tertiary">{t("Loading...")}</p>}
-            {plan && (
-              <form
-                onSubmit={saveSettings}
-                onChange={(event) => {
-                  setError(null);
-                  if (linkAction === "replace" && event.target instanceof HTMLInputElement && event.target.type === "url") return;
-                  setStatus("edited");
-                }}
-              >
-                <fieldset disabled={busy} className="min-w-0 space-y-3 disabled:opacity-60">
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text">
-                    <input type="checkbox" name="enabled" defaultChecked={plan.enabled} className="size-4 shrink-0 accent-accent" />
-                    {t("Schedule study blocks automatically")}
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="min-w-0">
-                      <span className={labelClass}>{t("Start")}</span>
-                      <input type="time" name="studyStart" required defaultValue={plan.studyStart} className={inputClass} />
-                    </label>
-                    <label className="min-w-0">
-                      <span className={labelClass}>{t("End")}</span>
-                      <input type="time" name="studyEnd" required defaultValue={plan.studyEnd} className={inputClass} />
-                    </label>
-                  </div>
-                  <p className="text-xs text-text-tertiary">{t("Timezone")} {timezone}</p>
-                  <fieldset>
-                    <legend className={labelClass}>{t("Study days")}</legend>
-                    <div className="grid grid-cols-4 gap-1 min-[370px]:grid-cols-7 rtl:max-sm:grid-cols-4">
-                      {[1, 2, 3, 4, 5, 6, 0].map((day) => {
-                        const date = new Date(2024, 0, 7 + day);
-                        return (
-                          <label key={day} className="cursor-pointer">
-                            <input
-                              type="checkbox"
-                              className="peer sr-only"
-                              name="days"
-                              value={day}
-                              defaultChecked={plan.days.includes(day)}
-                              aria-label={fullDay.format(date)}
-                            />
-                            <span className="flex min-h-11 items-center justify-center rounded-radius-md border border-border px-1 text-xs font-medium text-text-secondary hover:bg-subtle peer-checked:border-action peer-checked:bg-action peer-checked:text-on-action peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-                              {shortDay.format(date)}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                  <div className="grid grid-cols-2 items-end gap-3">
-                    <label className="min-w-0">
-                      <span className={labelClass}>{t("Block length")}</span>
-                      <select name="blockMinutes" defaultValue={plan.blockMinutes} className={inputClass}>
-                        {blockLengths.map((minutes) => (
-                          <option key={minutes} value={minutes}>{t("{count}m", { count: minutes })}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="min-w-0">
-                      <span className={labelClass}>{t("Daily limit (minutes)")}</span>
-                      <input
-                        type="number"
-                        name="dailyMinutes"
-                        min="30"
-                        max="720"
-                        required
-                        defaultValue={plan.dailyMinutes}
-                        className={inputClass}
-                      />
-                    </label>
-                  </div>
-                  {plan.hasBusyCalendar && linkAction === "keep" ? (
-                    <div className="flex flex-wrap items-center gap-1">
-                      <p className="flex-1 basis-32 text-sm text-text-secondary">{t("Private calendar connected")}</p>
-                      <div className="flex gap-1">
-                        <button type="button" className={secondaryBtnClass} onClick={() => setLinkAction("replace")}>
-                          {t("Replace")}
-                        </button>
-                        <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("remove")}>
-                          {t("Remove")}
-                        </button>
-                      </div>
-                    </div>
-                  ) : linkAction === "remove" ? (
-                    <div className="flex items-center justify-between gap-2 text-sm text-text-secondary">
-                      {t("Your calendar will be disconnected when you save.")}
-                      <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("keep")}>
-                        {t("Undo")}
-                      </button>
-                    </div>
-                  ) : (
-                    <div>
-                      <label>
-                        <span className={labelClass}>{t("Private calendar link")}</span>
+            <fieldset disabled={busy} className="min-w-0 space-y-3 disabled:opacity-60">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text">
+                <input type="checkbox" name="enabled" defaultChecked={plan.enabled} className="size-4 shrink-0 accent-accent" />
+                {t("Schedule study blocks automatically")}
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="min-w-0">
+                  <span className={labelClass}>{t("Start")}</span>
+                  <input type="time" name="studyStart" required defaultValue={plan.studyStart} className={inputClass} />
+                </label>
+                <label className="min-w-0">
+                  <span className={labelClass}>{t("End")}</span>
+                  <input type="time" name="studyEnd" required defaultValue={plan.studyEnd} className={inputClass} />
+                </label>
+              </div>
+              <p className="text-xs text-text-tertiary">{t("Timezone")} {timezone}</p>
+              <fieldset>
+                <legend className={labelClass}>{t("Study days")}</legend>
+                <div className="grid grid-cols-4 gap-1 min-[370px]:grid-cols-7 rtl:max-sm:grid-cols-4">
+                  {[1, 2, 3, 4, 5, 6, 0].map((day) => {
+                    const date = new Date(2024, 0, 7 + day);
+                    return (
+                      <label key={day} className="cursor-pointer">
                         <input
-                          type="url"
-                          name="busyCalendarUrl"
-                          autoComplete="off"
-                          spellCheck={false}
-                          required={linkAction === "replace"}
-                          className={inputClass}
+                          type="checkbox"
+                          className="peer sr-only"
+                          name="days"
+                          value={day}
+                          defaultChecked={plan.days.includes(day)}
+                          aria-label={fullDay.format(date)}
                         />
+                        <span className="flex min-h-11 items-center justify-center rounded-radius-md border border-border px-1 text-xs font-medium text-text-secondary hover:bg-subtle peer-checked:border-action peer-checked:bg-action peer-checked:text-on-action peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                          {shortDay.format(date)}
+                        </span>
                       </label>
-                      <p className="mt-1 text-xs leading-normal text-text-tertiary">
-                        {t("In Google Calendar settings, copy “Secret address in iCal format” under “Integrate calendar” (stored encrypted for read-only access).")}
-                      </p>
-                      {linkAction === "replace" && (
-                        <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("keep")}>
-                          {t("Cancel")}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  <div className="flex gap-2">
-                    {plan.enabled && !edited && (
-                      <button type="button" className={secondaryBtnClass} onClick={() => void submit({ method: "POST" })}>
-                        {pending === "replan" ? t("Planning...") : t("Replan")}
-                      </button>
-                    )}
-                    <button type="submit" className={`${saveBtnClass} flex-1`}>
-                      {pending === "save" ? t("Saving...") : t("Save changes")}
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <div className="grid grid-cols-2 items-end gap-3">
+                <label className="min-w-0">
+                  <span className={labelClass}>{t("Block length")}</span>
+                  <select name="blockMinutes" defaultValue={plan.blockMinutes} className={inputClass}>
+                    {blockLengths.map((minutes) => (
+                      <option key={minutes} value={minutes}>{t("{count}m", { count: minutes })}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="min-w-0">
+                  <span className={labelClass}>{t("Daily limit (minutes)")}</span>
+                  <input
+                    type="number"
+                    name="dailyMinutes"
+                    min="30"
+                    max="720"
+                    required
+                    defaultValue={plan.dailyMinutes}
+                    className={inputClass}
+                  />
+                </label>
+              </div>
+              {plan.hasBusyCalendar && linkAction === "keep" ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  <p className="flex-1 basis-32 text-sm text-text-secondary">{t("Private calendar connected")}</p>
+                  <div className="flex gap-1">
+                    <button type="button" className={secondaryBtnClass} onClick={() => setLinkAction("replace")}>
+                      {t("Replace")}
+                    </button>
+                    <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("remove")}>
+                      {t("Remove")}
                     </button>
                   </div>
-                </fieldset>
-              </form>
-            )}
-            <div ref={results} tabIndex={-1} className="space-y-3 focus:outline-none">
-              {error && <p role="alert" className={errorNoticeClass}>{error}</p>}
-              {error && !plan && (
-                <button type="button" className={secondaryBtnClass} onClick={() => {
-                  setError(null);
-                  setAttempt((value) => value + 1);
-                }}>
-                  {t("Try again")}
+                </div>
+              ) : linkAction === "remove" ? (
+                <div className="flex items-center justify-between gap-2 text-sm text-text-secondary">
+                  {t("Your calendar will be disconnected when you save.")}
+                  <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("keep")}>
+                    {t("Undo")}
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <label>
+                    <span className={labelClass}>{t("Private calendar link")}</span>
+                    <input
+                      type="url"
+                      name="busyCalendarUrl"
+                      autoComplete="off"
+                      spellCheck={false}
+                      required={linkAction === "replace"}
+                      className={inputClass}
+                    />
+                  </label>
+                  <p className="mt-1 text-xs leading-normal text-text-tertiary">
+                    {t("In Google Calendar settings, copy “Secret address in iCal format” under “Integrate calendar” (stored encrypted for read-only access).")}
+                  </p>
+                  {linkAction === "replace" && (
+                    <button type="button" className={ghostBtnClass} onClick={() => setLinkAction("keep")}>
+                      {t("Cancel")}
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="flex gap-2">
+                {plan.enabled && !edited && (
+                  <button type="button" className={secondaryBtnClass} onClick={() => void submit({ method: "POST" })}>
+                    {pending === "replan" ? t("Planning...") : t("Replan")}
+                  </button>
+                )}
+                <button type="submit" className={`${saveBtnClass} flex-1`}>
+                  {pending === "save" ? t("Saving...") : t("Save changes")}
                 </button>
-              )}
-              {plan?.busyError ? (
-                <p role="alert" className={warningNoticeClass}>
-                  {t("Couldn’t read your calendar. Your study plan hasn’t changed.")}
-                </p>
-              ) : status === "saved" && !edited && !busy && !error && (
-                <p role="status" className="text-sm text-text-secondary">{t("Saved")}</p>
-              )}
-              {plan?.enabled && plan.shortfalls.length > 0 && (
-                <section>
-                  <h3 className="text-sm font-medium text-text">{t("Work that won’t fit")}</h3>
-                  <div className="divide-y divide-border-subtle">{plan.shortfalls.map(estimateRow)}</div>
-                </section>
-              )}
-              {plan?.enabled && plan.needsEstimate.length > 0 && (
-                <section>
-                  <h3 className="text-sm font-medium text-text">{t("Needs a time estimate")}</h3>
-                  <div className="divide-y divide-border-subtle">{plan.needsEstimate.map(estimateRow)}</div>
-                </section>
-              )}
-            </div>
-          </div>
-        </DialogPanel>
+              </div>
+            </fieldset>
+          </form>
+        )}
+        <div ref={results} tabIndex={-1} className="space-y-3 focus:outline-none">
+          {error && <p role="alert" className={errorNoticeClass}>{error}</p>}
+          {error && !plan && (
+            <button type="button" className={secondaryBtnClass} onClick={() => {
+              setError(null);
+              setAttempt((value) => value + 1);
+            }}>
+              {t("Try again")}
+            </button>
+          )}
+          {plan?.busyError ? (
+            <p role="alert" className={warningNoticeClass}>
+              {t("Couldn’t read your calendar. Your study plan hasn’t changed.")}
+            </p>
+          ) : status === "saved" && !edited && !busy && !error && (
+            <p role="status" className="text-sm text-text-secondary">{t("Saved")}</p>
+          )}
+          {plan?.enabled && plan.shortfalls.length > 0 && (
+            <section>
+              <h3 className="text-sm font-medium text-text">{t("Work that won’t fit")}</h3>
+              <div className="divide-y divide-border-subtle">{plan.shortfalls.map(estimateRow)}</div>
+            </section>
+          )}
+          {plan?.enabled && plan.needsEstimate.length > 0 && (
+            <section>
+              <h3 className="text-sm font-medium text-text">{t("Needs a time estimate")}</h3>
+              <div className="divide-y divide-border-subtle">{plan.needsEstimate.map(estimateRow)}</div>
+            </section>
+          )}
+        </div>
       </div>
-    </Dialog>
+    </CalendarDialog>
   );
 }

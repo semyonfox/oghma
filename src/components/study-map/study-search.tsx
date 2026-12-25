@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { z } from "zod";
+import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 import { documentKindSchema, type DocumentKind } from "@/lib/study-map/types";
 
 export interface StudySearchProps {
@@ -97,6 +99,7 @@ function ResultCard({
   result: SearchResult;
   onOpenMap: StudySearchProps["onOpenMap"];
 }) {
+  const { activeLocale } = useI18n();
   const mapHref = `/study-map?map=${encodeURIComponent(result.mapId)}&note=${encodeURIComponent(result.noteId)}`;
   return (
     <article className="min-w-0 space-y-3 rounded-radius-lg border border-border-subtle p-4">
@@ -113,7 +116,7 @@ function ResultCard({
           <p className="mt-1 text-xs text-text-tertiary">
             {kindName(result.kind)} · Updated{" "}
             <time dateTime={result.updatedAt}>
-              {new Date(result.updatedAt).toLocaleDateString()}
+              {new Date(result.updatedAt).toLocaleDateString(dateLocale(activeLocale))}
             </time>
           </p>
         </div>

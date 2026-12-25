@@ -24,6 +24,7 @@ import MobileAppHeader from "@/components/navigation/mobile-app-header";
 import MobileSheet from "@/components/navigation/mobile-sheet";
 import MobileNoteActions, { mobileActionClass } from "./mobile-note-actions";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useNoteStore from "@/lib/notes/state/note";
 import useLayoutStore from "@/lib/notes/state/layout";
@@ -76,7 +77,7 @@ const groupClass = "ml-[17px] border-l border-border-subtle pl-2.5";
 type TopicsState = { status: "loading" } | { status: "error" } | { status: "ready"; course: TagsViewCourse | null };
 
 export default function MobileLibrary() {
-  const { t } = useI18n();
+  const { t, activeLocale } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const folderPath = searchParams.get("folder") || "";
@@ -326,8 +327,7 @@ export default function MobileLibrary() {
   };
 
   const meta = (time: number) =>
-    // dates follow the phone's locale like the rest of the app, so an Irish phone reads "1 Nov"
-    order === "recent" ? shortEditedLabel(time, now, undefined, t) : null;
+    order === "recent" ? shortEditedLabel(time, now, dateLocale(activeLocale), t) : null;
 
   const renderItem = (item: TreeItemModel, level: number): ReactNode => {
     const data = item.data;

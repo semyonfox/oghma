@@ -8,6 +8,8 @@ import {
   postNativeOfflineAccount,
   syncNativeOfflineAccount,
   supportsNativeOffline,
+  supportsNativeReminders,
+  syncNativeReminders,
 } from "@/lib/native-app";
 
 function currentTheme(): "dark" | "light" {
@@ -27,6 +29,25 @@ export default function NativeAppBridge() {
     void syncNativeOfflineAccount(controller.signal).catch(() => {});
     return () => controller.abort();
   }, [pathname]);
+  const signedOut = pathname === "/login" || pathname === "/register";
+  useEffect(() => {
+    if (signedOut || !supportsNativeReminders()) return;
+    const controller = new AbortController();
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void syncNativeOfflineAccount(controller.signal)
+        .then(syncNativeReminders)
+        .catch(() => {});
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("oghma:time-block-changed", refresh);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("oghma:time-block-changed", refresh);
+    };
+  }, [signedOut]);
   useEffect(() => {
     if (!getNativeAppBridge()) return;
     const root = document.documentElement;

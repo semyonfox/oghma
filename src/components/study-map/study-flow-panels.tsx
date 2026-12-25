@@ -8,6 +8,8 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { z } from "zod";
+import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 import type { FlowItem, FlowLink, TopicBridge } from "@/lib/study-map/flow";
 import type { StudyMaterial, StudyTopic } from "@/lib/study-map/types";
 import {
@@ -280,6 +282,7 @@ export function ItemRelations({
   onGo,
   onFollow,
 }: DetailProps) {
+  const { activeLocale } = useI18n();
   const { item } = placed;
   const outgoing = links.filter((link) => link.source === item.ref);
   const incoming = links.filter((link) => link.target === item.ref);
@@ -415,7 +418,7 @@ export function ItemRelations({
               {assignment.assignment?.due_at && (
                 <span className="ml-auto shrink-0 text-xs text-text-tertiary">
                   due{" "}
-                  {new Date(assignment.assignment.due_at).toLocaleDateString()}
+                  {new Date(assignment.assignment.due_at).toLocaleDateString(dateLocale(activeLocale))}
                 </span>
               )}
             </button>
