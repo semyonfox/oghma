@@ -1,5 +1,5 @@
 import { CanvasClaimLostError, withCanvasExecution, withCanvasPublication, CANVAS_CLAIM_SECONDS } from "./execution";
-import { assignmentFileIds } from "./assignment-materials";
+import { assignmentFileIds, isCanvasFileRestricted } from "./assignment-materials";
 import { randomUUID } from "node:crypto";
 /**
  * Canvas Import — Discovery Phase
@@ -154,7 +154,7 @@ async function insertPendingFile(
   const canvasCourseId = canvasIdForBigintColumn(courseId, "Canvas course ID");
   const canvasModuleId = canvasModuleIdForBigintColumn(moduleIdVal);
   const canvasFileId = canvasIdForBigintColumn(file.id, "Canvas file ID");
-  const restricted = Boolean(file.locked_for_user || file.hidden_for_user);
+  const restricted = isCanvasFileRestricted(file);
   const status = restricted ? "forbidden" : "pending";
   const errorMessage = restricted
     ? file.lock_explanation || "File is locked or hidden for this Canvas user"
@@ -307,7 +307,7 @@ async function discoveryFile(
     await insertPendingFile(userId, file, ctx.jobId, courseId, moduleId, parentFolderId, s3Prefix, mimeType);
     return;
   }
-  if (file.locked_for_user || file.hidden_for_user) return;
+  if (isCanvasFileRestricted(file)) return;
   const id = canvasIdForBigintColumn(file.id, "Canvas file ID");
   const modules = ctx.files.get(id) ?? new Set<string>();
   if (moduleId !== null) modules.add(String(moduleId));

@@ -24,6 +24,15 @@ describe("assignment materials", () => {
     expect(getFile.mock.calls).toEqual([["7", "10"], ["7", "11"]]);
     expect(result.map(file => [file.id, file.unavailable])).toEqual([["10", false], ["11", true]]);
   });
+  it.each([
+    [{ hidden_for_user: true, url: "https://canvas.example.edu/files/10/download" }, false],
+    [{ hidden_for_user: true, url: "" }, true],
+    [{ locked_for_user: true, url: "https://canvas.example.edu/files/10/download" }, true],
+  ])("treats %j as unavailable: %s", async (flags, unavailable) => {
+    const getFile = vi.fn().mockResolvedValue({ data: { id: "10", display_name: "Brief.pdf", ...flags }, forbidden: false });
+    const result = await discoverAssignmentMaterials({ baseUrl: "https://canvas.example.edu/api/v1", getFile }, "7", { id: "8", name: "Work", description: '<a href="/files/10">One</a>' });
+    expect(result[0].unavailable).toBe(unavailable);
+  });
   it("does not claim an empty list when Canvas is unavailable", async () => {
     await expect(discoverAssignmentMaterials({ baseUrl: "https://canvas.example.edu/api/v1", getFile: vi.fn().mockResolvedValue({ data: null, error: "Timeout", forbidden: false }) }, "7", { id: "8", name: "Work", description: '<a href="/files/10">One</a>' })).rejects.toThrow("Could not load");
   });

@@ -1,6 +1,12 @@
 import type { CanvasAssignment, CanvasClient, CanvasFile } from "./client";
 import { canvasIdForBigintColumn } from "./id";
 
+// hidden files are left out of the course file list but still open from a link,
+// so they only count as restricted when canvas gives no download address
+export function isCanvasFileRestricted(file: Pick<CanvasFile, "url" | "locked_for_user" | "hidden_for_user">) {
+  return file.locked_for_user === true || (file.hidden_for_user === true && !file.url);
+}
+
 /** Only Canvas file references are importable; never fetch arbitrary description URLs. */
 export function assignmentFileIds(assignment: CanvasAssignment, baseUrl: string, courseId: string): string[] {
   const ids = new Set<string>();
@@ -41,7 +47,7 @@ export async function discoverAssignmentMaterials(
     const result = await client.getFile(courseId, id);
     if (result.error && !result.forbidden) throw new Error("Could not load assignment materials from Canvas");
     const file = result.data;
-    materials.push({ id, file, unavailable: !file || result.forbidden || file.locked_for_user === true || file.hidden_for_user === true });
+    materials.push({ id, file, unavailable: !file || result.forbidden || isCanvasFileRestricted(file) });
   }
   return materials;
 }
