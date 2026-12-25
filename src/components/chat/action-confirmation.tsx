@@ -1,13 +1,16 @@
 "use client";
 
-import { userMessage } from "@/lib/user-message";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { actionPreviewSchema, type ActionPreview } from "@/lib/chat/action-preview";
+import useI18n from "@/lib/notes/hooks/use-i18n";
+import { userMessage } from "@/lib/user-message";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import { publishWorkspaceInvalidation } from "@/lib/notes/workspace-invalidation";
 
-const CALENDAR_TOOLS = new Set(["addTimeBlock", "completeTimeBlock"]);
-const NOTE_TOOLS = new Set(["makeMDNote", "renameNote", "moveNote"]);
+const CALENDAR_TOOLS = new Set(["changeTimetable", "addDeadlines"]);
+const NOTE_TOOLS = new Set(["makeMDNote", "organiseFiles", "trashFiles"]);
 
 // the server runs approved note actions, so no tab has seen the change yet.
 // other tabs reload from the broadcast, and this one reloads its own tree
@@ -23,36 +26,48 @@ const actionSchema = z.object({
   input: z.unknown(),
   status: z.string(),
   target_origin: z.string().nullable().optional(),
+  preview: actionPreviewSchema.nullish(),
+  can_undo: z.boolean().default(false),
+  undone: z.boolean().default(false),
 });
+type Action = z.infer<typeof actionSchema>;
+type Decision = "approve" | "reject" | "undo";
+
+const resultSchema = z.object({
+  status: z.string(),
+  href: z.string().optional(),
+  undone: z.boolean().optional(),
+  left: z.number().optional(),
+});
+const errorSchema = z.object({ error: z.string() });
 
 export default function ActionConfirmation({ actionId }: { actionId: string }) {
-  const [action, setAction] = useState<z.infer<typeof actionSchema> | null>(
-    null,
-  );
+  const [action, setAction] = useState<Action | null>(null);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
     fetch(`/api/chat/actions/${actionId}`, { cache: "no-store" })
       .then(async (response) => {
-        if (!response.ok)
-          throw new Error("This action is unavailable or expired.");
+        if (response.status === 404) {
+          if (active) setNote("This suggestion has expired. Ask again if you still want it.");
+          return;
+        }
+        if (!response.ok) throw new Error("Could not load this suggestion.");
         const value = actionSchema.parse(await response.json());
         if (active) setAction(value);
       })
       .catch((error: unknown) => {
-        if (active)
-          setError(
-            userMessage(error, "Could not load action."),
-          );
+        if (active) setError(userMessage(error, "Could not load this suggestion."));
       });
     return () => {
       active = false;
     };
   }, [actionId]);
   const currentAction = action?.id === actionId ? action : null;
-  async function decide(decision: "approve" | "reject") {
-    if (!currentAction || currentAction.status !== "pending") return;
+  async function decide(decision: Decision) {
+    if (!currentAction) return;
     setBusy(true);
     setError("");
     const run = async () => {
@@ -61,80 +76,178 @@ export default function ActionConfirmation({ actionId }: { actionId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision }),
       });
-      if (!response.ok)
-        throw new Error(
-          "Action could not finish. Check the destination before requesting it again.",
-        );
-      const value = z
-        .object({ status: z.string() })
-        .parse(await response.json());
-      // an open calendar view only learns about chat-made blocks from this event
-      if (
-        value.status === "completed" &&
-        CALENDAR_TOOLS.has(currentAction.tool_name)
-      ) {
-        window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+      if (!response.ok) {
+        const problem = errorSchema.safeParse(await response.json().catch(() => null));
+        throw new Error(problem.success ? problem.data.error : "That did not work. Check before you ask again.");
       }
-      if (value.status === "completed" && NOTE_TOOLS.has(currentAction.tool_name)) {
-        announceTreeChange();
+      const result = resultSchema.parse(await response.json());
+      if (result.status === "completed") {
+        // an open calendar view only learns about chat-made changes from this event
+        if (CALENDAR_TOOLS.has(currentAction.tool_name))
+          window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+        if (NOTE_TOOLS.has(currentAction.tool_name)) announceTreeChange();
       }
+      if (result.left)
+        setNote(`${result.left} ${result.left === 1 ? "was" : "were"} changed since, so ${result.left === 1 ? "it" : "they"} stayed as ${result.left === 1 ? "it is" : "they are"}.`);
       setAction((current) =>
         current?.id === actionId
-          ? { ...current, status: value.status }
+          ? {
+              ...current,
+              status: result.status,
+              undone: result.undone ?? false,
+              can_undo: decision === "approve" && !!current.preview,
+              preview: current.preview && result.href ? { ...current.preview, href: result.href } : current.preview,
+            }
           : current,
       );
     };
     await run()
       .catch((error: unknown) => {
-        setError(
-          userMessage(error, "Could not finish action."),
-        );
+        setError(userMessage(error, "That did not work. Check before you ask again."));
+        if (decision === "approve")
+          setAction((current) => (current?.id === actionId ? { ...current, status: "failed" } : current));
       })
       .finally(() => {
         setBusy(false);
       });
   }
   return (
+    <>
+      {currentAction &&
+        (currentAction.preview ? (
+          <ChangeCard action={currentAction} preview={currentAction.preview} busy={busy} decide={decide} />
+        ) : (
+          <CanvasCard action={currentAction} busy={busy} decide={decide} />
+        ))}
+      {note && <p className="my-2 text-sm text-text-secondary">{note}</p>}
+      {error && <p role="alert" className="my-2 text-sm text-error-700 dark:text-error-300">{error}</p>}
+    </>
+  );
+}
+
+interface CardProps {
+  action: Action;
+  busy: boolean;
+  decide: (decision: Decision) => Promise<void>;
+}
+
+const quietButton =
+  "min-h-11 rounded-radius-md px-3 text-sm font-medium text-text-secondary hover:bg-subtle hover:text-text disabled:opacity-50 lg:min-h-9";
+
+function ChangeCard({ action, preview, busy, decide }: CardProps & { preview: ActionPreview }) {
+  const { t } = useI18n();
+  if (action.status !== "pending") {
+    const done = action.status === "completed";
+    return (
+      <div role="status" className="my-3 flex flex-wrap items-center gap-x-1 rounded-radius-lg border border-border-subtle bg-surface py-1 pl-4 pr-2 text-sm">
+        <p className="mr-auto py-2 text-text">
+          {action.undone ? "Undone" : done ? preview.done : action.status === "rejected" ? "Nothing changed" : "Not done"}
+        </p>
+        {done && !action.undone && preview.href && (
+          <Link href={preview.href} className={`${quietButton} inline-flex items-center`}>{t("Open")}</Link>
+        )}
+        {action.can_undo && !action.undone && (
+          <button type="button" className={quietButton} disabled={busy} onClick={() => void decide("undo")}>{t("Undo")}</button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <section aria-label={preview.title} className="my-3 rounded-radius-lg border border-border-subtle bg-surface">
+      <p className="px-4 pt-4 font-semibold text-text">{preview.title}</p>
+      <div className="max-h-96 space-y-4 overflow-y-auto px-4 py-3">
+        {preview.groups.map((group, index) => <ChangeGroup key={index} {...group} />)}
+        {preview.body && (
+          <pre className="whitespace-pre-wrap break-words border-t border-border-subtle pt-3 font-sans text-sm text-text-secondary">{preview.body}</pre>
+        )}
+      </div>
+      <div className="flex gap-2 border-t border-border-subtle p-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void decide("approve")}
+          className={`min-h-11 rounded-radius-md px-4 text-sm font-medium disabled:opacity-50 lg:min-h-9 ${preview.danger ? "bg-error-600 text-white hover:bg-error-700" : "bg-action text-on-action hover:bg-action-hover"}`}
+        >
+          {preview.confirm}
+        </button>
+        <button type="button" className={quietButton} disabled={busy} onClick={() => void decide("reject")}>{t("Not now")}</button>
+      </div>
+    </section>
+  );
+}
+
+function ChangeGroup({ label, items }: ActionPreview["groups"][number]) {
+  const { activeLocale } = useI18n();
+  const locale = activeLocale === "en" ? "en-IE" : activeLocale;
+  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const day = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" });
+  const dayOf = (start?: string) => (start ? day.format(new Date(start)).replace(",", "") : "");
+  return (
+    <div>
+      {label && <p className="mb-1 text-sm font-medium text-text">{label}</p>}
+      <ul className="space-y-1 text-sm">
+        {items.map((item, index) => {
+          const date = dayOf(item.start);
+          return (
+            <li key={index}>
+              {date && date !== dayOf(items[index - 1]?.start) && (
+                <p className="pb-0.5 pt-2 text-xs font-medium text-text-secondary">{date}</p>
+              )}
+              <div className="flex gap-3">
+                {item.start && (
+                  <span className={`shrink-0 tabular-nums text-text-secondary ${item.end ? "w-24" : "w-11"}`}>
+                    {time.format(new Date(item.start))}
+                    {item.end && ` – ${time.format(new Date(item.end))}`}
+                  </span>
+                )}
+                <span className="min-w-0 break-words text-text">
+                  {item.text}
+                  {item.detail && <span className="text-text-secondary"> {item.detail}</span>}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function CanvasCard({ action, busy, decide }: CardProps) {
+  return (
     <section className="my-3 space-y-3 rounded-radius-lg border border-border-subtle bg-surface p-4">
       <p className="font-semibold">Review proposed action</p>
-      {currentAction && (
+      <p>{action.tool_name}</p>
+      {action.target_origin && <p>Canvas destination: {action.target_origin}</p>}
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words text-sm">
+        {JSON.stringify(action.input, null, 2)}
+      </pre>
+      {action.status === "pending" ? (
         <>
-          <p>{currentAction.tool_name}</p>
-          {currentAction.target_origin && (
-            <p>Canvas destination: {currentAction.target_origin}</p>
-          )}
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words text-sm">
-            {JSON.stringify(currentAction.input, null, 2)}
-          </pre>
-          {currentAction.status === "pending" ? (
-            <>
-              <p>
-                This action has not run. Check the destination and every value
-                before approving.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  className="min-h-11 rounded-radius-md bg-action px-4 text-on-action hover:bg-action-hover disabled:opacity-50"
-                  disabled={busy}
-                  onClick={() => void decide("approve")}
-                >
-                  Approve action
-                </button>
-                <button
-                  className="min-h-11 rounded-radius-md border border-border bg-surface px-4 text-text hover:bg-subtle disabled:opacity-50"
-                  disabled={busy}
-                  onClick={() => void decide("reject")}
-                >
-                  Reject
-                </button>
-              </div>
-            </>
-          ) : (
-            <p role="status">Action {currentAction.status}</p>
-          )}
+          <p>
+            This action has not run. Check the destination and every value
+            before approving. It can&apos;t be undone from here.
+          </p>
+          <div className="flex gap-3">
+            <button
+              className="min-h-11 rounded-radius-md bg-action px-4 text-on-action hover:bg-action-hover disabled:opacity-50"
+              disabled={busy}
+              onClick={() => void decide("approve")}
+            >
+              Approve action
+            </button>
+            <button
+              className="min-h-11 rounded-radius-md border border-border bg-surface px-4 text-text hover:bg-subtle disabled:opacity-50"
+              disabled={busy}
+              onClick={() => void decide("reject")}
+            >
+              Reject
+            </button>
+          </div>
         </>
+      ) : (
+        <p role="status">Action {action.status}</p>
       )}
-      {error && <p role="alert">{error}</p>}
     </section>
   );
 }

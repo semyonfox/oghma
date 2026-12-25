@@ -237,33 +237,38 @@ export async function trashNotes(
   return updated?.trash_expires_at ?? null;
 }
 
-/** Move a note or folder and every active descendant into one Trash bundle. */
 export async function moveSubtreeToTrash(
   userId: string,
   rootNoteId: string,
 ): Promise<TrashTransitionResult | null> {
-  const result = await sql.begin(async (tx: TransactionSql) => {
+  return (await moveSubtreesToTrash(userId, [rootNoteId]))[0] ?? null;
+}
+
+/** Each root becomes its own Trash bundle, and either all of them move or none do. Roots already gone are left out. */
+export async function moveSubtreesToTrash(
+  userId: string,
+  rootNoteIds: string[],
+): Promise<TrashTransitionResult[]> {
+  const results = await sql.begin(async (tx: TransactionSql) => {
     await lockUserTree(tx, userId);
-    const rows = await selectActiveSubtree(tx, userId, rootNoteId);
-    const root = rows.find(
-      (row) => String(row.note_id).toLowerCase() === rootNoteId.toLowerCase(),
-    );
-    if (!root) return null;
-
-    const noteIds = rows.map((row) => String(row.note_id));
-    const purgeAt = await trashNotes(tx, userId, rootNoteId, noteIds);
-
-    return {
-      rootId: rootNoteId,
-      noteIds,
-      purgeAt: asIsoDate(purgeAt),
-    };
+    const bundles: TrashTransitionResult[] = [];
+    for (const rootId of rootNoteIds) {
+      const rows = await selectActiveSubtree(tx, userId, rootId);
+      const root = rows.find(
+        (row) => String(row.note_id).toLowerCase() === rootId.toLowerCase(),
+      );
+      if (!root) continue;
+      const noteIds = rows.map((row) => String(row.note_id));
+      const purgeAt = await trashNotes(tx, userId, rootId, noteIds);
+      bundles.push({ rootId, noteIds, purgeAt: asIsoDate(purgeAt) });
+    }
+    return bundles;
   });
 
-  if (!result) return null;
-  await updateVectorVisibility(userId, result.noteIds, false);
+  if (results.length)
+    await updateVectorVisibility(userId, results.flatMap(({ noteIds }) => noteIds), false);
 
-  return result;
+  return results;
 }
 
 /** Restore a complete Trash bundle. Individual descendants are never restored alone. */

@@ -1,6 +1,7 @@
 // PostgreSQL-backed tree storage. Each user has an isolated tree, and every
 // structural write takes the same user-scoped advisory lock as note creation
 // and Trash transitions.
+import type postgres from 'postgres';
 import sql from '@/database/pgsql';
 import { lockUserTree } from '@/lib/notes/storage/lock-user-tree';
 import type { TreeMoveResult } from '@/lib/notes/types/tree';
@@ -90,82 +91,92 @@ export async function moveNoteInTree(
   newParentId: string | null,
   expectedParentId?: string | null,
 ): Promise<TreeMoveResult> {
+  return sql.begin((tx) =>
+    moveNoteInTransaction(tx, userId, noteId, newParentId, expectedParentId),
+  );
+}
+
+export async function moveNoteInTransaction(
+  tx: postgres.TransactionSql,
+  userId: string,
+  noteId: string,
+  newParentId: string | null,
+  expectedParentId?: string | null,
+): Promise<TreeMoveResult> {
   const actualParentId = newParentId || null;
 
-  return sql.begin(async (tx) => {
-    // Serialize tree moves for one user before reading parent relationships.
-    // The transaction-scoped advisory lock closes the race where two valid
-    // snapshots could otherwise be updated into a cycle.
-    await lockUserTree(tx, userId);
+  // Serialize tree moves for one user before reading parent relationships.
+  // The transaction-scoped advisory lock closes the race where two valid
+  // snapshots could otherwise be updated into a cycle.
+  await lockUserTree(tx, userId);
 
-    const source = await tx<{ note_id: string; parent_id: string | null }[]>`
-      SELECT tree.note_id, tree.parent_id
-      FROM app.tree_items tree
-      JOIN app.notes note
-        ON note.note_id = tree.note_id
-       AND note.user_id = tree.user_id
-      WHERE tree.note_id = ${noteId}::uuid
-        AND tree.user_id = ${userId}::uuid
-        AND note.deleted_at IS NULL
-      FOR UPDATE OF tree, note
+  const source = await tx<{ note_id: string; parent_id: string | null }[]>`
+    SELECT tree.note_id, tree.parent_id
+    FROM app.tree_items tree
+    JOIN app.notes note
+      ON note.note_id = tree.note_id
+     AND note.user_id = tree.user_id
+    WHERE tree.note_id = ${noteId}::uuid
+      AND tree.user_id = ${userId}::uuid
+      AND note.deleted_at IS NULL
+    FOR UPDATE OF tree, note
+  `;
+  if (!source[0]) throw new TreeItemUnavailableError();
+
+  const oldParentId = source[0].parent_id
+    ? String(source[0].parent_id)
+    : null;
+  const normalizedExpectedParentId = expectedParentId
+    ? expectedParentId.toLowerCase()
+    : expectedParentId;
+  if (
+    expectedParentId !== undefined &&
+    (oldParentId?.toLowerCase() ?? null) !== normalizedExpectedParentId
+  ) {
+    throw new TreeMoveConflictError();
+  }
+
+  if (actualParentId) {
+    const parent = await tx`
+      SELECT note_id
+      FROM app.notes
+      WHERE note_id = ${actualParentId}::uuid
+        AND user_id = ${userId}::uuid
+        AND is_folder = TRUE
+        AND deleted_at IS NULL
+      FOR SHARE
     `;
-    if (!source[0]) throw new TreeItemUnavailableError();
+    if (!parent[0]) throw new TreeParentError();
+  }
 
-    const oldParentId = source[0].parent_id
-      ? String(source[0].parent_id)
-      : null;
-    const normalizedExpectedParentId = expectedParentId
-      ? expectedParentId.toLowerCase()
-      : expectedParentId;
-    if (
-      expectedParentId !== undefined &&
-      (oldParentId?.toLowerCase() ?? null) !== normalizedExpectedParentId
-    ) {
-      throw new TreeMoveConflictError();
-    }
+  const rows = await tx<TreeRelationshipRow[]>`
+    WITH RECURSIVE ancestors AS (
+      SELECT note_id, parent_id
+      FROM app.tree_items
+      WHERE user_id = ${userId}::uuid AND note_id = ${actualParentId}::uuid
+      UNION
+      SELECT parent.note_id, parent.parent_id
+      FROM app.tree_items parent
+      JOIN ancestors child ON parent.note_id = child.parent_id
+      WHERE parent.user_id = ${userId}::uuid
+    )
+    SELECT note_id, parent_id FROM ancestors
+  `;
 
-    if (actualParentId) {
-      const parent = await tx`
-        SELECT note_id
-        FROM app.notes
-        WHERE note_id = ${actualParentId}::uuid
-          AND user_id = ${userId}::uuid
-          AND is_folder = TRUE
-          AND deleted_at IS NULL
-        FOR SHARE
-      `;
-      if (!parent[0]) throw new TreeParentError();
-    }
+  assertValidTreeParent(rows, String(noteId), actualParentId && String(actualParentId));
 
-    const rows = await tx<TreeRelationshipRow[]>`
-      WITH RECURSIVE ancestors AS (
-        SELECT note_id, parent_id
-        FROM app.tree_items
-        WHERE user_id = ${userId}::uuid AND note_id = ${actualParentId}::uuid
-        UNION
-        SELECT parent.note_id, parent.parent_id
-        FROM app.tree_items parent
-        JOIN ancestors child ON parent.note_id = child.parent_id
-        WHERE parent.user_id = ${userId}::uuid
-      )
-      SELECT note_id, parent_id FROM ancestors
-    `;
+  const moved = await tx<{ note_id: string; parent_id: string | null }[]>`
+    UPDATE app.tree_items
+    SET parent_id = ${actualParentId}, updated_at = NOW()
+    WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
+    RETURNING note_id, parent_id
+  `;
+  if (!moved[0]) throw new TreeItemUnavailableError();
 
-    assertValidTreeParent(rows, String(noteId), actualParentId && String(actualParentId));
-
-    const moved = await tx<{ note_id: string; parent_id: string | null }[]>`
-      UPDATE app.tree_items
-      SET parent_id = ${actualParentId}, updated_at = NOW()
-      WHERE user_id = ${userId}::uuid AND note_id = ${noteId}::uuid
-      RETURNING note_id, parent_id
-    `;
-    if (!moved[0]) throw new TreeItemUnavailableError();
-
-    return {
-      success: true,
-      noteId: String(moved[0].note_id),
-      oldParentId,
-      newParentId: moved[0].parent_id ? String(moved[0].parent_id) : null,
-    };
-  });
+  return {
+    success: true,
+    noteId: String(moved[0].note_id),
+    oldParentId,
+    newParentId: moved[0].parent_id ? String(moved[0].parent_id) : null,
+  };
 }

@@ -50,6 +50,12 @@ export function totalLength(intervals: Interval[]): number {
   return intervals.reduce((total, { start, end }) => total + end - start, 0);
 }
 
+export function studyWindows(prefs: Preferences, date: Temporal.PlainDate): Interval[] {
+  return studyWindowsByOffset(
+    date, prefs, date.toZonedDateTime(prefs.timezone), date.add({ days: 1 }).toZonedDateTime(prefs.timezone),
+  );
+}
+
 function studyWindowsByOffset(
   date: Temporal.PlainDate,
   prefs: Preferences,
