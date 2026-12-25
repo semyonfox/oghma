@@ -13,7 +13,7 @@ export default function FocusMenuCard({ rowClassName }: { rowClassName: string }
   return (
     <div
       data-focus-nav
-      className={`rounded-radius-lg transition-colors duration-200 motion-reduce:transition-none ${active ? `ring-[1.5px] ${running ? "bg-accent-soft ring-accent" : "bg-surface ring-border-strong"}` : ""}`}
+      className={`rounded-radius-lg transition-colors duration-200 motion-reduce:transition-none ${active ? `my-1 ring-[1.5px] ${running ? "bg-accent-soft ring-accent" : "bg-surface ring-border-strong"}` : ""}`}
     >
       <button
         type="button"

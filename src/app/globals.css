@@ -1377,13 +1377,13 @@ html.light .glass-card-active {
 /* the floating focus card sits above the dock, or at the bottom of a page without
    one, and only shows where the menu with its own focus card is out of sight */
 :root:has([data-focus-float]) {
-  --focus-float-space: 7.75rem;
+  --focus-float-space: 8.25rem;
   --focus-float-bottom: calc(0.75rem + var(--safe-bottom));
 }
 
 @media (min-width: 640px) {
   :root:has([data-focus-float]) {
-    --focus-float-space: 5.25rem;
+    --focus-float-space: 5.75rem;
   }
 }
 
@@ -1399,7 +1399,7 @@ html.light .glass-card-active {
 
 :root:has([data-mobile-dock]:not(.hidden)) {
   --focus-page-space: 0px;
-  --focus-float-bottom: calc(5rem + var(--safe-bottom));
+  --focus-float-bottom: calc(5.25rem + var(--safe-bottom));
 }
 
 @media (min-width: 1024px) {

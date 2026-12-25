@@ -30,10 +30,10 @@ export default function FocusFloat() {
             <CourseDot color={courseColor} />
             <span className="line-clamp-2 min-w-0 text-sm font-semibold text-text">{title}</span>
           </div>
-          <div className="min-w-0 flex-1 sm:order-first sm:mr-5 sm:flex-none">
+          <div className="min-w-0 flex-auto sm:order-first sm:mr-5 sm:flex-none">
             <p className="truncate text-xs font-medium text-text-secondary">{complete ? status : `${status} · ${round}`}</p>
             {!complete && (
-              <p className={`text-2xl font-semibold leading-7 tabular-nums ${running ? "text-text" : "text-text-secondary"}`}>{clock}</p>
+              <p className={`text-3xl font-semibold tabular-nums ${running ? "text-text" : "text-text-secondary"}`}>{clock}</p>
             )}
           </div>
           <div className="pointer-events-auto flex shrink-0">

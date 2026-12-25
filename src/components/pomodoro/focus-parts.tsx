@@ -63,7 +63,7 @@ export function CourseDot({ color }: { color: string | null }) {
   return (
     <span
       aria-hidden="true"
-      className="h-2.5 w-2.5 shrink-0 rounded-full bg-border-strong"
+      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-border-strong"
       style={color ? { backgroundColor: color } : undefined}
     />
   );

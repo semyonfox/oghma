@@ -61,10 +61,10 @@ export default function FocusView() {
               {onBreak ? t("Take a break") : timer.title}
             </DialogTitle>
             {onBreak ? (
-              <p className="flex items-center gap-2 text-text-secondary"><CourseDot color={courseColor} />{timer.title}</p>
+              <p className="text-balance text-text-secondary"><CourseDot color={courseColor} /> {timer.title}</p>
             ) : (
               courseName && timer.assignmentTitle && (
-                <p className="flex items-center gap-2 text-text-secondary"><CourseDot color={courseColor} />{courseName}</p>
+                <p className="text-balance text-text-secondary"><CourseDot color={courseColor} /> {courseName}</p>
               )
             )}
           </div>
