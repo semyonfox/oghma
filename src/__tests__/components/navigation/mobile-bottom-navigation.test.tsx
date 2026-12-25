@@ -124,8 +124,8 @@ describe("MobileBottomNavigation", () => {
       screen.getByRole("link", { name: "Notes" }).getAttribute("href"),
     ).toBe("/notes");
     expect(
-      screen.getByRole("link", { name: "AI Chat" }).getAttribute("href"),
-    ).toBe("/chat");
+      screen.getByRole("link", { name: "Coursework" }).getAttribute("href"),
+    ).toBe("/coursework");
     expect(
       screen.getByRole("link", { name: "Calendar" }).getAttribute("href"),
     ).toBe("/calendar");
@@ -167,7 +167,7 @@ describe("MobileBottomNavigation", () => {
     };
     expect(nav.getAttribute("data-expanded")).toBe("true");
     await scrollTo(80, false);
-    expect(screen.getByRole("link", { name: "AI Chat" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "quiz.title" })).toBeTruthy();
     await scrollTo(60, true);
     await scrollTo(120, false);
     const notesLink = screen.getByRole("link", { name: "Notes" });
@@ -176,10 +176,10 @@ describe("MobileBottomNavigation", () => {
     act(() => notesLink.focus());
     expect(nav.getAttribute("data-expanded")).toBe("true");
     await scrollTo(160, false);
-    mocks.pathname = "/chat";
+    mocks.pathname = "/quiz";
     view.rerender(<div><main data-testid="scroll-panel" /><MobileBottomNavigation /></div>);
     expect(nav.getAttribute("data-expanded")).toBe("true");
-    expect(screen.getByRole("link", { name: "AI Chat" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "quiz.title" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("ignores scrolling in text inputs and open sheets", () => {

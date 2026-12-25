@@ -4,7 +4,7 @@ import { isRecord } from "@/lib/utils/is-record";
 
 export type FileType = "note" | "pdf" | "image" | "video" | "text" | "attachment";
 type NavSection =
-  "notes" | "search" | "calendar" | "coursework" | "chat" | "quiz" | "study-map" | "settings";
+  "notes" | "calendar" | "coursework" | "chat" | "quiz" | "study-map" | "settings";
 export type RightPanelTab = "meta" | "ai" | "tasks";
 // "file" shows paneB, the others are the built-in tools
 export type SideTab = RightPanelTab | "file";

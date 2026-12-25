@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
   useSearchParams: () => new URLSearchParams(mocks.search),
+  usePathname: () => "/notes",
 }));
 vi.mock("@/lib/notes/hooks/use-i18n", () => ({
   __esModule: true,

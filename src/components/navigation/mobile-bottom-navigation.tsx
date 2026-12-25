@@ -31,9 +31,9 @@ import MobileSheet from "./mobile-sheet";
 
 const destinations = [
   { href: "/notes", label: "Notes", icon: DocumentTextIcon },
-  { href: "/chat", label: "AI Chat", icon: SparklesIcon },
-  { href: "/calendar", label: "Calendar", icon: CalendarIcon },
   { href: "/quiz", label: "quiz.title", icon: AcademicCapIcon },
+  { href: "/coursework", label: "Coursework", icon: ClipboardDocumentCheckIcon },
+  { href: "/calendar", label: "Calendar", icon: CalendarIcon },
 ];
 
 export default function MobileBottomNavigation({
@@ -100,7 +100,7 @@ export default function MobileBottomNavigation({
     };
   }, [pathname]);
   const moreActive =
-    pathname?.startsWith("/settings") || pathname?.startsWith("/study-map") || pathname?.startsWith("/coursework") || pathname === "/notes/trash";
+    pathname?.startsWith("/settings") || pathname?.startsWith("/chat") || pathname?.startsWith("/study-map") || pathname === "/notes/trash";
   const selectedStyle = "bg-subtle-hover text-accent-hover";
   const restingStyle = "text-text-tertiary hover:bg-subtle hover:text-text";
   const tileClass =
@@ -188,6 +188,15 @@ export default function MobileBottomNavigation({
             <MagnifyingGlassIcon className="h-6 w-6" aria-hidden="true" />
             {t("Search")}
           </button>
+          <Link
+            className={tileClass}
+            href="/chat"
+            onClick={() => setMoreOpen(false)}
+            aria-current={pathname?.startsWith("/chat") ? "page" : undefined}
+          >
+            <SparklesIcon className="h-6 w-6" aria-hidden="true" />
+            {t("AI Chat")}
+          </Link>
           <button
             type="button"
             className={tileClass}
@@ -200,15 +209,6 @@ export default function MobileBottomNavigation({
             <ClockIcon className="h-6 w-6" aria-hidden="true" />
             {t(phase === "idle" ? "Focus" : "Focus session in progress")}
           </button>
-          <Link
-            className={tileClass}
-            href="/coursework"
-            onClick={() => setMoreOpen(false)}
-            aria-current={pathname?.startsWith("/coursework") ? "page" : undefined}
-          >
-            <ClipboardDocumentCheckIcon className="h-6 w-6" aria-hidden="true" />
-            {t("Coursework")}
-          </Link>
           <Link
             className={tileClass}
             href="/study-map"
