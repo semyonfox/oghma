@@ -563,14 +563,14 @@ export default function AssignmentTracker({
           onChange={(next: string[]) => setCourseFilter(next.includes("") ? [] : next)}
         >
           <div className="relative z-40 min-w-0 flex-1">
-            <ListboxButton className={`relative flex ${compact ? "h-8" : "h-11"} w-full items-center rounded-radius-md py-1.5 pl-3 pr-9 text-left text-xs font-medium glass-card-interactive focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${selectedCourses.length > 0 ? "text-accent" : "text-text-secondary"}`}>
+            <ListboxButton className={`relative flex ${compact ? "h-8 max-lg:h-11" : "h-11"} w-full items-center rounded-radius-md py-1.5 pl-3 pr-9 text-left text-xs font-medium glass-card-interactive focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${selectedCourses.length > 0 ? "text-accent" : "text-text-secondary"}`}>
               <span className="min-w-0 truncate">{courseFilterLabel}</span>
               <span className="absolute inset-y-0 right-0 flex items-center pr-2">
                 <ChevronUpDownIcon className="h-3.5 w-3.5 text-text-tertiary" />
               </span>
             </ListboxButton>
-            <ListboxOptions className="absolute z-[80] mt-1 max-h-72 w-full min-w-56 overflow-auto rounded-radius-md bg-app-page py-1 text-xs shadow-float focus:outline-none">
-              <ListboxOption value="" className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 bg-app-page px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle border-b border-border-subtle`}>
+            <ListboxOptions className="absolute z-[80] mt-1 max-h-72 w-full min-w-56 overflow-auto rounded-radius-md bg-surface-overlay py-1 text-xs shadow-float focus:outline-none">
+              <ListboxOption value="" className={`${compact ? "min-h-8 py-1.5 max-lg:min-h-11" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle border-b border-border-subtle`}>
                 <CheckIcon
                   className={`h-3.5 w-3.5 shrink-0 text-accent ${selectedCourses.length === 0 ? "" : "invisible"}`}
                   aria-hidden="true"
@@ -578,7 +578,7 @@ export default function AssignmentTracker({
                 {t("All Courses")}
               </ListboxOption>
               {courses.map((course) => (
-                <ListboxOption key={course} value={course} className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 bg-app-page px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle`}>
+                <ListboxOption key={course} value={course} className={`${compact ? "min-h-8 py-1.5 max-lg:min-h-11" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle`}>
                   {({ selected }) => (
                     <>
                       <CheckIcon
