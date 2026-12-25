@@ -2,7 +2,7 @@
   ".github/dependabot.yml": 3,
   ".github/workflows/build.yml": 5,
   ".github/workflows/e2e.yml": 14,
-  ".github/workflows/images.yml": 6,
+  ".github/workflows/images.yml": 9,
   ".husky/pre-commit": 4,
   "Dockerfile": 19,
   "Dockerfile.marker": 8,

@@ -54,6 +54,9 @@ jobs:
           ref: ${{ env.COMMIT }}
 
       - uses: docker/setup-buildx-action@v4
+        with:
+          # the runner is thrown away, and the deploy waits for this job to end
+          cleanup: false
 
       - name: Build, check and publish
         env:
@@ -69,8 +72,14 @@ jobs:
               --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label app='${{ matrix.image }}' --label env="$SENTRY_ENVIRONMENT" \
               --label git-commit="$COMMIT" --label git-tree="$(git rev-parse 'HEAD^{tree}')" \
-              "$@" .
+              "${reuse[@]}" "$@" .
           }
+          reuse=()
+          if [ '${{ matrix.image }}' = oghma-worker ]; then
+            for tag in "$TAG" latest-dev latest-prod; do
+              reuse+=(--cache-from "type=registry,ref=$IMAGE:$tag")
+            done
+          fi
           # nothing is published until every check has passed
           for check in ${{ matrix.checks }}; do
             build --target "$check"
@@ -79,5 +88,13 @@ jobs:
           if [ '${{ matrix.image }}' = oghma ]; then
             build --target sourcemaps --push -t "$IMAGE-sourcemaps:$TAG"
           fi
+          # the worker's packages are most of its size. reusing that layer while they
+          # are unchanged means the server already has it and pulls only the code
+          if [ '${{ matrix.image }}' = oghma-worker ]; then
+            set -- --cache-to type=inline
+          fi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            set -- "$@" -t "$IMAGE:latest-$SENTRY_ENVIRONMENT"
+          fi
           # last, so an app image always has its source maps next to it
-          build --push -t "$IMAGE:$TAG"
+          build --push -t "$IMAGE:$TAG" "$@"
