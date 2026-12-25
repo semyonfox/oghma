@@ -19,6 +19,7 @@ import { CourseGrades, GradeBreakdown } from "@/components/assignments/gradebook
 import { formatDate } from "@/components/assignments/coursework-labels";
 import { courseworkOverview, courseDetails } from "@/lib/canvas/coursework";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 import { isRtlLocale } from "@/locales";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useLayoutStore from "@/lib/notes/state/layout";
@@ -202,7 +203,7 @@ function Coursework({ userId }: { userId: string | null }) {
           <PageBar
             title={t("Coursework")}
             detail={data && t("Updated at {time}", {
-              time: new Date(now).toLocaleTimeString(activeLocale === "en" ? "en-IE" : activeLocale, {
+              time: new Date(now).toLocaleTimeString(dateLocale(activeLocale), {
                 hour: "2-digit",
                 minute: "2-digit",
               }),

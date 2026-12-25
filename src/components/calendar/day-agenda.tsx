@@ -19,6 +19,7 @@ import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useCalendarItemActions from "./use-calendar-item-actions";
 import DoneCircle from "./done-circle";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 interface DayAgendaProps {
   dateKey: string;
@@ -52,7 +53,7 @@ export default function DayAgenda({
   const startFocus = usePomodoroStore((state) => state.start);
   const date = parseLocalDateKey(dateKey);
   const heading = date
-    ? new Intl.DateTimeFormat(activeLocale, {
+    ? new Intl.DateTimeFormat(dateLocale(activeLocale), {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -80,7 +81,7 @@ export default function DayAgenda({
   const initialLoading =
     (assignmentsLoading || blocksLoading) && empty;
   const error = assignmentsError || blocksError || reviewDatesError || examsError;
-  const timeFormatter = new Intl.DateTimeFormat(activeLocale, {
+  const timeFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     hour: "numeric",
     minute: "2-digit",
   });

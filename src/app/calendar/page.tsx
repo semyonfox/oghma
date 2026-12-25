@@ -41,6 +41,7 @@ import {
   parseLocalDateKey,
 } from "@/lib/notes/utils/calendar-date";
 import { getCalendarFetchRange } from "@/components/calendar/calendar-fetch-range";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 export default function CalendarPage() {
   const { activeLocale, t } = useI18n();
@@ -136,21 +137,21 @@ export default function CalendarPage() {
   }, []);
 
   const current = new Date(currentDate);
-  const monthYear = current.toLocaleDateString(activeLocale, {
+  const monthYear = current.toLocaleDateString(dateLocale(activeLocale), {
     month: "long",
     year: "numeric",
   });
-  const mobileMonthYear = current.toLocaleDateString(activeLocale, {
+  const mobileMonthYear = current.toLocaleDateString(dateLocale(activeLocale), {
     month: "short",
     year: "numeric",
   });
   const weekStart = parseLocalDateKey(startDateKey) ?? current;
   const weekLabel =
     view === "day"
-      ? current.toLocaleDateString(activeLocale, { weekday: "long", day: "numeric", month: "long" })
+      ? current.toLocaleDateString(dateLocale(activeLocale), { weekday: "long", day: "numeric", month: "long" })
       : view === "week"
       ? t("Week of {date}", {
-          date: weekStart.toLocaleDateString(activeLocale, {
+          date: weekStart.toLocaleDateString(dateLocale(activeLocale), {
             month: "short",
             day: "numeric",
           }),

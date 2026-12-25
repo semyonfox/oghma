@@ -121,7 +121,7 @@ test.describe("calendar responsive smoke", () => {
       await expect.poll(() => weekView.evaluate((element) =>
         element.scrollHeight === element.clientHeight && element.scrollTop === 0,
       )).toBe(true);
-      const firstHour = await weekView.getByText("6 AM").boundingBox();
+      const firstHour = await weekView.getByText("06:00").boundingBox();
       const weekBox = await weekView.boundingBox();
       expect(firstHour?.y).toBeGreaterThanOrEqual(weekBox?.y ?? 0);
     }

@@ -6,6 +6,7 @@ import { replanStudy } from "@/lib/notes/state/assignments";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
 import type { QuizDashboardCourse } from "@/lib/quiz/types";
 import type { loadExamPlans } from "@/lib/quiz/exams";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 type Exam = Awaited<ReturnType<typeof loadExamPlans>>[number];
 // text-base on phones stops iOS zooming into focused inputs
@@ -152,7 +153,11 @@ export default function ExamStrip({
                   className="text-sm text-text-secondary"
                   dateTime={exam.exam_at}
                 >
-                  {new Date(exam.exam_at).toLocaleDateString(activeLocale)}
+                  {new Date(exam.exam_at).toLocaleDateString(dateLocale(activeLocale), {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
                 </time>
               </p>
               <p className="text-sm text-text-secondary">

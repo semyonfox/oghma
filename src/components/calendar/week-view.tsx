@@ -24,6 +24,7 @@ import StudyBlockDialog from "./study-block-dialog";
 import useAssignmentDrop, { STUDY_BLOCK_DRAG_TYPE } from "./use-assignment-drop";
 import useCalendarItemActions from "./use-calendar-item-actions";
 import DoneCircle from "./done-circle";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 const MIN_HOUR_HEIGHT = 56;
 const HOURS = Array.from(
@@ -96,8 +97,8 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
   const weekDays = getDays(anchor, activeLocale, days);
   const gridTemplateColumns = `3.5rem repeat(${days}, minmax(0, 1fr))`;
   const [now, setNow] = useState(() => new Date());
-  const timeFormatter = new Intl.DateTimeFormat(activeLocale, { hour: "numeric" });
-  const dateFormatter = new Intl.DateTimeFormat(activeLocale, {
+  const timeFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), { hour: "2-digit", minute: "2-digit" });
+  const dateFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     weekday: "long",
     year: "numeric",
     month: "long",

@@ -1,8 +1,9 @@
 import { workStatus, type StudentAssignment } from "@/lib/canvas-mcp/src/tools/coursework";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 export function formatDate(value: string, locale: string) {
-  return new Date(value).toLocaleString(locale === "en" ? "en-IE" : locale, {
+  return new Date(value).toLocaleString(dateLocale(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",

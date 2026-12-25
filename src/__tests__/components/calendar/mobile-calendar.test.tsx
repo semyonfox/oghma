@@ -89,7 +89,7 @@ describe("MobileCalendar", () => {
     const month = document.getElementById("mobile-calendar-month");
     if (!month) throw new Error("Expected an expanded month");
     const selectedDate = within(month).getByRole("button", {
-      name: "Saturday, August 15, 2026",
+      name: "Saturday 15 August 2026",
     });
     expect(selectedDate.getAttribute("aria-pressed")).toBe("true");
     // bg-surface on the selected day would override its highlight
