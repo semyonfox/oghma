@@ -1510,7 +1510,6 @@
   "Resize side panel": "调整侧边面板大小",
   "Fill the window": "填满窗口",
   "Swap with the main note": "与主笔记互换",
-  "Add to calendar app": "添加到日历应用",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "请在电脑浏览器中将其添加到 Google 日历，之后手机上也会显示。Google 可能需要一天才能同步更改。",
   "Could not open this file. Try again.": "无法打开此文件。请重试。",
   "Canvas may ask you to sign in.": "Canvas 可能会要求你登录。",
@@ -1540,5 +1539,16 @@
   "Undo this import": "撤销此次导入",
   "Move everything this import added to Trash? Files you have edited stay.": "将此次导入添加的所有内容移到回收站？你编辑过的文件会保留。",
   "Couldn't undo the import": "无法撤销导入",
-  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "导入已撤销。已移到回收站：{removed}。已保留：{kept}。"
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "导入已撤销。已移到回收站：{removed}。已保留：{kept}。",
+  "Day": "日",
+  "List": "列表",
+  "Add": "添加",
+  "Exam": "考试",
+  "Task": "任务",
+  "Day view": "日视图",
+  "Calendar view": "日历视图",
+  "Nothing planned in the next two weeks": "未来两周没有安排",
+  "Use these dates in your own calendar app": "在你自己的日历应用中使用这些日期",
+  "Drag a study block to move it": "拖动学习时段即可移动",
+  "Calendar options": "日历选项"
 }

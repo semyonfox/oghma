@@ -1510,7 +1510,6 @@
   "Resize side panel": "Cambiar el tamaño del panel lateral",
   "Fill the window": "Ocupar toda la ventana",
   "Swap with the main note": "Intercambiar con la nota principal",
-  "Add to calendar app": "Añadir a tu app de calendario",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Añádelo a Google Calendar desde el navegador de un ordenador y también aparecerá en tu móvil. Google puede tardar un día en mostrar los cambios.",
   "Could not open this file. Try again.": "No se pudo abrir este archivo. Inténtalo de nuevo.",
   "Canvas may ask you to sign in.": "Es posible que Canvas te pida iniciar sesión.",
@@ -1540,5 +1539,16 @@
   "Undo this import": "Deshacer esta importación",
   "Move everything this import added to Trash? Files you have edited stay.": "¿Mover a la papelera todo lo que añadió esta importación? Los archivos que hayas editado se quedan.",
   "Couldn't undo the import": "No se pudo deshacer la importación",
-  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "Importación deshecha. Movidos a la papelera: {removed}. Conservados: {kept}."
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "Importación deshecha. Movidos a la papelera: {removed}. Conservados: {kept}.",
+  "Day": "Día",
+  "List": "Lista",
+  "Add": "Añadir",
+  "Exam": "Examen",
+  "Task": "Tarea",
+  "Day view": "Vista de día",
+  "Calendar view": "Vista del calendario",
+  "Nothing planned in the next two weeks": "No hay nada previsto en las próximas dos semanas",
+  "Use these dates in your own calendar app": "Usa estas fechas en tu propia app de calendario",
+  "Drag a study block to move it": "Arrastra un bloque de estudio para moverlo",
+  "Calendar options": "Opciones del calendario"
 }

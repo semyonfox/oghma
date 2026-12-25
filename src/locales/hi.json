@@ -1510,7 +1510,6 @@
   "Resize side panel": "साइड पैनल का आकार बदलें",
   "Fill the window": "पूरी विंडो में दिखाएँ",
   "Swap with the main note": "मुख्य नोट से अदला-बदली करें",
-  "Add to calendar app": "कैलेंडर ऐप में जोड़ें",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "इसे कंप्यूटर के ब्राउज़र से Google Calendar में जोड़ें, फिर यह आपके फ़ोन पर भी दिखेगा। Google को बदलाव दिखाने में एक दिन लग सकता है।",
   "Could not open this file. Try again.": "यह फ़ाइल नहीं खुल सकी। फिर से कोशिश करें।",
   "Canvas may ask you to sign in.": "Canvas आपसे साइन इन करने को कह सकता है।",
@@ -1540,5 +1539,16 @@
   "Undo this import": "यह आयात पूर्ववत करें",
   "Move everything this import added to Trash? Files you have edited stay.": "इस आयात से जोड़ी गई हर चीज़ ट्रैश में ले जाएँ? आपकी संपादित फ़ाइलें रहेंगी।",
   "Couldn't undo the import": "आयात पूर्ववत नहीं हो सका",
-  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "आयात पूर्ववत किया गया। ट्रैश में ले जाई गईं: {removed}। रखी गईं: {kept}।"
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "आयात पूर्ववत किया गया। ट्रैश में ले जाई गईं: {removed}। रखी गईं: {kept}।",
+  "Day": "दिन",
+  "List": "सूची",
+  "Add": "जोड़ें",
+  "Exam": "परीक्षा",
+  "Task": "कार्य",
+  "Day view": "दिन का दृश्य",
+  "Calendar view": "कैलेंडर दृश्य",
+  "Nothing planned in the next two weeks": "अगले दो हफ़्तों में कुछ तय नहीं है",
+  "Use these dates in your own calendar app": "इन तारीखों को अपने कैलेंडर ऐप में इस्तेमाल करें",
+  "Drag a study block to move it": "अध्ययन सत्र को खिसकाने के लिए उसे खींचें",
+  "Calendar options": "कैलेंडर विकल्प"
 }

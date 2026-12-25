@@ -1,8 +1,6 @@
 "use client";
 
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
-import type { Assignment } from "@/lib/notes/state/assignments";
-
 import { useEffect, useRef, useState } from "react";
 import { XMarkIcon, CheckCircleIcon } from "@heroicons/react/20/solid";
 import { CheckCircleIcon as CheckCircleOutline } from "@heroicons/react/24/outline";
@@ -11,18 +9,19 @@ import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
   formatDateKey,
+  isoToDateKey,
 } from "@/lib/notes/utils/calendar-date";
 import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
-import { getAssignmentTypeLabel, type AssignmentType } from "@/lib/notes/utils/assignment-type";
+import { getAssignmentTypeLabel } from "@/lib/notes/utils/assignment-type";
 import {
   WEEK_END_HOUR,
   WEEK_START_HOUR,
   overlapLanes,
   weekGridBlockPosition,
-  weekGridOffset,
   weekGridSlot,
 } from "@/components/calendar/week-view-utils";
 
+import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useAssignmentDrop, { STUDY_BLOCK_DRAG_TYPE } from "./use-assignment-drop";
 import useCalendarItemActions from "./use-calendar-item-actions";
@@ -33,18 +32,19 @@ const HOURS = Array.from(
   (_, i) => i + WEEK_START_HOUR,
 );
 
-function getWeekDays(
+function getDays(
   anchor: Date,
   locale: string,
+  count: 1 | 7,
 ): { date: string; label: string; dayNum: string; isToday: boolean }[] {
   const d = new Date(anchor);
   const dow = (d.getDay() + 6) % 7; // monday=0
-  d.setDate(d.getDate() - dow);
+  if (count === 7) d.setDate(d.getDate() - dow);
 
   const today = new Date();
   const todayStr = formatDateKey(today);
 
-  return Array.from({ length: 7 }, (_, i) => {
+  return Array.from({ length: count }, (_, i) => {
     const day = new Date(d);
     day.setDate(d.getDate() + i);
     const dateStr = formatDateKey(day);
@@ -71,16 +71,18 @@ interface PositionedBlock {
 }
 
 interface WeekViewProps {
+  days?: 1 | 7;
   onSelectDate?: (date: string) => void;
   onAddTask?: (date: string, start: string) => void;
 }
 
-export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
+export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekViewProps) {
   const { activeLocale, t } = useI18n();
   const assignmentDrop = useAssignmentDrop();
   const {
     currentDate,
     timeBlocks,
+    exams,
     setSelectedDate,
   } = useCalendarStore();
   const { assignments } = useAssignmentStore();
@@ -92,7 +94,8 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
   const [hourHeight, setHourHeight] = useState(MIN_HOUR_HEIGHT);
 
   const anchor = new Date(currentDate);
-  const weekDays = getWeekDays(anchor, activeLocale);
+  const weekDays = getDays(anchor, activeLocale, days);
+  const gridTemplateColumns = `3.5rem repeat(${days}, minmax(0, 1fr))`;
   const [now, setNow] = useState(() => new Date());
   const timeFormatter = new Intl.DateTimeFormat(activeLocale, { hour: "numeric" });
   const dateFormatter = new Intl.DateTimeFormat(activeLocale, {
@@ -137,6 +140,15 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
     return () => observer.disconnect();
   }, []);
 
+  // a phone shows about three days at a time, so start on the chosen one
+  const chosenDay = (anchor.getDay() + 6) % 7;
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || days === 1 || scroll.scrollWidth <= scroll.clientWidth) return;
+    const column = headerRef.current?.children[chosenDay + 1];
+    if (column instanceof HTMLElement) scroll.scrollLeft = column.offsetLeft - 56;
+  }, [chosenDay, days]);
+
   const positioned: PositionedBlock[] = [];
   for (const tb of timeBlocks) {
     const start = new Date(tb.starts_at);
@@ -166,30 +178,11 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
     return blocks.map((block, index) => ({ ...block, ...lanes[index] }));
   });
 
-  const dueMarkers: {
-    assignment: Assignment;
-    col: number;
-    top: number;
-    title: string;
-    type: AssignmentType;
-    typeLabel: string;
-  }[] = [];
-  for (const a of assignments) {
-    if (!a.due_at) continue;
-    const d = new Date(a.due_at);
-    const dateStr = formatDateKey(d);
-    const colIdx = weekDays.findIndex((wd) => wd.date === dateStr);
-    if (colIdx === -1) continue;
-
-    dueMarkers.push({
-      assignment: a,
-      col: colIdx,
-      top: weekGridOffset(d, hourHeight),
-      title: a.title,
-      type: a.assignment_type,
-      typeLabel: getAssignmentTypeLabel(a.assignment_type),
-    });
-  }
+  const dueByCol = weekDays.map((day) => ({
+    exams: exams.filter((exam) => isoToDateKey(exam.exam_at) === day.date),
+    tasks: assignments.filter((task) => task.due_at && isoToDateKey(task.due_at) === day.date),
+  }));
+  const anyDue = dueByCol.some((due) => due.exams.length > 0 || due.tasks.length > 0);
 
   const todayCol = weekDays.findIndex((d) => d.isToday);
   const nowTop =
@@ -216,14 +209,14 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
   return (
     <div
       ref={scrollRef}
-      className="h-full overflow-auto overscroll-contain"
-      aria-label={t("Week view")}
+      className="mobile-dock-clearance h-full overflow-auto overscroll-contain"
+      aria-label={days === 1 ? t("Day view") : t("Week view")}
     >
-      <div className="relative min-h-full min-w-[52rem] md:min-w-0">
+      <div className={`relative min-h-full md:min-w-0 ${days === 7 ? "min-w-[52rem]" : ""}`}>
         <div
           ref={headerRef}
           className="sticky top-0 z-30 grid border-b border-border-subtle bg-surface"
-          style={{ gridTemplateColumns: "3.5rem repeat(7, 1fr)" }}
+          style={{ gridTemplateColumns }}
         >
           <div className="sticky left-0 z-40 border-r border-border-subtle bg-surface" />
           {weekDays.map((day) => (
@@ -255,12 +248,55 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
               </button>
             </div>
           ))}
+          {anyDue && (
+            <div className="sticky left-0 z-40 border-r border-t border-border-subtle bg-surface px-1.5 py-2 text-right text-xs text-text-tertiary">
+              {t("Due")}
+            </div>
+          )}
+          {anyDue && dueByCol.map((due, colIdx) => (
+            <div key={weekDays[colIdx].date} className="flex min-w-0 flex-col gap-1 border-r border-t border-border-subtle bg-surface p-1">
+              {due.exams.map((exam) => <ExamTrigger key={exam.id} exam={exam} className="min-h-6 text-xs" />)}
+              {due.tasks.map((task) => {
+                const done = task.status === "done";
+                const typeLabel = getAssignmentTypeLabel(task.assignment_type);
+                return (
+                  <div
+                    key={task.id}
+                    title={t("Due: {title}", { title: `${typeLabel}: ${task.title}` })}
+                    className={`flex min-w-0 items-center gap-0.5 rounded-radius-sm border px-0.5 text-xs font-medium ${done ? "border-success-500/30 bg-success-500/10 text-text-tertiary" : "border-border bg-surface text-text-secondary"}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={(event) => void toggleAssignment(task.id, done, event.currentTarget)}
+                      className="touch-target-24 relative flex h-5 w-5 shrink-0 items-center justify-center rounded-radius-sm transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      aria-label={done ? t("Mark as upcoming") : t("Mark as done")}
+                    >
+                      {done ? (
+                        <CheckCircleIcon className="h-3.5 w-3.5 text-success-500" />
+                      ) : (
+                        <CheckCircleOutline className="h-3.5 w-3.5 text-text-tertiary" />
+                      )}
+                    </button>
+                    <AssignmentTypeIcon
+                      type={task.assignment_type}
+                      className="h-3 w-3 shrink-0 text-text-tertiary"
+                      label={typeLabel}
+                    />
+                    <AssignmentDetailsTrigger
+                      assignment={task}
+                      className={`min-h-6 min-w-0 flex-1 cursor-pointer truncate rounded-radius-sm px-0.5 text-left transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${done ? "line-through opacity-70" : ""}`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <div
           ref={gridRef}
           className="relative grid"
-          style={{ gridTemplateColumns: "3.5rem repeat(7, 1fr)" }}
+          style={{ gridTemplateColumns }}
         >
           <div className="sticky left-0 z-20 border-r border-border-subtle bg-surface">
             {HOURS.map((hour) => (
@@ -371,63 +407,6 @@ export default function WeekView({ onSelectDate, onAddTask }: WeekViewProps) {
                   </div>
                 </div>
               ))}
-
-              {dueMarkers
-                .filter((marker) => marker.col === colIdx)
-                .map((marker) => (
-                  <div
-                    key={`due-${marker.assignment.id}`}
-                    className={`pointer-events-none absolute left-0 right-0 z-10 border-t border-dashed ${marker.assignment.status === "done" ? "border-success-500/50" : "border-border-strong"}`}
-                    style={{
-                      top: marker.top,
-                    }}
-                    title={t("Due: {title}", {
-                      title: `${marker.typeLabel}: ${marker.title}`,
-                    })}
-                  >
-                    <span
-                      className={`pointer-events-auto absolute right-0.5 top-0 flex max-w-[calc(100%-0.25rem)] -translate-y-[calc(100%+2px)] items-center gap-0.5 rounded-radius-sm border px-1 py-0.5 text-[10px] font-medium ${marker.assignment.status === "done" ? "border-success-500/30 bg-success-500/10 text-text-tertiary" : "border-border bg-surface text-text-secondary"}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${marker.assignment.status === "done" ? "bg-success-500" : "bg-accent"}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          void toggleAssignment(
-                            marker.assignment.id,
-                            marker.assignment.status === "done",
-                            event.currentTarget,
-                          );
-                        }}
-                        className="touch-target-24 relative flex h-5 w-5 shrink-0 items-center justify-center rounded-radius-sm transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        aria-label={
-                          marker.assignment.status === "done"
-                            ? t("Mark as upcoming")
-                            : t("Mark as done")
-                        }
-                      >
-                        {marker.assignment.status === "done" ? (
-                          <CheckCircleIcon className="h-3.5 w-3.5 text-success-500" />
-                        ) : (
-                          <CheckCircleOutline className="h-3.5 w-3.5 text-text-tertiary" />
-                        )}
-                      </button>
-                      <AssignmentTypeIcon
-                        type={marker.type}
-                        className="h-3 w-3 shrink-0 text-text-tertiary"
-                        label={marker.typeLabel}
-                      />
-                      <AssignmentDetailsTrigger
-                        assignment={marker.assignment}
-                        className={`min-h-5 min-w-0 cursor-pointer truncate rounded-radius-sm px-0.5 text-left underline decoration-border-strong underline-offset-2 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${marker.assignment.status === "done" ? "line-through opacity-70" : ""}`}
-                      />
-                    </span>
-                  </div>
-                ))}
 
               {colIdx === todayCol && nowTop >= 0 && (
                 <div

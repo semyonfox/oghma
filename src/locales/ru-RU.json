@@ -1510,7 +1510,6 @@
   "Resize side panel": "Изменить размер боковой панели",
   "Fill the window": "Развернуть на всё окно",
   "Swap with the main note": "Поменять местами с основной заметкой",
-  "Add to calendar app": "Добавить в приложение календаря",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Добавьте его в Google Календарь через браузер на компьютере, и он появится и на телефоне. Google может обновлять изменения до суток.",
   "Could not open this file. Try again.": "Не удалось открыть этот файл. Повторите попытку.",
   "Canvas may ask you to sign in.": "Canvas может попросить вас войти.",
@@ -1540,5 +1539,16 @@
   "Undo this import": "Отменить этот импорт",
   "Move everything this import added to Trash? Files you have edited stay.": "Переместить в корзину всё, что добавил этот импорт? Изменённые вами файлы останутся.",
   "Couldn't undo the import": "Не удалось отменить импорт",
-  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "Импорт отменён. Перемещено в корзину: {removed}. Оставлено: {kept}."
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "Импорт отменён. Перемещено в корзину: {removed}. Оставлено: {kept}.",
+  "Day": "День",
+  "List": "Список",
+  "Add": "Добавить",
+  "Exam": "Экзамен",
+  "Task": "Задача",
+  "Day view": "Вид дня",
+  "Calendar view": "Вид календаря",
+  "Nothing planned in the next two weeks": "На ближайшие две недели ничего не запланировано",
+  "Use these dates in your own calendar app": "Использовать эти даты в своём календаре",
+  "Drag a study block to move it": "Перетащите учебный блок, чтобы переместить его",
+  "Calendar options": "Параметры календаря"
 }
