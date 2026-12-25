@@ -8,7 +8,6 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 const DEFAULT_LLM_TIMEOUT_MS = 300_000;
 const DEFAULT_LLM_MAX_TOKENS = 8_192;
 const DEFAULT_LLM_MAX_TOOL_STEPS = 10;
-const DEFAULT_COHERE_TIMEOUT_MS = 8_000;
 const DEFAULT_LLM_MODEL = "deepseek/deepseek-v4-flash";
 const DEFAULT_LLM_REASONING_EFFORT = "high";
 const DEFAULT_CHAT_MAX_DISTANCE = 0.75;
@@ -37,7 +36,6 @@ export interface LlmEnvironment {
   LLM_REASONING_EFFORT?: string;
   LLM_MAX_TOKENS?: string;
   LLM_MAX_TOOL_STEPS?: string;
-  COHERE_TIMEOUT_MS?: string;
   CHAT_MAX_DISTANCE?: string;
   EMBEDDING_BATCH_SIZE?: string;
   RAG_CHUNK_SIZE?: string;
@@ -144,17 +142,6 @@ export function getLlmMaxToolSteps(
     DEFAULT_LLM_MAX_TOOL_STEPS,
     1,
     200,
-  );
-}
-
-export function getCohereTimeoutMs(
-  env: LlmEnvironment = process.env,
-): number {
-  return readBoundedInt(
-    env.COHERE_TIMEOUT_MS,
-    DEFAULT_COHERE_TIMEOUT_MS,
-    1_000,
-    20_000,
   );
 }
 

@@ -109,19 +109,6 @@ export async function createChatGeneration(
   return generationId;
 }
 
-export async function loadChatGeneration(
-  generationId: string,
-): Promise<ChatGenerationRecord | null> {
-  const rows = await sql`
-    SELECT id, session_id, user_id, status, request_payload, error_message,
-           lease_token, lease_expires_at
-    FROM app.chat_generations
-    WHERE id = ${generationId}::uuid
-    LIMIT 1
-  `;
-  return normalizeGenerationRecord(rows[0] as ChatGenerationRecord | undefined);
-}
-
 export async function loadOwnedChatGeneration(
   generationId: string,
   userId: string,

@@ -89,7 +89,6 @@ export function getQueueProvider(): QueueProvider {
 }
 
 let _canvasImportQueue: Queue | null = null;
-let _extractRetryQueue: Queue | null = null;
 let _chatGenerationQueue: Queue | null = null;
 let _markerDispatchQueue: Queue | null = null;
 
@@ -99,14 +98,6 @@ export function getCanvasImportQueue(): Queue {
     connection: getConnection(),
   });
   return _canvasImportQueue;
-}
-
-export function getExtractRetryQueue(): Queue {
-  if (_extractRetryQueue) return _extractRetryQueue;
-  _extractRetryQueue = new Queue(EXTRACT_RETRY_QUEUE, {
-    connection: getConnection(),
-  });
-  return _extractRetryQueue;
 }
 
 export function getChatGenerationQueue(): Queue {
@@ -504,12 +495,10 @@ export function getQueueConnection(): IORedis {
 export async function closeQueues(): Promise<void> {
   const queues = [
     _canvasImportQueue,
-    _extractRetryQueue,
     _chatGenerationQueue,
     _markerDispatchQueue,
   ].filter((queue): queue is Queue => queue !== null);
   _canvasImportQueue = null;
-  _extractRetryQueue = null;
   _chatGenerationQueue = null;
   _markerDispatchQueue = null;
   await Promise.allSettled(queues.map((queue) => queue.close()));
