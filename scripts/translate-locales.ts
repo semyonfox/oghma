@@ -36,12 +36,12 @@ const LOCALE_MAP: Record<string, string> = {
 // keys that should NOT be translated (brand names, technical terms, codes)
 const SKIP_KEYS = new Set([
   "OghmaNotes", "OghmaNotes Logo", "GitHub", "Google",
-  "Facebook", "Instagram", "LinkedIn", "YouTube", "X", "SocsBoard",
+  "Facebook", "Instagram", "LinkedIn", "YouTube", "X",
   "HTML", "UTC", "ID", "ID:", "M", "S",
   "john@example.com", "universityofgalway.instructure.com",
   "NUI Galway", "Trinity College Dublin", "University College Dublin",
   "University College Cork", "Dublin City University",
-  "John", "Doe", "RAG Chat", "Canvas",
+  "John", "Doe", "Canvas",
 ]);
 
 const PLACEHOLDER_RE = /\$?\{\s*([^{}]+?)\s*\}/g;
