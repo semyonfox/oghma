@@ -8,6 +8,7 @@ import {
   type WikiCandidate,
   type WikiResolution,
 } from "@/lib/notes/wiki-links";
+import { inferFileType } from "@/lib/notes/utils/file-spec";
 import { validateBody } from "@/lib/validations/schemas";
 
 interface CandidateRow {
@@ -20,9 +21,15 @@ interface CandidateRow {
 
 interface Candidate extends WikiCandidate, CandidateRow {}
 
-function mediaOf({ s3_key, mime_type }: CandidateRow) {
-  const kind = (["image", "audio", "video"] as const).find((type) => mime_type?.startsWith(`${type}/`));
-  return kind && s3_key ? { kind, s3Key: s3_key } : null;
+const AUDIO = /\.(?:mp3|m4a|wav|ogg|flac)$/i;
+
+function mediaOf({ title, s3_key, mime_type }: CandidateRow) {
+  if (!s3_key) return null;
+  // vault imports save pictures without an image type, so the name counts too
+  const kind = mime_type?.startsWith("audio/") || AUDIO.test(s3_key)
+    ? "audio"
+    : inferFileType(title, mime_type, s3_key);
+  return kind === "image" || kind === "audio" || kind === "video" ? { kind, s3Key: s3_key } : null;
 }
 
 // finds the notes that Obsidian links in one note point at

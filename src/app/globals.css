@@ -1889,7 +1889,7 @@ html.light .oghma-milkdown-editor {
   --callout: var(--callout-grey);
 }
 
-.oghma-callout-head {
+.oghma-milkdown-editor .oghma-callout-head {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
