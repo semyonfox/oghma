@@ -19,6 +19,7 @@
   "apps/mobile/src/lib/oauth.ts": 1,
   "apps/mobile/src/lib/offline-state.ts": 3,
   "apps/mobile/src/lib/palette.ts": 4,
+  "apps/mobile/src/lib/reminders.ts": 2,
   "apps/mobile/src/lib/update-release.ts": 1,
   "apps/mobile/src/lib/update-state.ts": 2,
   "apps/mobile/src/lib/web-navigation.ts": 2,

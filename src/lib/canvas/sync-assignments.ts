@@ -169,7 +169,7 @@ export async function syncAssignmentMetadata(
           user_id, canvas_domain, canvas_course_id, canvas_assignment_id,
           title, description, course_name, course_color,
           due_at, unlock_at, lock_at, status, source, assignment_type,
-          submitted_at, score, points_possible, graded_at, grade
+          submitted_at, score, points_possible, graded_at, grade, canvas_checked_at
         ) VALUES (
           ${userId}::uuid, ${canvasDomain}, ${canvasCourseId}::bigint, ${canvasIdForBigintColumn(a.id, "Canvas assignment ID")}::bigint,
           ${a.name}, ${canvasContentEnabled() ? (a.description ?? null) : null}, ${courseTitle}, ${courseColor},
@@ -177,7 +177,7 @@ export async function syncAssignmentMetadata(
           ${submission?.submitted_at ?? null},
           ${submission?.score ?? null},
           ${a.points_possible ?? null},
-          ${submission?.graded_at ?? null}, ${submission?.grade ?? null}
+          ${submission?.graded_at ?? null}, ${submission?.grade ?? null}, NOW()
         )
         ON CONFLICT (user_id, canvas_domain, canvas_assignment_id)
           WHERE canvas_assignment_id IS NOT NULL
@@ -206,6 +206,7 @@ export async function syncAssignmentMetadata(
           points_possible = EXCLUDED.points_possible,
           graded_at = EXCLUDED.graded_at,
           grade = EXCLUDED.grade,
+          canvas_checked_at = NOW(),
           assignment_type = EXCLUDED.assignment_type,
           updated_at = NOW()
       `);

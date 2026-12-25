@@ -16,6 +16,19 @@ const offlineSnapshotSchema = z.object({
 }).strict();
 type OfflineSnapshot = z.infer<typeof offlineSnapshotSchema>;
 
+const reminderListSchema = z.object({
+  ownerId: z.string().uuid(),
+  stale: z.boolean(),
+  items: z.array(z.object({
+    id: z.string().uuid(),
+    title: z.string(),
+    dueAt: z.string().datetime(),
+    lockAt: z.string().datetime().nullable(),
+    checkedAt: z.string().datetime(),
+  })),
+});
+type ReminderList = z.infer<typeof reminderListSchema>;
+
 export type NativeOAuthProvider = "google" | "github";
 
 type NativeAppMessage =
@@ -24,7 +37,9 @@ type NativeAppMessage =
   | { type: "oghma:theme"; theme: "dark" | "light" }
   | { type: "oghma:offline-open" }
   | { type: "oghma:offline-account"; ownerId: string | null }
-  | { type: "oghma:offline-save"; snapshot: OfflineSnapshot };
+  | { type: "oghma:offline-save"; snapshot: OfflineSnapshot }
+  | ({ type: "oghma:reminders" } & Omit<ReminderList, "stale">)
+  | { type: "oghma:reminders-open" };
 
 type ReactNativeWebView = {
   postMessage(message: string): void;
@@ -113,6 +128,36 @@ export async function syncNativeOfflineAccount(
     result.success
   )
     postNativeOfflineAccount(result.data.user.user_id);
+}
+
+export function supportsNativeReminders(): boolean {
+  return !!getNativeAppBridge() && /\sOghmaNotesReminders\/1(?:\s|$)/.test(navigator.userAgent);
+}
+
+export function postNativeRemindersOpen(): boolean {
+  return supportsNativeReminders() && postNativeAppMessage({ type: "oghma:reminders-open" });
+}
+
+let lastCanvasCheck = 0;
+
+export async function syncNativeReminders(): Promise<void> {
+  if (!supportsNativeReminders()) return;
+  const generation = offlineAccountGeneration;
+  const read = async () => {
+    const response = await fetch("/api/assignments/reminders", { cache: "no-store" });
+    return response.ok ? reminderListSchema.parse(await response.json()) : null;
+  };
+  let list = await read();
+  if (list?.stale && Date.now() - lastCanvasCheck > 30 * 60_000) {
+    lastCanvasCheck = Date.now();
+    const checked = await fetch("/api/assignments/sync", { method: "POST" }).catch(() => null);
+    if (checked?.ok) {
+      list = (await read()) ?? list;
+      window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+    }
+  }
+  if (!list || generation !== offlineAccountGeneration || list.ownerId !== offlineAccount) return;
+  postNativeAppMessage({ type: "oghma:reminders", ownerId: list.ownerId, items: list.items });
 }
 
 export function postNativeOfflineOpen(): boolean {
