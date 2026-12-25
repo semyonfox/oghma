@@ -140,6 +140,15 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
     return () => observer.disconnect();
   }, []);
 
+  // a phone shows about three days at a time, so start on the chosen one
+  const chosenDay = (anchor.getDay() + 6) % 7;
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || days === 1 || scroll.scrollWidth <= scroll.clientWidth) return;
+    const column = headerRef.current?.children[chosenDay + 1];
+    if (column instanceof HTMLElement) scroll.scrollLeft = column.offsetLeft - 56;
+  }, [chosenDay, days]);
+
   const positioned: PositionedBlock[] = [];
   for (const tb of timeBlocks) {
     const start = new Date(tb.starts_at);
