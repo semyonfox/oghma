@@ -91,6 +91,10 @@ function movedDate(
   return addDaysToDateKey(dateKey, view === "week" ? direction * 7 : direction);
 }
 
+function refreshPlannedTime() {
+  void useAssignmentStore.getState().fetchAssignments({ quiet: true });
+}
+
 const today = formatDateKey(new Date());
 
 const useCalendarStore = create<CalendarState>()(
@@ -249,6 +253,7 @@ const useCalendarStore = create<CalendarState>()(
             assignment_type: assignment.assignment_type,
           } : created;
           set((state) => ({ timeBlocks: [...state.timeBlocks, linked] }));
+          refreshPlannedTime();
           return linked;
         } catch {
           return null;
@@ -269,6 +274,7 @@ const useCalendarStore = create<CalendarState>()(
               block.id === id ? { ...block, starts_at, ends_at, pomodoro_count } : block,
             ),
           }));
+          refreshPlannedTime();
           return true;
         } catch {
           return false;
@@ -296,6 +302,7 @@ const useCalendarStore = create<CalendarState>()(
           if (res.ok) {
             // a refresh already in flight may still return the old value
             activeTimeBlockFetch?.set(id, completed);
+            refreshPlannedTime();
             return true;
           }
         } catch {
@@ -321,6 +328,7 @@ const useCalendarStore = create<CalendarState>()(
           set((state) => ({
             timeBlocks: state.timeBlocks.filter((block) => block.id !== id),
           }));
+          refreshPlannedTime();
           return true;
         } catch {
           return false;

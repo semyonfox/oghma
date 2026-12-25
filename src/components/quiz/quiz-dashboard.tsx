@@ -11,6 +11,7 @@ import {
   mergeCourseVisibilityItems,
   type CourseVisibilityItem,
 } from "@/components/course-visibility/course-visibility-manager";
+import PageBar from "@/components/navigation/page-bar";
 import ExamStrip from "./exam-strip";
 import StatsRow from "./stats-row";
 import CourseList from "./course-list";
@@ -223,10 +224,7 @@ export default function QuizDashboard({
         (visibleDashboard.dueCount === 0 &&
           (visibleDashboard.totalCards > 0 || !visibleDashboard.hasContent))
       }
-      className={cn(
-        "inline-flex items-center justify-center gap-2 bg-action font-semibold text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
+      className={`inline-flex items-center justify-center gap-2 bg-action font-semibold text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {startingSession === "all" ? t("quiz.loading") : t("Start Review")}
       <span aria-hidden="true">→</span>

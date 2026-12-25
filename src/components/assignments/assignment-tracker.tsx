@@ -7,18 +7,28 @@ import {
   CalendarDaysIcon,
   PlusIcon,
   ArrowPathIcon,
-  CheckCircleIcon,
   ChevronRightIcon,
   PencilSquareIcon,
   AdjustmentsHorizontalIcon,
+  EllipsisHorizontalIcon,
+  MagnifyingGlassIcon,
+  TrashIcon,
   CheckIcon,
 } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
 import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle,
   Listbox,
   ListboxButton,
   ListboxOption,
   ListboxOptions,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems,
   Popover,
   PopoverButton,
   PopoverPanel,
@@ -53,6 +63,7 @@ import AssignmentDetailsTrigger from "./assignment-details-trigger";
 import AssignmentTypeIcon from "./assignment-type-icon";
 import { formatDate } from "./coursework-labels";
 
+import StudyPlanDialog from "@/components/calendar/study-plan-dialog";
 import StudyBlockDialog from "@/components/calendar/study-block-dialog";
 import { ASSIGNMENT_DRAG_TYPE } from "@/components/calendar/use-assignment-drop";
 import { formatDateKey } from "@/lib/notes/utils/calendar-date";
@@ -228,6 +239,18 @@ function isVisibleInTab(assignment: Assignment, tab: AssignmentTab, now: Date) {
   return status === "late";
 }
 
+interface TaskAction {
+  label: string;
+  icon: typeof PlayIcon;
+  run: () => void;
+  danger?: boolean;
+}
+
+/** estimated study time that is neither done nor in the calendar yet */
+function unplannedMinutes({ estimated_hours, logged_hours, planned_minutes = 0 }: Assignment) {
+  return Math.max(0, ((estimated_hours ?? 0) - logged_hours) * 60 - planned_minutes);
+}
+
 export default function AssignmentTracker({
   surface = "compact",
   showNewTaskButton = true,
@@ -258,11 +281,17 @@ export default function AssignmentTracker({
     setIncludeAll,
     setIncludeArchived,
     updateAssignment,
+    deleteAssignment,
+    sort,
+    setSort,
   } = useAssignmentStore();
   const pomodoroStart = usePomodoroStore((state) => state.start);
   const [showNewTask, setShowNewTask] = useState(false);
   const [taskToSchedule, setTaskToSchedule] = useState<Assignment | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<Assignment | null>(null);
+  const [taskToDelete, setTaskToDelete] = useState<Assignment | null>(null);
+  const [showPlanner, setShowPlanner] = useState(false);
+  const [search, setSearch] = useState("");
   const [showCourseManager, setShowCourseManager] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
@@ -285,6 +314,12 @@ export default function AssignmentTracker({
   useEffect(() => {
     void fetchCourseSettings().catch(() => {});
   }, [fetchCourseSettings]);
+
+  useEffect(() => {
+    const refresh = () => void fetchAssignments({ quiet: true });
+    window.addEventListener("oghma:time-block-changed", refresh);
+    return () => window.removeEventListener("oghma:time-block-changed", refresh);
+  }, [fetchAssignments]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
@@ -318,6 +353,9 @@ export default function AssignmentTracker({
     done: base.filter((assignment) => isVisibleInTab(assignment, "done", now)).length,
     late: base.filter((assignment) => isVisibleInTab(assignment, "late", now)).length,
   };
+
+  const hoursToPlan = Math.round(base.reduce((total, assignment) =>
+    isVisibleInTab(assignment, "upcoming", now) ? total + unplannedMinutes(assignment) : total, 0) / 30) / 2;
 
   const tabLabels: Record<AssignmentTab, string> = {
     upcoming: t("Upcoming"),
@@ -426,11 +464,41 @@ export default function AssignmentTracker({
     await refreshAssignmentsAndSettings();
   };
 
+  const taskActions = (assignment: Assignment): TaskAction[] => {
+    const own = assignment.source === "manual";
+    return [
+      ...(own ? [{ label: t("Edit task"), icon: PencilSquareIcon, run: () => setTaskToEdit(assignment) }] : []),
+      { label: t("Add study block"), icon: CalendarDaysIcon, run: () => setTaskToSchedule(assignment) },
+      ...(assignment.status === "done" ? [] : [{
+        label: t("Start Focus"),
+        icon: PlayIcon,
+        run: () => void pomodoroStart({
+          assignmentId: assignment.id,
+          assignmentTitle: assignment.title,
+          courseName: assignment.course_name ?? undefined,
+          courseColor: assignment.course_color ?? undefined,
+        }),
+      }]),
+      ...(own ? [{ label: t("Delete"), icon: TrashIcon, run: () => setTaskToDelete(assignment), danger: true }] : []),
+    ];
+  };
+
+  const handleDelete = async (assignment: Assignment) => {
+    setTaskToDelete(null);
+    if (await deleteAssignment(assignment.id)) toast.success(t("Task deleted"));
+    else toast.error(t("Couldn’t delete the task. Try again."));
+  };
+
   const renderAssignments = (tab: AssignmentTab) => {
-    const filtered = assignments.filter((assignment) => {
-      if (!matchesCourse(assignment)) return false;
-      return isVisibleInTab(assignment, tab, now);
-    });
+    const query = search.trim().toLocaleLowerCase(activeLocale);
+    const filtered = base.filter((assignment) =>
+      isVisibleInTab(assignment, tab, now) &&
+      `${assignment.title} ${assignment.course_name ?? ""}`.toLocaleLowerCase(activeLocale).includes(query),
+    );
+    // the server already sorts by due date and this sort is stable
+    if (sort === "course") {
+      filtered.sort((a, b) => (a.course_name ?? "\uffff").localeCompare(b.course_name ?? "\uffff"));
+    }
 
     if (!hasLoaded && loading) {
       return (
@@ -464,8 +532,9 @@ export default function AssignmentTracker({
     }
 
     if (filtered.length === 0) {
-      const message =
-        tab === "done"
+      const message = query
+        ? t("No tasks match your search")
+        : tab === "done"
           ? t("No completed tasks")
           : tab === "late"
             ? t("No overdue tasks")
@@ -512,7 +581,7 @@ export default function AssignmentTracker({
               {completed ? (
                 <CheckCircleSolid className="h-4 w-4 text-success-500" />
               ) : (
-                <CheckCircleIcon className="h-4 w-4" />
+                <span aria-hidden="true" className="size-4 rounded-full border-[1.5px] border-current" />
               )}
               {completed && <span className="text-xs font-medium">{t("Undo")}</span>}
             </button>
@@ -554,6 +623,9 @@ export default function AssignmentTracker({
                 </span>
               )}
               {due.text && <span className={toneClasses[due.tone]}>{due.text}</span>}
+              {unplannedMinutes(assignment) > 0 && !assignment.planned_minutes && isVisibleInTab(assignment, "upcoming", now) && (
+                <span className="text-text-secondary">{t("No time planned")}</span>
+              )}
               {availability.map((line) => <span key={line} className="text-text-tertiary">{line}</span>)}
               {completed && (
                 <span className="font-medium text-success-700 dark:text-success-400">
@@ -568,45 +640,31 @@ export default function AssignmentTracker({
               )}
             </div>
             <div className="flex shrink-0 items-center">
-              {assignment.source === "manual" && (
-                <button
-                  type="button"
-                  onClick={() => setTaskToEdit(assignment)}
-                  className={`relative z-20 flex ${actionSize} shrink-0 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
-                  aria-label={`${t("Edit task")}: ${assignment.title}`}
-                  title={t("Edit task")}
+              <Menu>
+                <MenuButton
+                  className={`relative z-20 flex ${actionSize} shrink-0 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
+                  aria-label={t("Actions for {title}", { title: assignment.title })}
                 >
-                  <PencilSquareIcon className="h-4 w-4" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setTaskToSchedule(assignment)}
-                className={`relative z-20 flex ${actionSize} shrink-0 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
-                aria-label={t("Schedule {title}", { title: assignment.title })}
-                title={t("Schedule")}
-              >
-                <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
-              </button>
-
-              {!completed && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    pomodoroStart({
-                      assignmentId: assignment.id,
-                      assignmentTitle: assignment.title,
-                      courseName: assignment.course_name ?? undefined,
-                      courseColor: assignment.course_color ?? undefined,
-                    })
-                  }
-                  className={`relative z-20 flex ${actionSize} shrink-0 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-accent-soft hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
-                  aria-label={t("Start Focus")}
+                  <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
+                </MenuButton>
+                <MenuItems
+                  anchor="bottom end"
+                  className="z-[80] w-52 rounded-radius-lg border border-border-subtle bg-surface-overlay p-1 text-sm text-text shadow-float [--anchor-gap:4px] [--anchor-padding:8px] focus:outline-none"
                 >
-                  <PlayIcon className="h-4 w-4" />
-                </button>
-              )}
+                  {taskActions(assignment).map(({ label, icon: Icon, run, danger }) => (
+                    <MenuItem key={label}>
+                      <button
+                        type="button"
+                        onClick={run}
+                        className={`flex min-h-11 w-full items-center gap-2.5 rounded-radius-sm px-2.5 text-left data-[focus]:bg-subtle-hover lg:min-h-9 ${danger ? "text-error-700 dark:text-error-400" : ""}`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {label}
+                      </button>
+                    </MenuItem>
+                  ))}
+                </MenuItems>
+              </Menu>
             </div>
           </div>
 
@@ -648,7 +706,18 @@ export default function AssignmentTracker({
           </button>
         </div>
       )}
-      <div className="flex items-center gap-1.5 px-3 pb-2 pt-3">
+      <label className="relative mx-3 mt-3 block shrink-0">
+        <span className="sr-only">{t("Search tasks")}</span>
+        <MagnifyingGlassIcon className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-text-tertiary" aria-hidden="true" />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t("Search tasks")}
+          className="h-11 w-full rounded-radius-md border border-border-subtle bg-surface ps-8 pe-2.5 text-base text-text placeholder:text-text-tertiary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:h-8 lg:text-xs"
+        />
+      </label>
+      <div className="flex items-center gap-1.5 px-3 pb-2 pt-2">
         <Listbox
           multiple
           value={selectedCourses}
@@ -702,6 +771,21 @@ export default function AssignmentTracker({
           >
             {({ close }) => (
               <>
+                <fieldset className="mb-1 border-b border-border-subtle pb-1">
+                  <legend className="px-2.5 pt-1.5 text-xs text-text-tertiary">{t("Sort by")}</legend>
+                  {(["due", "course"] as const).map((option) => (
+                    <label key={option} className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-radius-sm px-2.5 text-left text-xs text-text-secondary hover:bg-subtle hover:text-text lg:min-h-8">
+                      <input
+                        type="radio"
+                        name="task-sort"
+                        checked={sort === option}
+                        onChange={() => setSort(option)}
+                        className="h-4 w-4 accent-accent"
+                      />
+                      {option === "due" ? t("Due Date") : t("Course")}
+                    </label>
+                  ))}
+                </fieldset>
                 <label className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-radius-sm px-2.5 text-left text-xs text-text-secondary hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:min-h-8">
                   <input
                     type="checkbox"
@@ -796,6 +880,19 @@ export default function AssignmentTracker({
           ))}
         </TabList>
 
+        {activeTab === "upcoming" && hoursToPlan > 0 && (
+          <div className="mx-3 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-radius-lg bg-accent-soft px-3 py-2 text-xs text-text">
+            <p>{t("About {hours} h of study still to plan", { hours: formatHours.format(hoursToPlan) })}</p>
+            <button
+              type="button"
+              onClick={() => setShowPlanner(true)}
+              className="min-h-11 font-medium text-accent underline underline-offset-2 lg:min-h-6"
+            >
+              {t("Plan study time")}
+            </button>
+          </div>
+        )}
+
         <TabPanels className="min-h-0 flex-1">
           {tabs.map((tab) => (
             <TabPanel
@@ -838,6 +935,35 @@ export default function AssignmentTracker({
         initialDate={formatDateKey(new Date())}
         assignment={taskToSchedule ?? undefined}
       />
+      {showPlanner && (
+        <StudyPlanDialog
+          onClose={() => setShowPlanner(false)}
+          onRefresh={() => window.dispatchEvent(new CustomEvent("oghma:time-block-changed"))}
+        />
+      )}
+      <Dialog open={taskToDelete !== null} onClose={() => setTaskToDelete(null)} role="alertdialog" className="relative z-[90]">
+        <DialogBackdrop className="fixed inset-0 bg-black/50" />
+        <div className="fixed inset-0 flex items-center justify-center p-4">
+          <DialogPanel className="w-full max-w-sm rounded-radius-lg border border-border-subtle bg-surface-overlay p-5 shadow-xl">
+            <DialogTitle className="text-base font-semibold text-text">{t("Delete this task?")}</DialogTitle>
+            <p className="mt-2 break-words text-sm text-text-secondary">
+              {t("“{title}” will be gone for good.", { title: taskToDelete?.title ?? "" })}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" autoFocus onClick={() => setTaskToDelete(null)} className="min-h-11 rounded-radius-md px-3 text-sm font-medium text-text-secondary hover:bg-subtle lg:min-h-9">
+                {t("Cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => taskToDelete && void handleDelete(taskToDelete)}
+                className="min-h-11 rounded-radius-md bg-error-600 px-3 text-sm font-medium text-white hover:bg-error-700 lg:min-h-9"
+              >
+                {t("Delete")}
+              </button>
+            </div>
+          </DialogPanel>
+        </div>
+      </Dialog>
       <CourseVisibilityDialog
         open={showCourseManager}
         onClose={() => setShowCourseManager(false)}

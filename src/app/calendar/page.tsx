@@ -353,7 +353,7 @@ export default function CalendarPage() {
               className="flex min-w-0"
             >
               <aside className="glass-panel flex h-full w-full flex-col">
-                <div className="flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
+                <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
                   <h2 className="text-[17px] font-semibold text-text">
                     {t("Tasks")}
                   </h2>
