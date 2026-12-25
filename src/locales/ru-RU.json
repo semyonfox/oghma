@@ -1579,5 +1579,6 @@
   "{count} min": "{count} мин",
   "Start {count} min": "Начать: {count} мин",
   "Hours to revise": "Часы на повторение",
-  "Plan study time uses this to add revision blocks before the exam.": "План учёбы использует их, чтобы добавить занятия перед экзаменом."
+  "Plan study time uses this to add revision blocks before the exam.": "План учёбы использует их, чтобы добавить занятия перед экзаменом.",
+  "Moved from {from} to {to}": "Перенесено: {from} → {to}"
 }

@@ -1579,5 +1579,6 @@
   "{count} min": "{count} min",
   "Start {count} min": "Starta {count} min",
   "Hours to revise": "Timmar att repetera",
-  "Plan study time uses this to add revision blocks before the exam.": "Studieplaneringen använder detta för att lägga in repetitionspass före tentan."
+  "Plan study time uses this to add revision blocks before the exam.": "Studieplaneringen använder detta för att lägga in repetitionspass före tentan.",
+  "Moved from {from} to {to}": "Flyttad från {from} till {to}"
 }

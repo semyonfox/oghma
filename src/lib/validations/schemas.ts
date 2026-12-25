@@ -154,6 +154,7 @@ export const assignmentUpdateSchema = z
     estimated_hours: z.number().finite().min(0).nullable().optional(),
     course_color: nullableText.optional(),
     due_at: isoDateTime.nullable().optional(),
+    seen_due_at: isoDateTime.optional(),
     course_name: nullableText.optional(),
   })
   .strict()

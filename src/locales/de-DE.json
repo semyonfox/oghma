@@ -1579,5 +1579,6 @@
   "{count} min": "{count} Min.",
   "Start {count} min": "{count} Min. starten",
   "Hours to revise": "Stunden zum Lernen",
-  "Plan study time uses this to add revision blocks before the exam.": "Damit plant „Lernzeit planen“ Lernblöcke vor der Prüfung."
+  "Plan study time uses this to add revision blocks before the exam.": "Damit plant „Lernzeit planen“ Lernblöcke vor der Prüfung.",
+  "Moved from {from} to {to}": "Von {from} auf {to} verschoben"
 }

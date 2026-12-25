@@ -15,6 +15,7 @@ import { isoToDateKey, parseLocalDateKey } from "@/lib/notes/utils/calendar-date
 import { getEffectiveAssignmentStatus } from "@/lib/notes/utils/assignment-status";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
+import DeadlineMoved from "@/components/assignments/deadline-moved";
 import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
@@ -327,6 +328,7 @@ export default function DayAgenda({
                               </>
                             )}
                           </p>
+                          <DeadlineMoved assignment={assignment} className="mt-1" />
                         </div>
                         {!completed && (
                           <button

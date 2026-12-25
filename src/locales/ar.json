@@ -1579,5 +1579,6 @@
   "{count} min": "{count} دقيقة",
   "Start {count} min": "ابدأ {count} دقيقة",
   "Hours to revise": "ساعات المراجعة",
-  "Plan study time uses this to add revision blocks before the exam.": "يستخدمها «تخطيط وقت الدراسة» لإضافة جلسات مراجعة قبل الامتحان."
+  "Plan study time uses this to add revision blocks before the exam.": "يستخدمها «تخطيط وقت الدراسة» لإضافة جلسات مراجعة قبل الامتحان.",
+  "Moved from {from} to {to}": "نُقل من {from} إلى {to}"
 }
