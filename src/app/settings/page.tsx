@@ -13,7 +13,6 @@ import {
   ArrowDownTrayIcon,
   SparklesIcon,
   ExclamationTriangleIcon,
-  ArrowRightStartOnRectangleIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -50,6 +49,7 @@ import { publishWorkspaceInvalidation } from "@/lib/notes/workspace-invalidation
 import { applyColourTheme } from "@/lib/notes/theme";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import PrimaryNavigation from "@/components/navigation/primary-navigation";
+import PageBar from "@/components/navigation/page-bar";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
 
 const CanvasSection = dynamic(
@@ -142,6 +142,9 @@ export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState("account");
   const [isSigningOut, setIsSigningOut] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  // the last cards never reach the top, so a chosen section stays marked until the reader scrolls
+  const jumped = useRef(false);
+  const sectionListRef = useRef<HTMLUListElement>(null);
   const [quizCourses, setQuizCourses] = useState<ReturnType<typeof mapQuizCourses>>([]);
   const [courseVisibilityLoading, setCourseVisibilityLoading] = useState(true);
   const [courseVisibilityError, setCourseVisibilityError] = useState(false);
@@ -275,23 +278,33 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
     const handleScroll = () => {
+      if (jumped.current) return;
+      const line = content.getBoundingClientRect().top + 100;
       let visibleSection: string | null = null;
       for (const id of SECTION_IDS) {
         const el = document.getElementById(id);
         if (el) {
           const rect = el.getBoundingClientRect();
-          if (rect.top <= 200 && rect.bottom >= 0) {
+          if (rect.top <= line && rect.bottom >= 0) {
             visibleSection = id;
           }
         }
       }
       if (visibleSection) setActiveSection(visibleSection);
     };
-    const content = contentRef.current;
-    if (!content) return;
+    const ownScroll = () => {
+      jumped.current = false;
+    };
+    const inputs = ["wheel", "touchmove", "pointerdown", "keydown"];
     content.addEventListener("scroll", handleScroll);
-    return () => content.removeEventListener("scroll", handleScroll);
+    for (const input of inputs) content.addEventListener(input, ownScroll, { passive: true });
+    return () => {
+      content.removeEventListener("scroll", handleScroll);
+      for (const input of inputs) content.removeEventListener(input, ownScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -339,9 +352,18 @@ export default function SettingsPage() {
     applyColourTheme(formState.theme);
   }, [formState.theme]);
 
+  useEffect(() => {
+    const list = sectionListRef.current;
+    const row = list?.querySelector<HTMLElement>("[aria-current]");
+    if (list && row) list.scrollTop = row.offsetTop - list.clientHeight / 2;
+  }, [activeSection]);
+
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
+    if (!el) return;
+    jumped.current = true;
+    setActiveSection(id);
+    el.scrollIntoView({ behavior: "smooth" });
   };
 
   const handleSignOut = async (everywhere = false) => {
@@ -430,184 +452,186 @@ export default function SettingsPage() {
   }, [hasUnsavedSettings]);
 
   return (
-    <div className="settings-with-rail flex h-app flex-col overflow-hidden bg-app-page lg:pl-14">
-      <div className="desktop-navigation-rail fixed inset-y-0 left-0 hidden w-14 border-r border-border-subtle bg-background lg:block">
-        <PrimaryNavigation />
-      </div>
-      <div className="shrink-0 border-b border-border-subtle">
-        <div className="flex h-14 items-center gap-3 px-4 lg:px-5">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="ui-icon-button -ml-2"
-            title={t("Back")}
-            aria-label={t("Back")}
+    <div className="flex h-app overflow-hidden bg-app-page">
+      <div className="desktop-navigation-rail hidden w-64 shrink-0 border-r border-border lg:block">
+        <PrimaryNavigation variant="sidebar">
+          <nav
+            aria-label={t("Settings")}
+            className="flex min-h-0 flex-col border-t border-border-subtle pt-3"
           >
-            <ArrowLeftIcon className="h-5 w-5" />
-          </button>
-          <h1 className="text-xl font-semibold tracking-tight text-text lg:font-serif lg:font-bold">
-            {t("Settings")}
-          </h1>
-        </div>
-      </div>
-
-      <nav className="scroll-fade-x-auto shrink-0 border-b border-border-subtle overflow-x-auto overscroll-x-contain lg:hidden">
-        <ul className="flex min-w-full items-center gap-x-2 px-4 py-2.5 text-sm font-medium sm:px-6">
-          {navigation.map((item) => (
-            <li key={item.id} className="whitespace-nowrap">
-              <button
-                className={cn(
-                  "min-h-11 rounded-full px-4 transition-colors",
-                  activeSection === item.id
-                    ? "atlas-raised text-text"
-                    : "text-text-secondary ring-1 ring-inset ring-border hover:bg-subtle hover:text-text",
-                )}
-                aria-current={activeSection === item.id ? "location" : undefined}
-                onClick={() => scrollToSection(item.id)}
-              >
-                {item.name}
-              </button>
-            </li>
-          ))}
-          <li className="whitespace-nowrap">
-            <button
-              className="min-h-11 rounded-full px-4 text-error-700 hover:bg-error-500/10 dark:text-error-400 disabled:opacity-50"
-              onClick={() => void handleSignOut()}
-              disabled={isSigningOut}
-            >
-              {isSigningOut ? t("Signing out...") : t("Sign out")}
-            </button>
-            <button
-              className="min-h-11 rounded-full px-4 text-error-700 dark:text-error-400 disabled:opacity-50"
-              onClick={() => void handleSignOut(true)}
-              disabled={isSigningOut}
-            >{t("Sign out everywhere")}</button>
-          </li>
-        </ul>
-      </nav>
-
-      <div ref={contentRef} className="mobile-dock-clearance relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:flex lg:gap-x-10 lg:px-8">
-          <aside className="hidden lg:block lg:flex-none lg:py-8">
-          <nav className="sticky top-8 w-56">
-            <ul className="space-y-0.5">
+            <p aria-hidden="true" className="mb-1.5 px-2.5 text-xs font-medium text-text-tertiary">{t("Settings")}</p>
+            <ul ref={sectionListRef} className="scroll-fade-y-auto relative min-h-0 overflow-y-auto">
               {navigation.map((item) => (
                 <li key={item.id}>
                   <button
+                    type="button"
                     className={cn(
-                      "group flex w-full items-center gap-x-3 rounded-radius-md px-3 py-2 text-sm transition-colors",
+                      "min-h-8 w-full truncate rounded-radius-md px-2.5 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50",
                       activeSection === item.id
-                        ? "atlas-raised font-medium text-text"
+                        ? "bg-subtle-hover font-medium text-text"
                         : "text-text-secondary hover:bg-subtle hover:text-text",
                     )}
                     aria-current={activeSection === item.id ? "location" : undefined}
                     onClick={() => scrollToSection(item.id)}
                   >
-                    <item.icon
-                      className={cn(
-                        "h-[18px] w-[18px] shrink-0",
-                        activeSection === item.id ? "text-text" : "text-text-tertiary",
-                      )}
-                      aria-hidden="true"
-                    />
                     {item.name}
                   </button>
                 </li>
               ))}
             </ul>
-            <div className="mt-6 border-t border-border-subtle pt-4">
+          </nav>
+        </PrimaryNavigation>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PageBar title={t("Settings")} />
+        <div className="shrink-0 border-b border-border-subtle lg:hidden">
+          <div className="flex h-14 items-center gap-3 px-4">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="ui-icon-button -ml-2"
+              title={t("Back")}
+              aria-label={t("Back")}
+            >
+              <ArrowLeftIcon className="h-5 w-5" />
+            </button>
+            <h1 className="text-xl font-semibold tracking-tight text-text">
+              {t("Settings")}
+            </h1>
+          </div>
+        </div>
+
+        <nav className="settings-section-bar scroll-fade-x-auto shrink-0 border-b border-border-subtle overflow-x-auto overscroll-x-contain lg:hidden">
+          <ul className="flex min-w-full items-center gap-x-2 px-4 py-2.5 text-sm font-medium sm:px-6">
+            {navigation.map((item) => (
+              <li key={item.id} className="whitespace-nowrap">
+                <button
+                  className={cn(
+                    "min-h-11 rounded-full px-4 transition-colors",
+                    activeSection === item.id
+                      ? "atlas-raised text-text"
+                      : "text-text-secondary ring-1 ring-inset ring-border hover:bg-subtle hover:text-text",
+                  )}
+                  aria-current={activeSection === item.id ? "location" : undefined}
+                  onClick={() => scrollToSection(item.id)}
+                >
+                  {item.name}
+                </button>
+              </li>
+            ))}
+            <li className="whitespace-nowrap">
               <button
+                className="min-h-11 rounded-full px-4 text-error-700 hover:bg-error-500/10 dark:text-error-400 disabled:opacity-50"
                 onClick={() => void handleSignOut()}
                 disabled={isSigningOut}
-                className="flex w-full items-center gap-x-3 rounded-radius-md px-3 py-2 text-sm font-medium text-error-700 hover:bg-error-500/10 transition-colors disabled:opacity-50 dark:text-error-400"
               >
-                <ArrowRightStartOnRectangleIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                 {isSigningOut ? t("Signing out...") : t("Sign out")}
               </button>
               <button
+                className="min-h-11 rounded-full px-4 text-error-700 dark:text-error-400 disabled:opacity-50"
                 onClick={() => void handleSignOut(true)}
                 disabled={isSigningOut}
-                className="min-h-11 px-3 py-2 text-sm text-error-700 dark:text-error-400 disabled:opacity-50"
               >{t("Sign out everywhere")}</button>
-            </div>
-          </nav>
-        </aside>
+            </li>
+          </ul>
+        </nav>
 
-          <main className="min-w-0 max-w-3xl flex-1 space-y-5 py-5 lg:py-8">
-          <AccountSection
-            formState={formState}
-            setFormState={setFormState}
-            savingSection={savingSection}
-            setSavingSection={setSavingSection}
-            hasChanges={profileHasChanges}
-            onSaved={(savedProfileData) => {
-              setSavedProfile({
-                ...savedProfileData,
-                email: formState.email,
-              });
-            }}
-          />
-          {nativeAppBridge && (
-            <div className="flex justify-end">
+        <div ref={contentRef} className="mobile-dock-clearance relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+            <main className="min-w-0 space-y-5 py-5 lg:py-8">
+            <AccountSection
+              formState={formState}
+              setFormState={setFormState}
+              savingSection={savingSection}
+              setSavingSection={setSavingSection}
+              hasChanges={profileHasChanges}
+              onSaved={(savedProfileData) => {
+                setSavedProfile({
+                  ...savedProfileData,
+                  email: formState.email,
+                });
+              }}
+            />
+            <div className="hidden justify-end gap-2 lg:flex">
               <button
                 type="button"
-                onClick={postNativeUpdates}
+                onClick={() => void handleSignOut(true)}
+                disabled={isSigningOut}
                 className={secondaryBtnClass}
               >
-                {t("Check for updates")}
+                {t("Sign out everywhere")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                disabled={isSigningOut}
+                className={secondaryBtnClass}
+              >
+                {isSigningOut ? t("Signing out...") : t("Sign out")}
               </button>
             </div>
-          )}
-          <EditorThemeSection
-            formState={formState}
-            setFormState={setFormState}
-            savingSection={savingSection}
-            setSavingSection={setSavingSection}
-            hasChanges={editorHasChanges}
-            onSaved={(savedEditorSettingsData) =>
-              setSavedEditorSettings(savedEditorSettingsData)
-            }
-          />
-          <PasswordSection
-            savingSection={savingSection}
-            setSavingSection={setSavingSection}
-          />
-          <CanvasSection />
-          <AISection />
-          <SettingsCard
-            id="course-visibility"
-            title={t("Course visibility")}
-            description={t(
-              "Hide archived courses from daily counts and restore them here when you need them again.",
+            {nativeAppBridge && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={postNativeUpdates}
+                  className={secondaryBtnClass}
+                >
+                  {t("Check for updates")}
+                </button>
+              </div>
             )}
-          >
-            <SettingsCardBody>
-              {courseVisibilityLoading ? (
-                <div className="text-sm text-text-tertiary">
-                  {t("Loading...")}
-                </div>
-              ) : courseVisibilityError ? (
-                <div className={errorNoticeClass}>
-                  {t("Could not load course visibility settings.")}
-                </div>
-              ) : (
-                <CourseVisibilityManager
-                  inline
-                  items={courseVisibilityItems}
-                  onToggleCourse={handleSetCourseVisibility}
-                  onRestoreAll={handleRestoreArchivedCourses}
-                />
+            <EditorThemeSection
+              formState={formState}
+              setFormState={setFormState}
+              savingSection={savingSection}
+              setSavingSection={setSavingSection}
+              hasChanges={editorHasChanges}
+              onSaved={(savedEditorSettingsData) =>
+                setSavedEditorSettings(savedEditorSettingsData)
+              }
+            />
+            <PasswordSection
+              savingSection={savingSection}
+              setSavingSection={setSavingSection}
+            />
+            <CanvasSection />
+            <AISection />
+            <SettingsCard
+              id="course-visibility"
+              title={t("Course visibility")}
+              description={t(
+                "Hide archived courses from daily counts and restore them here when you need them again.",
               )}
-            </SettingsCardBody>
-          </SettingsCard>
-          <SettingsCard id="privacy" title={t("Privacy")}>
-            <SettingsCardBody>
-              <TelemetryPreference />
-            </SettingsCardBody>
-          </SettingsCard>
-          <DataExportSection />
-          <DangerSection />
-          </main>
+            >
+              <SettingsCardBody>
+                {courseVisibilityLoading ? (
+                  <div className="text-sm text-text-tertiary">
+                    {t("Loading...")}
+                  </div>
+                ) : courseVisibilityError ? (
+                  <div className={errorNoticeClass}>
+                    {t("Could not load course visibility settings.")}
+                  </div>
+                ) : (
+                  <CourseVisibilityManager
+                    inline
+                    items={courseVisibilityItems}
+                    onToggleCourse={handleSetCourseVisibility}
+                    onRestoreAll={handleRestoreArchivedCourses}
+                  />
+                )}
+              </SettingsCardBody>
+            </SettingsCard>
+            <SettingsCard id="privacy" title={t("Privacy")}>
+              <SettingsCardBody>
+                <TelemetryPreference />
+              </SettingsCardBody>
+            </SettingsCard>
+            <DataExportSection />
+            <DangerSection />
+            </main>
+          </div>
         </div>
       </div>
       <MobileBottomNavigation />
