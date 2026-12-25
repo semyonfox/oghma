@@ -7,6 +7,7 @@
   "exam.error": "Kunde inte läsa in eller spara tentamensmål. Försök igen.",
   "exam.summary": "{count} kort under {days} dagar",
   "exam.weighted": "Ämnespoäng från granskade tentor styr ordningen.",
+  "exam.confirm_remove": "Ta bort tentan",
   "exam.unweighted": "Inga granskade ämnesvikter tillgängliga.",
   "exam.impossible": "Vissa repetitioner ryms inte före provet inom dagsgränsen. Planera mer tid eller begränsa omfattningen.",
   "exam.review": "Prioritera tentamen",

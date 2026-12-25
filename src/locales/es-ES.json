@@ -7,6 +7,7 @@
   "exam.error": "No se pudieron cargar o guardar los exámenes. Inténtalo de nuevo.",
   "exam.summary": "{count} tarjetas en {days} días",
   "exam.weighted": "Los puntos por tema de exámenes revisados guían el orden.",
+  "exam.confirm_remove": "Eliminar examen",
   "exam.unweighted": "No hay pesos de temas revisados disponibles.",
   "exam.impossible": "Algunos repasos no caben antes del examen con el límite diario. Dedica más tiempo o reduce el alcance.",
   "exam.review": "Priorizar examen",

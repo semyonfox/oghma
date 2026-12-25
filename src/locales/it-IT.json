@@ -7,6 +7,7 @@
   "exam.error": "Impossibile caricare o salvare gli esami. Riprova.",
   "exam.summary": "{count} schede in {days} giorni",
   "exam.weighted": "I punti per argomento delle prove verificate guidano l'ordine.",
+  "exam.confirm_remove": "Rimuovi esame",
   "exam.unweighted": "Nessun peso verificato per gli argomenti disponibile.",
   "exam.impossible": "Alcuni ripassi non rientrano prima dell’esame entro il limite giornaliero. Prevedi più tempo o riduci l’ambito.",
   "exam.review": "Dai priorità all'esame",

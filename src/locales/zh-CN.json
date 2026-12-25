@@ -7,6 +7,7 @@
   "exam.error": "无法加载或保存考试目标，请重试。",
   "exam.summary": "{days} 天内复习 {count} 张卡片",
   "exam.weighted": "按已审核试卷的主题分值安排顺序。",
+  "exam.confirm_remove": "移除考试",
   "exam.unweighted": "暂无已审核的主题权重。",
   "exam.impossible": "在每日上限内，部分复习无法安排在考前。请增加时间或缩小范围。",
   "exam.review": "优先复习考试内容",

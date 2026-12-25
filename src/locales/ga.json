@@ -7,6 +7,7 @@
   "exam.error": "Níorbh fhéidir spriocanna scrúdaithe a lódáil ná a shábháil. Bain triail eile as.",
   "exam.summary": "{count} cárta thar {days} lá",
   "exam.weighted": "Treoraíonn marcanna topaicí ó pháipéir athbhreithnithe an t-ord.",
+  "exam.confirm_remove": "Bain an scrúdú",
   "exam.unweighted": "Níl meáchain topaicí athbhreithnithe ar fáil.",
   "exam.impossible": "Ní féidir roinnt athbhreithnithe a chur roimh an scrúdú laistigh den teorainn laethúil. Cuir níos mó ama ar fáil nó laghdaigh an raon.",
   "exam.review": "Tabhair tosaíocht don scrúdú",

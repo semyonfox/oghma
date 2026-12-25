@@ -7,6 +7,7 @@
   "exam.error": "Prüfungsziele konnten nicht geladen oder gespeichert werden. Erneut versuchen.",
   "exam.summary": "{count} Karten in {days} Tagen",
   "exam.weighted": "Themenpunkte geprüfter Klausuren bestimmen die Reihenfolge.",
+  "exam.confirm_remove": "Prüfung entfernen",
   "exam.unweighted": "Keine geprüften Themengewichte verfügbar.",
   "exam.impossible": "Einige Wiederholungen passen bei diesem Tageslimit nicht vor die Prüfung. Plane mehr Zeit ein oder begrenze den Umfang.",
   "exam.review": "Prüfung priorisieren",

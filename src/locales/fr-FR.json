@@ -7,6 +7,7 @@
   "exam.error": "Impossible de charger ou enregistrer les examens. Réessayez.",
   "exam.summary": "{count} cartes sur {days} jours",
   "exam.weighted": "Les points par thème des sujets vérifiés guident l'ordre.",
+  "exam.confirm_remove": "Supprimer l'examen",
   "exam.unweighted": "Aucune pondération thématique vérifiée disponible.",
   "exam.impossible": "Certaines révisions ne tiennent pas avant l’examen avec la limite quotidienne. Prévoyez plus de temps ou réduisez le périmètre.",
   "exam.review": "Prioriser l'examen",
