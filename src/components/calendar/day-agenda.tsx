@@ -2,12 +2,10 @@
 
 import { useState } from "react";
 import {
-  CheckCircleIcon,
   PlayIcon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
-import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
 import usePomodoroStore from "@/lib/notes/state/pomodoro";
@@ -19,6 +17,7 @@ import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useCalendarItemActions from "./use-calendar-item-actions";
+import DoneCircle from "./done-circle";
 
 interface DayAgendaProps {
   dateKey: string;
@@ -204,11 +203,7 @@ export default function DayAgenda({
                           block.completed ? t("Mark incomplete") : t("Mark complete")
                         }
                       >
-                        {block.completed ? (
-                          <CheckCircleSolid className="h-5 w-5 text-success-500" />
-                        ) : (
-                          <CheckCircleIcon className="h-5 w-5" />
-                        )}
+                        <DoneCircle done={block.completed} className="h-5 w-5" />
                       </button>
                       <button
                         type="button"
@@ -276,11 +271,7 @@ export default function DayAgenda({
                           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent"
                           aria-label={completed ? t("Mark as upcoming") : t("Mark as done")}
                         >
-                          {completed ? (
-                            <CheckCircleSolid className="h-5 w-5 text-success-500" />
-                          ) : (
-                            <CheckCircleIcon className="h-5 w-5" />
-                          )}
+                          <DoneCircle done={completed} className="h-5 w-5" />
                         </button>
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-1.5">

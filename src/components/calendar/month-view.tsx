@@ -2,8 +2,7 @@
 
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 
-import { XMarkIcon, CheckCircleIcon } from "@heroicons/react/20/solid";
-import { CheckCircleIcon as CheckCircleOutline } from "@heroicons/react/24/outline";
+import { XMarkIcon } from "@heroicons/react/20/solid";
 import useCalendarStore from "@/lib/notes/state/calendar";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -12,6 +11,7 @@ import ExamTrigger from "./exam-trigger";
 import useAssignmentDrop from "./use-assignment-drop";
 import useCalendarItemActions from "./use-calendar-item-actions";
 import { buildMonthCells, nextFreeStudyHour } from "@/components/calendar/month-view-utils";
+import DoneCircle from "./done-circle";
 
 function dayOfMonth(dateStr: string): string {
   return String(Number(dateStr.split("-")[2]));
@@ -162,11 +162,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                           : t("Mark as done")
                       }
                     >
-                      {a.status === "done" ? (
-                        <CheckCircleIcon className="h-3 w-3 text-success-500" />
-                      ) : (
-                        <CheckCircleOutline className="h-3 w-3 text-text-tertiary hover:text-accent transition-colors" />
-                      )}
+                      <DoneCircle done={a.status === "done"} className="h-3 w-3" />
                     </button>
                     {assignment && (
                       <AssignmentDetailsTrigger
@@ -207,11 +203,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                             : t("Mark complete")
                         }
                       >
-                        {tb.completed ? (
-                          <CheckCircleIcon className="h-3 w-3 text-success-500" />
-                        ) : (
-                          <CheckCircleOutline className="h-3 w-3 text-text-tertiary hover:text-accent transition-colors" />
-                        )}
+                        <DoneCircle done={tb.completed} className="h-3 w-3" />
                       </button>
                       <span className={`truncate pr-4 ${tb.completed ? "text-text-tertiary line-through opacity-60" : "text-text-secondary"}`}>
                         {tb.title || t("Study block")}

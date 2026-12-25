@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
-import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useCalendarStore, { type CalendarExam, type TimeBlock } from "@/lib/notes/state/calendar";
@@ -17,6 +15,7 @@ import { LIST_DAYS } from "./calendar-fetch-range";
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useCalendarItemActions from "./use-calendar-item-actions";
+import DoneCircle from "./done-circle";
 
 type Item = { at: string } & (
   | { kind: "exam"; exam: CalendarExam }
@@ -62,11 +61,7 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       aria-label={label}
     >
-      {done ? (
-        <CheckCircleSolid className="h-5 w-5 text-success-500" aria-hidden="true" />
-      ) : (
-        <CheckCircleIcon className="h-5 w-5" aria-hidden="true" />
-      )}
+      <DoneCircle done={done} className="h-5 w-5" />
     </button>
   );
 
