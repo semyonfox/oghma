@@ -45,7 +45,7 @@ This one points nowhere: [[A note that does not exist]]. And \`[[code stays code
 test("look at imported notes", async ({ loggedInPage: page }) => {
   const problems: string[] = [];
   page.on("dialog", (d) => void d.accept());
-  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  page.on("console", (m) => { if (m.type() === "error") { problems.push(m.text()); console.log("CONSOLE", m.text().slice(0, 300)); } });
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
   const shot = (name: string) => page.screenshot({ path: `test-results/look/${name}.png` });
   const theme = async (mode: "light" | "dark") => {
@@ -108,6 +108,7 @@ test("look at imported notes", async ({ loggedInPage: page }) => {
       await page.goto(`/notes/${main.note_id}`);
       await expect(page.locator("blockquote.oghma-callout").first()).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(2500);
+      console.log("picture drawn", await page.locator("img.oghma-wiki-media").evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth)));
       await theme(mode); await shot(`note-${size}-${mode}`);
       console.log(size, mode, "sideways scroll", await page.evaluate(() => document.documentElement.scrollWidth > innerWidth));
     }
@@ -123,6 +124,8 @@ test("look at imported notes", async ({ loggedInPage: page }) => {
 
   await page.goto("/settings#data");
   await expect(page.locator("#vault-import-file")).toBeEnabled();
+  // a person can't pick a file before the page has settled
+  await page.waitForTimeout(4000);
   await upload({ "Harbour course/Fog horns.md": strToU8("# Fog horns\n\nChanged in the vault.\n") });
   await expect(go).toBeVisible({ timeout: 60_000 });
   await go.scrollIntoViewIfNeeded(); await shot("second-import-one-changed");
