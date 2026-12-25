@@ -1521,5 +1521,7 @@
   "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas skickade ingen återkoppling. Öppna uppgiften i Canvas för att kontrollera.",
   "This assignment opens on {date}. The instructions and files show here then.": "Uppgiften öppnar {date}. Instruktioner och filer visas här då.",
   "Your lecturer has locked this assignment. Ask them when it opens.": "Din lärare har låst uppgiften. Fråga när den öppnar.",
-  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inlämningen stängde {date}. Kontakta din lärare om du fortfarande behöver lämna in."
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inlämningen stängde {date}. Kontakta din lärare om du fortfarande behöver lämna in.",
+  "Show less": "Visa mindre",
+  "Show full comment": "Visa hela kommentaren"
 }

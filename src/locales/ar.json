@@ -1521,5 +1521,7 @@
   "Canvas did not send any feedback. Open the assignment in Canvas to check.": "لم يرسل Canvas أي ملاحظات. افتح الواجب في Canvas للتحقق.",
   "This assignment opens on {date}. The instructions and files show here then.": "يُفتح هذا الواجب في {date}. ستظهر التعليمات والملفات هنا حينها.",
   "Your lecturer has locked this assignment. Ask them when it opens.": "أغلق المحاضر هذا الواجب. اسأله عن موعد فتحه.",
-  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "أُغلق التسليم في {date}. تواصل مع المحاضر إن كنت لا تزال بحاجة إلى تسليم الواجب."
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "أُغلق التسليم في {date}. تواصل مع المحاضر إن كنت لا تزال بحاجة إلى تسليم الواجب.",
+  "Show less": "عرض أقل",
+  "Show full comment": "عرض التعليق كاملًا"
 }

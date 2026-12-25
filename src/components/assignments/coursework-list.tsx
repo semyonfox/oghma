@@ -123,6 +123,39 @@ function time(row: Row, feedback: boolean) {
   return date ? Date.parse(date) : 0;
 }
 
+function RowFeedback({ row }: { row: Row }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const comments = row.feedback?.comments ?? [];
+  const latest = comments.at(-1);
+  const long = comments.length > 1 || !!latest && (latest.comment.length > 90 || latest.comment.includes("\n"));
+  const notes = [row.cached && t("Saved in OghmaNotes"), row.feedback?.rubric?.length && t("Rubric")].filter(Boolean);
+  if (!latest && !notes.length) return null;
+  return (
+    <div className="space-y-2 pb-3.5 text-sm leading-relaxed text-text-secondary sm:ps-12">
+      {open
+        ? comments.map((comment, index) => (
+            <p key={index} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {comments.length > 1 && <span className="block text-xs font-medium">{comment.author_name}</span>}
+              {comment.comment}
+            </p>
+          ))
+        : latest && <p className="line-clamp-2 [overflow-wrap:anywhere]">{latest.comment}</p>}
+      {long && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="min-h-11 text-sm font-medium text-accent hover:underline lg:min-h-8"
+        >
+          {open ? t("Show less") : t("Show full comment")}
+        </button>
+      )}
+      {!!notes.length && <p className="text-xs text-text-tertiary">{notes.join(" · ")}</p>}
+    </div>
+  );
+}
+
 export default function CourseworkList({
   overview,
   book,
@@ -305,22 +338,8 @@ export default function CourseworkList({
                         className="col-start-2 row-start-2 size-4 justify-self-end text-text-tertiary rtl:rotate-180 sm:col-start-4 sm:row-start-1"
                         aria-hidden="true"
                       />
-                      {feedback && (comment || row.feedback?.rubric?.length || row.cached) && (
-                        <span className="col-span-full text-sm text-text-secondary sm:ps-12">
-                          {comment && (
-                            <span className="line-clamp-2 [overflow-wrap:anywhere]">{comment.comment}</span>
-                          )}
-                          <span className="mt-1 block text-xs text-text-tertiary">
-                            {[
-                              row.cached && t("Saved in OghmaNotes"),
-                              row.feedback?.rubric?.length ? t("Rubric") : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                        </span>
-                      )}
                     </button>
+                    {feedback && <RowFeedback row={row} />}
                   </li>
                 );
               })}
