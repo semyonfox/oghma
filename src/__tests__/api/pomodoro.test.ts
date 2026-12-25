@@ -24,11 +24,11 @@ const USER_ID = "123e4567-e89b-42d3-a456-426614174000";
 const SESSION_ID = "123e4567-e89b-42d3-a456-426614174001";
 const ASSIGNMENT_ID = "123e4567-e89b-42d3-a456-426614174002";
 
-function endSession(completed: boolean) {
+function endSession(completed: boolean, minutes?: number) {
   return PATCH(
     new NextRequest("http://localhost/api/pomodoro", {
       method: "PATCH",
-      body: JSON.stringify({ id: SESSION_ID, completed }),
+      body: JSON.stringify({ id: SESSION_ID, completed, minutes }),
       headers: { "content-type": "application/json" },
     }),
   );
@@ -105,6 +105,21 @@ describe("PATCH /api/pomodoro", () => {
     const credit = queries.find((query) => query.text.includes("UPDATE app.assignments"));
     // two minutes elapsed plus the one-minute start grace, not the planned 25
     expect(credit?.values[0]).toBeCloseTo(3 / 60);
+  });
+
+  it.each([
+    ["the minutes worked", 12, 12],
+    ["no more than the time that passed", 25, 15],
+  ])("credits a round ended early with %s", async (_label, worked, credited) => {
+    const queries = arrange({
+      endUpdate: [{ ...focusSession("2026-10-06T09:00:00Z", "2026-10-06T09:14:00Z"), completed: false }],
+    });
+
+    const response = await endSession(false, worked);
+
+    expect(await response.json()).toMatchObject({ completed: false, logged_minutes: credited });
+    const credit = queries.find((query) => query.text.includes("UPDATE app.assignments"));
+    expect(credit?.values[0]).toBeCloseTo(credited / 60);
   });
 
   it("ticks a study block the session covers and leaves the next one open", async () => {
