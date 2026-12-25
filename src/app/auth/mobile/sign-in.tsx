@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { getProviders, signIn } from "next-auth/react";
@@ -58,7 +59,7 @@ export default function MobileSignIn() {
     await run()
       .catch((error: unknown) => {
         setError(
-          error instanceof Error ? error.message : "Could not open sign-in.",
+          userMessage(error, "Could not open sign-in."),
         );
         setBusy(false);
       });
@@ -90,9 +91,7 @@ export default function MobileSignIn() {
       .catch((error: unknown) => {
         if (active)
           setError(
-            error instanceof Error
-              ? error.message
-              : "Could not load your account.",
+            userMessage(error, "Could not load your account."),
           );
       });
     return () => {
@@ -133,7 +132,7 @@ export default function MobileSignIn() {
     await run()
       .catch((error: unknown) => {
         setError(
-          error instanceof Error ? error.message : "Could not return to the app.",
+          userMessage(error, "Could not return to the app."),
         );
       })
       .finally(() => {

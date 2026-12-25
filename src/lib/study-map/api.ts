@@ -1,3 +1,4 @@
+import { issueMessage } from "@/lib/user-message";
 import { z } from "zod";
 import { ApiError } from "@/lib/api-errors";
 
@@ -41,7 +42,7 @@ export async function readStudyBody<Schema extends z.ZodType>(
   if (!result.success)
     throw new ApiError(
       400,
-      result.error.issues[0]?.message ?? "Invalid study map data",
+      issueMessage(result.error, "Invalid study map data"),
     );
   return result.data;
 }

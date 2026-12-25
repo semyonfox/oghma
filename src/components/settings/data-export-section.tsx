@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { type ChangeEvent, useState, useEffect } from "react";
 import { toast } from "sonner";
 import CalendarSubscription from "@/components/calendar/calendar-subscription";
@@ -126,7 +127,7 @@ export default function DataExportSection() {
       .catch((err: unknown) => {
         console.error("Vault import failed:", err);
         setImportStatus("failed");
-        const message = err instanceof Error ? err.message : t("Import failed");
+        const message = userMessage(err, t("Import failed"));
         setImportError(message);
         toast.error(message);
       })
@@ -174,7 +175,7 @@ export default function DataExportSection() {
       .catch((err: unknown) => {
         console.error("Vault export failed:", err);
         setExportStatus("failed");
-        const message = err instanceof Error ? err.message : t("Export failed");
+        const message = userMessage(err, t("Export failed"));
         setExportError(message);
         toast.error(message);
       });

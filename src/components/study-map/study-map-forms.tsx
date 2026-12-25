@@ -1,4 +1,5 @@
 
+import { issueMessage } from "@/lib/user-message";
 import { useState, type FormEvent } from "react";
 
 import { messageFor } from "./study-client";
@@ -157,7 +158,7 @@ export function MapForm({
     event.preventDefault();
     const parsed = mapCreateSchema.safeParse(fields);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the module details.");
+      setError(issueMessage(parsed.error, "Check the module details."));
       return;
     }
     setError(null);
@@ -408,7 +409,7 @@ export function ManualTopic({
       reviewed: false,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the topic details.");
+      setError(issueMessage(parsed.error, "Check the topic details."));
       return;
     }
     setError(null);

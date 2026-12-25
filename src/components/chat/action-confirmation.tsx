@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import useNoteTreeStore from "@/lib/notes/state/tree";
@@ -42,7 +43,7 @@ export default function ActionConfirmation({ actionId }: { actionId: string }) {
       .catch((error: unknown) => {
         if (active)
           setError(
-            error instanceof Error ? error.message : "Could not load action.",
+            userMessage(error, "Could not load action."),
           );
       });
     return () => {
@@ -86,7 +87,7 @@ export default function ActionConfirmation({ actionId }: { actionId: string }) {
     await run()
       .catch((error: unknown) => {
         setError(
-          error instanceof Error ? error.message : "Could not finish action.",
+          userMessage(error, "Could not finish action."),
         );
       })
       .finally(() => {
