@@ -1563,5 +1563,7 @@
   "Take a break": "Ta en paus",
   "Session length": "Passets längd",
   "{count} min": "{count} min",
-  "Start {count} min": "Starta {count} min"
+  "Start {count} min": "Starta {count} min",
+  "Hours to revise": "Timmar att repetera",
+  "Plan study time uses this to add revision blocks before the exam.": "Studieplaneringen använder detta för att lägga in repetitionspass före tentan."
 }

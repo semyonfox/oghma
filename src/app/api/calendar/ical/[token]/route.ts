@@ -54,10 +54,11 @@ export const GET = withErrorHandler(async (
 
   const timeBlocks = await sql<FeedTimeBlock[]>`
     SELECT tb.id, tb.title, tb.starts_at, tb.ends_at, tb.completed,
-           a.title AS assignment_title, a.course_name
+           COALESCE(a.title, e.name) AS assignment_title, a.course_name
     FROM app.time_blocks tb
     LEFT JOIN app.assignments a
       ON a.id = tb.assignment_id AND a.user_id = tb.user_id
+    LEFT JOIN app.study_exams e ON e.id = tb.exam_id AND e.user_id = tb.user_id
     WHERE tb.user_id = ${userId}::uuid
       AND tb.starts_at >= NOW() - INTERVAL '30 days'
       AND ${visibleBlocks()}

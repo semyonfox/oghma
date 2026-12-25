@@ -1563,5 +1563,7 @@
   "Take a break": "Fai una pausa",
   "Session length": "Durata della sessione",
   "{count} min": "{count} min",
-  "Start {count} min": "Avvia {count} min"
+  "Start {count} min": "Avvia {count} min",
+  "Hours to revise": "Ore di ripasso",
+  "Plan study time uses this to add revision blocks before the exam.": "La pianificazione dello studio le usa per aggiungere sessioni di ripasso prima dell’esame."
 }

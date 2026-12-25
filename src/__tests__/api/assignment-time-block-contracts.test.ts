@@ -283,11 +283,11 @@ describe("study-plan API contracts", () => {
 
   it("returns defaults and missing estimates before the first save", async () => {
     const dueAt = new Date("2031-02-01T10:00:00Z");
-    mocks.queryResults.push([], [{ assignmentId: ITEM_ID, title: "Draft", dueAt, estimatedHours: null }]);
+    mocks.queryResults.push([], [{ assignmentId: ITEM_ID, title: "Draft", dueAt, estimatedHours: null, exam: false }]);
     const response = await getPlan(request("/api/study-plan", "GET"));
     expect(await response.json()).toEqual({
       ...settings, hasBusyCalendar: false, busyError: false, plannedAt: null, shortfalls: [],
-      needsEstimate: [{ assignmentId: ITEM_ID, title: "Draft", dueAt: dueAt.toISOString() }],
+      needsEstimate: [{ assignmentId: ITEM_ID, title: "Draft", dueAt: dueAt.toISOString(), exam: false }],
     });
   });
 
