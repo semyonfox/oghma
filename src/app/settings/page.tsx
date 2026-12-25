@@ -435,7 +435,7 @@ export default function SettingsPage() {
         <PrimaryNavigation />
       </div>
       <div className="shrink-0 border-b border-border-subtle">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
+        <div className="flex h-14 items-center gap-3 px-4 lg:px-5">
           <button
             type="button"
             onClick={() => router.back()}
@@ -445,7 +445,7 @@ export default function SettingsPage() {
           >
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
-          <h1 className="text-xl font-semibold tracking-tight text-text sm:font-serif sm:text-2xl">
+          <h1 className="text-xl font-semibold tracking-tight text-text lg:font-serif lg:font-bold">
             {t("Settings")}
           </h1>
         </div>

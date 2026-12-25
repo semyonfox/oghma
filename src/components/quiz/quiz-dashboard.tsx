@@ -214,34 +214,38 @@ export default function QuizDashboard({
     setStartingSession(null);
   };
 
+  const startButton = (className: string) => (
+    <button
+      type="button"
+      onClick={() => startReview("all")}
+      disabled={
+        !!startingSession ||
+        (visibleDashboard.dueCount === 0 &&
+          (visibleDashboard.totalCards > 0 || !visibleDashboard.hasContent))
+      }
+      className={cn(
+        "inline-flex items-center justify-center gap-2 bg-action font-semibold text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50",
+        className,
+      )}
+    >
+      {startingSession === "all" ? t("quiz.loading") : t("Start Review")}
+      <span aria-hidden="true">→</span>
+    </button>
+  );
+
   return (
-    <div className="max-w-container-content mx-auto px-4 py-5 sm:px-6 sm:py-8">
-      <div className="mb-4 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-start sm:justify-between">
-        {/* phones show the title and counts in the app header, as in the mockup */}
-        <div className="hidden lg:block">
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-text sm:text-4xl">
-            {t("quiz.title")}
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            {t("quiz.cards_due_summary", {
-              dueCount: visibleDashboard.dueCount,
-              totalCards: visibleDashboard.totalCards,
-            })}
-          </p>
-        </div>
-        <button
-          onClick={() => startReview("all")}
-          disabled={
-            !!startingSession ||
-            (visibleDashboard.dueCount === 0 &&
-              (visibleDashboard.totalCards > 0 || !visibleDashboard.hasContent))
-          }
-          className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-radius-lg bg-action px-5 py-2 text-sm font-semibold text-on-action sm:min-h-11 sm:w-auto transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {startingSession === "all" ? t("quiz.loading") : t("Start Review")}
-          <span aria-hidden="true">→</span>
-        </button>
-      </div>
+    <>
+    <PageBar
+      title={t("quiz.title")}
+      detail={t("quiz.cards_due_summary", {
+        dueCount: visibleDashboard.dueCount,
+        totalCards: visibleDashboard.totalCards,
+      })}
+      actions={startButton("h-8 rounded-radius-md px-3 text-xs")}
+    />
+    <div className="max-w-container-content mx-auto px-4 py-5 sm:px-6 lg:py-6">
+      {/* phones show the title and counts in the app header, as in the mockup */}
+      {startButton("mb-4 min-h-12 w-full rounded-radius-lg px-5 text-sm sm:mb-6 lg:hidden")}
 
       <ExamStrip courses={courses} onReview={(id) => startReview("all", undefined, id)} disabled={!!startingSession} />
 
@@ -289,5 +293,6 @@ export default function QuizDashboard({
         onRestoreAll={handleRestoreArchivedCourses}
       />
     </div>
+    </>
   );
 }

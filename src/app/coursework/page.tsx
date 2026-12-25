@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowPathIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import type { z } from "zod";
 import PrimaryNavigation from "@/components/navigation/primary-navigation";
+import PageBar from "@/components/navigation/page-bar";
 import MobileAppHeader from "@/components/navigation/mobile-app-header";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
 import CanvasTokenBanner from "@/components/canvas/canvas-token-banner";
@@ -147,7 +148,7 @@ function Coursework({ userId }: { userId: string | null }) {
   const refreshButton = (
     <button
       type="button"
-      className="grid size-11 shrink-0 place-items-center rounded-radius-md border border-border bg-surface text-text-secondary hover:bg-subtle disabled:opacity-50 lg:size-10"
+      className="grid size-11 shrink-0 place-items-center rounded-radius-md border border-border bg-surface text-text-secondary hover:bg-subtle disabled:opacity-50 lg:size-8"
       aria-label={t("Refresh")}
       title={t("Refresh")}
       disabled={loading}
@@ -197,48 +198,20 @@ function Coursework({ userId }: { userId: string | null }) {
           </PrimaryNavigation>
         </aside>
         <main className="mobile-dock-clearance min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-[var(--mobile-dock-space,0px)]">
-          <CanvasTokenBanner />
-          <div className="mx-auto max-w-[1080px] px-4 pb-10 pt-4 sm:px-7 lg:px-10 lg:pt-9">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="hidden min-w-0 flex-1 lg:block">
-                <h1 className="font-serif text-3xl font-semibold tracking-tight">{t("Coursework")}</h1>
-                {data && (
-                  <p className="mt-1 text-xs tabular-nums text-text-tertiary">
-                    {data.domain} ·{" "}
-                    {t("Updated at {time}", {
-                      time: new Date(now).toLocaleTimeString(activeLocale === "en" ? "en-IE" : activeLocale, {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }),
-                    })}
-                  </p>
-                )}
-              </div>
-              <div className="flex w-full min-w-0 items-center gap-2 lg:w-auto">
-                <select
-                  aria-label={t("Choose a course")}
-                  className="min-h-11 min-w-0 flex-1 truncate rounded-radius-md border border-border bg-surface px-2 text-base text-text sm:text-sm lg:hidden"
-                  value={selected?.id ?? ""}
-                  onChange={(event) =>
-                    event.target.value === "switch"
-                      ? navigate(completed ? "assignments" : "grades", "", !completed)
-                      : navigate(tab, event.target.value)
-                  }
-                >
-                  <option value="">{completed ? t("Finished courses") : t("All active courses")}</option>
-                  {courses.map((course) => (
-                    <option key={course.id} value={course.id}>
-                      {course.name}
-                    </option>
-                  ))}
-                  <option value="switch">
-                    {completed ? t("All active courses") : t("Finished courses")}
-                  </option>
-                </select>
+          <PageBar
+            title={t("Coursework")}
+            detail={data && `${data.domain} · ${t("Updated at {time}", {
+              time: new Date(now).toLocaleTimeString(activeLocale === "en" ? "en-IE" : activeLocale, {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            })}`}
+            actions={
+              <>
                 <select
                   aria-label={t("Course list")}
                   value={completed ? "finished" : "active"}
-                  className="hidden min-h-10 min-w-0 max-w-60 truncate rounded-radius-md border border-border bg-surface px-2 text-sm text-text lg:block"
+                  className="h-8 min-w-0 max-w-60 truncate rounded-radius-md border border-border bg-surface px-2 text-[13px] text-text"
                   onChange={(event) =>
                     navigate(
                       event.target.value === "finished" ? "grades" : "assignments",
@@ -250,8 +223,33 @@ function Coursework({ userId }: { userId: string | null }) {
                   <option value="active">{t("Active courses")}</option>
                   <option value="finished">{t("Finished courses")}</option>
                 </select>
-                <div className="hidden lg:block">{refreshButton}</div>
-              </div>
+                {refreshButton}
+              </>
+            }
+          />
+          <CanvasTokenBanner />
+          <div className="mx-auto max-w-[1080px] px-4 pb-10 pt-4 sm:px-7 lg:px-10 lg:pt-5">
+            <div className="flex min-w-0 items-center lg:hidden">
+              <select
+                aria-label={t("Choose a course")}
+                className="min-h-11 min-w-0 flex-1 truncate rounded-radius-md border border-border bg-surface px-2 text-base text-text sm:text-sm lg:hidden"
+                value={selected?.id ?? ""}
+                onChange={(event) =>
+                  event.target.value === "switch"
+                    ? navigate(completed ? "assignments" : "grades", "", !completed)
+                    : navigate(tab, event.target.value)
+                }
+              >
+                <option value="">{completed ? t("Finished courses") : t("All active courses")}</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.name}
+                  </option>
+                ))}
+                <option value="switch">
+                  {completed ? t("All active courses") : t("Finished courses")}
+                </option>
+              </select>
             </div>
             {selected && (
               <div className="mt-5 hidden min-w-0 items-center gap-2 text-sm text-text-secondary lg:flex">

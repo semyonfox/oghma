@@ -20,6 +20,7 @@ import PrimaryNavigation from "@/components/navigation/primary-navigation";
 import MobileAppHeader from "@/components/navigation/mobile-app-header";
 import MobileDrawer from "@/components/navigation/mobile-drawer";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
+import PageBar from "@/components/navigation/page-bar";
 import MonthView from "@/components/calendar/month-view";
 import WeekView from "@/components/calendar/week-view";
 import { Alert } from "@/components/alert";
@@ -199,15 +200,11 @@ export default function CalendarPage() {
               className="flex h-full w-full min-w-0 flex-1 flex-col"
               aria-label={t("Calendar")}
             >
-              <header className="glass-panel @container relative z-50 hidden h-[72px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-6 lg:flex">
-                <h1 className="flex min-w-0 flex-1 items-baseline gap-3 truncate">
-                  <span className="font-serif text-[28px] font-bold tracking-tight text-text">
-                    {t("Calendar")}
-                  </span>
-                  <time className="truncate text-sm text-text-secondary">{weekLabel}</time>
-                </h1>
-
-                <div className="flex shrink-0 items-center gap-2">
+              <PageBar
+                title={t("Calendar")}
+                detail={<time>{weekLabel}</time>}
+                actions={
+                  <>
                   <div className="relative flex h-8 items-center overflow-hidden rounded-radius-md glass-card">
                     <button
                       type="button"
@@ -267,8 +264,9 @@ export default function CalendarPage() {
                     ))}
                   </div>
                   <AddMenu onAdd={add} />
-                </div>
-              </header>
+                  </>
+                }
+              />
 
               {isDesktop === true && (blocksError || reviewDatesError || assignmentsError || examsError) && (
                 <Alert

@@ -502,7 +502,7 @@ export default function ChatPageClient() {
         )}
 
         <main className="flex min-w-0 flex-1 flex-col">
-          <header className="glass-panel hidden min-h-[56px] flex-shrink-0 items-center gap-3 border-b border-border-subtle px-6 lg:flex">
+          <header className="glass-panel hidden h-14 shrink-0 items-center gap-3 border-b border-border-subtle px-5 lg:flex">
             <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-text">
               {conversationTitle}
             </h1>
