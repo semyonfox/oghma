@@ -14,7 +14,7 @@ status=0
 matches=$(grep -rlaE --exclude-dir=node_modules \
     -e 'BEGIN [A-Z ]*PRIVATE KEY-' \
     -e 'gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40}' \
-    -e 'sk-(proj-|ant-|or-)?[A-Za-z0-9_-]{32}' \
+    -e '(^|[^A-Za-z0-9_-])sk-(proj-|ant-|or-)?[A-Za-z0-9_-]{32}' \
     -e 'sntry[su]_[A-Za-z0-9+/=_-]{20}' \
     -e 'AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}' \
     -e 'xox[abprs]-[0-9A-Za-z-]{20}|rpa_[A-Z0-9]{30}' \
