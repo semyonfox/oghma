@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import {
   AdjustmentsHorizontalIcon,
@@ -6,8 +6,13 @@ import {
   MagnifyingGlassIcon,
   MinusIcon,
   PlusIcon,
+  Squares2X2Icon,
 } from "@heroicons/react/24/outline";
+import useMediaQuery from "@/lib/hooks/use-media-query";
+import { InStudyBar } from "./study-bar";
 import { islandButton, islandClass } from "./study-chrome";
+import StudyDrawer from "./study-drawer";
+import { MenuEntry } from "./study-module-menu";
 import { FILTERS, iconButton, type FilterKey } from "./study-flow-model";
 
 interface FlowSearchProps {
@@ -158,6 +163,72 @@ export function FlowFilterMenu({ filtered, ...filters }: FlowFilterProps & { fil
         <FlowFilterFields {...filters} />
       </PopoverPanel>
     </Popover>
+  );
+}
+
+/** the board's part of the bar: everything on a wide one, search and the menu on a narrow one */
+export function FlowBar({
+  search,
+  filters,
+  filtered,
+  saveStatus,
+  menu,
+  onTidy,
+}: {
+  search: FlowSearchProps;
+  filters: FlowFilterProps;
+  filtered: boolean;
+  saveStatus: ReactNode;
+  menu?: (boardEntries: ReactNode) => ReactNode;
+  onTidy: () => void;
+}) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const compact = useMediaQuery("(max-width: 1279.98px)");
+  return (
+    <>
+      <InStudyBar slot="status">{saveStatus}</InStudyBar>
+      <InStudyBar slot="tools">
+        <FlowSearch {...search} />
+        <FlowFilterMenu {...filters} filtered={filtered} />
+        <button
+          type="button"
+          className={`${islandButton} max-xl:hidden`}
+          onClick={onTidy}
+          title="Put moved cards back in their topic clusters"
+        >
+          Tidy layout
+        </button>
+      </InStudyBar>
+      <InStudyBar slot="menu">
+        {menu?.(
+          compact && (
+            <>
+              <MenuEntry
+                label="Choose what to show"
+                icon={AdjustmentsHorizontalIcon}
+                detail={filtered ? "Filtered" : undefined}
+                onClick={() => setFiltersOpen(true)}
+              />
+              <MenuEntry label="Tidy layout" icon={Squares2X2Icon} onClick={onTidy} />
+            </>
+          ),
+        )}
+        {filtered && (
+          <span
+            className="pointer-events-none absolute right-2 top-2 h-2 w-2 rounded-full bg-accent xl:hidden"
+            aria-hidden="true"
+          />
+        )}
+      </InStudyBar>
+      <StudyDrawer
+        open={filtersOpen}
+        title="Choose what to show"
+        docked={false}
+        onClose={() => setFiltersOpen(false)}
+      >
+        <FlowFilterFields {...filters} />
+      </StudyDrawer>
+    </>
   );
 }
 

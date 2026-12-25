@@ -14,8 +14,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { AdjustmentsHorizontalIcon, Squares2X2Icon } from "@heroicons/react/24/outline";
-
 import AssignmentDetails from "@/components/assignments/lazy-assignment-details";
 import type { Deck } from "@/lib/study-map/decks";
 
@@ -23,11 +21,7 @@ import { CARD_WIDTH, topicTrail, type FlowItem } from "@/lib/study-map/flow";
 
 import type { StudyAssignment, StudyBoard } from "@/lib/study-map/types";
 
-import useMediaQuery from "@/lib/hooks/use-media-query";
-import { InStudyBar } from "./study-bar";
-import { NoticeStack, islandButton } from "./study-chrome";
-import StudyDrawer from "./study-drawer";
-import { MenuEntry } from "./study-module-menu";
+import { NoticeStack } from "./study-chrome";
 import { TrailPanel } from "./study-flow-panels";
 
 import {
@@ -52,7 +46,7 @@ import { FlowLinkLabels, buildFlowSvg } from "./study-flow-svg";
 import { useFlowCamera } from "./use-flow-camera";
 import { useBoardEdits } from "./use-board-edits";
 import { ClusterFrames, ModulePanels } from "./study-flow-frames";
-import { FlowFilterFields, FlowFilterMenu, FlowSearch, FlowZoomControls } from "./study-flow-toolbar";
+import { FlowBar, FlowZoomControls } from "./study-flow-toolbar";
 import { FlowReader } from "./study-flow-reader";
 import { cardStates, deckLinks, previewPlacement, trailContext } from "./study-flow-view";
 import { FlowConnectDialog, FlowPreview, type PendingLink } from "./study-flow-overlays";
@@ -127,8 +121,6 @@ export default function StudyFlow({
   );
   const [flash, setFlash] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const compactBar = useMediaQuery("(max-width: 1279.98px)");
   const [hidden, setHidden] = useState<Set<FilterKey>>(new Set());
   const [showSuggested, setShowSuggested] = useState(true);
   const [showLinks, setShowLinks] = useState(true);
@@ -838,7 +830,6 @@ export default function StudyFlow({
   };
 
   const filtered = hidden.size > 0 || !showSuggested || !showLinks;
-  const filters = { hidden, setHidden, showSuggested, setShowSuggested, showLinks, setShowLinks };
 
   const visibleRefs = (deck: Deck) =>
     deck.cluster.refs.filter((ref) => {
@@ -1083,54 +1074,14 @@ export default function StudyFlow({
           </p>
         </div>
 
-        <InStudyBar slot="status">{saveStatus}</InStudyBar>
-        <InStudyBar slot="tools">
-          <FlowSearch
-            query={query}
-            setQuery={setQuery}
-            searchOpen={searchOpen}
-            setSearchOpen={setSearchOpen}
-            onSearch={onSearch}
-          />
-          <FlowFilterMenu {...filters} filtered={filtered} />
-          <button
-            type="button"
-            className={`${islandButton} max-xl:hidden`}
-            onClick={tidy}
-            title="Put moved cards back in their topic clusters"
-          >
-            Tidy layout
-          </button>
-        </InStudyBar>
-        <InStudyBar slot="menu">
-          {menu?.(
-            compactBar && (
-              <>
-                <MenuEntry
-                  label="Choose what to show"
-                  icon={AdjustmentsHorizontalIcon}
-                  detail={filtered ? "Filtered" : undefined}
-                  onClick={() => setFiltersOpen(true)}
-                />
-                <MenuEntry label="Tidy layout" icon={Squares2X2Icon} onClick={tidy} />
-              </>
-            ),
-          )}
-          {filtered && (
-            <span
-              className="pointer-events-none absolute right-2 top-2 h-2 w-2 rounded-full bg-accent xl:hidden"
-              aria-hidden="true"
-            />
-          )}
-        </InStudyBar>
-        <StudyDrawer
-          open={filtersOpen}
-          title="Choose what to show"
-          docked={false}
-          onClose={() => setFiltersOpen(false)}
-        >
-          <FlowFilterFields {...filters} />
-        </StudyDrawer>
+        <FlowBar
+          search={{ query, setQuery, searchOpen, setSearchOpen, onSearch }}
+          filters={{ hidden, setHidden, showSuggested, setShowSuggested, showLinks, setShowLinks }}
+          filtered={filtered}
+          saveStatus={saveStatus}
+          menu={menu}
+          onTidy={tidy}
+        />
         {/* a dropped search box takes the same spot */}
         {status && (
           <div

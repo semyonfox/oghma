@@ -319,7 +319,7 @@
   "src/components/study-map/study-flow-panels.tsx": 7,
   "src/components/study-map/study-flow-reader.tsx": 1,
   "src/components/study-map/study-flow-svg.tsx": 9,
-  "src/components/study-map/study-flow-toolbar.tsx": 4,
+  "src/components/study-map/study-flow-toolbar.tsx": 5,
   "src/components/study-map/study-flow-view.ts": 5,
   "src/components/study-map/study-flow.tsx": 24,
   "src/components/study-map/study-map-forms.tsx": 1,
