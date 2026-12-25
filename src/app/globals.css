@@ -2535,3 +2535,12 @@ html:not(.light) .study-card-page > div:first-child {
     transition: none;
   }
 }
+
+[data-setting] {
+  scroll-margin-block: 1.5rem;
+}
+[data-setting]:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 6px;
+  border-radius: var(--radius-radius-md);
+}

@@ -40,6 +40,8 @@ import {
   localDateKeyRangeToIso,
   parseLocalDateKey,
 } from "@/lib/notes/utils/calendar-date";
+import OpenFromLink from "@/components/navigation/open-from-link";
+import type { OpenName } from "@/lib/global-search/open-links";
 import { getCalendarFetchRange } from "@/components/calendar/calendar-fetch-range";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
@@ -66,6 +68,7 @@ export default function CalendarPage() {
     fetchReviewDates,
     fetchExams,
     phoneView,
+    setPhoneView,
     examsError,
     error: blocksError,
     reviewDatesError,
@@ -97,6 +100,16 @@ export default function CalendarPage() {
   const add = (kind: AddKind) => {
     if (kind === "task") openNewTask(selectedDate);
     else setAdding(kind);
+  };
+
+  const openFromLink = (name: OpenName<"calendar">) => {
+    if (name === "task" || name === "block" || name === "exam") add(name);
+    else if (name === "plan") setPlannerOpen(true);
+    else if (name === "subscribe") setSubscribeOpen(true);
+    else {
+      setPhoneView(name);
+      if (name !== "list") setView(name);
+    }
   };
 
   useEffect(() => {
@@ -167,6 +180,7 @@ export default function CalendarPage() {
 
   return (
     <div className="flex h-app flex-col bg-app-page text-text">
+      <OpenFromLink page="calendar" onOpen={openFromLink} />
       <MobileAppHeader
         title={<span aria-label={monthYear}>{mobileMonthYear}</span>}
         actions={

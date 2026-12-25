@@ -1,5 +1,6 @@
 "use client";
 
+import { settingRow } from "@/lib/settings/sections";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -83,7 +84,7 @@ export default function AISection() {
       }
     >
       <SettingsCardBody className="space-y-5">
-        <div>
+        <div {...settingRow("ai-model")}>
           <label
             htmlFor="ai-model"
             className="block text-sm/6 font-medium text-text"
@@ -111,7 +112,7 @@ export default function AISection() {
 
       <form onSubmit={handleSave}>
         <SettingsCardBody className="pt-0">
-          <div className="border-t border-border-subtle pt-5">
+          <div {...settingRow("canvas-in-chat")} className="border-t border-border-subtle pt-5">
             <div className="flex items-center gap-2">
               <h3 className="text-sm/6 font-medium text-text">
                 {t("Canvas In Chat")}

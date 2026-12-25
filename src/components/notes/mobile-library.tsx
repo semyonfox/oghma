@@ -18,6 +18,8 @@ import {
   StarIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
+import OpenFromLink from "@/components/navigation/open-from-link";
+import type { OpenName } from "@/lib/global-search/open-links";
 import MobileAppHeader from "@/components/navigation/mobile-app-header";
 import MobileSheet from "@/components/navigation/mobile-sheet";
 import MobileNoteActions, { mobileActionClass } from "./mobile-note-actions";
@@ -516,8 +518,15 @@ export default function MobileLibrary() {
   const segment = (active: boolean) =>
     `min-h-[38px] flex-1 rounded-radius-md px-3 text-sm ${active ? "atlas-raised font-semibold text-text" : "font-medium text-text-secondary"}`;
 
+  const openFromLink = (name: OpenName<"notes">) => {
+    if (name === "note" || name === "folder") startCreate(name, target);
+    else if (name === "upload") uploadInput.current?.click();
+    else updateView({ group: "tags" });
+  };
+
   return (
     <div className="flex h-full flex-col overflow-y-auto overscroll-contain">
+      {initLoaded && !resolving && !invalidPath && <OpenFromLink page="notes" onOpen={openFromLink} />}
       <MobileAppHeader
         title={t("Notes")}
         actions={

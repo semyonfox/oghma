@@ -1,5 +1,6 @@
 "use client";
 
+import { settingRow } from "@/lib/settings/sections";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -89,7 +90,7 @@ export default function OpenRouterKeySection() {
         : status ? "No personal key configured." : "";
 
   return (
-    <div className="space-y-3 border-t border-border-subtle pt-5">
+    <div {...settingRow("openrouter-key")} className="space-y-3 border-t border-border-subtle pt-5">
       <div>
         <h3 className="text-sm/6 font-medium text-text">{t("OpenRouter API key")}</h3>
         <p className="text-xs text-text-tertiary">

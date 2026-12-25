@@ -1,5 +1,6 @@
 "use client";
 
+import { settingRow } from "@/lib/settings/sections";
 import {
   type Dispatch,
   type FormEvent,
@@ -132,7 +133,7 @@ export default function EditorThemeSection({
       <form onSubmit={handleEditorSettingsSave}>
         <SettingsCardBody>
           <div className="grid grid-cols-1 gap-x-6 gap-y-6 md:grid-cols-2">
-            <div>
+            <div {...settingRow("theme")}>
               <p
                 id="settings-theme-label"
                 className="block text-sm/6 font-medium text-text"
@@ -167,7 +168,7 @@ export default function EditorThemeSection({
               </div>
             </div>
 
-            <div>
+            <div {...settingRow("editor-width")}>
               <p
                 id="settings-editor-width-label"
                 className="block text-sm/6 font-medium text-text"

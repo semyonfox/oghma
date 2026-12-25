@@ -1,5 +1,6 @@
 "use client";
 
+import { settingRow } from "@/lib/settings/sections";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
@@ -143,7 +144,7 @@ export default function DangerSection() {
         description={t("Irreversible and destructive actions.")}
       >
         <SettingsCardBody className="divide-y divide-border-subtle py-0">
-          <div className="py-5">
+          <div {...settingRow("clear-vault")} className="py-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h3 className="text-sm/6 font-medium text-text">
@@ -212,7 +213,7 @@ export default function DangerSection() {
             )}
           </div>
 
-          <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start sm:justify-between">
+          <div {...settingRow("delete-account")} className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <h3 className="text-sm/6 font-medium text-text">
                 {t("Delete account")}

@@ -5,15 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeftIcon,
-  UserCircleIcon,
-  SwatchIcon,
-  KeyIcon,
-  AcademicCapIcon,
-  ArchiveBoxIcon,
-  ArrowDownTrayIcon,
-  SparklesIcon,
-  ExclamationTriangleIcon,
-  ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { Locale, normalizeLocale } from "@/locales";
@@ -50,6 +41,8 @@ import { applyColourTheme } from "@/lib/notes/theme";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import PrimaryNavigation from "@/components/navigation/primary-navigation";
 import PageBar from "@/components/navigation/page-bar";
+import OpenFromLink from "@/components/navigation/open-from-link";
+import { SETTINGS_SECTIONS, settingRow } from "@/lib/settings/sections";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
 
 const CanvasSection = dynamic(
@@ -74,34 +67,6 @@ function mapQuizCourses(courses: QuizCourse[]) {
     hasDueItems: course.dueCount > 0,
   }));
 }
-
-const SECTION_IDS = [
-  "account",
-  "editor",
-  "password",
-  "canvas",
-  "ai",
-  "course-visibility",
-  "privacy",
-  "data",
-  "danger",
-];
-
-const NAVIGATION_ITEMS = [
-  { label: "Account", id: "account", icon: UserCircleIcon },
-  { label: "Editor & Theme", id: "editor", icon: SwatchIcon },
-  { label: "Password", id: "password", icon: KeyIcon },
-  { label: "Canvas", id: "canvas", icon: AcademicCapIcon },
-  { label: "AI Settings", id: "ai", icon: SparklesIcon },
-  {
-    label: "Course visibility",
-    id: "course-visibility",
-    icon: ArchiveBoxIcon,
-  },
-  { label: "Privacy", id: "privacy", icon: ShieldCheckIcon },
-  { label: "Data & Export", id: "data", icon: ArrowDownTrayIcon },
-  { label: "Danger Zone", id: "danger", icon: ExclamationTriangleIcon },
-];
 
 type SavedProfile = Pick<
   FormState,
@@ -153,10 +118,7 @@ export default function SettingsPage() {
   // it; saving a language changes it and would otherwise refetch the form.
   const readActiveLocale = useEffectEvent(() => activeLocale);
 
-  const navigation = NAVIGATION_ITEMS.map(({ label, ...item }) => ({
-    ...item,
-    name: t(label),
-  }));
+  const navigation = SETTINGS_SECTIONS.map(({ id, label }) => ({ id, name: t(label) }));
 
   const loadCourseVisibility = async () => {
     setCourseVisibilityError(false);
@@ -284,7 +246,7 @@ export default function SettingsPage() {
       if (jumped.current) return;
       const line = content.getBoundingClientRect().top + 100;
       let visibleSection: string | null = null;
-      for (const id of SECTION_IDS) {
+      for (const { id } of SETTINGS_SECTIONS) {
         const el = document.getElementById(id);
         if (el) {
           const rect = el.getBoundingClientRect();
@@ -307,39 +269,55 @@ export default function SettingsPage() {
     };
   }, []);
 
-  useEffect(() => {
+  // sections load on their own and push the target around, so hold it in view until someone uses the page
+  const stopReveal = useRef<(() => void) | null>(null);
+  const reveal = (id: string) => {
     const content = contentRef.current;
     if (!content) return;
-
-    let observer: MutationObserver | null = null;
-    const scrollToHash = () => {
-      observer?.disconnect();
-      observer = null;
-
-      const id = window.location.hash.slice(1);
-      if (!SECTION_IDS.includes(id)) return;
-
-      const scrollWhenReady = () => {
-        const section = document.getElementById(id);
-        if (!section) return;
-        observer?.disconnect();
-        observer = null;
-        section.scrollIntoView({ behavior: "auto" });
-        setActiveSection(id);
-      };
-
-      scrollWhenReady();
-      if (!document.getElementById(id)) {
-        observer = new MutationObserver(scrollWhenReady);
-        observer.observe(content, { childList: true, subtree: true });
+    stopReveal.current?.();
+    const section = SETTINGS_SECTIONS.find(
+      (candidate) => candidate.id === id || candidate.rows.some((row) => row.id === id),
+    );
+    if (!section) return;
+    jumped.current = true;
+    setActiveSection(section.id);
+    let focused: HTMLElement | null = null;
+    const find = () => {
+      if (section.id === id) {
+        document.getElementById(id)?.scrollIntoView({ behavior: "auto" });
+        return;
       }
+      // the phone and desktop layouts each have their own sign out, and only one is showing
+      const row = [...document.querySelectorAll<HTMLElement>(`[data-setting="${id}"]`)].find(
+        (candidate) => candidate.offsetParent !== null,
+      );
+      if (!row) return;
+      row.scrollIntoView({ behavior: "auto", block: "center", inline: "center" });
+      if (row !== focused) row.focus({ preventScroll: true });
+      focused = row;
     };
-
-    scrollToHash();
-    window.addEventListener("hashchange", scrollToHash);
+    const observer = new MutationObserver(find);
+    const inputs = ["pointerdown", "wheel", "keydown"] as const;
+    const stop = () => {
+      observer.disconnect();
+      for (const input of inputs) window.removeEventListener(input, stop);
+    };
+    stopReveal.current = stop;
+    observer.observe(content, { childList: true, subtree: true });
+    for (const input of inputs) window.addEventListener(input, stop, { passive: true });
+    find();
+  };
+  const revealHash = useEffectEvent(() => {
+    const id = window.location.hash.slice(1);
+    if (SETTINGS_SECTIONS.some((section) => section.id === id)) reveal(id);
+  });
+  useEffect(() => {
+    const onHashChange = () => revealHash();
+    onHashChange();
+    window.addEventListener("hashchange", onHashChange);
     return () => {
-      window.removeEventListener("hashchange", scrollToHash);
-      observer?.disconnect();
+      window.removeEventListener("hashchange", onHashChange);
+      stopReveal.current?.();
     };
   }, []);
 
@@ -453,6 +431,7 @@ export default function SettingsPage() {
 
   return (
     <div className="flex h-app overflow-hidden bg-app-page">
+      <OpenFromLink page="settings" onOpen={reveal} />
       <div className="desktop-navigation-rail hidden w-64 shrink-0 border-r border-border lg:block">
         <PrimaryNavigation variant="sidebar">
           <nav
@@ -521,6 +500,7 @@ export default function SettingsPage() {
             ))}
             <li className="whitespace-nowrap">
               <button
+                {...settingRow("sign-out")}
                 className="min-h-11 rounded-full px-4 text-error-700 hover:bg-error-500/10 dark:text-error-400 disabled:opacity-50"
                 onClick={() => void handleSignOut()}
                 disabled={isSigningOut}
@@ -528,6 +508,7 @@ export default function SettingsPage() {
                 {isSigningOut ? t("Signing out...") : t("Sign out")}
               </button>
               <button
+                {...settingRow("sign-out-everywhere")}
                 className="min-h-11 rounded-full px-4 text-error-700 dark:text-error-400 disabled:opacity-50"
                 onClick={() => void handleSignOut(true)}
                 disabled={isSigningOut}
@@ -554,6 +535,7 @@ export default function SettingsPage() {
             />
             <div className="hidden justify-end gap-2 lg:flex">
               <button
+                {...settingRow("sign-out-everywhere")}
                 type="button"
                 onClick={() => void handleSignOut(true)}
                 disabled={isSigningOut}
@@ -562,6 +544,7 @@ export default function SettingsPage() {
                 {t("Sign out everywhere")}
               </button>
               <button
+                {...settingRow("sign-out")}
                 type="button"
                 onClick={() => void handleSignOut()}
                 disabled={isSigningOut}
@@ -571,7 +554,7 @@ export default function SettingsPage() {
               </button>
             </div>
             {nativeAppBridge && (
-              <div className="flex justify-end">
+              <div {...settingRow("updates")} className="flex justify-end">
                 <button
                   type="button"
                   onClick={postNativeUpdates}
