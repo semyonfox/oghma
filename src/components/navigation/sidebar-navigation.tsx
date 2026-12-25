@@ -87,7 +87,7 @@ export default function SidebarNavigation({
             key={group.id}
             role={headings ? "group" : undefined}
             aria-labelledby={headings ? `menu-group-${group.id}` : undefined}
-            className={`flex flex-col gap-0.5 ${index > 0 ? "mt-2.5" : ""}`}
+            className={`flex flex-col gap-0.5 ${index > 0 || headings ? "mt-2.5" : ""}`}
           >
             {headings && (
               <span id={`menu-group-${group.id}`} className="px-2.5 pb-0.5 text-xs font-semibold text-text-tertiary">
