@@ -335,7 +335,7 @@ const changeTimetable = action({
         text: block.title,
         start: new Date(block.start).toISOString(),
         end: new Date(block.end).toISOString(),
-        ...(clash && { detail: `Overlaps ${clash.title}` }),
+        ...(clash && { detail: `Overlaps ${clash.title}, which stays` }),
       };
     });
     const groups = [
@@ -444,7 +444,7 @@ const addDeadlines = action({
       groups: [{
         items: items
           .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))
-          .map((item) => ({ text: item.title, start: new Date(item.at).toISOString(), ...(item.course && { detail: item.course }) })),
+          .map((item) => ({ text: item.title, start: new Date(item.at).toISOString(), ...(item.course && item.course !== item.title && { detail: item.course }) })),
       }],
     };
   },

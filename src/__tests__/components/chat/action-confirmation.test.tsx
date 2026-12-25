@@ -76,7 +76,7 @@ describe("reviewing canonical tool proposals", () => {
     expect(invalidation.publish).toHaveBeenCalledWith("user-1", "tree");
     expect(tree.refreshTree).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await screen.findByText("Undone");
+    await screen.findByText("Undone: Moved 1 file");
     expect(fetch).toHaveBeenLastCalledWith(`/api/chat/actions/${id}`, expect.objectContaining({ body: '{"decision":"undo"}' }));
     expect(tree.refreshTree).toHaveBeenCalledTimes(2);
   });

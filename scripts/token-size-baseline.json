@@ -44,7 +44,6 @@
     "src/lib/canvas/import-extraction.ts",
     "src/lib/canvas/import-file.ts",
     "src/lib/canvas-mcp/TOOL_MANIFEST.md",
-    "src/lib/chat/build-stream.ts",
     "src/lib/chat/hooks/use-chat-stream.ts",
     "src/lib/hooks/use-canvas-import-status.ts",
     "src/lib/notes/storage/note-lifecycle.ts",

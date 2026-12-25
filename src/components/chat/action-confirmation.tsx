@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { z } from "zod";
 import { actionPreviewSchema, type ActionPreview } from "@/lib/chat/action-preview";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -141,10 +142,18 @@ function ChangeCard({ action, preview, busy, decide }: CardProps & { preview: Ac
   if (action.status !== "pending") {
     const done = action.status === "completed";
     return (
-      <div role="status" className="my-3 flex flex-wrap items-center gap-x-1 rounded-radius-lg border border-border-subtle bg-surface py-1 pl-4 pr-2 text-sm">
-        <p className="mr-auto py-2 text-text">
-          {action.undone ? "Undone" : done ? preview.done : action.status === "rejected" ? "Nothing changed" : "Not done"}
-        </p>
+      <div className="my-3 flex flex-wrap items-start gap-x-1 rounded-radius-lg border border-border-subtle bg-surface py-1 pl-4 pr-2 text-sm">
+        {done ? (
+          <details className="group min-w-0 flex-1">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-text lg:min-h-9 [&::-webkit-details-marker]:hidden">
+              <span role="status">{action.undone ? `Undone: ${preview.done}` : preview.done}</span>
+              <ChevronDownIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-text-secondary transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="max-h-96 space-y-4 overflow-y-auto pb-3 pt-1"><ChangeList preview={preview} /></div>
+          </details>
+        ) : (
+          <p role="status" className="py-2 text-text">{action.status === "rejected" ? "Nothing changed" : "Not done"}</p>
+        )}
         {done && !action.undone && preview.href && (
           <Link href={preview.href} className={`${quietButton} inline-flex items-center`}>{t("Open")}</Link>
         )}
@@ -158,10 +167,7 @@ function ChangeCard({ action, preview, busy, decide }: CardProps & { preview: Ac
     <section ref={showWhole} aria-label={preview.title} className="my-3 scroll-my-4 rounded-radius-lg border border-border-subtle bg-surface">
       <p className="px-4 pt-4 font-semibold text-text">{preview.title}</p>
       <div className="max-h-96 space-y-4 overflow-y-auto px-4 py-3">
-        {preview.groups.map((group, index) => <ChangeGroup key={index} {...group} />)}
-        {preview.body && (
-          <pre className="whitespace-pre-wrap break-words border-t border-border-subtle pt-3 font-sans text-sm text-text-secondary">{preview.body}</pre>
-        )}
+        <ChangeList preview={preview} />
       </div>
       <div className="flex gap-2 border-t border-border-subtle p-3">
         <button
@@ -175,6 +181,17 @@ function ChangeCard({ action, preview, busy, decide }: CardProps & { preview: Ac
         <button type="button" className={quietButton} disabled={busy} onClick={() => void decide("reject")}>{t("Not now")}</button>
       </div>
     </section>
+  );
+}
+
+function ChangeList({ preview }: { preview: ActionPreview }) {
+  return (
+    <>
+      {preview.groups.map((group, index) => <ChangeGroup key={index} {...group} />)}
+      {preview.body && (
+        <pre className="whitespace-pre-wrap break-words border-t border-border-subtle pt-3 font-sans text-sm text-text-secondary">{preview.body}</pre>
+      )}
+    </>
   );
 }
 
