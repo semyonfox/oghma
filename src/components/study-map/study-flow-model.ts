@@ -34,8 +34,8 @@ export const COMPACT_ZOOM = 0.72;
 export const MIN_ZOOM = 0.06;
 export const MAX_ZOOM = 1.8;
 export const CULL_THRESHOLD = 260;
-// the floating islands cover this much of the top of the board
-export const TOP_INSET = 56;
+// room above the cards for the progress pill
+export const TOP_INSET = 48;
 export const LINK_LABELS = [
   "builds on",
   "example of",

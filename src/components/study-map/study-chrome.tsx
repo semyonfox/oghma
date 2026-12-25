@@ -15,9 +15,7 @@ import {
   ChevronDownIcon,
   MagnifyingGlassIcon,
   PlusIcon,
-  RectangleGroupIcon,
   RectangleStackIcon,
-  Square3Stack3DIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -62,17 +60,12 @@ export function ModuleSwitcher({
             : `Module: ${name}`
         }
         disabled={disabled}
-        className={`${islandButton} shrink! text-text`}
+        className={`${islandButton} relative max-w-full shrink! text-text! max-xl:-ml-2 max-xl:min-h-7 max-xl:before:absolute max-xl:before:-bottom-4 max-xl:before:inset-x-0 max-xl:before:-top-2`}
       >
-        <RectangleStackIcon className="h-4 w-4 shrink-0 max-sm:hidden" aria-hidden="true" />
-        <span className="min-w-0 max-w-[6rem] truncate text-sm font-semibold sm:max-w-[16rem]">
+        <RectangleStackIcon className="h-4 w-4 shrink-0 max-xl:hidden" aria-hidden="true" />
+        <span className="min-w-0 truncate text-lg font-semibold leading-tight xl:max-w-[16rem] xl:text-sm">
           {name}
         </span>
-        {current && (
-          <span className="hidden shrink-0 font-normal text-text-tertiary sm:max-xl:inline 2xl:inline">
-            {current.academicYear}
-          </span>
-        )}
         <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       </MenuButton>
       <MenuItems anchor="bottom start" className={menuPanelClass}>
@@ -135,26 +128,20 @@ export function ScopeToggle({
     <div
       role="group"
       aria-label="Map scope"
-      className="flex shrink-0 rounded-radius-md bg-background/60 p-0.5"
+      className="hidden shrink-0 rounded-radius-md bg-background/60 p-0.5 ring-1 ring-inset ring-border-subtle xl:flex"
     >
       {(["module", "all"] as const).map((value) => {
-        const Icon =
-          value === "module" ? RectangleGroupIcon : Square3Stack3DIcon;
         return (
           <button
             key={value}
             type="button"
             aria-pressed={scope === value}
-            title={value === "module" ? "This module" : "All modules"}
-            className={`inline-flex min-h-7 min-w-7 items-center justify-center gap-1 rounded-radius-sm px-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent sm:px-2 ${scope === value ? "atlas-raised text-text" : "text-text-secondary hover:text-text"}`}
+            className={`inline-flex min-h-7 items-center justify-center whitespace-nowrap rounded-radius-sm px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent ${scope === value ? "atlas-raised text-text" : "text-text-secondary hover:text-text"}`}
             onClick={() => onChange(value)}
           >
-            <Icon className="h-4 w-4 sm:hidden" aria-hidden="true" />
-            <span className="max-sm:sr-only">
-              {value === "module"
-                ? "This module"
-                : `All modules${count > 1 ? ` (${count})` : ""}`}
-            </span>
+            {value === "module"
+              ? "This module"
+              : `All modules${count > 1 ? ` (${count})` : ""}`}
           </button>
         );
       })}
@@ -255,7 +242,7 @@ export function ChromeFrame({
         backgroundSize: "28px 28px",
       }}
     >
-      <div className="grid h-full place-items-center overflow-y-auto p-4 pt-20">
+      <div className="grid h-full place-items-center overflow-y-auto p-4">
         {children}
       </div>
       <NoticeStack>{notices}</NoticeStack>

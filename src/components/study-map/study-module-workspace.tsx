@@ -6,11 +6,12 @@ import {
   type ReactNode,
   useEffectEvent,
 } from "react";
+import { RectangleGroupIcon, Square3Stack3DIcon } from "@heroicons/react/24/outline";
 
 import { z } from "zod";
 import { serverEventsConnected, subscribeServerEvents } from "@/lib/server-events/client";
 import { createPoller } from "@/lib/server-events/poller";
-import { ModuleMenu } from "./study-module-menu";
+import { MenuEntry, ModuleMenu } from "./study-module-menu";
 import StudyCanvas, { type FlowScope } from "./study-canvas";
 import { ChromeFrame, StudyMapSkeleton, Toast } from "./study-chrome";
 import StudyDrawer from "./study-drawer";
@@ -388,7 +389,7 @@ export function ModuleWorkspace({
     />
   );
 
-  const menu = (
+  const menu = (boardEntries: ReactNode) => (
     <ModuleMenu
       snapshot={snapshot}
       busy={busy !== null}
@@ -410,6 +411,18 @@ export function ModuleWorkspace({
         )
       }
       onClassify={() => launch(queue("classify"))}
+      boardEntries={
+        boardEntries && (
+          <>
+            <MenuEntry
+              label={scope === "all" ? "Show this module only" : "Show all modules"}
+              icon={scope === "all" ? RectangleGroupIcon : Square3Stack3DIcon}
+              onClick={() => onScopeChange(scope === "all" ? "module" : "all")}
+            />
+            {boardEntries}
+          </>
+        )
+      }
     />
   );
 
@@ -666,7 +679,7 @@ export function ModuleWorkspace({
           else onOpenModule(reviewMap, noteId);
         }}
         onOpenModule={(target) => onOpenModule(target)}
-        actions={menu}
+        menu={menu}
         status={setupPill}
         notices={
           <>

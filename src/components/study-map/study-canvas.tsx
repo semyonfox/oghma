@@ -20,7 +20,7 @@ import {
   requestJson,
   snapshotSchema,
 } from "./study-client";
-import StudyFlow from "./study-flow";
+import StudyFlow, { type StudyFlowProps } from "./study-flow";
 import type { FlowModule } from "./study-flow-model";
 import { clearNoteCache, secondarySmall } from "./study-flow-panels";
 import { Toast } from "./study-chrome";
@@ -40,7 +40,7 @@ export interface StudyCanvasProps {
   onScopeChange: (scope: FlowScope) => void;
   onReview: (mapId: string, noteId: string) => void;
   onOpenModule: (mapId: string) => void;
-  actions?: ReactNode;
+  menu?: StudyFlowProps["menu"];
   status?: ReactNode;
   notices?: ReactNode;
 }
@@ -73,7 +73,7 @@ export default function StudyCanvas({
   onScopeChange,
   onReview,
   onOpenModule,
-  actions,
+  menu,
   status,
   notices,
 }: StudyCanvasProps) {
@@ -363,6 +363,7 @@ export default function StudyCanvas({
   );
   const hiddenCount = maps.length - 1 - otherIds.length;
 
+  const noteCount = snapshot.materials.length;
   const saveText = conflict
     ? "Changed elsewhere"
     : failed
@@ -377,15 +378,21 @@ export default function StudyCanvas({
     <StudyFlow
       modules={modules}
       viewKey={scope === "all" ? "all" : snapshot.map.id}
-      actions={actions}
+      menu={menu}
       status={status}
       saveStatus={
         <span
-          role="status"
-          title="Layout changes save automatically"
-          className={`whitespace-nowrap px-2 text-xs ${conflict || failed ? "text-error-700 dark:text-error-300" : "text-text-tertiary"}`}
+          className={`whitespace-nowrap text-xs ${conflict || failed ? "text-error-700 dark:text-error-300" : "text-text-tertiary"}`}
         >
-          {saveText}
+          {/* the narrow bar has no scope switch, so it says what is on the map */}
+          {!conflict && !failed && (
+            <span className="xl:hidden">
+              {scope === "all" ? "All modules" : `${noteCount} ${noteCount === 1 ? "note" : "notes"}`} ·{" "}
+            </span>
+          )}
+          <span role="status" title="Layout changes save automatically">
+            {saveText}
+          </span>
         </span>
       }
       notices={

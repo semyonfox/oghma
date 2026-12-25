@@ -14,8 +14,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { Squares2X2Icon } from "@heroicons/react/24/outline";
-
 import AssignmentDetails from "@/components/assignments/lazy-assignment-details";
 import type { Deck } from "@/lib/study-map/decks";
 
@@ -23,7 +21,7 @@ import { CARD_WIDTH, topicTrail, type FlowItem } from "@/lib/study-map/flow";
 
 import type { StudyAssignment, StudyBoard } from "@/lib/study-map/types";
 
-import { NoticeStack, islandButton, islandClass } from "./study-chrome";
+import { NoticeStack } from "./study-chrome";
 import { TrailPanel } from "./study-flow-panels";
 
 import {
@@ -48,7 +46,7 @@ import { FlowLinkLabels, buildFlowSvg } from "./study-flow-svg";
 import { useFlowCamera } from "./use-flow-camera";
 import { useBoardEdits } from "./use-board-edits";
 import { ClusterFrames, ModulePanels } from "./study-flow-frames";
-import { FlowFilterMenu, FlowSearch, FlowZoomControls } from "./study-flow-toolbar";
+import { FlowBar, FlowZoomControls } from "./study-flow-toolbar";
 import { FlowReader } from "./study-flow-reader";
 import { cardStates, deckLinks, previewPlacement, trailContext } from "./study-flow-view";
 import { FlowConnectDialog, FlowPreview, type PendingLink } from "./study-flow-overlays";
@@ -57,11 +55,11 @@ export interface StudyFlowProps {
   modules: FlowModule[];
   /** scope key for remembering the camera between visits */
   viewKey: string;
-  /** appended to the top-right island after search, filters and tidy */
-  actions?: ReactNode;
-  /** floats beside the top-right island, such as setup progress */
+  /** the module menu. a narrow bar hands it the controls it has no room for */
+  menu?: (boardEntries: ReactNode) => ReactNode;
+  /** floats over the board, such as setup progress */
   status?: ReactNode;
-  /** small text beside the zoom controls */
+  /** small text beside the module name */
   saveStatus?: ReactNode;
   /** floating messages over the board */
   notices?: ReactNode;
@@ -75,7 +73,7 @@ export interface StudyFlowProps {
 export default function StudyFlow({
   modules,
   viewKey,
-  actions,
+  menu,
   status,
   saveStatus,
   notices,
@@ -1060,7 +1058,6 @@ export default function StudyFlow({
 
           <FlowZoomControls
             zoom={view.z}
-            saveStatus={saveStatus}
             zoomBy={zoomBy}
             fit={fit}
           />
@@ -1077,45 +1074,22 @@ export default function StudyFlow({
           </p>
         </div>
 
-        <div className="pointer-events-none absolute right-3 top-3 z-40 flex flex-col items-end gap-2 sm:max-xl:top-16 2xl:flex-row-reverse 2xl:items-center">
-          <div className={islandClass}>
-            <FlowSearch
-              query={query}
-              setQuery={setQuery}
-              searchOpen={searchOpen}
-              setSearchOpen={setSearchOpen}
-              onSearch={onSearch}
-            />
-            <FlowFilterMenu
-              hidden={hidden}
-              setHidden={setHidden}
-              showSuggested={showSuggested}
-              setShowSuggested={setShowSuggested}
-              showLinks={showLinks}
-              setShowLinks={setShowLinks}
-              filtered={filtered}
-            />
-            <button
-              type="button"
-              className={islandButton}
-              onClick={tidy}
-              title="Put moved cards back in their topic clusters"
-            >
-              <Squares2X2Icon
-                className="h-4 w-4 sm:hidden"
-                aria-hidden="true"
-              />
-              <span className="max-sm:sr-only">Tidy layout</span>
-            </button>
-            {actions}
+        <FlowBar
+          search={{ query, setQuery, searchOpen, setSearchOpen, onSearch }}
+          filters={{ hidden, setHidden, showSuggested, setShowSuggested, showLinks, setShowLinks }}
+          filtered={filtered}
+          saveStatus={saveStatus}
+          menu={menu}
+          onTidy={tidy}
+        />
+        {/* a dropped search box takes the same spot */}
+        {status && (
+          <div
+            className={`pointer-events-none absolute right-3 top-3 z-30 ${searchOpen ? "max-xl:hidden" : ""}`}
+          >
+            {status}
           </div>
-          {/* the phone search box drops into the same spot */}
-          {status && (
-            <div className={searchOpen ? "max-sm:hidden" : undefined}>
-              {status}
-            </div>
-          )}
-        </div>
+        )}
         <NoticeStack>{notices}</NoticeStack>
       </div>
 
