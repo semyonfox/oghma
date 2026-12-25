@@ -168,7 +168,7 @@ export default function ExamStrip({
                 <p className="mt-1 text-sm text-text">{t("exam.impossible")}</p>
               )}
             </div>
-            <div className="flex gap-1 text-sm">
+            <div className={`flex text-sm ${removing === exam.id ? "gap-3" : "gap-1"}`}>
               {removing !== exam.id && (
                 <>
                   <button
