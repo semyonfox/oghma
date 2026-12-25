@@ -135,7 +135,7 @@ export default function ExamStrip({
         )}
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-text">
+        <p role="alert" className="mt-2 text-sm text-error-700 dark:text-error-300">
           {t("exam.error")}
         </p>
       )}

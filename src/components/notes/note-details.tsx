@@ -7,6 +7,7 @@ import {
 } from "@heroicons/react/24/outline";
 import type { FileSpec } from "@/lib/notes/state/layout";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { secondaryBtnClass } from "@/components/settings/settings-utils";
 import { addTag as withTag, readTags, removeTag as withoutTag } from "@/lib/notes/frontmatter";
 import { removeMarkdown } from "@/lib/notes/utils/markdown";
 import useNoteStore from "@/lib/notes/state/note";
@@ -67,6 +68,7 @@ function ReferenceList({
   emptyLabel: string;
   references: NoteReference[];
 }) {
+  const { t } = useI18n();
   return (
     <section>
       <h4 className="mb-2 text-xs font-medium text-text-tertiary">{title}</h4>
@@ -79,7 +81,7 @@ function ReferenceList({
                 className="block rounded-radius-sm border border-border-subtle px-2.5 py-2 transition-colors hover:bg-subtle"
               >
                 <span className="block truncate text-sm text-text-secondary">
-                  {reference.title || "Untitled"}
+                  {reference.title || t("Untitled")}
                 </span>
                 {reference.excerpt && (
                   <span className="mt-0.5 block line-clamp-2 text-xs text-text-tertiary">
@@ -112,12 +114,14 @@ export default function NoteDetails({
     outgoing: [],
   });
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!activeFile?.fileId) {
       setNote(null);
       setReferences({ incoming: [], outgoing: [] });
+      setFailed(false);
       return;
     }
 
@@ -138,13 +142,17 @@ export default function NoteDetails({
       const load = loads.latest;
       loads.pending = true;
       setLoading(true);
+      setFailed(false);
       const run = async () => {
         const [response, referencesResponse] = await Promise.all([
           fetch(`/api/notes/${activeFile.fileId}`),
           fetch(`/api/notes/${activeFile.fileId}/backlinks`),
         ]);
         if (!response.ok) {
-          if (!isStale(load)) setNote(null);
+          if (!isStale(load)) {
+            setNote(null);
+            setFailed(true);
+          }
           return;
         }
 
@@ -159,7 +167,9 @@ export default function NoteDetails({
       };
       await run()
         .catch(() => {
-          if (!isStale(load)) setNote(null);
+          if (isStale(load)) return;
+          setNote(null);
+          setFailed(true);
         })
         .finally(() => {
           if (isStale(load)) return;
@@ -390,6 +400,19 @@ export default function NoteDetails({
             />
           </div>
         </>
+      ) : failed ? (
+        <div className="space-y-3">
+          <p role="alert" className="text-sm text-error-700 dark:text-error-300">
+            {t("This note could not be loaded. Check your connection and try again.")}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className={secondaryBtnClass}
+          >
+            {t("Try again")}
+          </button>
+        </div>
       ) : (
         <p className="text-xs text-text-tertiary">
           {t("Select a note to view metadata.")}
