@@ -24,11 +24,11 @@ const assignment: Assignment = {
 const details = {
   url: "https://school.instructure.com/courses/1/assignments/2", description: "<p>Write an essay</p>",
   types: ["online_text_entry"], trackerId: null, draftKey: "test-draft", reviewKey: "review-a",
-  assignment: { id: "2", name: "Essay" }, extensions: [], maxBytes: 12000, restriction: null, pledge: null, attempt: 0,
+  assignment: { id: "2", name: "Essay" }, extensions: [], maxBytes: 12000, restriction: null, pledge: null, pledges: [], attempt: 0,
   allowedAttempts: 2, history: [], feedback: null, contentImport: false,
 };
 const submitted = {
-  submitted: true, id: "456", receipt: {
+  submitted: true, id: "456", pledge: null, receipt: {
     attempt: 1, submittedAt: "2026-12-01T10:01:00Z", type: "online_text_entry",
     files: [], text: "My essay", url: null, late: false, grade: null, score: null,
   },
@@ -173,6 +173,17 @@ describe("assignment details", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Check Canvas");
     expect(screen.queryByRole("button", { name: "Confirm submission" })).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it("shows an accepted pledge with its attempt, and one that never became an attempt", async () => {
+    const pledge = { id: "123e4567-e89b-42d3-a456-426614174001", pledge: "This is my own work", acceptedAt: "2026-12-01T10:01:00.000Z", outcome: "sent", attempt: 1 };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      ...details, history: [submitted.receipt],
+      pledges: [{ ...pledge, id: "123e4567-e89b-42d3-a456-426614174002", pledge: "Older wording", outcome: "refused", attempt: null }, pledge],
+    })));
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} initialSection="history" />);
+    expect((await screen.findByRole("article")).textContent).toContain("This is my own work");
+    expect(screen.getByRole("article").textContent).not.toContain("Older wording");
+    expect(screen.getByText("Older wording").parentElement?.textContent).toContain("Canvas did not accept this submission.");
   });
   it("shows manual task notes without calling Canvas", async () => {
     const fetch = vi.fn();

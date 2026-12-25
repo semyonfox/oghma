@@ -2,7 +2,8 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { submissionDetails, submissionReceipt } from "@/lib/canvas/submission";
 
-const mocks = vi.hoisted(() => ({ sql: vi.fn(), auth: vi.fn(), credentials: vi.fn(), assignment: vi.fn(), record: vi.fn(), fetch: vi.fn(), claim: vi.fn(), release: vi.fn() }));
+const mocks = vi.hoisted(() => ({ sql: vi.fn(), auth: vi.fn(), credentials: vi.fn(), assignment: vi.fn(), record: vi.fn(), fetch: vi.fn(), claim: vi.fn(), release: vi.fn(), savePledge: vi.fn(), pledgeSent: vi.fn(), pledgeRefused: vi.fn() }));
+vi.mock("@/lib/canvas/pledge-records", () => ({ savePledge: mocks.savePledge, markPledgeSent: mocks.pledgeSent, markPledgeRefused: mocks.pledgeRefused, listPledges: async () => [] }));
 vi.mock("@/lib/rate-limiter", () => ({ checkRateLimit: async () => null }));
 vi.mock("@/lib/redis", () => ({ ensureRedisReady: async () => true, redis: { set: mocks.claim, del: mocks.release } }));
 vi.mock("@/database/pgsql", () => ({ default: mocks.sql }));
@@ -27,6 +28,7 @@ import { GET, POST } from "@/app/api/assignments/[id]/canvas/route";
 import { GET as liveDetails, POST as liveSubmit } from "@/app/api/canvas/coursework/assignment/route";
 const id = "123e4567-e89b-42d3-a456-426614174001";
 const userId = "123e4567-e89b-42d3-a456-426614174002";
+const pledgeId = "123e4567-e89b-42d3-a456-426614174009";
 const context = { params: Promise.resolve({ id }) };
 const canvasRow = { canvas_course_id: "123", canvas_assignment_id: "456", canvas_domain: "school.instructure.com" };
 const assignment = { id: "456", name: "Essay", submission_types: ["online_text_entry", "online_url"], can_submit: true };
@@ -60,6 +62,9 @@ describe("Canvas assignment submissions", () => {
       return "OK";
     });
     mocks.release.mockImplementation(async (key: string) => Number(claimed.delete(key)));
+    mocks.savePledge.mockImplementation(async (_loaded: unknown, _name: string, pledge: string) => ({ id: pledgeId, pledge, acceptedAt: "2026-10-04T10:32:00.000Z", outcome: "unclear", attempt: null }));
+    mocks.pledgeSent.mockResolvedValue(undefined);
+    mocks.pledgeRefused.mockResolvedValue(undefined);
     mocks.auth.mockResolvedValue({ user_id: userId, email: "student@example.com" });
     mocks.sql.mockResolvedValue([canvasRow]);
     mocks.credentials.mockResolvedValue({ domain: "school.instructure.com", token: "test-token" });
@@ -183,8 +188,43 @@ describe("Canvas assignment submissions", () => {
     mocks.assignment.mockResolvedValue({ data: { ...assignment, academic_integrity_pledge: "New wording" } });
     expect((await send("true")).status).toBe(409);
     expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.savePledge).not.toHaveBeenCalled();
     await review();
     expect((await send("true")).status).toBe(200);
+  });
+  it.each([
+    ["sent", () => Response.json(receipt), 200],
+    ["refused", () => Response.json({ message: "Closed" }, { status: 403 }), 422],
+    ["unclear", () => { throw new Error("connection lost"); }, 502],
+  ] as const)("saves the pledge before sending and records it as %s", async (outcome, reply, status) => {
+    mocks.assignment.mockResolvedValue({ data: { ...assignment, academic_integrity_pledge: "This is my own work" } });
+    await review();
+    mocks.fetch.mockImplementation(async () => {
+      expect(mocks.savePledge).toHaveBeenCalledWith(expect.objectContaining({ userId, assignmentId: "456" }), "Essay", "This is my own work");
+      return reply();
+    });
+    const post = request({ type: "online_text_entry", content: "Essay" });
+    post.headers.set("X-Pledge-Accepted", "true");
+    const response = await POST(post, context);
+    expect(response.status).toBe(status);
+    expect(mocks.pledgeSent.mock.calls).toEqual(outcome === "sent" ? [[pledgeId, userId, 1, "789"]] : []);
+    expect(mocks.pledgeRefused.mock.calls).toEqual(outcome === "refused" ? [[pledgeId, userId]] : []);
+    if (outcome === "sent") expect(submissionReceipt.parse(await response.json()).pledge).toMatchObject({ outcome: "sent", attempt: 1 });
+  });
+  it("sends nothing when the pledge cannot be saved, and allows another try", async () => {
+    mocks.assignment.mockResolvedValue({ data: { ...assignment, academic_integrity_pledge: "This is my own work" } });
+    await review();
+    const send = () => {
+      const post = request({ type: "online_text_entry", content: "Essay" });
+      post.headers.set("X-Pledge-Accepted", "true");
+      return POST(post, context);
+    };
+    mocks.savePledge.mockRejectedValueOnce(new Error("db down"));
+    const response = await send();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "pledge_not_saved" });
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect((await send()).status).toBe(200);
   });
   it("asks the user to reconnect when the stored token is revoked", async () => {
     mocks.assignment.mockResolvedValue({ data: null, forbidden: false, unauthorized: true, error: "Invalid or expired Canvas token" });

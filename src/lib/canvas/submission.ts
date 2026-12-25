@@ -69,12 +69,23 @@ const attemptSchema = z.object({
 });
 export type SubmissionAttempt = z.infer<typeof attemptSchema>;
 
+const pledgeRecord = z.object({
+  id: z.uuid(),
+  pledge: z.string(),
+  acceptedAt: z.iso.datetime(),
+  outcome: z.enum(["unclear", "sent", "refused"]),
+  attempt: z.number().int().positive().nullable(),
+});
+export type PledgeRecord = z.infer<typeof pledgeRecord>;
+
 export const submissionReceipt = z.object({
   submitted: z.literal(true),
+  pledge: pledgeRecord.nullable(),
   id: canvasIdSchema,
   receipt: attemptSchema,
 });
 export const rejectedSubmission = z.object({ code: z.literal("canvas_rejected"), reason: z.string().nullable() });
+export const unsentSubmission = z.object({ code: z.literal("pledge_not_saved") });
 export type SubmissionReceipt = z.infer<typeof submissionReceipt>;
 
 export const submissionDetails = z.object({
@@ -101,6 +112,7 @@ export const submissionDetails = z.object({
     ])
     .nullable(),
   pledge: z.string().nullable(),
+  pledges: z.array(pledgeRecord),
   attempt: z.number().int().nonnegative(),
   allowedAttempts: z.number().int().nonnegative().nullable(),
   history: z.array(attemptSchema),
