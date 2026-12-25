@@ -61,7 +61,7 @@ const attemptSchema = z.object({
   submittedAt: z.iso.datetime({ offset: true }),
   type: z.string().nullable(),
   late: z.boolean(),
-  files: z.array(z.object({ name: z.string(), size: z.number().nonnegative().nullable() })),
+  files: z.array(z.object({ id: canvasIdSchema.nullable(), name: z.string(), size: z.number().nonnegative().nullable() })),
   text: z.string().nullable(),
   url: z.string().nullable(),
   grade: z.string().nullable(),

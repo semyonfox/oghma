@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "Fyll fönstret",
   "Swap with the main note": "Byt plats med huvudanteckningen",
   "Add to calendar app": "Lägg till i kalenderapp",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Lägg till den i Google Kalender från en webbläsare på en dator, så visas den även i telefonen. Det kan ta ett dygn innan Google hämtar ändringar."
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Lägg till den i Google Kalender från en webbläsare på en dator, så visas den även i telefonen. Det kan ta ett dygn innan Google hämtar ändringar.",
+  "Could not open this file. Try again.": "Det gick inte att öppna filen. Försök igen.",
+  "Canvas may ask you to sign in.": "Canvas kan be dig att logga in.",
+  "Your lecturer has not made this file available in Canvas.": "Din lärare har inte gjort filen tillgänglig i Canvas.",
+  "This file is not part of this assignment.": "Filen hör inte till den här uppgiften.",
+  "Your lecturer has removed this file from Canvas.": "Din lärare har tagit bort filen från Canvas.",
+  "This file is too large to open here. Open it in Canvas.": "Filen är för stor för att öppnas här. Öppna den i Canvas."
 }

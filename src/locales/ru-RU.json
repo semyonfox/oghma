@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "Развернуть на всё окно",
   "Swap with the main note": "Поменять местами с основной заметкой",
   "Add to calendar app": "Добавить в приложение календаря",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Добавьте его в Google Календарь через браузер на компьютере, и он появится и на телефоне. Google может обновлять изменения до суток."
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Добавьте его в Google Календарь через браузер на компьютере, и он появится и на телефоне. Google может обновлять изменения до суток.",
+  "Could not open this file. Try again.": "Не удалось открыть этот файл. Повторите попытку.",
+  "Canvas may ask you to sign in.": "Canvas может попросить вас войти.",
+  "Your lecturer has not made this file available in Canvas.": "Преподаватель не открыл доступ к этому файлу в Canvas.",
+  "This file is not part of this assignment.": "Этот файл не относится к этому заданию.",
+  "Your lecturer has removed this file from Canvas.": "Преподаватель удалил этот файл из Canvas.",
+  "This file is too large to open here. Open it in Canvas.": "Этот файл слишком большой, чтобы открыть его здесь. Откройте его в Canvas."
 }

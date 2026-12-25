@@ -5,7 +5,7 @@ import type { AssignmentFeedback } from "@/lib/canvas/assignment-feedback";
 import type { PledgeRecord, SubmissionAttempt, SubmissionDetails } from "@/lib/canvas/submission";
 import type { StudentAssignment } from "@/lib/canvas-mcp/src/tools/coursework";
 import type { ReactNode } from "react";
-import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
+import { CanvasLink, DownloadLink, type AssignmentFile } from "./assignment-file";
 import { RevisionNote } from "./assignment-notes";
 import { formatDate, formatFileSize, formatScore } from "./coursework-labels";
 
@@ -20,23 +20,12 @@ export function AssignmentPanel({
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const { t } = useI18n();
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 [scrollbar-gutter:stable] py-4 sm:px-6 sm:py-5">{children}</div>
       {(url || pending) && (
         <div className="flex min-h-[calc(4.25rem+1px)] shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-4 pb-[max(0.75rem,var(--safe-bottom))] pt-3 sm:px-6">
-          {url && (
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline"
-            >
-              {t("Open in Canvas")}
-              <ArrowTopRightOnSquareIcon className="hidden size-4 min-[360px]:block" aria-hidden="true" />
-            </a>
-          )}
+          {url && <CanvasLink url={url} />}
           {action}
         </div>
       )}
@@ -70,9 +59,13 @@ export function AttemptRecord({
   record,
   possible,
   pledge,
+  query,
+  onFile,
 }: {
   record: SubmissionAttempt;
   possible?: number | null;
+  query: string;
+  onFile: (file: AssignmentFile) => void;
   pledge?: PledgeRecord | null;
 }) {
   const { t, activeLocale } = useI18n();
@@ -98,14 +91,26 @@ export function AttemptRecord({
           </span>
         )}
       </p>
-      {record.files.map((file, index) => (
-        <p key={index} className="flex justify-between gap-2 [overflow-wrap:anywhere]">
-          {file.name}
-          {file.size != null && (
-            <span className="shrink-0 text-text-tertiary">{formatFileSize(file.size)}</span>
-          )}
-        </p>
-      ))}
+      {record.files.map(({ id, name, size }, index) => {
+        const file = id ? { id, name, attempt: record.attempt } : null;
+        return (
+          <div key={index} className="flex min-h-11 items-center gap-2">
+            {file ? (
+              <button
+                type="button"
+                onClick={() => onFile(file)}
+                className="min-h-11 min-w-0 flex-1 text-start text-accent underline underline-offset-4 [overflow-wrap:anywhere]"
+              >
+                {name}
+              </button>
+            ) : (
+              <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</p>
+            )}
+            {size != null && <span className="shrink-0 text-text-tertiary">{formatFileSize(size)}</span>}
+            {file && <DownloadLink query={query} file={file} />}
+          </div>
+        );
+      })}
       {record.url && <p className="[overflow-wrap:anywhere]">{record.url}</p>}
       {record.text && (
         <details>

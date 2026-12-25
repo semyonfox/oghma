@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "填满窗口",
   "Swap with the main note": "与主笔记互换",
   "Add to calendar app": "添加到日历应用",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "请在电脑浏览器中将其添加到 Google 日历，之后手机上也会显示。Google 可能需要一天才能同步更改。"
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "请在电脑浏览器中将其添加到 Google 日历，之后手机上也会显示。Google 可能需要一天才能同步更改。",
+  "Could not open this file. Try again.": "无法打开此文件。请重试。",
+  "Canvas may ask you to sign in.": "Canvas 可能会要求你登录。",
+  "Your lecturer has not made this file available in Canvas.": "你的老师尚未在 Canvas 中开放此文件。",
+  "This file is not part of this assignment.": "此文件不属于此作业。",
+  "Your lecturer has removed this file from Canvas.": "你的老师已从 Canvas 中移除此文件。",
+  "This file is too large to open here. Open it in Canvas.": "此文件太大，无法在此打开。请在 Canvas 中打开。"
 }

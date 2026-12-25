@@ -1277,8 +1277,6 @@
   "Materials": "Materials",
   "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.": "Materials queued for import. You can close this assignment while they process. Refresh materials to check progress.",
   "No attached Canvas files found. Other links remain in the instructions above.": "No attached Canvas files found. Other links remain in the instructions above.",
-  "Open in OghmaNotes": "Open in OghmaNotes",
-  "Open this file in Canvas": "Open this file in Canvas",
   "Ready to import": "Ready to import",
   "Refresh materials": "Refresh materials",
   "Restore from Trash to open": "Restore from Trash to open",
@@ -1510,5 +1508,11 @@
   "Fill the window": "पूरी विंडो में दिखाएँ",
   "Swap with the main note": "मुख्य नोट से अदला-बदली करें",
   "Add to calendar app": "कैलेंडर ऐप में जोड़ें",
-  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "इसे कंप्यूटर के ब्राउज़र से Google Calendar में जोड़ें, फिर यह आपके फ़ोन पर भी दिखेगा। Google को बदलाव दिखाने में एक दिन लग सकता है।"
+  "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "इसे कंप्यूटर के ब्राउज़र से Google Calendar में जोड़ें, फिर यह आपके फ़ोन पर भी दिखेगा। Google को बदलाव दिखाने में एक दिन लग सकता है।",
+  "Could not open this file. Try again.": "यह फ़ाइल नहीं खुल सकी। फिर से कोशिश करें।",
+  "Canvas may ask you to sign in.": "Canvas आपसे साइन इन करने को कह सकता है।",
+  "Your lecturer has not made this file available in Canvas.": "आपके शिक्षक ने यह फ़ाइल Canvas में उपलब्ध नहीं कराई है।",
+  "This file is not part of this assignment.": "यह फ़ाइल इस असाइनमेंट का हिस्सा नहीं है।",
+  "Your lecturer has removed this file from Canvas.": "आपके शिक्षक ने यह फ़ाइल Canvas से हटा दी है।",
+  "This file is too large to open here. Open it in Canvas.": "यह फ़ाइल यहाँ खोलने के लिए बहुत बड़ी है। इसे Canvas में खोलें।"
 }

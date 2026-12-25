@@ -1,9 +1,8 @@
 import sql from "@/database/pgsql";
-import { loadCanvasAssignment } from "@/lib/canvas/load-assignment";
+import type { LoadedAssignment } from "@/lib/canvas/load-assignment";
 import { discoverAssignmentMaterials } from "@/lib/canvas/assignment-materials";
 import { PROCESSABLE_TYPES, resolveMimeType } from "@/lib/canvas/file-types";
 import { isFailedCanvasImport } from "@/lib/canvas/import-state";
-import type { RouteParamsContext } from "@/lib/api-error";
 
 interface MaterialImport {
   file_id: string;
@@ -14,8 +13,7 @@ interface MaterialImport {
   pdf_key: string | null;
 }
 
-export async function loadMaterials(context: RouteParamsContext<{ id: string }>) {
-  const loaded = await loadCanvasAssignment(context);
+export async function loadMaterials(loaded: LoadedAssignment) {
   const { client, courseId, assignment, userId } = loaded;
   const files = await discoverAssignmentMaterials(client, courseId, assignment);
   const imports = files.length ? await sql<MaterialImport[]>`

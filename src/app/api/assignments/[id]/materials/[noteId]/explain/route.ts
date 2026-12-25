@@ -5,13 +5,14 @@ import { ApiError, withErrorHandler, type RouteParamsContext } from "@/lib/api-e
 import { explanationSchema } from "@/lib/canvas/assignment-file-explanation";
 import { assertCanvasContentEnabled } from "@/lib/canvas/content-policy";
 import { explainAssignmentFile, readAssignmentPdf } from "@/lib/canvas/explain-assignment-file";
+import { loadCanvasAssignment } from "@/lib/canvas/load-assignment";
 import { loadMaterials } from "@/lib/canvas/load-assignment-materials";
 import { checkRateLimit } from "@/lib/rate-limiter";
 
 export const POST = withErrorHandler(async (_request, context: RouteParamsContext<{ id: string; noteId: string }>) => {
   assertCanvasContentEnabled();
   const { noteId } = await context.params;
-  const { userId, pdfKeys } = await loadMaterials(context);
+  const { userId, pdfKeys } = await loadMaterials(await loadCanvasAssignment(context));
   const key = pdfKeys.get(noteId);
   if (!key) throw new ApiError(404, "Imported PDF not found");
 

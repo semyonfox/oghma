@@ -27,6 +27,8 @@ if (typeof window !== "undefined") {
 interface PDFViewerProps {
   file: FileSpec;
   pane: "A" | "B";
+  /** the bytes of a file that is not a note, so nothing is looked up or cached */
+  data?: Uint8Array<ArrayBuffer>;
 }
 
 // Fallback dimensions until the first PDF page loads, in PDF points.
@@ -177,7 +179,7 @@ const LazyPdfPage: FC<LazyPdfPageProps> = ({
   );
 };
 
-const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
+const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
   const { t } = useI18n();
   const router = useRouter();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
@@ -213,10 +215,11 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
     );
   };
   const {
-    data: pdfData,
+    data: cachedData,
     loading,
     error: urlError,
-  } = usePdfCache(file.sourcePath, file.fileId);
+  } = usePdfCache(data ? undefined : file.sourcePath, data ? undefined : file.fileId);
+  const pdfData = data ?? cachedData;
   const pdfSource = useMemo(() => pdfData ? { data: pdfData } : null, [pdfData]);
 
   useEffect(() => {
@@ -256,12 +259,12 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane }) => {
       }
     };
 
-    if (file.fileId) void poll();
+    if (file.fileId && !data) void poll();
     return () => {
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [file.fileId]);
+  }, [file.fileId, data]);
 
   const openExtractedNote = () => {
     if (!extraction?.extractedNote) return;

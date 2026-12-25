@@ -43,6 +43,7 @@ export function toAttempt(data: z.infer<typeof canvasAttempt>): SubmissionAttemp
     type: data.submission_type ?? null,
     late: Boolean(data.late),
     files: (data.attachments ?? []).map((file) => ({
+      id: file.id ?? null,
       name: file.display_name || file.filename || String(file.id ?? ""),
       size: file.size ?? null,
     })),

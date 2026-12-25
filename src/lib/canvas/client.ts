@@ -335,6 +335,31 @@ interface CanvasFileDownload {
   error?: string;
 }
 
+async function streamFileBody(response: CanvasFileResponse): Promise<ReadableStream<Uint8Array> | null> {
+  if (Number(response.headers.get("content-length")) > MAX_CANVAS_FILE_BYTES) {
+    await discardResponse(response);
+    return null;
+  }
+  const reader = response.body?.getReader();
+  let bytesRead = 0;
+  return new ReadableStream({
+    async pull(controller) {
+      const chunk = await reader?.read();
+      if (!chunk || chunk.done) return controller.close();
+      bytesRead += chunk.value.length;
+      // content-length can be missing or wrong
+      if (bytesRead > MAX_CANVAS_FILE_BYTES) {
+        await reader?.cancel();
+        throw new Error("Canvas file exceeds CANVAS_MAX_FILE_BYTES");
+      }
+      controller.enqueue(chunk.value);
+    },
+    async cancel(reason) {
+      await reader?.cancel(reason);
+    },
+  });
+}
+
 async function readFileBody(response: CanvasFileResponse): Promise<CanvasFileDownload> {
   const tooLarge = {
     buffer: null,
@@ -799,6 +824,11 @@ export class CanvasClient {
     return result.ok
       ? { forbidden: false, error: null }
       : { forbidden: result.forbidden, error: result.error };
+  }
+
+  /** Streams a file to the caller. A file over the size limit gives a null value. */
+  async openFile(url: string) {
+    return this.#requestFile(url, streamFileBody);
   }
 
   /**

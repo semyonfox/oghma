@@ -125,6 +125,30 @@ describe("assignment details", () => {
     drag();
     expect(close).toHaveBeenCalledOnce();
   });
+  it("opens linked and submitted files in the window and returns to where they were opened", async () => {
+    const fetch = vi.fn().mockImplementation(async (path: string) => path.includes("/file?")
+      ? new Response("Draw a lighthouse", { headers: { "Content-Type": "text/plain" } })
+      : Response.json({
+          ...details, description: '<a href="/courses/1/files/3">Poster brief</a><a href="/courses/9/files/4">Other course</a>',
+          history: [{ ...submitted.receipt, type: "online_upload", files: [{ id: "8", name: "poster.txt", size: 9 }] }],
+        }));
+    vi.stubGlobal("fetch", fetch);
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
+    const link = await screen.findByRole("link", { name: "Poster brief" });
+    expect(fireEvent.click(screen.getByRole("link", { name: "Other course" }))).toBe(true);
+    link.focus();
+    fireEvent.click(link);
+    await screen.findByText("Draw a lighthouse");
+    const opened = () => new URL(fetch.mock.lastCall?.[0], "http://localhost").searchParams;
+    expect(Object.fromEntries(opened())).toEqual({ domain: "school.instructure.com", courseId: "1", assignmentId: "2", fileId: "3" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByText("Draw a lighthouse")).toBeNull();
+    expect(document.activeElement).toBe(link);
+    fireEvent.click(screen.getByRole("button", { name: /Attempts/ }));
+    fireEvent.click(screen.getByRole("button", { name: "poster.txt" }));
+    await screen.findByText("Draw a lighthouse");
+    expect(opened().get("attempt")).toBe("1");
+  });
   it("sanitizes imported HTML and links unsupported submission types to Canvas", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...details, types: [], restriction: "external", description: '<p>Instructions</p><a href="/courses/1/files/3">Reading</a><script>alert(1)</script><a href="javascript:alert(1)">Bad link</a><div style="position:fixed;inset:0" class="fixed inset-0 z-50">Overlay</div>' }))));
     render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
