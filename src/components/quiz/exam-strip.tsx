@@ -153,7 +153,11 @@ export default function ExamStrip({
                   className="text-sm text-text-secondary"
                   dateTime={exam.exam_at}
                 >
-                  {new Date(exam.exam_at).toLocaleDateString(dateLocale(activeLocale))}
+                  {new Date(exam.exam_at).toLocaleDateString(dateLocale(activeLocale), {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
                 </time>
               </p>
               <p className="text-sm text-text-secondary">
