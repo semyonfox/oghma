@@ -1077,7 +1077,7 @@ export default function StudyFlow({
           </p>
         </div>
 
-        <div className="pointer-events-none absolute right-3 top-3 z-40 flex flex-col items-end gap-2 xl:flex-row-reverse xl:items-center">
+        <div className="pointer-events-none absolute right-3 top-3 z-40 flex flex-col items-end gap-2 sm:max-xl:top-16 2xl:flex-row-reverse 2xl:items-center">
           <div className={islandClass}>
             <FlowSearch
               query={query}

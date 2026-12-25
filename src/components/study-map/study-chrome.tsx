@@ -62,14 +62,14 @@ export function ModuleSwitcher({
             : `Module: ${name}`
         }
         disabled={disabled}
-        className={`${islandButton} min-w-0 shrink text-text`}
+        className={`${islandButton} shrink! text-text`}
       >
-        <RectangleStackIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <RectangleStackIcon className="h-4 w-4 shrink-0 max-sm:hidden" aria-hidden="true" />
         <span className="min-w-0 max-w-[6rem] truncate text-sm font-semibold sm:max-w-[16rem]">
           {name}
         </span>
         {current && (
-          <span className="hidden shrink-0 font-normal text-text-tertiary sm:inline">
+          <span className="hidden shrink-0 font-normal text-text-tertiary sm:max-xl:inline 2xl:inline">
             {current.academicYear}
           </span>
         )}
