@@ -73,9 +73,14 @@ export const GET = withErrorHandler(async (request) => {
     SELECT id, type, status, created_at, started_at, completed_at,
            expected_total, processed_files, cancel_requested_at,
            error_message
-    FROM app.canvas_import_jobs
+    FROM app.canvas_import_jobs job
     WHERE user_id = ${user.user_id}::uuid
       AND type = ${type}
+      -- a preview closed without importing must not hide the import before it, which can still be undone
+      AND NOT (status = 'cancelled' AND EXISTS (
+        SELECT 1 FROM app.vault_import_plans plan
+        WHERE plan.job_id = job.id AND plan.confirmed_at IS NULL
+      ))
     ORDER BY created_at DESC
     LIMIT 1
   `;

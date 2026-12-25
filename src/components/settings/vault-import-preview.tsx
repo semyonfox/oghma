@@ -1,14 +1,8 @@
 "use client";
 
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import type { PreviewFile } from "@/lib/hooks/use-polling-job";
 import { cn, saveBtnClass, secondaryBtnClass } from "./settings-utils";
-
-export interface PreviewFile {
-  title: string;
-  action: "add" | "skip";
-  changed: boolean;
-  folders: string[];
-}
 
 // a 50,000 file vault would freeze the page
 const SHOWN = 500;
