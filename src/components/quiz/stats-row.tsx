@@ -28,7 +28,7 @@ export default function StatsRow({
   if (currentStreak !== undefined) {
     statCards.push({
       label: t("quiz.stats.day_streak"),
-      value: `ᚑ ${currentStreak}`,
+      value: String(currentStreak),
     });
   }
 

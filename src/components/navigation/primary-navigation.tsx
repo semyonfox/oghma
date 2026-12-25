@@ -41,7 +41,7 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
   const focusTitle = focusActive ? t("Focus session in progress") : t("Focus");
   const offlineAvailable = !!nativeAppBridge && supportsNativeOffline();
 
-  const derivedActiveSection: NavItem["section"] = pathname?.startsWith(
+  const derivedActiveSection: NavItem["section"] | null = pathname?.startsWith(
     "/settings",
   )
     ? "settings"
@@ -55,6 +55,8 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
         ? "calendar"
         : pathname?.startsWith("/chat")
           ? "chat"
+          : pathname === "/notes/trash"
+            ? null
           : pathname?.startsWith("/notes")
             ? "notes"
             : activeNav;
