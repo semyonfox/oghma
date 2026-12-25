@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { Squares2X2Icon } from "@heroicons/react/24/outline";
+import { AdjustmentsHorizontalIcon, Squares2X2Icon } from "@heroicons/react/24/outline";
 
 import AssignmentDetails from "@/components/assignments/lazy-assignment-details";
 import type { Deck } from "@/lib/study-map/decks";
@@ -23,7 +23,11 @@ import { CARD_WIDTH, topicTrail, type FlowItem } from "@/lib/study-map/flow";
 
 import type { StudyAssignment, StudyBoard } from "@/lib/study-map/types";
 
-import { NoticeStack, islandButton, islandClass } from "./study-chrome";
+import useMediaQuery from "@/lib/hooks/use-media-query";
+import { InStudyBar } from "./study-bar";
+import { NoticeStack, islandButton } from "./study-chrome";
+import StudyDrawer from "./study-drawer";
+import { MenuEntry } from "./study-module-menu";
 import { TrailPanel } from "./study-flow-panels";
 
 import {
@@ -48,7 +52,7 @@ import { FlowLinkLabels, buildFlowSvg } from "./study-flow-svg";
 import { useFlowCamera } from "./use-flow-camera";
 import { useBoardEdits } from "./use-board-edits";
 import { ClusterFrames, ModulePanels } from "./study-flow-frames";
-import { FlowFilterMenu, FlowSearch, FlowZoomControls } from "./study-flow-toolbar";
+import { FlowFilterFields, FlowFilterMenu, FlowSearch, FlowZoomControls } from "./study-flow-toolbar";
 import { FlowReader } from "./study-flow-reader";
 import { cardStates, deckLinks, previewPlacement, trailContext } from "./study-flow-view";
 import { FlowConnectDialog, FlowPreview, type PendingLink } from "./study-flow-overlays";
@@ -57,11 +61,11 @@ export interface StudyFlowProps {
   modules: FlowModule[];
   /** scope key for remembering the camera between visits */
   viewKey: string;
-  /** appended to the top-right island after search, filters and tidy */
-  actions?: ReactNode;
-  /** floats beside the top-right island, such as setup progress */
+  /** the module menu. a narrow bar hands it the controls it has no room for */
+  menu?: (boardEntries: ReactNode) => ReactNode;
+  /** floats over the board, such as setup progress */
   status?: ReactNode;
-  /** small text beside the zoom controls */
+  /** small text beside the module name */
   saveStatus?: ReactNode;
   /** floating messages over the board */
   notices?: ReactNode;
@@ -75,7 +79,7 @@ export interface StudyFlowProps {
 export default function StudyFlow({
   modules,
   viewKey,
-  actions,
+  menu,
   status,
   saveStatus,
   notices,
@@ -123,6 +127,8 @@ export default function StudyFlow({
   );
   const [flash, setFlash] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const compactBar = useMediaQuery("(max-width: 1279.98px)");
   const [hidden, setHidden] = useState<Set<FilterKey>>(new Set());
   const [showSuggested, setShowSuggested] = useState(true);
   const [showLinks, setShowLinks] = useState(true);
@@ -832,6 +838,7 @@ export default function StudyFlow({
   };
 
   const filtered = hidden.size > 0 || !showSuggested || !showLinks;
+  const filters = { hidden, setHidden, showSuggested, setShowSuggested, showLinks, setShowLinks };
 
   const visibleRefs = (deck: Deck) =>
     deck.cluster.refs.filter((ref) => {
@@ -1060,7 +1067,6 @@ export default function StudyFlow({
 
           <FlowZoomControls
             zoom={view.z}
-            saveStatus={saveStatus}
             zoomBy={zoomBy}
             fit={fit}
           />
@@ -1077,45 +1083,62 @@ export default function StudyFlow({
           </p>
         </div>
 
-        <div className="pointer-events-none absolute right-3 top-3 z-40 flex flex-col items-end gap-2 sm:max-xl:top-16 2xl:flex-row-reverse 2xl:items-center">
-          <div className={islandClass}>
-            <FlowSearch
-              query={query}
-              setQuery={setQuery}
-              searchOpen={searchOpen}
-              setSearchOpen={setSearchOpen}
-              onSearch={onSearch}
-            />
-            <FlowFilterMenu
-              hidden={hidden}
-              setHidden={setHidden}
-              showSuggested={showSuggested}
-              setShowSuggested={setShowSuggested}
-              showLinks={showLinks}
-              setShowLinks={setShowLinks}
-              filtered={filtered}
-            />
-            <button
-              type="button"
-              className={islandButton}
-              onClick={tidy}
-              title="Put moved cards back in their topic clusters"
-            >
-              <Squares2X2Icon
-                className="h-4 w-4 sm:hidden"
-                aria-hidden="true"
-              />
-              <span className="max-sm:sr-only">Tidy layout</span>
-            </button>
-            {actions}
-          </div>
-          {/* the phone search box drops into the same spot */}
-          {status && (
-            <div className={searchOpen ? "max-sm:hidden" : undefined}>
-              {status}
-            </div>
+        <InStudyBar slot="status">{saveStatus}</InStudyBar>
+        <InStudyBar slot="tools">
+          <FlowSearch
+            query={query}
+            setQuery={setQuery}
+            searchOpen={searchOpen}
+            setSearchOpen={setSearchOpen}
+            onSearch={onSearch}
+          />
+          <FlowFilterMenu {...filters} filtered={filtered} />
+          <button
+            type="button"
+            className={`${islandButton} max-xl:hidden`}
+            onClick={tidy}
+            title="Put moved cards back in their topic clusters"
+          >
+            Tidy layout
+          </button>
+        </InStudyBar>
+        <InStudyBar slot="menu">
+          {menu?.(
+            compactBar && (
+              <>
+                <MenuEntry
+                  label="Choose what to show"
+                  icon={AdjustmentsHorizontalIcon}
+                  detail={filtered ? "Filtered" : undefined}
+                  onClick={() => setFiltersOpen(true)}
+                />
+                <MenuEntry label="Tidy layout" icon={Squares2X2Icon} onClick={tidy} />
+              </>
+            ),
           )}
-        </div>
+          {filtered && (
+            <span
+              className="pointer-events-none absolute right-2 top-2 h-2 w-2 rounded-full bg-accent xl:hidden"
+              aria-hidden="true"
+            />
+          )}
+        </InStudyBar>
+        <StudyDrawer
+          open={filtersOpen}
+          title="Choose what to show"
+          docked={false}
+          onClose={() => setFiltersOpen(false)}
+        >
+          <FlowFilterFields {...filters} />
+        </StudyDrawer>
+        {/* a dropped search box takes the same spot */}
+        {status && (
+          <div
+            className={`pointer-events-none absolute right-3 top-3 z-30 ${searchOpen ? "max-xl:hidden" : ""}`}
+          >
+            {status}
+          </div>
+        )}
         <NoticeStack>{notices}</NoticeStack>
       </div>
 
