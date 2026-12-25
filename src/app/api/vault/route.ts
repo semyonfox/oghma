@@ -50,7 +50,7 @@ export const DELETE = withErrorHandler(async () => {
       SET status = 'cancelled', completed_at = NOW(), updated_at = NOW()
       WHERE user_id = ${user.user_id}::uuid
         AND id = ANY(${jobs.map((job) => job.id)}::uuid[])
-        AND status IN ('queued', 'discovering', 'processing')
+        AND status IN ('queued', 'ready', 'discovering', 'processing')
     `;
     const notes = await tx<Array<{ note_id: string }>>`
       SELECT note_id FROM app.notes

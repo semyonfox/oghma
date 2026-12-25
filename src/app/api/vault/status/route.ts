@@ -5,6 +5,7 @@ import {
   findLiveVaultExport,
   signVaultExportDownload,
 } from "@/lib/vault/artifacts";
+import { importPlanSchema } from "@/lib/vault/import-plan";
 import { expireStaleVaultJobs, isVaultJobType } from "@/lib/vault/jobs";
 
 interface VaultJobStatusRow {
@@ -28,6 +29,25 @@ async function signLiveExport(
   const archive = await findLiveVaultExport(userId, jobId);
   if (!archive) return undefined;
   return signVaultExportDownload(archive.s3Key, archive.secondsLeft);
+}
+
+async function importPreview(jobId: string, status: string) {
+  const [row] = await sql<{ plan: unknown; can_undo: boolean }[]>`
+    SELECT CASE WHEN ${status}::text = 'ready' THEN plan.plan END AS plan,
+           (plan.undone_at IS NULL AND EXISTS (
+             SELECT 1 FROM app.vault_import_items item
+             JOIN app.notes n ON n.note_id = item.note_id AND n.user_id = item.user_id
+             WHERE item.job_id = plan.job_id AND n.deleted_at IS NULL
+           )) AS can_undo
+    FROM app.vault_import_plans plan
+    WHERE plan.job_id = ${jobId}::uuid
+  `;
+  if (!row) return {};
+  const plan = row.plan ? importPlanSchema.parse(row.plan).files : null;
+  return {
+    canUndo: row.can_undo && ["complete", "failed", "cancelled"].includes(status),
+    preview: plan?.map(({ title, action, changed, folders }) => ({ title, action, changed, folders })),
+  };
 }
 
 /**
@@ -97,5 +117,6 @@ export const GET = withErrorHandler(async (request) => {
     },
     downloadUrl,
     progress,
+    ...(type === "vault-import" ? await importPreview(job.id, job.status) : {}),
   });
 });

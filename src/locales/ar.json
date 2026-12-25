@@ -1527,5 +1527,18 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "أغلق المحاضر هذا الواجب. اسأله عن موعد فتحه.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "أُغلق التسليم في {date}. تواصل مع المحاضر إن كنت لا تزال بحاجة إلى تسليم الواجب.",
   "Show less": "عرض أقل",
-  "Show full comment": "عرض التعليق كاملًا"
+  "Show full comment": "عرض التعليق كاملًا",
+  "Checking your files...": "جارٍ فحص ملفاتك...",
+  "{count} to add, {skipped} already here": "{count} للإضافة، و{skipped} موجودة بالفعل",
+  "Nothing new to add. Every file is already here.": "لا جديد لإضافته. كل الملفات موجودة بالفعل.",
+  "Nothing is added until you press Import.": "لن يُضاف شيء حتى تضغط على استيراد.",
+  "Already here": "موجود بالفعل",
+  "Top level": "المستوى الأعلى",
+  "Changed since last time, so the old one stays too": "تغيّر منذ المرة السابقة، لذا تبقى النسخة القديمة أيضًا",
+  "And {count} more": "و{count} أخرى",
+  "Import": "استيراد",
+  "Undo this import": "التراجع عن هذا الاستيراد",
+  "Move everything this import added to Trash? Files you have edited stay.": "هل تريد نقل كل ما أضافه هذا الاستيراد إلى سلة المهملات؟ ستبقى الملفات التي عدّلتها.",
+  "Couldn't undo the import": "تعذّر التراجع عن الاستيراد",
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "تم التراجع عن الاستيراد. نُقل إلى سلة المهملات: {removed}. تم الاحتفاظ بـ: {kept}."
 }

@@ -168,6 +168,10 @@ export async function findOrCreateVaultFolder(
       VALUES (${userId}::uuid, ${noteId}::uuid, ${parentId}::uuid)
       ON CONFLICT (user_id, note_id) DO NOTHING
     `;
+    await tx`
+      INSERT INTO app.vault_import_items (user_id, note_id, job_id)
+      VALUES (${userId}::uuid, ${noteId}::uuid, ${claim.jobId}::uuid)
+    `;
     return noteId;
   });
   return folderId;

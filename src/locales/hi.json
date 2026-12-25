@@ -1527,5 +1527,18 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "आपके शिक्षक ने यह असाइनमेंट लॉक किया है। उनसे पूछें कि यह कब खुलेगा।",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "सबमिशन {date} को बंद हो गए। अगर आपको अभी भी जमा करना है तो अपने शिक्षक से संपर्क करें।",
   "Show less": "कम दिखाएँ",
-  "Show full comment": "पूरी टिप्पणी दिखाएँ"
+  "Show full comment": "पूरी टिप्पणी दिखाएँ",
+  "Checking your files...": "आपकी फ़ाइलें जाँची जा रही हैं...",
+  "{count} to add, {skipped} already here": "{count} जोड़ी जाएँगी, {skipped} पहले से यहाँ हैं",
+  "Nothing new to add. Every file is already here.": "जोड़ने के लिए कुछ नया नहीं है। हर फ़ाइल पहले से यहाँ है।",
+  "Nothing is added until you press Import.": "जब तक आप आयात करें नहीं दबाते, कुछ नहीं जोड़ा जाएगा।",
+  "Already here": "पहले से यहाँ है",
+  "Top level": "शीर्ष स्तर",
+  "Changed since last time, so the old one stays too": "पिछली बार से बदली है, इसलिए पुरानी भी रहेगी",
+  "And {count} more": "और {count} अन्य",
+  "Import": "आयात करें",
+  "Undo this import": "यह आयात पूर्ववत करें",
+  "Move everything this import added to Trash? Files you have edited stay.": "इस आयात से जोड़ी गई हर चीज़ ट्रैश में ले जाएँ? आपकी संपादित फ़ाइलें रहेंगी।",
+  "Couldn't undo the import": "आयात पूर्ववत नहीं हो सका",
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "आयात पूर्ववत किया गया। ट्रैश में ले जाई गईं: {removed}। रखी गईं: {kept}।"
 }

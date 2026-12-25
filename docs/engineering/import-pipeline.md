@@ -179,7 +179,15 @@ variable.
   vault import that encounters a per-file failure retains files created before
   the failure but ends in `failed` rather than claiming a complete archive.
   Importing the same ZIP again skips what was published and finishes the rest.
-  Folders merge by title into the existing tree. A cancel on a queued vault job
+- A vault import runs twice through the worker. The first pass writes a plan to
+  `app.vault_import_plans` and leaves the job `ready`, having added nothing. The
+  user confirms it in Settings, which queues the second pass. `import-plan.ts`
+  skips files already in the account, never overwrites one, and puts a note in
+  the folder of the lecture it cites when its path names exactly one course.
+  Other files keep their folders from the ZIP. `app.vault_import_items` lists
+  what each import made, which is what undo moves to Trash. Files edited since
+  the import stay.
+- Folders merge by title into the existing tree. A cancel on a queued vault job
   takes effect immediately. Jobs whose worker died are expired by the status,
   import-start and export routes: `processing` with no heartbeat for 30
   minutes, or `queued` for 2 hours.
@@ -237,6 +245,8 @@ variable.
 | [`src/lib/marker/vast.ts`](../../src/lib/marker/vast.ts) | Bounded Vast REST routing/polling client |
 | [`src/lib/canvas/extraction-retry.ts`](../../src/lib/canvas/extraction-retry.ts) | Delayed retry schedule |
 | [`src/lib/vault/import-worker.ts`](../../src/lib/vault/import-worker.ts) | Streaming vault import, progress, and cancellation |
+| [`src/lib/vault/import-plan.ts`](../../src/lib/vault/import-plan.ts) | What an import will add, skip and place |
+| [`src/lib/vault/undo-import.ts`](../../src/lib/vault/undo-import.ts) | Moves one import to Trash |
 | [`src/lib/vault/export-worker.ts`](../../src/lib/vault/export-worker.ts) | Streaming vault export, progress, and cancellation |
 | [`src/lib/vault/zip-stream.ts`](../../src/lib/vault/zip-stream.ts) | Untrusted ZIP reader and its limits |
 | [`src/lib/vault/jobs.ts`](../../src/lib/vault/jobs.ts) | Vault job lifecycle: heartbeat, stale expiry, cancel |

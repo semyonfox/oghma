@@ -54,6 +54,12 @@ export function wikiTargetNames(target: string) {
   };
 }
 
+/** Whether a link with folders in it is this exact file. The ZIP may start higher or lower than the vault. */
+export function isVaultPath(target: string, path: string): boolean {
+  const [link, file] = [target, path].map((value) => `/${value.toLowerCase().replace(/\.md$/, "")}`);
+  return target.includes("/") && path.includes("/") && (file.endsWith(link) || link.endsWith(file));
+}
+
 export interface WikiCandidate {
   id: string;
   /** folder titles from the outermost in */

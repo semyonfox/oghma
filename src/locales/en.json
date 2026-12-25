@@ -1527,5 +1527,18 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "Your lecturer has locked this assignment. Ask them when it opens.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.",
   "Show less": "Show less",
-  "Show full comment": "Show full comment"
+  "Show full comment": "Show full comment",
+  "Checking your files...": "Checking your files...",
+  "{count} to add, {skipped} already here": "{count} to add, {skipped} already here",
+  "Nothing new to add. Every file is already here.": "Nothing new to add. Every file is already here.",
+  "Nothing is added until you press Import.": "Nothing is added until you press Import.",
+  "Already here": "Already here",
+  "Top level": "Top level",
+  "Changed since last time, so the old one stays too": "Changed since last time, so the old one stays too",
+  "And {count} more": "And {count} more",
+  "Import": "Import",
+  "Undo this import": "Undo this import",
+  "Move everything this import added to Trash? Files you have edited stay.": "Move everything this import added to Trash? Files you have edited stay.",
+  "Couldn't undo the import": "Couldn't undo the import",
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "Import undone. Moved to Trash: {removed}. Kept: {kept}."
 }

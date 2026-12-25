@@ -35,6 +35,7 @@ vi.mock("@/lib/storage/init", () => ({
 
 import appSql from "@/database/pgsql";
 import { processVaultImport } from "@/lib/vault/import-worker";
+import { undoVaultImport } from "@/lib/vault/undo-import";
 
 const fixture = postgres(requireE2EDatabaseUrl(), { max: 2 });
 const FILES = ["Week 1/a.md", "Week 1/b.md", "Week 1/slides.pdf", "Week 2/a.md", "Week 2/a.md", "photo.png"];
@@ -53,6 +54,20 @@ function buildArchive(): Buffer {
   });
   zip.end();
   return Buffer.concat(chunks);
+}
+
+type Message = Awaited<ReturnType<typeof upload>>;
+
+async function confirmPreview({ jobId }: Message) {
+  await fixture`UPDATE app.vault_import_plans SET confirmed_at = NOW() WHERE job_id = ${jobId}::uuid`;
+  await fixture`UPDATE app.canvas_import_jobs SET status = 'queued' WHERE id = ${jobId}::uuid AND status = 'ready'`;
+}
+
+async function uploadAndConfirm(): Promise<Message> {
+  const message = await upload();
+  await processVaultImport(message);
+  await confirmPreview(message);
+  return message;
 }
 
 async function upload() {
@@ -116,7 +131,7 @@ afterAll(async () => {
 
 describe("interrupted vault import", () => {
   it("resumes a redelivered job while the stalled worker is still running", async () => {
-    const message = await upload();
+    const message = await uploadAndConfirm();
     let release = () => {};
     const stalled = new Promise<number>((resolve) => { release = () => resolve(1); });
     let reachedStall = () => {};
@@ -135,7 +150,7 @@ describe("interrupted vault import", () => {
 
   it("finishes a failed import when the same archive is uploaded again", async () => {
     mocks.extract.mockRejectedValueOnce(new Error("OCR down"));
-    const failed = await upload();
+    const failed = await uploadAndConfirm();
     await expect(processVaultImport(failed)).rejects.toThrow("Could not import 1 file");
     const before = await liveNotes();
     const edited = before.find((note) => note.title === "b.md");
@@ -145,7 +160,7 @@ describe("interrupted vault import", () => {
     await fixture`UPDATE app.notes SET deleted_at = NOW() WHERE note_id = ${trashed.note_id}::uuid`;
     mocks.objects.delete(trashed.s3_key);
 
-    const retry = await upload();
+    const retry = await uploadAndConfirm();
     await processVaultImport(retry);
 
     expect(await jobStatus(retry.jobId)).toBe("complete");
@@ -154,6 +169,30 @@ describe("interrupted vault import", () => {
       note_id: edited.note_id,
       content: "my edit",
     });
+  });
+
+  it("adds nothing before the preview is confirmed, then nothing twice, and undoes the lot", async () => {
+    const message = await upload();
+    await processVaultImport(message);
+    expect(await jobStatus(message.jobId)).toBe("ready");
+    expect(await liveNotes()).toEqual([]);
+
+    await confirmPreview(message);
+    await processVaultImport(message);
+    await expectOneCopyOfEverything();
+    await processVaultImport(await uploadAndConfirm());
+    await expectOneCopyOfEverything();
+
+    const edited = (await liveNotes()).find((note) => note.title === "b.md");
+    if (!edited) throw new Error("expected b.md");
+    await fixture`UPDATE app.notes SET content = 'my edit', edited_at = NOW() WHERE note_id = ${edited.note_id}::uuid`;
+    await expect(undoVaultImport(userId, message.jobId)).resolves.toEqual({ removed: 5, kept: 1 });
+
+    expect(await liveNotes()).toMatchObject([{ note_id: edited.note_id, content: "my edit" }]);
+    const folders = await fixture<{ title: string }[]>`
+      SELECT title FROM app.notes WHERE user_id = ${userId}::uuid AND is_folder AND deleted_at IS NULL
+    `;
+    expect(folders).toEqual([{ title: "Week 1" }]);
   });
 
   it("leaves a job alone when the worker that started it recorded no entries", async () => {

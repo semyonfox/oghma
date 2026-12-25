@@ -1527,5 +1527,18 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "Deine Lehrkraft hat diese Aufgabe gesperrt. Frage nach, wann sie geöffnet wird.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Die Abgabe endete am {date}. Wende dich an deine Lehrkraft, wenn du noch abgeben musst.",
   "Show less": "Weniger anzeigen",
-  "Show full comment": "Ganzen Kommentar anzeigen"
+  "Show full comment": "Ganzen Kommentar anzeigen",
+  "Checking your files...": "Deine Dateien werden geprüft...",
+  "{count} to add, {skipped} already here": "{count} neu, {skipped} bereits vorhanden",
+  "Nothing new to add. Every file is already here.": "Nichts Neues. Alle Dateien sind bereits vorhanden.",
+  "Nothing is added until you press Import.": "Es wird nichts hinzugefügt, bis du auf Importieren drückst.",
+  "Already here": "Bereits vorhanden",
+  "Top level": "Oberste Ebene",
+  "Changed since last time, so the old one stays too": "Seit dem letzten Mal geändert, die alte Version bleibt auch",
+  "And {count} more": "Und {count} weitere",
+  "Import": "Importieren",
+  "Undo this import": "Diesen Import rückgängig machen",
+  "Move everything this import added to Trash? Files you have edited stay.": "Alles, was dieser Import hinzugefügt hat, in den Papierkorb verschieben? Von dir bearbeitete Dateien bleiben.",
+  "Couldn't undo the import": "Der Import konnte nicht rückgängig gemacht werden",
+  "Import undone. Moved to Trash: {removed}. Kept: {kept}.": "Import rückgängig gemacht. In den Papierkorb verschoben: {removed}. Behalten: {kept}."
 }
