@@ -129,7 +129,6 @@ describe("BullMQ queue prefixing", () => {
       MARKER_DISPATCH_QUEUE,
       getCanvasImportQueue,
       getChatGenerationQueue,
-      getExtractRetryQueue,
       getMarkerDispatchQueue,
     } = await import("@/lib/queue");
 
@@ -139,7 +138,6 @@ describe("BullMQ queue prefixing", () => {
     expect(MARKER_DISPATCH_QUEUE).toBe("oghma-dev-marker-dispatch");
 
     getCanvasImportQueue();
-    getExtractRetryQueue();
     getChatGenerationQueue();
     getMarkerDispatchQueue();
 
@@ -148,7 +146,6 @@ describe("BullMQ queue prefixing", () => {
     ).toEqual([
       "oghma-dev-canvas-import",
       "oghma-dev-chat-generation",
-      "oghma-dev-extract-retry",
       "oghma-dev-marker-dispatch",
     ]);
   });
