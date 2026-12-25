@@ -1,0 +1,83 @@
+name: Images
+
+on:
+  push:
+    branches: [main, dev]
+  # a pull request that changes how the images are made builds and publishes them
+  # under a pr tag, which nothing deploys
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - Dockerfile
+      - Dockerfile.worker
+      - .dockerignore
+      - next.config.mjs
+      - scripts/check-image-contents.sh
+      - .github/workflows/images.yml
+
+concurrency:
+  group: images-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+  TAG: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+
+jobs:
+  image:
+    # a fork's token cannot publish
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - image: oghma
+            dockerfile: Dockerfile
+            checks: image-check sourcemaps-check
+          - image: oghma-worker
+            dockerfile: Dockerfile.worker
+            checks: image-check
+    name: ${{ matrix.image }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+      # public by design, it is in every page the browser loads
+      SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+      SENTRY_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build, check and publish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          : "${SENTRY_DSN:?set the NEXT_PUBLIC_SENTRY_DSN variable, or the browser reports no errors}"
+          build() {
+            docker buildx build -f '${{ matrix.dockerfile }}' \
+              --build-arg NEXT_PUBLIC_SENTRY_DSN="$SENTRY_DSN" \
+              --build-arg SENTRY_ENVIRONMENT="$SENTRY_ENVIRONMENT" \
+              --build-arg SENTRY_RELEASE="$COMMIT" \
+              --build-arg SENTRY_KEEP_SOURCEMAPS=1 \
+              --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label app='${{ matrix.image }}' --label env="$SENTRY_ENVIRONMENT" \
+              --label git-commit="$COMMIT" --label git-tree="$(git rev-parse 'HEAD^{tree}')" \
+              "$@" .
+          }
+          # nothing is published until every check has passed
+          for check in ${{ matrix.checks }}; do
+            build --target "$check"
+          done
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [ '${{ matrix.image }}' = oghma ]; then
+            build --target sourcemaps --push -t "$IMAGE-sourcemaps:$TAG"
+          fi
+          # last, so an app image always has its source maps next to it
+          build --push -t "$IMAGE:$TAG"
