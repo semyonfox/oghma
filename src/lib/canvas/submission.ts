@@ -74,6 +74,7 @@ export const submissionReceipt = z.object({
   id: canvasIdSchema,
   receipt: attemptSchema,
 });
+export const rejectedSubmission = z.object({ code: z.literal("canvas_rejected"), reason: z.string().nullable() });
 export type SubmissionReceipt = z.infer<typeof submissionReceipt>;
 
 export const submissionDetails = z.object({
@@ -94,12 +95,12 @@ export const submissionDetails = z.object({
       "excused",
       "attempts",
       "group",
-      "pledge",
       "external",
       "unsupported",
       "unavailable",
     ])
     .nullable(),
+  pledge: z.string().nullable(),
   attempt: z.number().int().nonnegative(),
   allowedAttempts: z.number().int().nonnegative().nullable(),
   history: z.array(attemptSchema),

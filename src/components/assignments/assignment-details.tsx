@@ -48,7 +48,6 @@ function Restriction({ reason }: { reason: NonNullable<SubmissionDetails["restri
     excused: t("You are excused from this assignment."),
     attempts: t("You have used all available attempts."),
     group: t("Submit group work in Canvas so you can check who it covers."),
-    pledge: t("Complete the academic integrity pledge in Canvas."),
     external: t("Open Canvas to use the required submission tool."),
     unsupported: t("This assignment does not accept a file, text or website submission here."),
     unavailable: t("Check submission availability in Canvas."),
