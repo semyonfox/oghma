@@ -72,6 +72,7 @@ interface AssignmentState {
   updateAssignment: (
     id: string,
     data: Partial<Assignment>,
+    options?: { replan?: boolean },
   ) => Promise<Assignment | null>;
   deleteAssignment: (id: string) => Promise<boolean>;
   syncFromCanvas: () => Promise<CanvasSyncResult | null>;
@@ -85,6 +86,13 @@ let assignmentFetchSequence = 0;
 
 function refreshCalendarBlocks() {
   window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+}
+
+// only does anything for people who turned study planning on. the task itself is
+// already saved, so a failed replan waits for the next one
+async function replanStudy() {
+  await fetch("/api/study-plan", { method: "POST" }).catch(() => {});
+  refreshCalendarBlocks();
 }
 
 const useAssignmentStore = create<AssignmentState>()(
@@ -134,13 +142,14 @@ const useAssignmentStore = create<AssignmentState>()(
           if (!res.ok) return null;
           const created = await res.json();
           set((s) => ({ assignments: [created, ...s.assignments] }));
+          if (created.estimated_hours !== null && created.due_at) void replanStudy();
           return created;
         } catch {
           return null;
         }
       },
 
-      updateAssignment: async (id, data) => {
+      updateAssignment: async (id, data, { replan = true } = {}) => {
         try {
           const res = await fetch(`/api/assignments/${id}`, {
             method: "PATCH",
@@ -152,7 +161,9 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.map((a) => (a.id === id ? { ...a, ...updated } : a)),
           }));
-          if (data.status !== undefined) refreshCalendarBlocks();
+          if (replan && (data.estimated_hours !== undefined || data.due_at !== undefined)) {
+            void replanStudy();
+          } else if (data.status !== undefined) refreshCalendarBlocks();
           return updated;
         } catch {
           return null;
@@ -168,7 +179,7 @@ const useAssignmentStore = create<AssignmentState>()(
           set((s) => ({
             assignments: s.assignments.filter((a) => a.id !== id),
           }));
-          refreshCalendarBlocks();
+          void replanStudy();
           return true;
         } catch {
           return false;

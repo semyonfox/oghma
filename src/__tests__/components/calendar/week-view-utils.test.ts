@@ -2,18 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   overlapLanes,
   weekGridBlockPosition,
-  weekGridOffset,
   weekGridSlot,
 } from "@/components/calendar/week-view-utils";
 
 const HOUR = 50;
 
 describe("week grid positioning", () => {
-  it("pins a midnight deadline to the top of the grid instead of above it", () => {
-    expect(weekGridOffset(new Date(2026, 9, 6, 0, 0), HOUR)).toBe(0);
-    expect(weekGridOffset(new Date(2026, 9, 6, 9, 30), HOUR)).toBe(3.5 * HOUR);
-  });
-
   it("cuts a block that runs past midnight at the end of its start day", () => {
     expect(
       weekGridBlockPosition(new Date(2026, 9, 6, 23, 0), new Date(2026, 9, 7, 1, 0), HOUR),

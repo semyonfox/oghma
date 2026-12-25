@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import {
-  CalendarDaysIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -29,6 +28,9 @@ import MobileCalendar from "@/components/calendar/mobile-calendar";
 import CalendarSubscriptionDialog from "@/components/calendar/calendar-subscription-dialog";
 import StudyPlanDialog from "@/components/calendar/study-plan-dialog";
 import DayAgendaDialog from "@/components/calendar/day-agenda-dialog";
+import AddMenu, { PhoneCalendarMenu, type AddKind } from "@/components/calendar/add-menu";
+import ExamDialog from "@/components/calendar/exam-dialog";
+import StudyBlockDialog from "@/components/calendar/study-block-dialog";
 import NewTaskModal from "@/components/assignments/new-task-modal";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import {
@@ -48,7 +50,7 @@ export default function CalendarPage() {
   const [plannerOpen, setPlannerOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskDueAt, setNewTaskDueAt] = useState<string>();
-  const [mobileMonthOpen, setMobileMonthOpen] = useState(false);
+  const [adding, setAdding] = useState<"block" | "exam" | null>(null);
   const {
     view,
     currentDate,
@@ -60,6 +62,9 @@ export default function CalendarPage() {
     setSelectedDate,
     fetchTimeBlocks,
     fetchReviewDates,
+    fetchExams,
+    phoneView,
+    examsError,
     error: blocksError,
     reviewDatesError,
   } = useCalendarStore();
@@ -87,16 +92,21 @@ export default function CalendarPage() {
     setNewTaskOpen(true);
   };
 
+  const add = (kind: AddKind) => {
+    if (kind === "task") openNewTask(selectedDate);
+    else setAdding(kind);
+  };
+
   useEffect(() => {
     setActiveNav("calendar");
   }, [setActiveNav]);
 
   useEffect(() => {
     void fetchAssignments();
-  }, [fetchAssignments]);
+    void fetchExams();
+  }, [fetchAssignments, fetchExams]);
 
-  // the mobile layout always has a month grid to fill, whatever view desktop saved
-  const fetchView = isDesktop === false ? "month" : view;
+  const fetchView = isDesktop === false ? phoneView : view;
   const calendarFetchRange = getCalendarFetchRange(currentDate, fetchView);
   const { startDateKey, endDateKey } = calendarFetchRange;
 
@@ -135,7 +145,9 @@ export default function CalendarPage() {
   });
   const weekStart = parseLocalDateKey(startDateKey) ?? current;
   const weekLabel =
-    view === "week"
+    view === "day"
+      ? current.toLocaleDateString(activeLocale, { weekday: "long", day: "numeric", month: "long" })
+      : view === "week"
       ? t("Week of {date}", {
           date: weekStart.toLocaleDateString(activeLocale, {
             month: "short",
@@ -145,9 +157,9 @@ export default function CalendarPage() {
       : monthYear;
   const moveMobilePeriod = (direction: -1 | 1) => {
     setSelectedDate(
-      mobileMonthOpen
+      phoneView === "month"
         ? addMonthsToDateKey(selectedDate, direction)
-        : addDaysToDateKey(selectedDate, direction * 7),
+        : addDaysToDateKey(selectedDate, phoneView === "day" ? direction : direction * 7),
     );
   };
 
@@ -156,31 +168,15 @@ export default function CalendarPage() {
       <MobileAppHeader
         title={<span aria-label={monthYear}>{mobileMonthYear}</span>}
         actions={
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => moveMobilePeriod(-1)}
-              className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary"
-              aria-label={t("Previous period")}
-            >
-              <ChevronLeftIcon className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={goToToday}
-              className="min-h-11 rounded-radius-md px-2 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
-            >
-              {t("Today")}
-            </button>
-            <button
-              type="button"
-              onClick={() => moveMobilePeriod(1)}
-              className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary"
-              aria-label={t("Next period")}
-            >
-              <ChevronRightIcon className="h-4 w-4" />
-            </button>
-          </div>
+          <>
+            <PhoneCalendarMenu
+              onToday={goToToday}
+              onOpenTasks={() => setTasksOpen(true)}
+              onPlanStudy={() => setPlannerOpen(true)}
+              onSubscribe={() => setSubscribeOpen(true)}
+            />
+            <AddMenu onAdd={add} />
+          </>
         }
       />
 
@@ -249,23 +245,12 @@ export default function CalendarPage() {
                     <span className="hidden max-w-36 truncate @2xl:inline">{t("Plan study time")}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setSubscribeOpen(true)}
-                    className="flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-radius-md px-2 text-xs font-medium text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-                    aria-label={t("Add to calendar app")}
-                    title={t("Add to calendar app")}
-                  >
-                    <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden max-w-36 truncate @2xl:inline">{t("Add to calendar app")}</span>
-                  </button>
-
                   <div
                     role="group"
                     aria-label={t("Calendar")}
                     className="flex h-8 items-center gap-0.5 rounded-full border border-border bg-surface-elevated p-0.5"
                   >
-                    {(["month", "week"] as const).map((option) => (
+                    {(["day", "week", "month"] as const).map((option) => (
                       <button
                         key={option}
                         type="button"
@@ -277,14 +262,15 @@ export default function CalendarPage() {
                             : "text-text-tertiary hover:text-text-secondary"
                         }`}
                       >
-                        {option === "month" ? t("Month") : t("Week")}
+                        {option === "day" ? t("Day") : option === "week" ? t("Week") : t("Month")}
                       </button>
                     ))}
                   </div>
+                  <AddMenu onAdd={add} />
                 </div>
               </header>
 
-              {isDesktop === true && (blocksError || reviewDatesError || assignmentsError) && (
+              {isDesktop === true && (blocksError || reviewDatesError || assignmentsError || examsError) && (
                 <Alert
                   role="alert"
                   variant="error"
@@ -298,6 +284,7 @@ export default function CalendarPage() {
                         onClick={() => {
                           if (assignmentsError) void fetchAssignments();
                           if (blocksError) refreshTimeBlocks();
+                          if (examsError) void fetchExams();
                           if (reviewDatesError) void fetchReviewDates(startDateKey, endDateKey);
                         }}
                       >
@@ -315,14 +302,11 @@ export default function CalendarPage() {
                   </div>
                 ) : isDesktop === false ? (
                   <MobileCalendar
-                    onAddTask={() => openNewTask(selectedDate)}
-                    onOpenTasks={() => setTasksOpen(true)}
-                    onPlanStudy={() => setPlannerOpen(true)}
-                    onSubscribe={() => setSubscribeOpen(true)}
-                    monthOpen={mobileMonthOpen}
-                    onToggleMonth={() => setMobileMonthOpen((open) => !open)}
+                    onAddTask={openNewTask}
+                    onMove={moveMobilePeriod}
                     onRetry={() => {
                       void fetchAssignments();
+                      void fetchExams();
                       refreshCalendar();
                     }}
                   />
@@ -330,11 +314,24 @@ export default function CalendarPage() {
                   <MonthView onSelectDate={() => setDayDetailsOpen(true)} />
                 ) : (
                   <WeekView
+                    days={view === "day" ? 1 : 7}
                     onSelectDate={() => setDayDetailsOpen(true)}
                     onAddTask={openNewTask}
                   />
                 )}
               </div>
+              {isDesktop === true && (
+                <footer className="flex h-9 shrink-0 items-center justify-between gap-4 border-t border-border-subtle bg-surface px-6 text-xs text-text-tertiary">
+                  <span className="truncate">{view !== "month" && t("Drag a study block to move it")}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSubscribeOpen(true)}
+                    className="min-h-6 shrink-0 rounded-radius-sm underline underline-offset-4 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  >
+                    {t("Use these dates in your own calendar app")}
+                  </button>
+                </footer>
+              )}
             </main>
           </Panel>
 
@@ -404,8 +401,19 @@ export default function CalendarPage() {
         onAddTask={() => openNewTask(selectedDate)}
         onRetry={() => {
           void fetchAssignments();
+          void fetchExams();
           refreshCalendar();
         }}
+      />
+      <StudyBlockDialog
+        open={adding === "block"}
+        onClose={() => setAdding(null)}
+        initialDate={selectedDate}
+      />
+      <ExamDialog
+        open={adding === "exam"}
+        onClose={() => setAdding(null)}
+        initialDate={selectedDate}
       />
       {plannerOpen && (
         <StudyPlanDialog

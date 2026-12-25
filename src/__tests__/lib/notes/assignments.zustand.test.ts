@@ -152,4 +152,16 @@ describe("assignment store archive visibility", () => {
     expect(useAssignmentStore.getState().hasLoaded).toBe(true);
     expect(useAssignmentStore.getState().error).toBe("fetch failed");
   });
+
+  it("replans study time when an estimate changes, but not when only the title does", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okJson({ id: "task" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const useAssignmentStore = await loadStore();
+    const replans = () => fetchMock.mock.calls.filter(([url]) => url === "/api/study-plan").length;
+
+    await useAssignmentStore.getState().updateAssignment("task", { title: "Renamed" });
+    expect(replans()).toBe(0);
+    await useAssignmentStore.getState().updateAssignment("task", { estimated_hours: 3 });
+    expect(replans()).toBe(1);
+  });
 });
