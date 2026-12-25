@@ -154,7 +154,13 @@ export function FlowFilterMenu({ filtered, ...filters }: FlowFilterProps & { fil
           className="h-4 w-4"
           aria-hidden="true"
         />
-        Show{filtered ? " (filtered)" : ""}
+        Show
+        {filtered && (
+          <>
+            <span className="sr-only">(filtered)</span>
+            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+          </>
+        )}
       </PopoverButton>
       <PopoverPanel
         anchor="bottom end"
