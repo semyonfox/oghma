@@ -65,7 +65,7 @@ export function FlowSearch({
             }
             if (event.key === "Enter") onSearch();
           }}
-          placeholder="Search notes and topics"
+          placeholder="Search this map"
           className="min-h-8 w-full rounded-radius-md bg-background/70 py-1 pl-8 pr-2 text-base text-text placeholder:text-text-tertiary focus-visible:outline-2 focus-visible:outline-accent md:text-sm xl:w-44 2xl:w-56"
         />
       </label>
@@ -215,7 +215,7 @@ export function FlowBar({
         )}
         {filtered && (
           <span
-            className="pointer-events-none absolute right-2 top-2 h-2 w-2 rounded-full bg-accent xl:hidden"
+            className="pointer-events-none absolute right-2 top-2.5 h-2 w-2 rounded-full bg-accent xl:hidden"
             aria-hidden="true"
           />
         )}

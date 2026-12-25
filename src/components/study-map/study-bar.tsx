@@ -33,7 +33,7 @@ export function StudyBarFrame({ lead, children }: { lead?: ReactNode; children: 
       <div className="flex h-full min-h-0 flex-col">
         <header
           className={clsx(
-            "glass-panel relative z-40 flex min-h-14 shrink-0 items-center gap-1 border-b border-border-subtle px-4 xl:gap-3 xl:px-5",
+            "glass-panel max-lg:bg-surface! relative z-40 flex min-h-14 shrink-0 items-center gap-1 border-b border-border-subtle px-4 xl:gap-3 xl:px-5",
             // the android app already pads below the status bar natively
             !nativeApp && "pt-[env(safe-area-inset-top)]",
           )}
@@ -48,7 +48,7 @@ export function StudyBarFrame({ lead, children }: { lead?: ReactNode; children: 
           </h1>
           <div className="flex min-w-0 flex-1 max-xl:flex-col max-xl:items-start xl:items-center xl:gap-2">
             {lead}
-            <div ref={setStatus} className="max-w-full shrink-0 truncate" />
+            <div ref={setStatus} className="max-w-full shrink-0 truncate text-xs leading-4" />
           </div>
           <div ref={setTools} className="flex shrink-0 items-center gap-1" />
           <Link

@@ -60,7 +60,7 @@ export function ModuleSwitcher({
             : `Module: ${name}`
         }
         disabled={disabled}
-        className={`${islandButton} relative max-w-full shrink! text-text max-xl:-ml-2 max-xl:min-h-7 max-xl:before:absolute max-xl:before:-bottom-4 max-xl:before:inset-x-0 max-xl:before:-top-2`}
+        className={`${islandButton} relative max-w-full shrink! text-text! max-xl:-ml-2 max-xl:min-h-7 max-xl:before:absolute max-xl:before:-bottom-4 max-xl:before:inset-x-0 max-xl:before:-top-2`}
       >
         <RectangleStackIcon className="h-4 w-4 shrink-0 max-xl:hidden" aria-hidden="true" />
         <span className="min-w-0 truncate text-lg font-semibold leading-tight xl:max-w-[16rem] xl:text-sm">
