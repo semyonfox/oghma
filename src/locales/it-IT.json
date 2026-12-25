@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "“{title}” verrà eliminata per sempre.",
   "No tasks match your search": "Nessuna attività corrisponde alla ricerca",
   "No course": "Nessun corso",
-  "Another course...": "Altro corso..."
+  "Another course...": "Altro corso...",
+  "What are you working on?": "A cosa stai lavorando?",
+  "No task, just the timer": "Nessuna attività, solo il timer",
+  "Due {date}": "Scadenza: {date}"
 }

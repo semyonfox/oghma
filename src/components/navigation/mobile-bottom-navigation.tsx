@@ -203,7 +203,7 @@ export default function MobileBottomNavigation({
             disabled={phase !== "idle"}
             onClick={() => {
               setMoreOpen(false);
-              void usePomodoroStore.getState().start({});
+              usePomodoroStore.getState().openPicker();
             }}
           >
             <ClockIcon className="h-6 w-6" aria-hidden="true" />

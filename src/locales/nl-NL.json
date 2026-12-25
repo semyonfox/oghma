@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "‘{title}’ wordt definitief verwijderd.",
   "No tasks match your search": "Geen taken gevonden voor je zoekopdracht",
   "No course": "Geen vak",
-  "Another course...": "Ander vak..."
+  "Another course...": "Ander vak...",
+  "What are you working on?": "Waar werk je aan?",
+  "No task, just the timer": "Geen taak, alleen de timer",
+  "Due {date}": "Inleveren: {date}"
 }

@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "“{title}” will be gone for good.",
   "No tasks match your search": "No tasks match your search",
   "No course": "No course",
-  "Another course...": "Another course..."
+  "Another course...": "Another course...",
+  "What are you working on?": "What are you working on?",
+  "No task, just the timer": "No task, just the timer",
+  "Due {date}": "Due {date}"
 }

@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "سيتم حذف «{title}» نهائيًا.",
   "No tasks match your search": "لا توجد مهام تطابق بحثك",
   "No course": "بدون مقرر",
-  "Another course...": "مقرر آخر..."
+  "Another course...": "مقرر آخر...",
+  "What are you working on?": "على ماذا تعمل؟",
+  "No task, just the timer": "بلا مهمة، المؤقت فقط",
+  "Due {date}": "التسليم {date}"
 }

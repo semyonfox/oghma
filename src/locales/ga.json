@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "Scriosfar “{title}” go buan.",
   "No tasks match your search": "Níl aon tasc ag teacht le do chuardach",
   "No course": "Gan chúrsa",
-  "Another course...": "Cúrsa eile..."
+  "Another course...": "Cúrsa eile...",
+  "What are you working on?": "Cad air a bhfuil tú ag obair?",
+  "No task, just the timer": "Gan tasc, an t-amadóir amháin",
+  "Due {date}": "Le críochnú {date}"
 }

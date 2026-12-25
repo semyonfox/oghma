@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "“{title}”将被永久删除。",
   "No tasks match your search": "没有符合搜索条件的任务",
   "No course": "无课程",
-  "Another course...": "其他课程..."
+  "Another course...": "其他课程...",
+  "What are you working on?": "你在做什么？",
+  "No task, just the timer": "不选任务，只计时",
+  "Due {date}": "截止：{date}"
 }

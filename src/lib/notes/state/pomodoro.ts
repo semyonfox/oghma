@@ -35,7 +35,10 @@ interface PomodoroState {
   // bumped for every focus phase so a slow start request can't attach its
   // session to a later phase
   focusRun: number;
+  picking: boolean;
 
+  openPicker: () => void;
+  closePicker: () => void;
   start: (opts: {
     assignmentId?: string;
     assignmentTitle?: string;
@@ -199,6 +202,12 @@ const usePomodoroStore = create<PomodoroState>()(
         completedFocusSessions: 0,
         totalMinutesLogged: 0,
         focusRun: 0,
+        picking: false,
+
+        openPicker: () => {
+          if (get().phase === "idle") set({ picking: true });
+        },
+        closePicker: () => set({ picking: false }),
 
         start: async (opts) => {
           const previous = get();
@@ -209,6 +218,7 @@ const usePomodoroStore = create<PomodoroState>()(
           const run = previous.focusRun + 1;
           // state flips first so the UI responds and repeat clicks see a running timer
           set({
+            picking: false,
             phase: "focus",
             paused: false,
             assignmentId: opts.assignmentId ?? null,

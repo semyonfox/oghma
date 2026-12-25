@@ -19,7 +19,6 @@ interface SidebarNavigationProps {
   onSearchClick: () => void;
   onFocusClick: () => void;
   focusActive: boolean;
-  focusStarting: boolean;
   focusTitle: string;
   offlineAvailable: boolean;
   children?: ReactNode;
@@ -45,7 +44,6 @@ export default function SidebarNavigation({
   onSearchClick,
   onFocusClick,
   focusActive,
-  focusStarting,
   focusTitle,
   offlineAvailable,
   children,
@@ -119,10 +117,9 @@ export default function SidebarNavigation({
               <button
                 type="button"
                 onClick={onFocusClick}
-                disabled={focusActive || focusStarting}
+                disabled={focusActive}
                 aria-pressed={focusActive}
-                aria-busy={focusStarting}
-                title={focusStarting ? t("Loading...") : focusTitle}
+                title={focusTitle}
                 className={`${ROW} ${focusActive ? ROW_ACTIVE : ROW_IDLE}`}
               >
                 <ClockIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />

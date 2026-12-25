@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
     openRightPanelTab: vi.fn(),
     globalSearchOpen: vi.fn(),
     pathname: "/notes",
-    pomodoroStart: vi.fn(async () => {}),
+    openFocusPicker: vi.fn(),
     pomodoroPhase: "idle",
   };
 });
@@ -52,7 +52,7 @@ vi.mock("@/lib/global-search/state", () => ({
 vi.mock("@/lib/notes/state/pomodoro", () => ({
   __esModule: true,
   default: (selector: (value: unknown) => unknown) =>
-    selector({ phase: mocks.pomodoroPhase, start: mocks.pomodoroStart }),
+    selector({ phase: mocks.pomodoroPhase, openPicker: mocks.openFocusPicker }),
 }));
 
 import PrimaryNavigation from "@/components/navigation/primary-navigation";
@@ -105,13 +105,12 @@ describe("PrimaryNavigation AI chat entry", () => {
     ).toBe("page");
   });
 
-  it("starts a generic focus session from the navigation rail", async () => {
+  it("asks what to focus on from the navigation rail", async () => {
     render(React.createElement(PrimaryNavigation));
 
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Focus" })); });
 
-    expect(mocks.pomodoroStart).toHaveBeenCalledTimes(1);
-    expect(mocks.pomodoroStart).toHaveBeenCalledWith({});
+    expect(mocks.openFocusPicker).toHaveBeenCalledTimes(1);
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
@@ -128,19 +127,7 @@ describe("PrimaryNavigation AI chat entry", () => {
     expect(button.getAttribute("title")).toBe("Focus session in progress");
 
     fireEvent.click(button);
-    expect(mocks.pomodoroStart).not.toHaveBeenCalled();
-  });
-
-  it("prevents repeated focus starts while waiting", async () => {
-    let finish!: () => void;
-    mocks.pomodoroStart.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
-    render(React.createElement(PrimaryNavigation));
-    const button = screen.getByRole("button", { name: "Focus" });
-    fireEvent.click(button);
-    fireEvent.click(button);
-    expect(mocks.pomodoroStart).toHaveBeenCalledTimes(1);
-    expect(button.getAttribute("aria-busy")).toBe("true");
-    await act(async () => { finish(); });
+    expect(mocks.openFocusPicker).not.toHaveBeenCalled();
   });
 
   it("gives every rail control a visible keyboard focus ring", () => {

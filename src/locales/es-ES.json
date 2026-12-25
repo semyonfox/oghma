@@ -1547,5 +1547,8 @@
   "“{title}” will be gone for good.": "«{title}» se eliminará para siempre.",
   "No tasks match your search": "Ninguna tarea coincide con tu búsqueda",
   "No course": "Sin curso",
-  "Another course...": "Otro curso..."
+  "Another course...": "Otro curso...",
+  "What are you working on?": "¿En qué estás trabajando?",
+  "No task, just the timer": "Sin tarea, solo el temporizador",
+  "Due {date}": "Entrega: {date}"
 }
