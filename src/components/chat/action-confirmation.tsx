@@ -71,6 +71,7 @@ export default function ActionConfirmation({ actionId }: { actionId: string }) {
     if (!currentAction) return;
     setBusy(true);
     setError("");
+    let refused = false;
     const run = async () => {
       const response = await fetch(`/api/chat/actions/${actionId}`, {
         method: "POST",
@@ -78,6 +79,7 @@ export default function ActionConfirmation({ actionId }: { actionId: string }) {
         body: JSON.stringify({ decision }),
       });
       if (!response.ok) {
+        refused = response.status === 429;
         const problem = errorSchema.safeParse(await response.json().catch(() => null));
         throw new Error(problem.success ? problem.data.error : "That did not work. Check before you ask again.");
       }
@@ -105,7 +107,7 @@ export default function ActionConfirmation({ actionId }: { actionId: string }) {
     await run()
       .catch((error: unknown) => {
         setError(userMessage(error, "That did not work. Check before you ask again."));
-        if (decision === "approve")
+        if (decision === "approve" && !refused)
           setAction((current) => (current?.id === actionId ? { ...current, status: "failed" } : current));
       })
       .finally(() => {
@@ -141,11 +143,14 @@ function ChangeCard({ action, preview, busy, decide }: CardProps & { preview: Ac
   const { t } = useI18n();
   if (action.status !== "pending") {
     const done = action.status === "completed";
+    const canUndo = action.can_undo && !action.undone;
+    const href = done && !action.undone ? preview.href : undefined;
+    const room = href && canUndo ? "pr-32" : href || canUndo ? "pr-16" : "";
     return (
-      <div className="my-3 flex flex-wrap items-start gap-x-1 rounded-radius-lg border border-border-subtle bg-surface py-1 pl-4 pr-2 text-sm">
+      <div className="relative my-3 rounded-radius-lg border border-border-subtle bg-surface px-4 py-1 text-sm">
         {done ? (
-          <details className="group min-w-0 flex-1">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-text lg:min-h-9 [&::-webkit-details-marker]:hidden">
+          <details className="group">
+            <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-text lg:min-h-9 [&::-webkit-details-marker]:hidden ${room}`}>
               <span role="status">{action.undone ? `Undone: ${preview.done}` : preview.done}</span>
               <ChevronDownIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-text-secondary transition-transform group-open:rotate-180" />
             </summary>
@@ -154,12 +159,12 @@ function ChangeCard({ action, preview, busy, decide }: CardProps & { preview: Ac
         ) : (
           <p role="status" className="py-2 text-text">{action.status === "rejected" ? "Nothing changed" : "Not done"}</p>
         )}
-        {done && !action.undone && preview.href && (
-          <Link href={preview.href} className={`${quietButton} inline-flex items-center`}>{t("Open")}</Link>
-        )}
-        {action.can_undo && !action.undone && (
-          <button type="button" className={quietButton} disabled={busy} onClick={() => void decide("undo")}>{t("Undo")}</button>
-        )}
+        <div className="absolute right-2 top-1 flex">
+          {href && <Link href={href} className={`${quietButton} inline-flex items-center`}>{t("Open")}</Link>}
+          {canUndo && (
+            <button type="button" className={quietButton} disabled={busy} onClick={() => void decide("undo")}>{t("Undo")}</button>
+          )}
+        </div>
       </div>
     );
   }
