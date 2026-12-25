@@ -148,7 +148,7 @@ export default function AssignmentTracker({
   const actionSize = compact
     ? "h-8 w-8 max-lg:h-11 max-lg:w-11"
     : "h-11 w-11";
-  const titleHeight = compact ? "min-h-8" : "min-h-11";
+  const titleHeight = compact ? "min-h-8 max-lg:min-h-11" : "min-h-11";
   const detailsIndent = compact ? "pl-10 max-lg:pl-[3.25rem]" : "pl-[4.5rem]";
   const formatHours = new Intl.NumberFormat(activeLocale, {
     maximumFractionDigits: 2,
@@ -432,7 +432,7 @@ export default function AssignmentTracker({
               type="button"
               onClick={(event) => void handleToggleDone(assignment, event.currentTarget)}
               disabled={updatingTaskId === assignment.id}
-              className={`relative z-20 flex ${completed ? "h-8 min-w-16" : actionSize} shrink-0 items-center justify-center gap-1 rounded-radius-md px-1 text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50`}
+              className={`relative z-20 flex ${completed ? "h-8 min-w-16 max-lg:h-11" : actionSize} shrink-0 items-center justify-center gap-1 rounded-radius-md px-1 text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50`}
               aria-label={completed ? t("Undo") : assignment.source === "canvas" ? t("Mark done in OghmaNotes only") : t("Mark as done")}
               title={assignment.source === "canvas" ? t("This only changes your task list. Open the assignment to submit.") : undefined}
               aria-pressed={completed}
@@ -597,7 +597,7 @@ export default function AssignmentTracker({
         {/* fetch scope, archived courses and course management are occasional, so they share one menu */}
         <Popover className="relative">
           <PopoverButton
-            className={`flex ${compact ? "h-8" : "h-11"} w-8 shrink-0 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle data-[open]:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 max-lg:w-11 ${includeAll || includeArchived ? "text-accent" : ""}`}
+            className={`flex ${compact ? "h-8 max-lg:h-11" : "h-11"} w-8 shrink-0 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle data-[open]:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 max-lg:w-11 ${includeAll || includeArchived ? "text-accent" : ""}`}
             aria-label={t("View")}
             title={t("View")}
           >
@@ -660,7 +660,7 @@ export default function AssignmentTracker({
           type="button"
           onClick={() => void handleSync()}
           disabled={syncing}
-          className={`flex ${compact ? "h-8" : "h-11"} w-8 shrink-0 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 max-lg:w-11`}
+          className={`flex ${compact ? "h-8 max-lg:h-11" : "h-11"} w-8 shrink-0 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 max-lg:w-11`}
           aria-label={t("Sync from Canvas")}
           title={t("Sync from Canvas")}
         >
