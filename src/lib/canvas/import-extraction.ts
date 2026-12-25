@@ -14,6 +14,7 @@ import {
  */
 
 export { PROCESSABLE_TYPES, resolveMimeType } from "./file-types";
+import { isCanvasFileRestricted } from "./assignment-materials";
 import { resolveMimeType } from "./file-types";
 import { markCanvasTokenInvalid } from "./credentials";
 import { createHash } from "node:crypto";
@@ -369,7 +370,7 @@ export async function processCanvasFile({
     }
     // a lecturer can lock or hide a file between discovery and extraction, and the
     // shared source cache would otherwise still hand this user its content
-    if (file.locked_for_user || file.hidden_for_user) {
+    if (isCanvasFileRestricted(file)) {
       await setImportStatus(importRecordId, "forbidden", {
         message: file.lock_explanation || "File is locked or hidden for this Canvas user",
       }, activeJobId);

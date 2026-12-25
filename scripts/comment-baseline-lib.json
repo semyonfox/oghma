@@ -20,7 +20,7 @@
   "calendar/ical.ts": 8,
   "calendar/pomodoro.ts": 3,
   "calendar/time-blocks.ts": 3,
-  "canvas/assignment-materials.ts": 3,
+  "canvas/assignment-materials.ts": 4,
   "canvas/async-limiter.ts": 5,
   "canvas/cancel-import-jobs.ts": 7,
   "canvas/canvas-folders.ts": 13,

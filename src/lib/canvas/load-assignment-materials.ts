@@ -39,7 +39,7 @@ export async function loadMaterials(context: RouteParamsContext<{ id: string }>)
     const mime = resolveMimeType(file?.display_name, file?.content_type);
     const supported = !!mime && PROCESSABLE_TYPES.has(mime);
     const status = imported?.deleted ? "trashed"
-      : imported?.status === "complete" ? (imported.note_id ? "imported" : "unavailable")
+      : imported?.status === "complete" ? (imported.note_id ? "imported" : unavailable ? "unavailable" : "unsupported")
       : unavailable ? "unavailable"
       : !supported ? "unsupported"
       : imported && !isFailedCanvasImport(imported.status) ? "importing"

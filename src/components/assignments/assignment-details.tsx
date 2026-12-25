@@ -156,15 +156,16 @@ export default function AssignmentDetails({
     feedback: t("Feedback"),
     history: t("Attempts"),
   };
+  const unopened = !!item.unlock_at && Date.parse(item.unlock_at) > now;
   const showForm = details && endpoint && !details.restriction && !sent;
 
-  function dateLabel(label: string, value: string | null | undefined, empty?: string) {
-    if (!value) return empty && <span>{empty}</span>;
+  function dateLabel(label: string, value: string | null | undefined, empty?: string, className = "") {
+    if (!value && !empty) return null;
     return (
-      <span>
-        <span className="text-text-tertiary">{label}</span>{" "}
-        <time dateTime={value}>{formatDate(value, activeLocale)}</time>
-      </span>
+      <div className={`min-w-0 ${className}`}>
+        <dt className="text-text-tertiary">{label}</dt>
+        <dd>{value ? <time dateTime={value}>{formatDate(value, activeLocale)}</time> : empty}</dd>
+      </div>
     );
   }
 
@@ -174,24 +175,35 @@ export default function AssignmentDetails({
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
         <DialogPanel
           {...swipe}
-          className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-radius-xl border border-border bg-surface-overlay text-text shadow-float sm:max-h-[90dvh] sm:max-w-2xl sm:rounded-radius-xl"
+          className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-radius-xl border border-border bg-surface-overlay text-text shadow-float sm:h-[min(44rem,calc(100dvh-2rem))] sm:max-w-2xl sm:rounded-radius-xl"
         >
-          <div className="flex max-h-[34dvh] shrink-0 items-start gap-3 overflow-y-auto px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+          <div className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="max-w-full truncate text-xs text-text-secondary">
+              <div className="flex items-baseline gap-x-3 whitespace-nowrap">
+                <p className="min-w-0 truncate text-xs text-text-secondary">
                   {assignment.course_name ?? t("Tasks")}
                 </p>
                 {details && !sent && <WorkStatus item={item} now={now} dateShown />}
               </div>
-              <DialogTitle className="mt-1 line-clamp-3 font-serif text-xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
-                {item.name}
-              </DialogTitle>
-              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs tabular-nums text-text-secondary sm:text-sm">
-                {dateLabel(t("Due"), item.due_at, t("No due date"))}
-                {dateLabel(t("Available from"), item.unlock_at)}
-                {details && dateLabel(t("Available until"), item.lock_at, t("No closing date"))}
+              <div className="mt-1 min-h-[2lh] text-xl leading-tight sm:text-2xl sm:leading-tight [@media(max-height:30rem)]:min-h-0">
+                <DialogTitle
+                  title={item.name}
+                  className="line-clamp-2 font-serif font-semibold tracking-tight [overflow-wrap:anywhere] [@media(max-height:30rem)]:line-clamp-1"
+                >
+                  {item.name}
+                </DialogTitle>
               </div>
+              <dl className="mt-2 flex gap-x-4 text-xs tabular-nums text-text-secondary sm:gap-x-8 sm:text-sm [@media(max-height:30rem)]:hidden">
+                {dateLabel(t("Due"), item.due_at, t("No due date"))}
+                {endpoint &&
+                  dateLabel(
+                    t("Available until"),
+                    item.lock_at,
+                    details ? t("No closing date") : "–",
+                    unopened ? "max-sm:hidden" : "",
+                  )}
+                {unopened && dateLabel(t("Available from"), item.unlock_at)}
+              </dl>
             </div>
             <button
               type="button"
@@ -203,7 +215,7 @@ export default function AssignmentDetails({
               <XMarkIcon className="size-5" />
             </button>
           </div>
-          {details && (
+          {endpoint && (
             <div className="flex shrink-0 border-b border-border-subtle px-2 sm:gap-4 sm:px-5">
               {(["brief", "submit", "feedback", "history"] as const).map((key) => (
                 <button
@@ -223,7 +235,7 @@ export default function AssignmentDetails({
           {showForm && (
             <div
               hidden={section !== "submit"}
-              className={section === "submit" ? "flex min-h-0 flex-col" : "hidden"}
+              className={section === "submit" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
             >
               <SubmissionForm
                 key={details.reviewKey}
@@ -239,7 +251,9 @@ export default function AssignmentDetails({
           )}
           {(!showForm || section !== "submit") && (
             <AssignmentPanel
+              key={section}
               url={details?.url}
+              pending={loading}
               action={
                 section !== "submit" &&
                 details &&

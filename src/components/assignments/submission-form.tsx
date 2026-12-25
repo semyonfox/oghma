@@ -262,7 +262,7 @@ export default function SubmissionForm({
 
   return (
     <form
-      className="flex min-h-0 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
       onSubmit={(event) => {
         event.preventDefault();
         if (valid && !picking && !closed) setReview(true);

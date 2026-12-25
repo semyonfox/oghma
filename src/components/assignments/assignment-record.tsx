@@ -11,28 +11,32 @@ import { formatDate, formatFileSize, formatScore } from "./coursework-labels";
 
 export function AssignmentPanel({
   url,
+  pending,
   action,
   children,
 }: {
   url?: string;
+  pending?: boolean;
   action?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useI18n();
   return (
     <>
-      <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
-      {url && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-4 pb-[max(0.75rem,var(--safe-bottom))] pt-3 sm:px-6">
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline"
-          >
-            {t("Open in Canvas")}
-            <ArrowTopRightOnSquareIcon className="hidden size-4 min-[360px]:block" aria-hidden="true" />
-          </a>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 [scrollbar-gutter:stable] py-4 sm:px-6 sm:py-5">{children}</div>
+      {(url || pending) && (
+        <div className="flex min-h-[calc(4.25rem+1px)] shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-4 pb-[max(0.75rem,var(--safe-bottom))] pt-3 sm:px-6">
+          {url && (
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+            >
+              {t("Open in Canvas")}
+              <ArrowTopRightOnSquareIcon className="hidden size-4 min-[360px]:block" aria-hidden="true" />
+            </a>
+          )}
           {action}
         </div>
       )}
