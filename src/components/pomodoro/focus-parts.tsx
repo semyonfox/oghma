@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { CheckIcon, ForwardIcon, PauseIcon, PlayIcon, StopIcon } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useFocusTimer from "./use-focus-timer";
@@ -16,30 +15,46 @@ const SIZES = {
   view: "min-h-12 min-w-[7.5rem] flex-1 px-4 text-base sm:flex-none",
 };
 
-export function FocusControls({ size }: { size: keyof typeof SIZES }) {
-  const { t } = useI18n();
-  const { complete, paused, pause, resume, skip, stop } = useFocusTimer();
-  const button = (label: string, icon: ReactNode, run: () => void, style: string) => (
+type Size = keyof typeof SIZES;
+
+function Control({ size, label, icon: Icon, onClick, primary = false }: {
+  size: Size;
+  label: string;
+  icon: typeof PlayIcon;
+  onClick: () => void;
+  primary?: boolean;
+}) {
+  const named = size === "view";
+  return (
     <button
       type="button"
-      onClick={run}
-      aria-label={size === "view" ? undefined : label}
-      title={size === "view" ? undefined : label}
-      className={`${CONTROL} ${SIZES[size]} ${style}`}
+      onClick={onClick}
+      aria-label={named ? undefined : label}
+      title={named ? undefined : label}
+      className={`${CONTROL} ${SIZES[size]} ${primary ? PRIMARY : QUIET}`}
     >
-      {icon}
-      {size === "view" && label}
+      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+      {named && label}
     </button>
   );
+}
 
-  if (complete) return button(t("Done"), <CheckIcon className="h-5 w-5" aria-hidden="true" />, stop, PRIMARY);
+export function FocusControls({ size }: { size: Size }) {
+  const { t } = useI18n();
+  const { complete, paused, pause, resume, skip, stop } = useFocusTimer();
+
+  if (complete) return <Control size={size} label={t("Done")} icon={CheckIcon} onClick={stop} primary />;
   return (
     <>
-      {paused
-        ? button(t("Resume"), <PlayIcon className="h-5 w-5" aria-hidden="true" />, resume, PRIMARY)
-        : button(t("Pause"), <PauseIcon className="h-5 w-5" aria-hidden="true" />, pause, PRIMARY)}
-      {button(t("Skip"), <ForwardIcon className="h-5 w-5" aria-hidden="true" />, skip, QUIET)}
-      {button(t("End session"), <StopIcon className="h-5 w-5" aria-hidden="true" />, stop, QUIET)}
+      <Control
+        size={size}
+        label={paused ? t("Resume") : t("Pause")}
+        icon={paused ? PlayIcon : PauseIcon}
+        onClick={paused ? resume : pause}
+        primary
+      />
+      <Control size={size} label={t("Skip")} icon={ForwardIcon} onClick={skip} />
+      <Control size={size} label={t("End session")} icon={StopIcon} onClick={stop} />
     </>
   );
 }
