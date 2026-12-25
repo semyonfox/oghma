@@ -351,11 +351,6 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                     <XMarkIcon className="h-3 w-3" />
                   </button>
                   <div className="flex h-full items-start gap-1">
-                    <span
-                      aria-hidden="true"
-                      className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${block.completed ? "bg-success-500" : "bg-accent"}`}
-                      style={block.courseColor && !block.completed ? { backgroundColor: block.courseColor } : undefined}
-                    />
                     <button
                       type="button"
                       onClick={(event) => {
@@ -367,7 +362,8 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                           event.currentTarget,
                         );
                       }}
-                      className="touch-target-44 relative shrink-0 text-text-tertiary transition-colors hover:text-accent"
+                      className="touch-target-44 relative shrink-0 text-accent"
+                      style={block.courseColor ? { color: block.courseColor } : undefined}
                       aria-label={
                         block.completed
                           ? t("Mark incomplete")
