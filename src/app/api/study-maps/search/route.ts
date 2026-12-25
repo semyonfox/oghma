@@ -1,3 +1,4 @@
+import { issueMessage } from "@/lib/user-message";
 import { NextResponse } from "next/server";
 import { ApiError, requireAuth, withErrorHandler } from "@/lib/api-error";
 import {
@@ -18,7 +19,7 @@ export const GET = withErrorHandler(async (request) => {
   if (!parsed.success)
     throw new ApiError(
       400,
-      parsed.error.issues[0]?.message ?? "Invalid search filters",
+      issueMessage(parsed.error, "Invalid search filters"),
     );
   return NextResponse.json(
     await searchStudyMaterials(user.user_id, parsed.data),

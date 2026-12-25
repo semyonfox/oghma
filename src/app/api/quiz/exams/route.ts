@@ -19,7 +19,7 @@ export const POST = withErrorHandler(async (request) => {
   const input = await readStudyBody(request, examInput);
   await validateExamScope(user.user_id, input);
   const [exam] =
-    await sql`INSERT INTO app.study_exams (user_id, name, exam_at, canvas_course_id, study_map_id, note_ids)
-    VALUES (${user.user_id}::uuid, ${input.name}, ${input.exam_at}::timestamptz, ${input.canvas_course_id}::bigint, ${input.study_map_id}::uuid, ${input.note_ids}::uuid[]) RETURNING id`;
+    await sql`INSERT INTO app.study_exams (user_id, name, exam_at, canvas_course_id, study_map_id, note_ids, estimated_hours)
+    VALUES (${user.user_id}::uuid, ${input.name}, ${input.exam_at}::timestamptz, ${input.canvas_course_id}::bigint, ${input.study_map_id}::uuid, ${input.note_ids}::uuid[], ${input.estimated_hours ?? null}) RETURNING id`;
   return NextResponse.json(exam, { status: 201 });
 });

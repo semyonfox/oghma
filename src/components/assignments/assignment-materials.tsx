@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import { explanationSchema, type Explanation } from "@/lib/canvas/assignment-file-explanation";
@@ -168,7 +169,7 @@ export default function AssignmentMaterials({
     };
     await run()
       .catch((error: unknown) => {
-        setError(error instanceof Error ? error.message : "Could not import materials. Try again.");
+        setError(userMessage(error, "Could not import materials. Try again."));
       })
       .finally(() => {
         setSaving(false);

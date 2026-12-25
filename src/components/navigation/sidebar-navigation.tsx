@@ -2,14 +2,13 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDownTrayIcon, ClockIcon, Cog6ToothIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
+import { ArrowDownTrayIcon, Cog6ToothIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import BrandLogo from "@/components/brand-logo";
 import CanvasImportIndicator from "@/components/canvas/canvas-import-indicator";
+import FocusMenuCard from "@/components/pomodoro/focus-menu-card";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import usePomodoroStore from "@/lib/notes/state/pomodoro";
 import { postNativeOfflineOpen } from "@/lib/native-app";
 import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "./nav-items";
-import useMenuHeadings from "./use-menu-headings";
 import useSidebarSummary from "./use-sidebar-summary";
 
 interface SidebarNavigationProps {
@@ -17,10 +16,6 @@ interface SidebarNavigationProps {
   homeHref: string;
   onNavClick: (item: NavItem) => void;
   onSearchClick: () => void;
-  onFocusClick: () => void;
-  focusActive: boolean;
-  focusStarting: boolean;
-  focusTitle: string;
   offlineAvailable: boolean;
   children?: ReactNode;
 }
@@ -30,12 +25,6 @@ const ROW =
 const ROW_ACTIVE = "atlas-raised font-medium text-text";
 const ROW_IDLE = "text-text-secondary hover:bg-subtle hover:text-text";
 
-function formatClock(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
 // desktop shell from the Atlas mockups: labelled nav, the page's own section,
 // then the signed-in account with Canvas import status beside it
 export default function SidebarNavigation({
@@ -43,18 +32,12 @@ export default function SidebarNavigation({
   homeHref,
   onNavClick,
   onSearchClick,
-  onFocusClick,
-  focusActive,
-  focusStarting,
-  focusTitle,
   offlineAvailable,
   children,
 }: SidebarNavigationProps) {
   const { t } = useI18n();
-  const secondsRemaining = usePomodoroStore((state) => state.secondsRemaining);
   const { name, email, avatarUrl, dueCount } = useSidebarSummary();
   const accountLabel = name || email;
-  const headings = useMenuHeadings();
   const settingsActive = activeSection === "settings";
 
   return (
@@ -85,15 +68,8 @@ export default function SidebarNavigation({
         {NAV_GROUPS.map((group, index) => (
           <div
             key={group.id}
-            role={headings ? "group" : undefined}
-            aria-labelledby={headings ? `menu-group-${group.id}` : undefined}
-            className={`flex flex-col gap-0.5 ${index > 0 || headings ? "mt-2.5" : ""}`}
+            className={`flex flex-col gap-0.5 ${index > 0 ? "mt-2.5" : ""}`}
           >
-            {headings && (
-              <span id={`menu-group-${group.id}`} className="px-2.5 pb-0.5 text-xs font-semibold text-text-tertiary">
-                {t(group.labelKey)}
-              </span>
-            )}
             {group.items.map((item) => {
               const Icon = item.icon;
               const isActive = activeSection === item.section;
@@ -116,23 +92,7 @@ export default function SidebarNavigation({
               );
             })}
             {group.id === "plan" && (
-              <button
-                type="button"
-                onClick={onFocusClick}
-                disabled={focusActive || focusStarting}
-                aria-pressed={focusActive}
-                aria-busy={focusStarting}
-                title={focusStarting ? t("Loading...") : focusTitle}
-                className={`${ROW} ${focusActive ? ROW_ACTIVE : ROW_IDLE}`}
-              >
-                <ClockIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-left">{t("Focus")}</span>
-                {focusActive && (
-                  <span className="font-mono text-[11px] tabular-nums text-text-tertiary">
-                    {formatClock(secondsRemaining)}
-                  </span>
-                )}
-              </button>
+              <FocusMenuCard rowClassName={ROW} />
             )}
           </div>
         ))}

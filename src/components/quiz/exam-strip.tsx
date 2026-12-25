@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { replanStudy } from "@/lib/notes/state/assignments";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
 import type { QuizDashboardCourse } from "@/lib/quiz/types";
 import type { loadExamPlans } from "@/lib/quiz/exams";
@@ -104,6 +105,7 @@ export default function ExamStrip({
       if (!res.ok) setError(true);
       else {
         if (editing?.id === id) reset();
+        void replanStudy();
         await reload();
       }
     } catch {
@@ -219,6 +221,7 @@ export default function ExamStrip({
               if (!res.ok) setError(true);
               else {
                 reset();
+                void replanStudy();
                 await reload();
               }
             } catch {

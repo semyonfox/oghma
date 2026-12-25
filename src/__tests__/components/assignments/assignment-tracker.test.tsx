@@ -28,6 +28,7 @@ const assignment: Assignment = {
 let displayedAssignments = [assignment];
 let selectedTab: AssignmentTab = "late";
 const updateAssignment = vi.fn();
+const deleteAssignment = vi.fn().mockResolvedValue(true);
 
 vi.mock("@/lib/notes/hooks/use-i18n", () => ({
   default: () => ({ t: (key: string) => key, activeLocale: "en" }),
@@ -44,6 +45,7 @@ vi.mock("@/lib/notes/state/assignments", () => ({
     includeArchived: false,
     fetchAssignments: vi.fn().mockResolvedValue(undefined),
     updateAssignment,
+    deleteAssignment,
   }),
 }));
 vi.mock("@/lib/notes/state/pomodoro", () => ({ default: () => vi.fn() }));
@@ -71,12 +73,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function chooseAction(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: "Actions for {title}" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
 describe("assignment tracker", () => {
   it.each(["compact", "full"] as const)("schedules a linked assignment from the %s tracker", async (surface) => {
     const createTimeBlock = vi.fn().mockResolvedValue({ id: "block-1" });
     useCalendarStore.setState({ createTimeBlock, timeBlocks: [] });
     render(<AssignmentTracker surface={surface} />);
-    fireEvent.click(screen.getByRole("button", { name: "Schedule {title}" }));
+    await chooseAction("Add study block");
     const dialog = await screen.findByRole("dialog", { name: "Add study block" });
     expect(within(dialog).getByLabelText("Title").getAttribute("readonly")).not.toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Date"), { target: { value: "2026-12-01" } });
@@ -131,15 +138,42 @@ describe("assignment tracker", () => {
     expect(screen.queryByRole("button", { name: "New Task" })).toBeNull();
   });
 
-  it("opens editing only for manual tasks", () => {
+  it("edits and deletes only the student's own tasks", async () => {
     render(<AssignmentTracker surface="compact" />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit task: Database report" }));
+    await chooseAction("Edit task");
     expect(screen.getByRole("dialog", { name: "Edit task" })).toBeTruthy();
+
+    cleanup();
+    render(<AssignmentTracker surface="compact" />);
+    await chooseAction("Delete");
+    expect(deleteAssignment).not.toHaveBeenCalled();
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteAssignment).toHaveBeenCalledWith("historic-task"));
 
     cleanup();
     displayedAssignments = [{ ...assignment, id: "canvas-task", source: "canvas" }];
     render(<AssignmentTracker surface="compact" />);
-    expect(screen.queryByRole("button", { name: /Edit task/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for {title}" }));
+    await screen.findByRole("menuitem", { name: "Add study block" });
+    expect(screen.queryByRole("menuitem", { name: /Edit task|Delete/ })).toBeNull();
+  });
+
+  it("marks only work that has hours left and nothing in the calendar", () => {
+    const due_at = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const upcoming = { ...assignment, due_at, status: "upcoming" as const };
+    displayedAssignments = [
+      { ...upcoming, id: "none", title: "None planned", planned_minutes: 0 },
+      { ...upcoming, id: "part", title: "Part planned", planned_minutes: 60 },
+      { ...upcoming, id: "logged", title: "All logged", logged_hours: 3 },
+    ];
+    selectedTab = "upcoming";
+    render(<AssignmentTracker surface="compact" />);
+    expect(screen.getAllByText("No time planned")).toHaveLength(1);
+    expect(screen.getByText("About {hours} h of study still to plan")).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "part" } });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
   });
 
   it("shows completed state and lets a task be undone", async () => {

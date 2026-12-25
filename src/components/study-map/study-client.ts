@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { z } from "zod";
 import {
   boardSchema,
@@ -123,9 +124,7 @@ export class RequestError extends Error {
 }
 
 export function messageFor(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "The request could not be completed. Try again.";
+  return userMessage(error, "The request could not be completed. Try again.");
 }
 
 export async function requestJson(
