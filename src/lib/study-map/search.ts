@@ -205,7 +205,10 @@ export async function searchStudyMaterials(
            AND COALESCE(n.title, '') !~* '\\.(md|markdown|txt|text|csv|json|xml|html?|rst)$')) AS is_binary
       FROM active_notes n
     ), selected_sources AS (
-      SELECT material.note_id, material.map_id, n.title, material.kind, material.labels, material.associations,
+      SELECT material.note_id, material.map_id, n.title, material.kind, material.labels,
+        -- quoted evidence is nearly all of the stored size, and overlapping searches ran the app out of memory on it
+        COALESCE((SELECT jsonb_agg(association || '{"evidence": []}'::jsonb ORDER BY position)
+          FROM jsonb_array_elements(material.associations) WITH ORDINALITY AS entry(association, position)), '[]'::jsonb) AS associations,
         material.overrides, material.source_hash, material.taxonomy_version, material.status,
         material.classification->'rawDecisions'->0->'anchor'->>'noteId' AS classification_source_note_id,
         material.classification->'rawDecisions'->0->'anchor'->>'field' AS classification_source_field,
