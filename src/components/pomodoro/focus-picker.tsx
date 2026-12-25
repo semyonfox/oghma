@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import MobileSheet from "@/components/navigation/mobile-sheet";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useAssignmentStore from "@/lib/notes/state/assignments";
@@ -16,6 +16,7 @@ export default function FocusPicker() {
   const { t, activeLocale } = useI18n();
   const start = usePomodoroStore((state) => state.start);
   const close = usePomodoroStore((state) => state.closePicker);
+  const [oldest] = useState(() => Date.now() - 14 * 86_400_000);
   const { assignments, hasLoaded, fetchAssignments } = useAssignmentStore();
   const dateFormatter = new Intl.DateTimeFormat(activeLocale, {
     weekday: "short",
@@ -28,7 +29,6 @@ export default function FocusPicker() {
   }, [fetchAssignments]);
 
   // work that went overdue lately comes first, then the nearest deadlines, then tasks without one
-  const oldest = Date.now() - 14 * 86_400_000;
   const tasks = assignments
     .filter((assignment) => {
       if (assignment.due_at ? Date.parse(assignment.due_at) < oldest : assignment.source === "canvas") return false;
