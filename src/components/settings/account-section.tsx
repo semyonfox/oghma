@@ -1,5 +1,6 @@
 "use client";
 
+import { settingRow } from "@/lib/settings/sections";
 import {
   type ChangeEvent,
   type Dispatch,
@@ -215,7 +216,7 @@ export default function AccountSection({
       <form onSubmit={handleProfileSave}>
         <SettingsCardBody>
           <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-6">
-            <div className="col-span-full flex items-center gap-x-4">
+            <div {...settingRow("avatar")} className="col-span-full flex items-center gap-x-4">
               <input
                 ref={avatarInputRef}
                 type="file"
@@ -254,7 +255,7 @@ export default function AccountSection({
                 </p>
               </div>
             </div>
-            <div className="sm:col-span-3">
+            <div {...settingRow("name")} className="sm:col-span-3">
               <label
                 htmlFor="first-name"
                 className="block text-sm/6 font-medium text-text"
@@ -307,7 +308,7 @@ export default function AccountSection({
             </div>
 
             {/* email (read-only) */}
-            <div className="col-span-full">
+            <div {...settingRow("email")} className="col-span-full">
               <label
                 htmlFor="email"
                 className="block text-sm/6 font-medium text-text"
@@ -330,7 +331,7 @@ export default function AccountSection({
               </p>
             </div>
 
-            <div className="col-span-full">
+            <div {...settingRow("timezone")} className="col-span-full">
               <label
                 htmlFor="timezone"
                 className="block text-sm/6 font-medium text-text"
@@ -364,7 +365,7 @@ export default function AccountSection({
             </div>
 
             {/* language - saved with the rest of this section */}
-            <div className="col-span-full">
+            <div {...settingRow("language")} className="col-span-full">
               <LanguageSelector
                 variant="compact"
                 showLabel={true}

@@ -7,6 +7,7 @@ import useContextMenuStore from "@/lib/notes/state/context-menu";
 import { buildFileSpec, inferFileType } from "@/lib/notes/utils/file-spec";
 import React, { useEffect, useState, useRef } from "react";
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
+import type { OpenName } from "@/lib/global-search/open-links";
 import { OPEN_UPLOAD_EVENT } from "@/lib/notes/upload-events";
 import { useRouter, usePathname } from "next/navigation";
 import useMediaQuery from "@/lib/hooks/use-media-query";
@@ -43,6 +44,7 @@ import { Alert } from "@/components/alert";
 import NotesTreeSkeleton from "../notes-tree-skeleton";
 import { z } from "zod";
 import { TreeViewMenu } from "./tree-view-menu";
+import OpenFromLink from "@/components/navigation/open-from-link";
 import { NewMenu } from "./new-menu";
 import { TrashButton } from "./trash-button";
 import { TagsView } from "./tags-view";
@@ -288,8 +290,17 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
     },
   };
 
+  const openFromLink = (name: OpenName<"notes">) => {
+    if (name === "note") void handleQuickNewNote();
+    else if (name === "folder") void handleQuickNewFolder();
+    else if (name === "upload") uploadInputRef.current?.click();
+    else updateView({ group: "tags" });
+  };
+
   return (
     <>
+      {/* a new note goes into the tree, so it has to be there first */}
+      {initLoaded && viewLoaded && <OpenFromLink page="notes" onOpen={openFromLink} />}
       <section
         className="h-full flex flex-col text-[13px] bg-sidebar"
         aria-label={t("Notes list")}

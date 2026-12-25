@@ -85,6 +85,7 @@
   "lib/detect-mime.test.ts": 2,
   "lib/extraction-core.test.ts": 2,
   "lib/frontmatter.test.ts": 1,
+  "lib/global-search-destinations.test.ts": 1,
   "lib/import-cache.test.ts": 1,
   "lib/internal-mcp-auth.test.ts": 1,
   "lib/logger.test.ts": 3,

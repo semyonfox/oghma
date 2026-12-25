@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import type { SettingsSectionId } from "@/lib/settings/sections";
 import { cn } from "./settings-utils";
 
 type SettingsCardProps = {
-  id: string;
+  id: SettingsSectionId;
   title: ReactNode;
   description?: ReactNode;
   /** Inline next to the title, e.g. a "Beta" chip. */

@@ -14,6 +14,7 @@ import {
 import { StudyBarFrame } from "./study-bar";
 import StudyDrawer, { useDockedSheet } from "./study-drawer";
 
+import OpenFromLink from "@/components/navigation/open-from-link";
 import StudySearch from "./study-search";
 
 import { messageFor, requestJson, summarySchema } from "./study-client";
@@ -224,6 +225,7 @@ export default function StudyWorkspace({
 
   return (
     <main className="h-full min-h-0 overflow-hidden bg-app-page text-text">
+      <OpenFromLink page="study-map" onOpen={choosePanel} />
       <StudyBarFrame lead={lead}>
         {mapId ? (
           <ModuleWorkspace
