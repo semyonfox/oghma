@@ -12,7 +12,7 @@ export default function FocusView() {
   const { active, viewing, closeView, running, onBreak, complete, progress, status, courseColor, courseName, phaseEndsAt } = timer;
   const done = onBreak ? timer.sessionIndex : complete ? timer.totalSessions : timer.sessionIndex;
   const endsAt = phaseEndsAt
-    ? new Intl.DateTimeFormat(activeLocale, { hour: "2-digit", minute: "2-digit" }).format(phaseEndsAt)
+    ? new Intl.DateTimeFormat(activeLocale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(phaseEndsAt)
     : null;
 
   return (
@@ -39,7 +39,7 @@ export default function FocusView() {
                 strokeWidth="4"
                 pathLength="1"
                 strokeDasharray="1"
-                strokeDashoffset={onBreak ? progress : 1 - progress}
+                strokeDashoffset={1 - progress}
                 className={`transition-[stroke-dashoffset] duration-300 ease-out motion-reduce:transition-none ${complete ? "stroke-success-500" : running ? "stroke-accent" : "stroke-text-tertiary"}`}
               />
             </svg>

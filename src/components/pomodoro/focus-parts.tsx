@@ -10,31 +10,32 @@ const PRIMARY = "bg-action text-on-action hover:bg-action-hover";
 const QUIET = "text-text-secondary hover:bg-subtle hover:text-text";
 
 const SIZES = {
-  touch: "h-11 w-11",
+  touch: "h-11 min-w-11",
   menu: "h-9 flex-1",
-  view: "min-h-12 min-w-[7.5rem] flex-1 px-4 text-base sm:flex-none",
+  view: "min-h-12 min-w-[7.5rem] flex-1 text-base sm:flex-none",
 };
 
 type Size = keyof typeof SIZES;
 
-function Control({ size, label, icon: Icon, onClick, primary = false }: {
+function Control({ size, label, icon: Icon, onClick, primary = false, named = false }: {
   size: Size;
   label: string;
   icon: typeof PlayIcon;
   onClick: () => void;
   primary?: boolean;
+  named?: boolean;
 }) {
-  const named = size === "view";
+  const showLabel = named || size === "view";
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={named ? undefined : label}
-      title={named ? undefined : label}
-      className={`${CONTROL} ${SIZES[size]} ${primary ? PRIMARY : QUIET}`}
+      aria-label={showLabel ? undefined : label}
+      title={showLabel ? undefined : label}
+      className={`${CONTROL} ${SIZES[size]} ${primary ? PRIMARY : QUIET} ${showLabel ? "px-4" : ""}`}
     >
       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-      {named && label}
+      {showLabel && label}
     </button>
   );
 }
@@ -43,7 +44,7 @@ export function FocusControls({ size }: { size: Size }) {
   const { t } = useI18n();
   const { complete, paused, pause, resume, skip, stop } = useFocusTimer();
 
-  if (complete) return <Control size={size} label={t("Done")} icon={CheckIcon} onClick={stop} primary />;
+  if (complete) return <Control size={size} label={t("Done")} icon={CheckIcon} onClick={stop} primary named />;
   return (
     <>
       <Control

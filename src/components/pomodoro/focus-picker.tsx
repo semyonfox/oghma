@@ -26,7 +26,6 @@ export default function FocusPicker() {
     day: "numeric",
     month: "short",
   });
-  const hours = new Intl.NumberFormat(activeLocale, { maximumFractionDigits: 1 });
 
   useEffect(() => {
     void fetchAssignments({ quiet: true });
@@ -77,7 +76,6 @@ export default function FocusPicker() {
         <ul aria-label={t("Tasks")} className="flex flex-col gap-1 p-0.5 pb-3">
           {tasks.map((item) => {
             const overdue = item.due_at !== null && Date.parse(item.due_at) < now;
-            const left = item.estimated_hours === null ? 0 : item.estimated_hours - item.logged_hours;
             return (
               <li key={item.id}>
                 {option(item.id, (
@@ -91,11 +89,6 @@ export default function FocusPicker() {
                       {item.due_at && (
                         <span className={`block ${overdue ? "font-medium text-error-600 dark:text-error-400" : "text-text-secondary"}`}>
                           {overdue ? t("Overdue") : t("Due {date}", { date: dateFormatter.format(new Date(item.due_at)) })}
-                        </span>
-                      )}
-                      {left > 0 && (
-                        <span className="block text-text-tertiary">
-                          {t("{time} left", { time: t("{count}h", { count: hours.format(left) }) })}
                         </span>
                       )}
                     </span>
