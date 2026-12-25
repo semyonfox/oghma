@@ -6,21 +6,30 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import { buildMonthCells } from "@/components/calendar/month-view-utils";
 import {
   formatDateKey,
+  isoToDateKey,
   parseLocalDateKey,
 } from "@/lib/notes/utils/calendar-date";
 import DayAgenda from "@/components/calendar/day-agenda";
 import DayStrip from "@/components/calendar/day-strip";
-import { CalendarDaysIcon, ClipboardDocumentListIcon, ClockIcon } from "@heroicons/react/20/solid";
+import WeekView from "@/components/calendar/week-view";
+import AgendaList from "@/components/calendar/agenda-list";
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 
 interface MobileCalendarProps {
-  onAddTask: () => void;
+  onAddTask: (date: string, time?: string) => void;
   onRetry: () => void;
-  onOpenTasks?: () => void;
-  onPlanStudy?: () => void;
-  onSubscribe?: () => void;
-  monthOpen?: boolean;
-  onToggleMonth?: () => void;
+  onMove: (direction: -1 | 1) => void;
 }
+
+const VIEWS = [
+  { view: "list", label: "List" },
+  { view: "day", label: "Day" },
+  { view: "week", label: "Week" },
+  { view: "month", label: "Month" },
+] as const;
+
+const toolClass =
+  "flex h-11 w-9 shrink-0 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
 function dayOfMonth(dateKey: string): string {
   return String(Number(dateKey.split("-")[2]));
@@ -29,11 +38,7 @@ function dayOfMonth(dateKey: string): string {
 export default function MobileCalendar({
   onAddTask,
   onRetry,
-  onOpenTasks,
-  onPlanStudy,
-  onSubscribe,
-  monthOpen = false,
-  onToggleMonth = () => {},
+  onMove,
 }: MobileCalendarProps) {
   const { activeLocale, t } = useI18n();
   const {
@@ -42,6 +47,9 @@ export default function MobileCalendar({
     setSelectedDate,
     timeBlocks,
     reviewDates,
+    exams,
+    phoneView: view,
+    setPhoneView,
   } = useCalendarStore();
   const assignments = useAssignmentStore((state) => state.assignments);
   const anchor = new Date(currentDate);
@@ -68,76 +76,45 @@ export default function MobileCalendar({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="sticky top-0 z-10 shrink-0 border-b border-border-subtle bg-surface px-3 pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <div className="-mx-2 flex items-center pb-1">
+          <button type="button" onClick={() => onMove(-1)} className={toolClass} aria-label={t("Previous period")}>
+            <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+          </button>
           <div
             role="group"
-            aria-label={t("Calendar")}
-            className="flex gap-0.5 rounded-[9px] border border-border bg-subtle p-[3px]"
+            aria-label={t("Calendar view")}
+            className="flex min-w-0 flex-1 gap-0.5 rounded-[9px] border border-border bg-subtle p-[3px]"
           >
-            <button
-              type="button"
-              onClick={() => { if (!monthOpen) onToggleMonth(); }}
-              aria-expanded={monthOpen}
-              aria-controls="mobile-calendar-month"
-              className={`h-[30px] rounded-[6px] px-3.5 text-[13px] transition-colors ${monthOpen ? "atlas-raised font-semibold text-text" : "text-text-secondary"}`}
-            >
-              {t("Month")}
-            </button>
-            <button
-              type="button"
-              onClick={() => { if (monthOpen) onToggleMonth(); }}
-              aria-pressed={!monthOpen}
-              className={`h-[30px] rounded-[6px] px-3.5 text-[13px] transition-colors ${!monthOpen ? "atlas-raised font-semibold text-text" : "text-text-secondary"}`}
-            >
-              {t("Week")}
-            </button>
+            {VIEWS.map(({ view: option, label }) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setPhoneView(option)}
+                aria-pressed={view === option}
+                className={`h-9 min-w-0 flex-1 truncate rounded-[6px] px-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${view === option ? "atlas-raised font-semibold text-text" : "text-text-secondary"}`}
+              >
+                {t(label)}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center">
-            {onPlanStudy && (
-              <button
-                type="button"
-                onClick={onPlanStudy}
-                className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-                aria-label={t("Plan study time")}
-                title={t("Plan study time")}
-              >
-                <ClockIcon className="h-5 w-5" aria-hidden="true" />
-              </button>
-            )}
-            {onSubscribe && (
-              <button
-                type="button"
-                onClick={onSubscribe}
-                className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-secondary transition-colors hover:bg-subtle"
-                aria-label={t("Add to calendar app")}
-              >
-                <CalendarDaysIcon className="h-5 w-5" aria-hidden="true" />
-              </button>
-            )}
-            {onOpenTasks && (
-              <button
-                type="button"
-                onClick={onOpenTasks}
-                className="-mr-1 flex min-h-11 items-center justify-center gap-1.5 rounded-radius-md px-2 text-sm font-medium text-text-secondary transition-colors hover:bg-subtle"
-              >
-                <ClipboardDocumentListIcon className="h-5 w-5" aria-hidden="true" />
-                {t("Tasks")}
-              </button>
-            )}
+          <button type="button" onClick={() => onMove(1)} className={toolClass} aria-label={t("Next period")}>
+            <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+          </button>
+        </div>
+        {(view === "list" || view === "day") && (
+          <div className="-mx-3 pb-1">
+            <DayStrip
+              selectedDate={selectedDate}
+              today={today}
+              onSelect={setSelectedDate}
+              weekdayFormatter={weekdayFormatter}
+              fullDateFormatter={fullDateFormatter}
+              label={t("Select date")}
+            />
           </div>
-        </div>
-        <div className="-mx-3 pb-1">
-          <DayStrip
-            selectedDate={selectedDate}
-            today={today}
-            onSelect={setSelectedDate}
-            weekdayFormatter={weekdayFormatter}
-            fullDateFormatter={fullDateFormatter}
-            label={t("Select date")}
-          />
-        </div>
+        )}
 
-        {monthOpen && (
+        {view === "month" && (
           <div id="mobile-calendar-month" className="border-t border-border-subtle pb-2 pt-3">
             <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-medium uppercase text-text-tertiary">
               {weekdayLabels.map((weekday, index) => (
@@ -151,6 +128,7 @@ export default function MobileCalendar({
                 const dotCount =
                   day.assignments.length +
                   day.timeBlocks.length +
+                  exams.filter((exam) => isoToDateKey(exam.exam_at) === day.date).length +
                   (reviewDates.has(day.date) ? 1 : 0);
                 return (
                   <button
@@ -188,7 +166,19 @@ export default function MobileCalendar({
         )}
       </div>
 
-      <DayAgenda dateKey={selectedDate} onAddTask={onAddTask} onRetry={onRetry} />
+      {view === "list" && (
+        <div className="mobile-dock-clearance">
+          <AgendaList onRetry={onRetry} />
+        </div>
+      )}
+      {(view === "day" || view === "week") && (
+        <div className="min-h-0 flex-1">
+          <WeekView days={view === "day" ? 1 : 7} onSelectDate={() => setPhoneView("day")} onAddTask={onAddTask} />
+        </div>
+      )}
+      {view === "month" && (
+        <DayAgenda dateKey={selectedDate} onAddTask={() => onAddTask(selectedDate)} onRetry={onRetry} />
+      )}
     </div>
   );
 }

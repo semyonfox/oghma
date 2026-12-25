@@ -1508,7 +1508,6 @@
   "Resize side panel": "Ändra storlek på sidopanelen",
   "Fill the window": "Fyll fönstret",
   "Swap with the main note": "Byt plats med huvudanteckningen",
-  "Add to calendar app": "Lägg till i kalenderapp",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Lägg till den i Google Kalender från en webbläsare på en dator, så visas den även i telefonen. Det kan ta ett dygn innan Google hämtar ändringar.",
   "Could not open this file. Try again.": "Det gick inte att öppna filen. Försök igen.",
   "Canvas may ask you to sign in.": "Canvas kan be dig att logga in.",
@@ -1525,5 +1524,16 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "Din lärare har låst uppgiften. Fråga när den öppnar.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inlämningen stängde {date}. Kontakta din lärare om du fortfarande behöver lämna in.",
   "Show less": "Visa mindre",
-  "Show full comment": "Visa hela kommentaren"
+  "Show full comment": "Visa hela kommentaren",
+  "Day": "Dag",
+  "List": "Lista",
+  "Add": "Lägg till",
+  "Exam": "Tenta",
+  "Task": "Uppgift",
+  "Day view": "Dagsvy",
+  "Calendar view": "Kalendervy",
+  "Nothing planned in the next two weeks": "Inget planerat de kommande två veckorna",
+  "Use these dates in your own calendar app": "Använd datumen i din egen kalenderapp",
+  "Drag a study block to move it": "Dra ett studiepass för att flytta det",
+  "Calendar options": "Kalenderalternativ"
 }

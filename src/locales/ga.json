@@ -1508,7 +1508,6 @@
   "Resize side panel": "Athraigh méid an phainéil taoibh",
   "Fill the window": "Líon an fhuinneog",
   "Swap with the main note": "Malartaigh leis an bpríomhnóta",
-  "Add to calendar app": "Cuir le d'aip féilire",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Cuir le Google Calendar é ó bhrabhsálaí ar ríomhaire agus beidh sé le feiceáil ar do ghuthán freisin. D'fhéadfadh sé lá a thógáil ar Google athruithe a thabhairt isteach.",
   "Could not open this file. Try again.": "Níorbh fhéidir an comhad seo a oscailt. Bain triail eile as.",
   "Canvas may ask you to sign in.": "Seans go n-iarrfaidh Canvas ort síniú isteach.",
@@ -1525,5 +1524,16 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "Chuir do léachtóir an tasc seo faoi ghlas. Fiafraigh cathain a osclófar é.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Dúnadh na haighneachtaí ar {date}. Téigh i dteagmháil le do léachtóir más gá duit é a chur isteach fós.",
   "Show less": "Taispeáin níos lú",
-  "Show full comment": "Taispeáin an nóta tráchta iomlán"
+  "Show full comment": "Taispeáin an nóta tráchta iomlán",
+  "Day": "Lá",
+  "List": "Liosta",
+  "Add": "Cuir leis",
+  "Exam": "Scrúdú",
+  "Task": "Tasc",
+  "Day view": "Amharc lae",
+  "Calendar view": "Amharc féilire",
+  "Nothing planned in the next two weeks": "Níl aon rud beartaithe don choicís seo chugainn",
+  "Use these dates in your own calendar app": "Úsáid na dátaí seo i d’aip féilire féin",
+  "Drag a study block to move it": "Tarraing bloc staidéir chun é a bhogadh",
+  "Calendar options": "Roghanna féilire"
 }

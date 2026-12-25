@@ -104,7 +104,11 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
     setError(null);
     const run = async () => {
       if (estimate) {
-        const updated = await updateAssignment(estimate.id, { estimated_hours: estimate.hours });
+        const updated = await updateAssignment(
+          estimate.id,
+          { estimated_hours: estimate.hours },
+          { replan: false },
+        );
         if (!updated) {
           setError(t("This change could not be saved. Try again."));
           return;

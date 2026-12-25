@@ -1508,7 +1508,6 @@
   "Resize side panel": "Resize side panel",
   "Fill the window": "Fill the window",
   "Swap with the main note": "Swap with the main note",
-  "Add to calendar app": "Add to calendar app",
   "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.": "Add it to Google Calendar from a computer browser and it shows on your phone too. Google can take a day to pick up changes.",
   "Could not open this file. Try again.": "Could not open this file. Try again.",
   "Canvas may ask you to sign in.": "Canvas may ask you to sign in.",
@@ -1525,5 +1524,16 @@
   "Your lecturer has locked this assignment. Ask them when it opens.": "Your lecturer has locked this assignment. Ask them when it opens.",
   "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.",
   "Show less": "Show less",
-  "Show full comment": "Show full comment"
+  "Show full comment": "Show full comment",
+  "Day": "Day",
+  "List": "List",
+  "Add": "Add",
+  "Exam": "Exam",
+  "Task": "Task",
+  "Day view": "Day view",
+  "Calendar view": "Calendar view",
+  "Nothing planned in the next two weeks": "Nothing planned in the next two weeks",
+  "Use these dates in your own calendar app": "Use these dates in your own calendar app",
+  "Drag a study block to move it": "Drag a study block to move it",
+  "Calendar options": "Calendar options"
 }

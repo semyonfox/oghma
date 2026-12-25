@@ -7,6 +7,8 @@ import { CheckCircleIcon as CheckCircleOutline } from "@heroicons/react/24/outli
 import useCalendarStore from "@/lib/notes/state/calendar";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { isoToDateKey } from "@/lib/notes/utils/calendar-date";
+import ExamTrigger from "./exam-trigger";
 import useAssignmentDrop from "./use-assignment-drop";
 import useCalendarItemActions from "./use-calendar-item-actions";
 import { buildMonthCells, nextFreeStudyHour } from "@/components/calendar/month-view-utils";
@@ -29,6 +31,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
     timeBlocks,
     reviewDates,
     examLoad,
+    exams,
   } = useCalendarStore();
   const { assignments } = useAssignmentStore();
 
@@ -72,7 +75,9 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
 
       <div className="flex flex-1 bg-subtle text-xs text-text-tertiary">
         <div className="w-full grid grid-cols-7 grid-rows-6 gap-px">
-          {days.map((day) => (
+          {days.map((day) => {
+            const dayExams = exams.filter((exam) => isoToDateKey(exam.exam_at) === day.date);
+            return (
             <div
               key={day.date}
               onDragOver={(event) => assignmentDrop.dragOver(event, day.date)}
@@ -115,13 +120,19 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                 </span>
               )}
 
+              {dayExams.length > 0 && (
+                <div className="relative z-10 mt-7 space-y-0.5">
+                  {dayExams.map((exam) => <ExamTrigger key={exam.id} exam={exam} className="min-h-7 w-full text-xs" />)}
+                </div>
+              )}
+
               {examLoad[day.date] > 0 && (
-                <span className="pointer-events-none relative z-10 mt-7 block rounded-radius-sm bg-accent-soft px-1.5 py-1 text-xs text-text-secondary">
+                <span className={`pointer-events-none relative z-10 ${dayExams.length ? "mt-1" : "mt-7"} block rounded-radius-sm bg-accent-soft px-1.5 py-1 text-xs text-text-secondary`}>
                   {t("exam.calendar_load", { count: examLoad[day.date] })}
                 </span>
               )}
 
-              <div className={`pointer-events-none relative z-10 space-y-0.5 ${examLoad[day.date] ? "mt-1" : "mt-7"}`}>
+              <div className={`pointer-events-none relative z-10 space-y-0.5 ${examLoad[day.date] || dayExams.length ? "mt-1" : "mt-7"}`}>
                 {day.assignments.slice(0, 2).map((a) => {
                   const assignment = assignments.find(item => item.id === a.id);
                   return (
@@ -229,7 +240,8 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
       </div>

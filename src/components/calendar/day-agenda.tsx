@@ -16,6 +16,7 @@ import { getEffectiveAssignmentStatus } from "@/lib/notes/utils/assignment-statu
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
+import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useCalendarItemActions from "./use-calendar-item-actions";
 
@@ -44,6 +45,8 @@ export default function DayAgenda({
     error: blocksError,
     reviewDates,
     reviewDatesError,
+    exams,
+    examsError,
   } = useCalendarStore();
   const startFocus = usePomodoroStore((state) => state.start);
   const date = parseLocalDateKey(dateKey);
@@ -69,11 +72,11 @@ export default function DayAgenda({
       (a, b) =>
         new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
     );
+  const dayExams = exams.filter((exam) => isoToDateKey(exam.exam_at) === dateKey);
+  const empty = dayAssignments.length === 0 && dayBlocks.length === 0 && dayExams.length === 0;
   const initialLoading =
-    (assignmentsLoading || blocksLoading) &&
-    dayAssignments.length === 0 &&
-    dayBlocks.length === 0;
-  const error = assignmentsError || blocksError || reviewDatesError;
+    (assignmentsLoading || blocksLoading) && empty;
+  const error = assignmentsError || blocksError || reviewDatesError || examsError;
   const timeFormatter = new Intl.DateTimeFormat(activeLocale, {
     hour: "numeric",
     minute: "2-digit",
@@ -126,7 +129,7 @@ export default function DayAgenda({
             </div>
           ))}
         </div>
-      ) : error && dayAssignments.length === 0 && dayBlocks.length === 0 ? (
+      ) : error && empty ? (
         <div role="alert" className="flex flex-col items-center gap-3 px-4 py-10 text-center">
           <p className="text-sm text-error-700 dark:text-error-300">{t("Couldn’t load all calendar events. Try again in a moment.")}</p>
           <button
@@ -137,7 +140,7 @@ export default function DayAgenda({
             {t("Try again")}
           </button>
         </div>
-      ) : dayAssignments.length === 0 && dayBlocks.length === 0 ? (
+      ) : empty ? (
         <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
           <p className="text-sm text-text-tertiary">{t("No plans for this day")}</p>
           <button
@@ -165,6 +168,15 @@ export default function DayAgenda({
               </button>
             </div>
           )}
+
+          {dayExams.map((exam) => (
+            <div key={exam.id} className="flex items-center gap-2">
+              <time dateTime={exam.exam_at} className="shrink-0 font-mono text-xs text-text-tertiary">
+                {timeFormatter.format(new Date(exam.exam_at))}
+              </time>
+              <ExamTrigger exam={exam} className="min-h-11 flex-1 text-sm" />
+            </div>
+          ))}
 
           {dayBlocks.length > 0 && (
             <div>
