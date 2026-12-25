@@ -1517,6 +1517,12 @@ html.light .glass-card-active {
   margin: 0.35rem 0.25rem;
 }
 
+@container (min-width: 52rem) {
+  .oghma-milkdown-editor .milkdown .top-bar-heading-selector:has(.oghma-format-menu) {
+    display: none;
+  }
+}
+
 @container (width < 52rem) {
   .oghma-milkdown-editor .milkdown .milkdown-top-bar .top-bar-item:not(
     [data-top-bar-item="undo"], [data-top-bar-item="redo"],
