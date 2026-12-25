@@ -41,6 +41,11 @@ function getExtension(title?: string | null) {
   return parts.length > 1 ? parts.at(-1) || '' : '';
 }
 
+/** The name people see, without the extension imports leave on it. */
+export function displayFileTitle(title: string) {
+  return title.replace(/\.(pdf|md|markdown)$/i, "");
+}
+
 export function inferFileType(
   title?: string | null,
   mimeType?: string | null,

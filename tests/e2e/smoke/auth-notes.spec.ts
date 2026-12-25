@@ -34,8 +34,8 @@ test.describe("auth and notes smoke", () => {
       await page.getByRole("button", { name: "Note options" }).click();
       await page.getByRole("button", { name: "Details", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Details" })).toBeVisible();
-      await page.getByRole("dialog", { name: "Details" })
-        .getByRole("tab", { name: "Tasks" }).click();
+      await page.getByRole("button", { name: "Open in the side panel" }).click();
+      await page.getByRole("button", { name: /^Tasks/ }).click();
       const inspector = page.getByRole("dialog", { name: "Tasks" });
       await expect(inspector).toBeVisible();
       await inspector.getByRole("button", { name: "Close", exact: true }).first().click();

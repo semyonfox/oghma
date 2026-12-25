@@ -201,7 +201,9 @@ export default function NotesWorkspace({
       ? t("Details")
       : rightPanelTab === "tasks"
         ? t("Tasks")
-        : t("AI Chat");
+        : rightPanelTab === "ai"
+          ? t("AI Chat")
+          : t("Side panel");
 
   return (
     <div className="relative flex h-app w-screen flex-col bg-background">

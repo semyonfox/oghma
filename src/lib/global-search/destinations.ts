@@ -73,6 +73,13 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: "contact", title: "Contact", subtitle: "Get help or report a problem", href: "/contact", keywords: "support bug broken error feedback email team" },
 ];
 
+/** Opens beside the current note instead of going to a page. */
+export const SIDE_PANEL_DESTINATIONS = [
+  { id: "ai", title: "Ask AI beside this note", subtitle: "Open AI in the side panel", keywords: "assistant chat question side panel tab" },
+  { id: "meta", title: "Note details", subtitle: "Open Details in the side panel", keywords: "metadata tags course dates info side panel tab" },
+  { id: "tasks", title: "Tasks beside this note", subtitle: "Open Tasks in the side panel", keywords: "todo assignments due side panel tab" },
+] as const satisfies readonly Destination[];
+
 const FILLER = new Set("a an and are can do does for from get how i in is it make me my of on or our please see show some that the this to too turn use want what whats when where which who why with you your".split(" "));
 
 function words(text: string): string[] {
@@ -110,12 +117,16 @@ export function destinationTitle({ title, titleKey }: Destination, translate: (k
   return translate(titleKey ?? title);
 }
 
-export function matchDestinations(query: string, translate: (key: string) => string = (key) => key): Destination[] {
+export function matchDestinations(
+  query: string,
+  translate: (key: string) => string = (key) => key,
+  destinations: readonly Destination[] = DESTINATIONS,
+): Destination[] {
   const all = words(query);
   const meaningful = all.filter((word) => !FILLER.has(word));
   const typed = meaningful.length ? meaningful : all;
   if (!typed.length) return [];
-  return DESTINATIONS.map((destination) => {
+  return destinations.map((destination) => {
     const titles = [words(destination.title), words(destinationTitle(destination, translate))];
     const titleWords = titles.flat();
     const fields: [string[], number][] = [

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import useLayoutStore from "@/lib/notes/state/layout";
+import useLayoutStore, { shownSideTab, sideTabs } from "@/lib/notes/state/layout";
 
 const paneA = {
   fileId: "11111111-1111-4111-8111-111111111111",
@@ -13,6 +13,10 @@ const paneB = {
   title: "Pane B",
 };
 
+const blank = { id: "blank", notes: [], folders: [] };
+const about = (id: string, sessionId: string) =>
+  ({ sessionId, title: sessionId, notes: [{ id, title: id }], folders: [] });
+
 describe("layout pane coordination", () => {
   beforeEach(() => {
     useLayoutStore.getState().resetWorkspace();
@@ -21,6 +25,9 @@ describe("layout pane coordination", () => {
       paneB,
       sideFiles: [paneB],
       rightPanelTab: "file",
+      openTools: [],
+      chats: [blank],
+      chatId: blank.id,
       rightPanelOpen: true,
       activePane: "B",
       selectedNode: paneB.fileId,
@@ -165,57 +172,84 @@ describe("layout pane coordination", () => {
     expect(useLayoutStore.getState()).toMatchObject({ paneA, paneB: null });
   });
 
-  it("gives each main note back its own tabs", () => {
+  it("leaves the side tabs alone when the main note changes", () => {
     const store = useLayoutStore.getState();
     const slides = { fileId: "slides-7", fileType: "pdf" as const };
     store.setPaneB(slides);
-    store.setRightPanelTab("ai");
-
     store.setPaneA({ fileId: "lecture-8", fileType: "note" });
-    expect(useLayoutStore.getState()).toMatchObject({ sideFiles: [], paneB: null, rightPanelTab: "ai" });
-
-    store.setPaneA(paneA);
-    const restored = useLayoutStore.getState();
-    expect(restored.sideFiles.map((file) => file.fileId)).toEqual([paneB.fileId, slides.fileId]);
-    expect(restored).toMatchObject({ paneB: slides, rightPanelTab: "ai" });
+    expect(useLayoutStore.getState()).toMatchObject({
+      paneA: { fileId: "lecture-8" }, paneB: slides, rightPanelTab: "file",
+    });
+    expect(sideTabs(useLayoutStore.getState())).toEqual([blank.id, paneB.fileId, slides.fileId]);
   });
 
-  it("puts a note's tabs back after swapping it out and going back", () => {
-    const slides = { fileId: "slides-7", fileType: "pdf" as const };
-    useLayoutStore.getState().setPaneB(slides);
-    useLayoutStore.getState().placeFileInPane(slides, "A", "B");
-    expect(useLayoutStore.getState().sideFiles.map((file) => file.fileId)).toEqual([paneB.fileId, paneA.fileId]);
-    useLayoutStore.getState().setPaneA(paneA);
-    const { sideFiles, paneB: shown } = useLayoutStore.getState();
-    expect(sideFiles.map((file) => file.fileId)).toEqual([paneB.fileId, slides.fileId]);
-    expect(shown?.fileId).toBe(slides.fileId);
+  describe("a lecture's own slides", () => {
+    const pdf = (fileId: string) => ({ fileId, fileType: "pdf" as const });
+    const lecture = (id: string) => {
+      useLayoutStore.getState().setPaneA({ fileId: `lecture-${id}`, fileType: "note" });
+      useLayoutStore.getState().openNoteSource(pdf(`slides-${id}`));
+    };
+    const files = () => sideTabs(useLayoutStore.getState()).filter((id) => id !== blank.id);
+    beforeEach(() => useLayoutStore.setState({ paneB: null, sideFiles: [], rightPanelTab: "ai" }));
+
+    const shown = () => shownSideTab(useLayoutStore.getState());
+
+    it("open beside it without closing the last lecture's, up to a few", () => {
+      lecture("6");
+      lecture("7");
+      lecture("8");
+      expect(files()).toEqual(["slides-6", "slides-7", "slides-8"]);
+      expect(shown()).toBe("slides-8");
+      lecture("9");
+      expect(files()).toEqual(["slides-7", "slides-8", "slides-9"]);
+    });
+
+    it("never cover or close a file the reader opened", () => {
+      lecture("1");
+      useLayoutStore.getState().placeFileInPane(pdf("other"), "B");
+      for (const id of ["2", "3", "4", "5"]) lecture(id);
+      expect(files()).toEqual(["other", "slides-3", "slides-4", "slides-5"]);
+      expect(shown()).toBe("other");
+    });
+
+    it("stay in view once picked beside another note", () => {
+      lecture("8");
+      lecture("7");
+      useLayoutStore.getState().showSideTab("slides-8");
+      lecture("9");
+      expect(shown()).toBe("slides-8");
+      expect(files()).toEqual(["slides-8", "slides-7", "slides-9"]);
+    });
+
+    it("do not interrupt a chat or reopen a closed panel", () => {
+      lecture("7");
+      useLayoutStore.getState().setRightPanelTab("ai");
+      useLayoutStore.getState().setRightPanelOpen(false);
+      lecture("8");
+      expect(files()).toEqual(["slides-7", "slides-8"]);
+      expect(useLayoutStore.getState()).toMatchObject({ rightPanelTab: "ai", rightPanelOpen: false });
+    });
   });
 
-  it("keeps files opened beside an empty main pane when a note opens there", () => {
-    useLayoutStore.getState().resetWorkspace();
-    useLayoutStore.getState().setPaneB({ fileId: "slides", fileType: "pdf" });
-    useLayoutStore.getState().setPaneA(paneA);
-    expect(useLayoutStore.getState()).toMatchObject({ paneB: { fileId: "slides" }, rightPanelTab: "file" });
-  });
-
-  it("moves to the neighbouring tab on close, then to the AI tab", () => {
+  it("moves to the neighbouring tab on close, then to the chat", () => {
     const store = useLayoutStore.getState();
     store.setPaneB({ fileId: "slides", fileType: "pdf" });
-    store.closeSideFile("slides");
+    store.closeSideTab("slides");
     expect(useLayoutStore.getState()).toMatchObject({ paneB, rightPanelTab: "file" });
-    store.closeSideFile(paneB.fileId);
+    store.closeSideTab(paneB.fileId);
     expect(useLayoutStore.getState()).toMatchObject({
       paneB: null, sideFiles: [], rightPanelTab: "ai", activePane: "A",
     });
   });
 
-  it("forgets every note's tabs when the account changes", () => {
-    useLayoutStore.getState().setPaneA({ fileId: "lecture-8", fileType: "note" });
-    expect(Object.keys(useLayoutStore.getState().rememberedTabs)).toEqual([paneA.fileId]);
+  it("forgets files and chats when the account changes", () => {
+    useLayoutStore.getState().openChat(about(paneA.fileId, "private question"));
     useLayoutStore.getState().resetWorkspace();
-    expect(useLayoutStore.getState()).toMatchObject({
-      sideFiles: [], paneB: null, rememberedTabs: {}, rightPanelTab: "ai",
-    });
+    const { sideFiles, chats, rightPanelTab } = useLayoutStore.getState();
+    expect(sideFiles).toEqual([]);
+    expect(chats).toMatchObject([{ notes: [], folders: [] }]);
+    expect(chats[0].sessionId).toBeUndefined();
+    expect(rightPanelTab).toBe("ai");
   });
 
   it("turns a second pane saved by the old layout into a side tab", () => {
@@ -231,5 +265,59 @@ describe("layout pane coordination", () => {
       rightPanelOpen: true,
       rightPanelTab: "file",
     });
+  });
+
+  it("leaves an empty panel when every tab is closed, and opens a tool again", () => {
+    const store = useLayoutStore.getState();
+    store.closeSideTab(paneB.fileId);
+    store.closeSideTab(blank.id);
+    expect(sideTabs(useLayoutStore.getState())).toEqual([]);
+    expect(useLayoutStore.getState()).toMatchObject({ paneB: null, rightPanelTab: "empty" });
+    store.setRightPanelTab("tasks");
+    store.setRightPanelTab("meta");
+    store.setRightPanelTab("tasks");
+    expect(sideTabs(useLayoutStore.getState())).toEqual(["tasks", "meta"]);
+    expect(useLayoutStore.getState().rightPanelTab).toBe("tasks");
+  });
+
+  it("gives every chat its own tab, and goes back to the tab a chat already has", () => {
+    const store = useLayoutStore.getState();
+    store.startChat(blank.id, about(paneA.fileId, "first"));
+    store.openChat();
+    const second = useLayoutStore.getState().chatId;
+    store.openChat();
+    expect(useLayoutStore.getState().chats).toHaveLength(2);
+    store.openChat(about(paneA.fileId, "first"));
+    expect(useLayoutStore.getState()).toMatchObject({ chatId: blank.id, rightPanelTab: "ai" });
+    expect(useLayoutStore.getState().chats.map((chat) => chat.id)).toEqual([blank.id, second]);
+  });
+
+  it("asks about the open note in that note's chat, never in another note's", () => {
+    const store = useLayoutStore.getState();
+    store.startChat(blank.id, about(paneA.fileId, "first"));
+    store.setPaneA({ fileId: "lecture-8", fileType: "note" });
+    store.setRightPanelTab("ai");
+    expect(useLayoutStore.getState().chats).toHaveLength(2);
+    expect(useLayoutStore.getState().chatId).not.toBe(blank.id);
+    store.setPaneA(paneA);
+    store.openRightPanelTab("ai");
+    expect(useLayoutStore.getState()).toMatchObject({ chatId: blank.id, rightPanelOpen: true });
+    store.openRightPanelTab("ai");
+    expect(useLayoutStore.getState().rightPanelOpen).toBe(false);
+  });
+
+  it("closes the tab of a chat deleted from the chat list", () => {
+    const store = useLayoutStore.getState();
+    store.startChat(blank.id, about(paneA.fileId, "first"));
+    store.setRightPanelTab("ai");
+    store.closeChat("first");
+    expect(sideTabs(useLayoutStore.getState())).toEqual([paneB.fileId]);
+    expect(useLayoutStore.getState()).toMatchObject({ rightPanelTab: "file", paneB });
+  });
+
+  it("keeps a chat and the tool in use for people who had fixed tools", () => {
+    const { merge } = useLayoutStore.persist.getOptions();
+    const merged = merge?.({ paneA, sideFiles: [], rightPanelTab: "tasks" }, useLayoutStore.getInitialState());
+    expect(merged).toMatchObject({ openTools: ["tasks"], rightPanelTab: "tasks", chats: [{ notes: [] }] });
   });
 });

@@ -27,6 +27,7 @@ function openInspector() {
     activePane: "A",
     rightPanelOpen: true,
     rightPanelTab: "meta",
+    openTools: ["meta"],
   });
   render(<NoteInspectorPanel />);
 }
@@ -108,10 +109,11 @@ describe("inspector keyboard recovery", () => {
       activePane: "A",
       rightPanelOpen: true,
       rightPanelTab: "tasks",
+      openTools: ["meta", "tasks"],
     });
     render(<NoteInspectorPanel presentation="drawer" />);
     const tasks = screen.getByRole("tab", { name: "Tasks" });
-    const ai = screen.getByRole("tab", { name: "AI" });
+    const ai = screen.getByRole("tab", { name: "New AI chat" });
     expect(tasks.tabIndex).toBe(0);
     expect(ai.tabIndex).toBe(-1);
     tasks.focus();
