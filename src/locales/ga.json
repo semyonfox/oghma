@@ -1550,5 +1550,18 @@
   "Another course...": "Cúrsa eile...",
   "What are you working on?": "Cad air a bhfuil tú ag obair?",
   "No task, just the timer": "Gan tasc, an t-amadóir amháin",
-  "Due {date}": "Le críochnú {date}"
+  "Due {date}": "Le críochnú {date}",
+  "Paused": "Ar sos",
+  "End session": "Cuir deireadh leis an seisiún",
+  "Open focus view": "Oscail an t-amharc fócais",
+  "Round {current} of {total}": "Babhta {current} as {total}",
+  "Session finished": "Seisiún críochnaithe",
+  "This is the last round": "Seo an babhta deireanach",
+  "Next: {count} min of focus": "Ar aghaidh: {count} nóim. fócais",
+  "Next: {count} min break": "Ar aghaidh: sos {count} nóim.",
+  "Ends at {time}": "Críochnaíonn sé ag {time}",
+  "Take a break": "Glac sos",
+  "Session length": "Fad an tseisiúin",
+  "{count} min": "{count} nóim.",
+  "Start {count} min": "Tosaigh {count} nóim."
 }

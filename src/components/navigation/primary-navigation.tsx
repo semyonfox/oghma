@@ -34,12 +34,11 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
   const activeNav = useLayoutStore((state) => state.activeNav);
   const setActiveNav = useLayoutStore((state) => state.setActiveNav);
   const { t } = useI18n();
-  const pomodoroPhase = usePomodoroStore((state) => state.phase);
+  const focusActive = usePomodoroStore((state) => state.phase !== "idle");
+  const focusMinutes = usePomodoroStore((state) => Math.ceil(state.secondsRemaining / 60));
   const openFocusPicker = usePomodoroStore((state) => state.openPicker);
-
-  const focusActive = pomodoroPhase !== "idle";
-  const focusLabel = t("Focus");
-  const focusTitle = focusActive ? t("Focus session in progress") : focusLabel;
+  const openFocusView = usePomodoroStore((state) => state.openView);
+  const focusTitle = focusActive ? t("Focus session in progress") : t("Focus");
   const offlineAvailable = !!nativeAppBridge && supportsNativeOffline();
 
   const derivedActiveSection: NavItem["section"] = pathname?.startsWith(
@@ -73,9 +72,6 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
         homeHref={nativeAppBridge ? "/notes" : "/"}
         onNavClick={handleNavClick}
         onSearchClick={openSearch}
-        onFocusClick={openFocusPicker}
-        focusActive={focusActive}
-        focusTitle={focusTitle}
         offlineAvailable={offlineAvailable}
       >
         {children}
@@ -141,19 +137,19 @@ const PrimaryNavigation: FC<PrimaryNavigationProps> = ({
 
         <button
           type="button"
-          onClick={openFocusPicker}
-          disabled={focusActive}
-          aria-label={focusLabel}
-          aria-pressed={focusActive}
+          data-focus-nav
+          onClick={focusActive ? openFocusView : openFocusPicker}
+          aria-label={focusTitle}
           aria-describedby="tooltip-focus"
-          className={`group relative flex h-10 min-h-[44px] w-10 min-w-[44px] items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+          className={`group relative flex min-h-[44px] w-10 min-w-[44px] flex-col items-center justify-center rounded-radius-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
             focusActive
-              ? "atlas-raised text-text"
+              ? "bg-accent-soft py-1.5 text-text ring-[1.5px] ring-accent"
               : "text-text-secondary hover:bg-subtle hover:text-text"
           }`}
           title={focusTitle}
         >
           <ClockIcon className="h-5 w-5" aria-hidden="true" />
+          {focusActive && <span className="text-sm font-semibold tabular-nums">{t("{count}m", { count: focusMinutes })}</span>}
           <div
             id="tooltip-focus"
             role="tooltip"

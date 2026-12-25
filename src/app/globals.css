@@ -1366,22 +1366,74 @@ html.light .glass-card-active {
 /* room the mobile dock takes at the bottom, including the inset below it */
 @media (max-width: 1023px) {
   :root:has([data-mobile-dock]:not(.hidden)) {
-    --mobile-dock-space: calc(5rem + var(--safe-bottom));
+    --mobile-dock-space: calc(5rem + var(--safe-bottom) + var(--focus-float-space, 0px));
   }
 }
 
 :root:has([data-mobile-dock][data-native-dock]:not(.hidden)) {
-  --mobile-dock-space: calc(5rem + var(--safe-bottom));
+  --mobile-dock-space: calc(5rem + var(--safe-bottom) + var(--focus-float-space, 0px));
 }
 
-/* the focus timer strip is fixed to the bottom, so app shells and the dock
-   give up its height instead of sliding under it */
-:root:has([data-focus-bar]) {
-  --focus-bar-space: calc(2.125rem + var(--safe-bottom));
+/* the floating focus card sits above the dock, or at the bottom of a page without
+   one, and only shows where the menu with its own focus card is out of sight */
+:root:has([data-focus-float]) {
+  --focus-float-space: 7.75rem;
+  --focus-float-bottom: calc(0.75rem + var(--safe-bottom));
+}
+
+@media (min-width: 640px) {
+  :root:has([data-focus-float]) {
+    --focus-float-space: 5.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root:has([data-focus-nav]):not(:has([data-native-dock])):not(:has([data-panel][inert] [data-focus-nav])) {
+    --focus-float-space: 0px;
+
+    [data-focus-float] {
+      display: none;
+    }
+  }
+}
+
+:root:has([data-mobile-dock]:not(.hidden)) {
+  --focus-page-space: 0px;
+  --focus-float-bottom: calc(5rem + var(--safe-bottom));
+}
+
+@media (min-width: 1024px) {
+  :root:has([data-mobile-dock]:not([data-native-dock])) {
+    --focus-page-space: var(--focus-float-space, 0px);
+    --focus-float-bottom: calc(0.75rem + var(--safe-bottom));
+  }
 }
 
 @utility h-app {
-  height: calc(100dvh - var(--focus-bar-space, 0px));
+  height: calc(100dvh - var(--focus-page-space, var(--focus-float-space, 0px)));
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: height 200ms ease-out;
+  }
+}
+
+/* scrolling down shrinks the dock, so the card above it drops to its time and controls */
+[data-focus-detail] {
+  overflow: hidden;
+  transition: height 200ms ease-out, opacity 200ms ease-out;
+}
+
+@media (max-width: 639px) {
+  :root:has([data-mobile-dock]:not(.hidden) nav[data-expanded="false"]) [data-focus-detail] {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-focus-detail] {
+    transition: none;
+  }
 }
 
 :root:has([data-native-dock]) .desktop-navigation-rail {

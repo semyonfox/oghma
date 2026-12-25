@@ -4,35 +4,17 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import usePomodoroStore, { restorePomodoro } from '@/lib/notes/state/pomodoro'
 import { triggerCelebration } from "@/lib/celebration";
+import useFocusTimer from "./use-focus-timer";
 
 const FocusPicker = dynamic(() => import("./focus-picker"), { ssr: false });
-const PomodoroStatusBar = dynamic(() => import("./pomodoro-status-bar"), {
-  ssr: false,
-});
+const FocusFloat = dynamic(() => import("./focus-float"), { ssr: false });
+const FocusView = dynamic(() => import("./focus-view"), { ssr: false });
 
-/**
- * Wrapper component that manages Pomodoro timer globally.
- * Thin client boundary that reads timer state and renders the status bar.
- */
+const FINISHED_FOR_MS = 6000;
+
+/** Runs the timer for the whole app and shows the parts that aren't in the menu. */
 export default function PomodoroTimerController() {
-  const {
-    phase,
-    paused,
-    assignmentTitle,
-    courseName,
-    courseColor,
-    secondsRemaining,
-    totalSeconds,
-    completedFocusSessions,
-    totalSessions,
-    totalMinutesLogged,
-    tick,
-    pause,
-    resume,
-    skip,
-    stop,
-    picking,
-  } = usePomodoroStore()
+  const { phase, paused, active, complete, status, completedFocusSessions, picking, viewing, tick, stop } = useFocusTimer();
   const prevCompletedRef = useRef(completedFocusSessions);
 
   useEffect(() => {
@@ -55,25 +37,24 @@ export default function PomodoroTimerController() {
     return () => document.removeEventListener('visibilitychange', catchUp);
   }, [tick]);
 
-  if (phase === 'idle') return picking ? <FocusPicker /> : null
+  useEffect(() => {
+    if (!active || complete || paused) return;
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [active, complete, paused, phase, tick]);
+
+  useEffect(() => {
+    if (!complete || viewing) return;
+    const timer = setTimeout(stop, FINISHED_FOR_MS);
+    return () => clearTimeout(timer);
+  }, [complete, viewing, stop]);
 
   return (
-    <PomodoroStatusBar
-      phase={phase}
-      paused={paused}
-      assignmentTitle={assignmentTitle}
-      courseName={courseName}
-      courseColor={courseColor}
-      secondsRemaining={secondsRemaining}
-      totalSeconds={totalSeconds}
-      completedFocusSessions={completedFocusSessions}
-      totalSessions={totalSessions}
-      totalMinutesLogged={totalMinutesLogged}
-      tick={tick}
-      pause={pause}
-      resume={resume}
-      skip={skip}
-      stop={stop}
-    />
-  )
+    <>
+      <p role="status" className="sr-only">{active && status}</p>
+      {!active && picking && <FocusPicker />}
+      <FocusFloat />
+      <FocusView />
+    </>
+  );
 }
