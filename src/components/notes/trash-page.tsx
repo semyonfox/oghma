@@ -287,15 +287,14 @@ export default function TrashPage() {
             </p>
           </div>
 
-          <button
+          {items.length > 0 && <button
             type="button"
             onClick={() => askToDelete({ kind: "empty" })}
-            disabled={loading || error || items.length === 0 || isMutating}
-            title={items.length === 0 ? t("Trash is empty") : undefined}
+            disabled={loading || error || isMutating}
             className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-radius-md px-2.5 text-sm font-medium text-error-700 dark:text-error-400 transition-colors lg:min-h-8 hover:bg-error-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-500/50 disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:bg-transparent"
           >
             {busyId === "empty" ? t("Loading...") : t("Empty Trash")}
-          </button>
+          </button>}
         </div>
       </header>
 
