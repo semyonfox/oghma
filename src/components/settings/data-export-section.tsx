@@ -15,14 +15,13 @@ import {
   successNoticeClass,
   warningNoticeClass,
 } from "./settings-utils";
-import VaultImportPreview, { type PreviewFile } from "./vault-import-preview";
+import VaultImportPreview from "./vault-import-preview";
 import { SettingsCard, SettingsCardBody } from "./settings-card";
-import { usePollingJob } from "@/lib/hooks/use-polling-job";
+import { type PollingJobData, type PreviewFile, usePollingJob } from "@/lib/hooks/use-polling-job";
 
 type ExportStatus = "uploading" | "processing" | "complete" | "failed" | "cancelled";
 type ImportStatus = ExportStatus | "checking" | "ready";
 type Progress = { completed: number; total: number; percent?: number };
-type JobData = { job?: { status?: string; error?: string; jobId?: string }; progress?: Progress; downloadUrl?: string; preview?: PreviewFile[]; canUndo?: boolean };
 
 export default function DataExportSection() {
   const { t } = useI18n();
@@ -220,6 +219,8 @@ export default function DataExportSection() {
       .then(() => {
         setImportStatus(null);
         setImportError(null);
+        // brings back the undo button of the import before this one
+        setJobsAttempt((value) => value + 1);
       })
       .catch(() => toast.error(t("Failed to cancel import")))
       .finally(() => setImportBusy(false));
@@ -280,7 +281,7 @@ export default function DataExportSection() {
   const importPollingActive =
     !!importJobId && (importStatus === "checking" || importStatus === "processing");
 
-  const handleImportPollData = (data: JobData) => {
+  const handleImportPollData = (data: PollingJobData) => {
     const { job, progress } = data;
     if (!job) {
       // the job row is gone (Clear Vault deletes it), so there is nothing left to watch
@@ -337,7 +338,7 @@ export default function DataExportSection() {
     exportStatus !== "failed" &&
     exportStatus !== "cancelled";
 
-  const handleExportPollData = (data: JobData) => {
+  const handleExportPollData = (data: PollingJobData) => {
     const { job, downloadUrl, progress } = data;
     if (!job) {
       setExportStatus(null);
