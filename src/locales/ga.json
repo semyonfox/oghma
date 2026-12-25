@@ -1563,5 +1563,7 @@
   "Take a break": "Glac sos",
   "Session length": "Fad an tseisiúin",
   "{count} min": "{count} nóim.",
-  "Start {count} min": "Tosaigh {count} nóim."
+  "Start {count} min": "Tosaigh {count} nóim.",
+  "Hours to revise": "Uaireanta le dul siar",
+  "Plan study time uses this to add revision blocks before the exam.": "Úsáideann an pleanáil staidéir é seo chun seisiúin athbhreithnithe a chur leis roimh an scrúdú."
 }

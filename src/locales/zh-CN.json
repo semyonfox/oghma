@@ -1563,5 +1563,7 @@
   "Take a break": "休息一下",
   "Session length": "单轮时长",
   "{count} min": "{count} 分钟",
-  "Start {count} min": "开始 {count} 分钟"
+  "Start {count} min": "开始 {count} 分钟",
+  "Hours to revise": "复习时长（小时）",
+  "Plan study time uses this to add revision blocks before the exam.": "学习计划会据此在考试前安排复习时段。"
 }

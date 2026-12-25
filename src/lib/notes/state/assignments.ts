@@ -94,9 +94,9 @@ function refreshCalendarBlocks() {
   window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
 }
 
-// only does anything for people who turned study planning on. the task itself is
-// already saved, so a failed replan waits for the next one
-async function replanStudy() {
+// only does anything for people who turned study planning on. the task or exam itself
+// is already saved, so a failed replan waits for the next one
+export async function replanStudy() {
   await fetch("/api/study-plan", { method: "POST" }).catch(() => {});
   refreshCalendarBlocks();
 }

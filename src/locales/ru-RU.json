@@ -1563,5 +1563,7 @@
   "Take a break": "Сделайте перерыв",
   "Session length": "Длительность сеанса",
   "{count} min": "{count} мин",
-  "Start {count} min": "Начать: {count} мин"
+  "Start {count} min": "Начать: {count} мин",
+  "Hours to revise": "Часы на повторение",
+  "Plan study time uses this to add revision blocks before the exam.": "План учёбы использует их, чтобы добавить занятия перед экзаменом."
 }

@@ -1563,5 +1563,7 @@
   "Take a break": "Take a break",
   "Session length": "Session length",
   "{count} min": "{count} min",
-  "Start {count} min": "Start {count} min"
+  "Start {count} min": "Start {count} min",
+  "Hours to revise": "Hours to revise",
+  "Plan study time uses this to add revision blocks before the exam.": "Plan study time uses this to add revision blocks before the exam."
 }

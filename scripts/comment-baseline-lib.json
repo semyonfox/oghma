@@ -219,6 +219,7 @@
   "quiz/bloom.ts": 3,
   "quiz/dashboard.ts": 3,
   "quiz/exam-plan.ts": 3,
+  "quiz/exams.ts": 1,
   "quiz/fsrs.ts": 2,
   "quiz/generate-background.ts": 4,
   "quiz/generate.ts": 23,

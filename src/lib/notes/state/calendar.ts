@@ -10,14 +10,14 @@ import type { AssignmentType } from "@/lib/notes/utils/assignment-type";
 import type { StudyExam } from "@/lib/quiz/exams";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
 
-import useAssignmentStore from "./assignments";
+import useAssignmentStore, { replanStudy } from "./assignments";
 
 export type CalendarView = "day" | "week" | "month";
 export type PhoneCalendarView = "list" | CalendarView;
 
 export type CalendarExam = Pick<
   StudyExam,
-  "id" | "name" | "exam_at" | "canvas_course_id" | "study_map_id" | "note_ids"
+  "id" | "name" | "exam_at" | "canvas_course_id" | "study_map_id" | "note_ids" | "estimated_hours"
 >;
 
 export interface TimeBlock {
@@ -58,7 +58,7 @@ interface CalendarState {
   fetchTimeBlocks: (start: string, end: string) => Promise<void>;
   fetchReviewDates: (start: string, end: string) => Promise<void>;
   fetchExams: () => Promise<void>;
-  saveExam: (exam: Omit<CalendarExam, "id">, id?: string) => Promise<boolean>;
+  saveExam: (exam: Omit<CalendarExam, "id">, id?: string, options?: { replan?: boolean }) => Promise<boolean>;
   deleteExam: (id: string) => Promise<boolean>;
   createTimeBlock: (block: {
     assignment_id?: string;
@@ -208,7 +208,7 @@ const useCalendarStore = create<CalendarState>()(
         }
       },
 
-      saveExam: async (exam, id) => {
+      saveExam: async (exam, id, { replan = true } = {}) => {
         try {
           const res = await fetch(id ? `/api/quiz/exams/${id}` : "/api/quiz/exams", {
             method: id ? "PUT" : "POST",
@@ -216,6 +216,7 @@ const useCalendarStore = create<CalendarState>()(
             body: JSON.stringify(exam),
           });
           if (!res.ok) return false;
+          if (replan) void replanStudy();
           await get().fetchExams();
           return true;
         } catch {
@@ -228,6 +229,7 @@ const useCalendarStore = create<CalendarState>()(
           const res = await fetch(`/api/quiz/exams/${id}`, { method: "DELETE" });
           if (!res.ok) return false;
           set((state) => ({ exams: state.exams.filter((exam) => exam.id !== id) }));
+          void replanStudy();
           return true;
         } catch {
           return false;

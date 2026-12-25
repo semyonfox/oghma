@@ -34,10 +34,11 @@ export const GET = withErrorHandler(async (request) => {
   const rows = await sql`
     SELECT tb.id, tb.user_id, tb.assignment_id, tb.title, tb.starts_at, tb.ends_at,
            tb.pomodoro_count, tb.completed, tb.planned, tb.created_at, tb.updated_at,
-           a.title AS assignment_title, a.course_name, a.course_color,
+           COALESCE(a.title, e.name) AS assignment_title, a.course_name, a.course_color,
            a.assignment_type
     FROM app.time_blocks tb
     LEFT JOIN app.assignments a ON a.id = tb.assignment_id AND a.user_id = ${user.user_id}::uuid
+    LEFT JOIN app.study_exams e ON e.id = tb.exam_id AND e.user_id = tb.user_id
     WHERE tb.user_id = ${user.user_id}::uuid
       AND tb.starts_at < ${end}::timestamptz
       AND tb.ends_at > ${start}::timestamptz
