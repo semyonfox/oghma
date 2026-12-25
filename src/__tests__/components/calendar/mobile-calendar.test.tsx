@@ -27,6 +27,7 @@ vi.mock("@/lib/notes/state/calendar", () => {
     setSelectedDate: vi.fn(),
     timeBlocks: [],
     reviewDates: new Set<string>(),
+    examLoad: {},
     loading: false,
     error: null,
   };

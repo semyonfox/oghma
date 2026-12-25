@@ -28,6 +28,7 @@ export default function ExamStrip({
   const [exams, setExams] = useState<Exam[]>([]);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [editing, setEditing] = useState<Exam | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
@@ -167,31 +168,45 @@ export default function ExamStrip({
                 <p className="mt-1 text-sm text-text">{t("exam.impossible")}</p>
               )}
             </div>
-            <div className="flex gap-1 text-sm">
-              <button
-                type="button"
-                className={rowAction}
-                disabled={disabled || busy}
-                onClick={() => onReview(exam.id)}
-              >
-                {t("exam.review")}
-              </button>
+            <div className={`flex text-sm ${removing === exam.id ? "gap-3" : "gap-1"}`}>
+              {removing !== exam.id && (
+                <>
+                  <button
+                    type="button"
+                    className={rowAction}
+                    disabled={disabled || busy}
+                    onClick={() => onReview(exam.id)}
+                  >
+                    {t("exam.review")}
+                  </button>
+                  <button
+                    type="button"
+                    className={rowAction}
+                    disabled={busy}
+                    onClick={() => edit(exam)}
+                  >
+                    {t("exam.edit")}
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className={rowAction}
                 disabled={busy}
-                onClick={() => edit(exam)}
+                onClick={() => setRemoving(removing === exam.id ? null : exam.id)}
               >
-                {t("exam.edit")}
+                {t(removing === exam.id ? "exam.cancel" : "exam.remove")}
               </button>
-              <button
-                type="button"
-                className={rowAction}
-                disabled={busy}
-                onClick={() => void remove(exam.id)}
-              >
-                {t("exam.remove")}
-              </button>
+              {removing === exam.id && (
+                <button
+                  type="button"
+                  className="rounded-radius-md bg-error-600 px-2 py-1 font-medium text-white transition-colors hover:bg-error-700 disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() => void remove(exam.id)}
+                >
+                  {t("exam.confirm_remove")}
+                </button>
+              )}
             </div>
           </div>
         ))}
