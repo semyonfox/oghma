@@ -23,7 +23,7 @@ interface Candidate extends WikiCandidate, CandidateRow {}
 
 const AUDIO = /\.(?:mp3|m4a|wav|ogg|flac)$/i;
 
-function mediaOf({ title, s3_key, mime_type }: CandidateRow) {
+function mediaOf({ title, s3_key, mime_type }: CandidateRow): Extract<WikiResolution, { status: "found" }>["media"] {
   if (!s3_key) return null;
   // vault imports save pictures without an image type, so the name counts too
   const kind = mime_type?.startsWith("audio/") || AUDIO.test(s3_key)
