@@ -64,7 +64,7 @@ test.describe("calendar responsive smoke", () => {
 
       const taskDialog = page.getByRole("dialog").last();
       await expect(taskDialog.getByRole("heading", { name: "New Task" })).toBeVisible();
-      const box = await taskDialog.getByTestId("new-task-panel").boundingBox();
+      const box = await taskDialog.getByTestId("calendar-dialog-panel").boundingBox();
       if (box) {
         expect(box.y).toBeGreaterThanOrEqual(0);
         expect(box.y + box.height).toBeLessThanOrEqual(
