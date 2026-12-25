@@ -259,8 +259,8 @@ export default function TrashPage() {
       </p>
 
       <header className="shrink-0 border-b border-border-subtle">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="min-w-0">
+        <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between lg:h-14 lg:px-5 lg:py-0">
+          <div className="min-w-0 lg:flex lg:items-center lg:gap-3">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-radius-md border border-border-subtle bg-surface text-text-tertiary">
                 <TrashIcon className="h-4 w-4" aria-hidden="true" />
@@ -269,7 +269,7 @@ export default function TrashPage() {
                 ref={headingRef}
                 id="trash-heading"
                 tabIndex={-1}
-                className="font-serif text-xl font-semibold tracking-tight text-text outline-none"
+                className="font-serif text-xl font-bold tracking-tight text-text outline-none"
               >
                 {t("Trash")}
               </h1>
@@ -282,7 +282,7 @@ export default function TrashPage() {
                 </span>
               )}
             </div>
-            <p className="mt-1.5 text-sm text-text-tertiary">
+            <p className="mt-1.5 text-sm text-text-tertiary lg:mt-0">
               {t("Items in Trash are permanently deleted after 30 days.")}
             </p>
           </div>
@@ -292,7 +292,7 @@ export default function TrashPage() {
             onClick={() => askToDelete({ kind: "empty" })}
             disabled={loading || error || items.length === 0 || isMutating}
             title={items.length === 0 ? t("Trash is empty") : undefined}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-radius-md px-2.5 text-sm font-medium text-error-700 dark:text-error-400 transition-colors hover:bg-error-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-500/50 disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:bg-transparent"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-radius-md px-2.5 text-sm font-medium text-error-700 dark:text-error-400 transition-colors lg:min-h-8 hover:bg-error-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-500/50 disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:bg-transparent"
           >
             {busyId === "empty" ? t("Loading...") : t("Empty Trash")}
           </button>

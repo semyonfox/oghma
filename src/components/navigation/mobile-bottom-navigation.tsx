@@ -111,7 +111,7 @@ export default function MobileBottomNavigation({
         ref={dockRef}
         data-mobile-dock
         data-native-dock={nativeDock ? "" : undefined}
-        className={`${keyboardOpen ? "hidden" : "block"} pointer-events-none fixed right-[var(--safe-right)] left-[var(--safe-left)] bottom-[var(--focus-bar-space,0px)] z-30 h-[var(--mobile-dock-space)] ${nativeDock ? "" : "lg:hidden"} ${className}`}
+        className={`${keyboardOpen ? "hidden" : "block"} pointer-events-none fixed right-[var(--safe-right)] left-[var(--safe-left)] bottom-0 z-30 h-[var(--mobile-dock-space)] ${nativeDock ? "" : "lg:hidden"} ${className}`}
       >
         <nav
           aria-label={t("Main navigation")}
@@ -200,10 +200,11 @@ export default function MobileBottomNavigation({
           <button
             type="button"
             className={tileClass}
-            disabled={phase !== "idle"}
             onClick={() => {
               setMoreOpen(false);
-              void usePomodoroStore.getState().start({});
+              const focus = usePomodoroStore.getState();
+              if (phase === "idle") focus.openPicker();
+              else focus.openView();
             }}
           >
             <ClockIcon className="h-6 w-6" aria-hidden="true" />

@@ -9,7 +9,7 @@ const at = (time: string) => Date.parse(`2026-03-${time}:00Z`);
 const now = at("25T09:00");
 const task: Assignment = {
   assignmentId: "a", title: "Draft", estimatedHours: 1,
-  dueAt: new Date(at("30T12:00")), unlockAt: null,
+  dueAt: new Date(at("30T12:00")), unlockAt: null, exam: false,
 };
 const block: Block = {
   id: "b", assignmentId: "a", planned: true, completed: false,

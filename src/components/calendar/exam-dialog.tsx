@@ -29,6 +29,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [courseId, setCourseId] = useState("");
+  const [hours, setHours] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
@@ -46,6 +47,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
     setName(exam?.name ?? "");
     setDate(exam ? toLocalValue(exam.exam_at) : `${initialDate}T09:00`);
     setCourseId(exam?.canvas_course_id ?? "");
+    setHours(exam?.estimated_hours?.toString() ?? "");
     setError(false);
   }, [exam, initialDate, open]);
 
@@ -94,6 +96,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
                     canvas_course_id: courseId || null,
                     study_map_id: exam?.study_map_id ?? null,
                     note_ids: exam?.note_ids ?? null,
+                    estimated_hours: hours ? Number(hours) : null,
                   },
                   exam?.id,
                 ),
@@ -138,6 +141,23 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
                   <option key={id} value={id}>{courseName}</option>
                 ))}
               </select>
+            </div>
+            <div>
+              <label htmlFor={`${formId}-hours`} className={labelClassName}>{t("Hours to revise")}</label>
+              <input
+                id={`${formId}-hours`}
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                value={hours}
+                onChange={(event) => setHours(event.target.value)}
+                aria-describedby={`${formId}-hours-hint`}
+                className={inputClassName}
+              />
+              <p id={`${formId}-hours-hint`} className="mt-1 text-xs text-text-tertiary">
+                {t("Plan study time uses this to add revision blocks before the exam.")}
+              </p>
             </div>
             {error && (
               <p role="alert" className="rounded-radius-md border border-error-500/30 bg-error-500/10 px-3 py-2 text-xs text-error-700 dark:text-error-300">

@@ -46,12 +46,18 @@ async function loadAssignments(tx: postgres.TransactionSql, userId: string) {
     SELECT id AS "assignmentId", title, due_at AS "dueAt",
            -- a locked assignment can't be started, but a quiz is revised for before it opens
            CASE WHEN assignment_type IS DISTINCT FROM 'quiz' THEN unlock_at END AS "unlockAt",
-           estimated_hours AS "estimatedHours"
+           estimated_hours AS "estimatedHours", false AS exam
     FROM app.assignments a
     WHERE user_id = ${userId}::uuid AND due_at > statement_timestamp()
       AND status <> 'done' AND submitted_at IS NULL
       AND NOT app.course_archived(a.user_id, a.canvas_course_id)
-    ORDER BY due_at, id
+    UNION ALL
+    -- revision for an exam is planned like work that is due when the exam starts
+    SELECT id, name, exam_at, NULL::timestamptz, estimated_hours, true
+    FROM app.study_exams e
+    WHERE user_id = ${userId}::uuid AND exam_at > statement_timestamp()
+      AND NOT app.course_archived(e.user_id, e.canvas_course_id)
+    ORDER BY "dueAt", "assignmentId"
   `;
 }
 
@@ -147,7 +153,7 @@ export async function replan(userId: string, input?: StudyPlanInput) {
     }
 
     const rows = await tx<StoredBlock[]>`
-      SELECT id, assignment_id, starts_at, ends_at, planned, completed
+      SELECT id, COALESCE(assignment_id, exam_id) AS assignment_id, starts_at, ends_at, planned, completed
       FROM app.time_blocks
       WHERE user_id = ${userId}::uuid
         AND (planned OR completed OR ends_at > date_trunc('day', ${from}::timestamptz, ${plan.timezone}))
@@ -171,11 +177,14 @@ export async function replan(userId: string, input?: StudyPlanInput) {
       `;
     }
     if (add.length) {
+      const exams = new Set(assignments.filter(a => a.exam).map(a => a.assignmentId));
       const inserts = add.map(block => {
+        const exam = exams.has(block.assignmentId);
         const starts_at = new Date(block.start);
         const ends_at = new Date(block.end);
         return {
-          user_id: userId, assignment_id: block.assignmentId, starts_at, ends_at,
+          user_id: userId, assignment_id: exam ? null : block.assignmentId,
+          exam_id: exam ? block.assignmentId : null, starts_at, ends_at,
           planned: true, pomodoro_count: pomodoroCountForRange(starts_at, ends_at),
         };
       });

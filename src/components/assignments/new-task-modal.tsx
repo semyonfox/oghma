@@ -14,6 +14,8 @@ import type { Assignment } from "@/lib/notes/state/assignments";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
+const OTHER_COURSE = "\0other";
+
 interface NewTaskModalProps {
   open: boolean;
   onClose: () => void;
@@ -46,9 +48,9 @@ export default function NewTaskModal({
   const dueDateId = `${formId}-due-date`;
   const estimatedHoursId = `${formId}-estimated-hours`;
   const descriptionId = `${formId}-description`;
-  const courseListId = `${formId}-course-suggestions`;
   const [title, setTitle] = useState("");
   const [courseName, setCourseName] = useState("");
+  const [typingCourse, setTypingCourse] = useState(false);
   const [dueAt, setDueAt] = useState("");
   const [estimatedHours, setEstimatedHours] = useState("");
   const [description, setDescription] = useState("");
@@ -59,6 +61,7 @@ export default function NewTaskModal({
     if (!open) return;
     setTitle(assignment?.title ?? "");
     setCourseName(assignment?.course_name ?? "");
+    setTypingCourse(false);
     setDueAt(
       assignment?.due_at
         ? toLocalDateTimeValue(assignment.due_at)
@@ -178,20 +181,38 @@ export default function NewTaskModal({
               >
                 {t("Course")}
               </label>
-              <input
-                id={courseId}
-                type="text"
-                value={courseName}
-                onChange={(event) => setCourseName(event.target.value)}
-                list={courseListId}
-                className={inputClassName}
-                placeholder={t("Course name...")}
-              />
-              <datalist id={courseListId}>
-                {courses.map((course) => (
-                  <option key={course} value={course} />
-                ))}
-              </datalist>
+              {!typingCourse && (
+                <select
+                  id={courseId}
+                  value={courseName}
+                  onChange={(event) => {
+                    const other = event.target.value === OTHER_COURSE;
+                    setTypingCourse(other);
+                    setCourseName(other ? "" : event.target.value);
+                  }}
+                  className={inputClassName}
+                >
+                  <option value="">{t("No course")}</option>
+                  {courseName && !courses.includes(courseName) && (
+                    <option value={courseName}>{courseName}</option>
+                  )}
+                  {courses.map((course) => (
+                    <option key={course} value={course}>{course}</option>
+                  ))}
+                  <option value={OTHER_COURSE}>{t("Another course...")}</option>
+                </select>
+              )}
+              {typingCourse && (
+                <input
+                  id={courseId}
+                  type="text"
+                  value={courseName}
+                  onChange={(event) => setCourseName(event.target.value)}
+                  className={inputClassName}
+                  placeholder={t("Course name...")}
+                  autoFocus
+                />
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

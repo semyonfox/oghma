@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { z } from "zod";
 import { useState, Suspense, type FormEvent } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -87,7 +88,7 @@ function VerifyEmailContent() {
     };
     await run()
       .catch((error: unknown) => {
-        setError(error instanceof Error ? error.message : t("Verification failed. The link may have expired."));
+        setError(userMessage(error, t("Verification failed. The link may have expired.")));
       })
       .finally(() => {
         setVerifying(false);

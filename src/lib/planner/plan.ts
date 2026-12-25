@@ -19,6 +19,7 @@ export interface Assignment {
   dueAt: Date;
   unlockAt: Date | null;
   estimatedHours: number | null;
+  exam: boolean;
 }
 
 export type Interval = { start: number; end: number };
@@ -29,8 +30,8 @@ export type Block = Interval & {
   completed: boolean;
 };
 
-export function describeAssignment({ assignmentId, title, dueAt }: Assignment) {
-  return { assignmentId, title, dueAt: dueAt.toISOString() };
+export function describeAssignment({ assignmentId, title, dueAt, exam }: Assignment) {
+  return { assignmentId, title, dueAt: dueAt.toISOString(), exam };
 }
 
 export type Shortfall = ReturnType<typeof describeAssignment> & { missingMinutes: number };

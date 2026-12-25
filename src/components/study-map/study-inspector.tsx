@@ -1,5 +1,6 @@
 "use client";
 
+import { issueMessage, userMessage } from "@/lib/user-message";
 import Link from "next/link";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import type { z } from "zod";
@@ -51,9 +52,7 @@ function splitList(value: string): string[] {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "This change could not be saved. Try again.";
+  return userMessage(error, "This change could not be saved. Try again.");
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -233,8 +232,7 @@ function NoteInspector({
     });
     if (!result.success) {
       setError(
-        result.error.issues[0]?.message ??
-          "Check the document details before saving.",
+        issueMessage(result.error, "Check the document details before saving."),
       );
       return;
     }
@@ -585,8 +583,7 @@ function TopicInspector({
     });
     if (!result.success) {
       setError(
-        result.error.issues[0]?.message ??
-          "Check the topic details before saving.",
+        issueMessage(result.error, "Check the topic details before saving."),
       );
       return;
     }

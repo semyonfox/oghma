@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { type FormEvent, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getProviders, signIn } from "next-auth/react";
@@ -108,7 +109,7 @@ export default function RegisterPage() {
           window.sessionStorage.removeItem(storageKey);
           router.replace("/notes");
         })
-        .catch((error) => setErrMsg(error.message))
+        .catch((error: unknown) => setErrMsg(userMessage(error, t("Something went wrong"))))
         .finally(() => setLoading(false));
     }
   }, [router, t]);

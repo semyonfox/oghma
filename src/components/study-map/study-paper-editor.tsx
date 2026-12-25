@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { useId, useState } from "react";
 import type { z } from "zod";
 import { analyseExamStructure } from "@/lib/study-map/exam-stats";
@@ -106,7 +107,12 @@ export default function PaperEditor({
       ...(parsed.success
         ? []
         : parsed.error.issues.map(
-            (issue) => `${issue.path.join(".")}: ${issue.message}`,
+            (issue) => {
+              const field = issue.path
+                .map((part) => (typeof part === "number" ? part + 1 : String(part)))
+                .join(" ");
+              return issue.code === "custom" ? issue.message : `Check ${field}`;
+            },
           )),
       ...(stale
         ? [
@@ -163,9 +169,7 @@ export default function PaperEditor({
       () => true,
       (cause: unknown) => {
         setError(
-          cause instanceof Error
-            ? cause.message
-            : "The paper could not be saved. Try again.",
+          userMessage(cause, "The paper could not be saved. Try again."),
         );
         return false;
       },

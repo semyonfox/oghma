@@ -230,7 +230,6 @@ export default function StudyWorkspace({
 
   return (
     <main className="relative h-full min-h-0 overflow-hidden bg-app-page text-text">
-      <h1 className="sr-only">Study maps</h1>
       {mapId ? (
         <ModuleWorkspace
           key={mapId}

@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@/lib/user-message";
 import { useState } from "react";
 import type { z } from "zod";
 import { summariseExamCorpus } from "@/lib/study-map/exam-stats";
@@ -85,9 +86,7 @@ export default function StudyExams({
           [noteId]: {
             error: true,
             text:
-              cause instanceof Error
-                ? cause.message
-                : "Analysis failed. Try again.",
+              userMessage(cause, "Analysis failed. Try again."),
           },
         })),
     );

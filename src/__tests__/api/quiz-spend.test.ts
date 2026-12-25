@@ -104,7 +104,7 @@ it("passes today's exam work to selection in the requested time zone", async () 
   try {
     vi.mocked(loadExamPlans).mockResolvedValueOnce([{
       id: 'exam', name: 'Exam', exam_at: '2026-10-10T12:00:00Z',
-      created_at: '2026-10-01T00:00:00Z', canvas_course_id: null, study_map_id: null, note_ids: null,
+      created_at: '2026-10-01T00:00:00Z', canvas_course_id: null, study_map_id: null, note_ids: null, estimated_hours: null,
       daysLeft: 4, weighted: false, futureCardIds: ['today', 'tomorrow'],
       plan: { total: 2, unallocated: 0, impossible: false, days: [
         { date: '2026-10-07', cardIds: ['today'], normal: 0, extra: 1 },

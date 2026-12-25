@@ -13,7 +13,9 @@ export const PUT = withErrorHandler(async (request, context: Context) => {
   await validateExamScope(user.user_id, input);
   await sql`UPDATE app.study_exams SET name = ${input.name}, exam_at = ${input.exam_at}::timestamptz,
     canvas_course_id = ${input.canvas_course_id}::bigint, study_map_id = ${input.study_map_id}::uuid,
-    note_ids = ${input.note_ids}::uuid[], updated_at = NOW() WHERE user_id = ${user.user_id}::uuid AND id = ${id}::uuid`;
+    note_ids = ${input.note_ids}::uuid[],
+    estimated_hours = CASE WHEN ${input.estimated_hours === undefined} THEN estimated_hours ELSE ${input.estimated_hours ?? null} END,
+    updated_at = NOW() WHERE user_id = ${user.user_id}::uuid AND id = ${id}::uuid`;
   return NextResponse.json({ success: true });
 });
 export const DELETE = withErrorHandler(async (_request, context: Context) => {

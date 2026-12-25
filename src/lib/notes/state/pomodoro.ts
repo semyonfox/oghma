@@ -20,6 +20,8 @@ interface PomodoroState {
   // a running phase ends at a wall-clock instant, so throttled background tabs
   // and reloads can't drift it. null while paused or idle
   phaseEndsAt: number | null;
+  // chosen length of one round. breaks are a fifth of it, so 25 gives 5
+  focusMinutes: number;
   // length of the current phase, for the progress bar
   totalSeconds: number;
   // display value while running, source of truth while paused
@@ -35,7 +37,13 @@ interface PomodoroState {
   // bumped for every focus phase so a slow start request can't attach its
   // session to a later phase
   focusRun: number;
+  picking: boolean;
+  viewing: boolean;
 
+  openView: () => void;
+  closeView: () => void;
+  openPicker: () => void;
+  closePicker: () => void;
   start: (opts: {
     assignmentId?: string;
     assignmentTitle?: string;
@@ -43,6 +51,7 @@ interface PomodoroState {
     courseColor?: string;
     timeBlockId?: string;
     sessions?: number;
+    minutes?: number;
   }) => Promise<void>;
   tick: () => void;
   pause: () => void;
@@ -52,10 +61,8 @@ interface PomodoroState {
   completePhase: () => void;
 }
 
-const FOCUS_MINUTES = 25;
-const FOCUS_DURATION = FOCUS_MINUTES * 60;
-const SHORT_BREAK = 5 * 60;
-const LONG_BREAK = 15 * 60;
+export const SESSION_LENGTHS = [15, 25, 50] as const;
+const DEFAULT_MINUTES = 25;
 const SESSIONS_PER_LONG_BREAK = 4;
 const DEFAULT_SESSIONS = 6;
 // a phase that ran out this long before the page came back was abandoned
@@ -63,6 +70,20 @@ const ABANDONED_AFTER_MS = 10 * 60_000;
 
 function secondsUntil(endsAt: number, now = Date.now()): number {
   return Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+
+type Progress = Pick<PomodoroState, "phase" | "sessionIndex" | "totalSessions" | "focusMinutes">;
+
+export function phaseAfter({ phase, sessionIndex, totalSessions, focusMinutes }: Progress): {
+  phase: PomodoroPhase;
+  minutes: number;
+} {
+  if (phase !== "focus") return { phase: "focus", minutes: focusMinutes };
+  const finished = sessionIndex + 1;
+  if (finished >= totalSessions) return { phase: "complete", minutes: 0 };
+  return finished % SESSIONS_PER_LONG_BREAK === 0
+    ? { phase: "long_break", minutes: (focusMinutes / 5) * 3 }
+    : { phase: "short_break", minutes: focusMinutes / 5 };
 }
 
 function readSessionId(data: unknown): string | null {
@@ -84,14 +105,11 @@ function endServerSession(id: string, completed: boolean): void {
     .catch(() => {});
 }
 
+// the task stays readable while the timer card animates away. start replaces it
 const IDLE_STATE = {
   phase: "idle",
   paused: false,
-  assignmentId: null,
-  assignmentTitle: null,
-  courseName: null,
-  courseColor: null,
-  timeBlockId: null,
+  viewing: false,
   phaseEndsAt: null,
   activeSessionId: null,
 } satisfies Partial<PomodoroState>;
@@ -101,7 +119,7 @@ const usePomodoroStore = create<PomodoroState>()(
     (set, get) => {
       // the server session is bookkeeping only, so the timer runs without it
       const openServerSession = async (run: number): Promise<void> => {
-        const { assignmentId, timeBlockId } = get();
+        const { assignmentId, timeBlockId, focusMinutes } = get();
         let sessionId: string | null = null;
         try {
           const res = await fetch("/api/pomodoro", {
@@ -110,7 +128,7 @@ const usePomodoroStore = create<PomodoroState>()(
             body: JSON.stringify({
               assignment_id: assignmentId,
               time_block_id: timeBlockId,
-              duration_mins: FOCUS_MINUTES,
+              duration_mins: focusMinutes,
               type: "focus",
             }),
           });
@@ -135,6 +153,8 @@ const usePomodoroStore = create<PomodoroState>()(
       // a skipped focus phase isn't a completed pomodoro, so it logs nothing
       const advance = (completedNaturally: boolean): void => {
         const state = get();
+        const next = phaseAfter(state);
+        const seconds = next.minutes * 60;
 
         if (state.phase === "focus") {
           if (state.activeSessionId) {
@@ -143,10 +163,9 @@ const usePomodoroStore = create<PomodoroState>()(
           const completedFocusSessions =
             state.completedFocusSessions + (completedNaturally ? 1 : 0);
           const totalMinutesLogged =
-            state.totalMinutesLogged + (completedNaturally ? FOCUS_MINUTES : 0);
-          const nextIndex = state.sessionIndex + 1;
+            state.totalMinutesLogged + (completedNaturally ? state.focusMinutes : 0);
 
-          if (nextIndex >= state.totalSessions) {
+          if (next.phase === "complete") {
             set({
               phase: "complete",
               paused: false,
@@ -159,17 +178,15 @@ const usePomodoroStore = create<PomodoroState>()(
             return;
           }
 
-          const isLongBreak = nextIndex % SESSIONS_PER_LONG_BREAK === 0;
-          const breakDuration = isLongBreak ? LONG_BREAK : SHORT_BREAK;
           set({
-            phase: isLongBreak ? "long_break" : "short_break",
+            phase: next.phase,
             paused: false,
             completedFocusSessions,
             totalMinutesLogged,
-            sessionIndex: nextIndex,
-            phaseEndsAt: Date.now() + breakDuration * 1000,
-            totalSeconds: breakDuration,
-            secondsRemaining: breakDuration,
+            sessionIndex: state.sessionIndex + 1,
+            phaseEndsAt: Date.now() + seconds * 1000,
+            totalSeconds: seconds,
+            secondsRemaining: seconds,
             activeSessionId: null,
           });
           return;
@@ -180,9 +197,9 @@ const usePomodoroStore = create<PomodoroState>()(
           set({
             phase: "focus",
             paused: false,
-            phaseEndsAt: Date.now() + FOCUS_DURATION * 1000,
-            totalSeconds: FOCUS_DURATION,
-            secondsRemaining: FOCUS_DURATION,
+            phaseEndsAt: Date.now() + seconds * 1000,
+            totalSeconds: seconds,
+            secondsRemaining: seconds,
             activeSessionId: null,
             focusRun: run,
           });
@@ -192,13 +209,29 @@ const usePomodoroStore = create<PomodoroState>()(
 
       return {
         ...IDLE_STATE,
-        totalSeconds: FOCUS_DURATION,
-        secondsRemaining: FOCUS_DURATION,
+        assignmentId: null,
+        assignmentTitle: null,
+        courseName: null,
+        courseColor: null,
+        timeBlockId: null,
+        focusMinutes: DEFAULT_MINUTES,
+        totalSeconds: DEFAULT_MINUTES * 60,
+        secondsRemaining: DEFAULT_MINUTES * 60,
         sessionIndex: 0,
         totalSessions: DEFAULT_SESSIONS,
         completedFocusSessions: 0,
         totalMinutesLogged: 0,
         focusRun: 0,
+        picking: false,
+
+        openView: () => {
+          if (get().phase !== "idle") set({ viewing: true });
+        },
+        closeView: () => set({ viewing: false }),
+        openPicker: () => {
+          if (get().phase === "idle") set({ picking: true });
+        },
+        closePicker: () => set({ picking: false }),
 
         start: async (opts) => {
           const previous = get();
@@ -207,8 +240,10 @@ const usePomodoroStore = create<PomodoroState>()(
           }
 
           const run = previous.focusRun + 1;
+          const focusMinutes = opts.minutes ?? DEFAULT_MINUTES;
           // state flips first so the UI responds and repeat clicks see a running timer
           set({
+            picking: false,
             phase: "focus",
             paused: false,
             assignmentId: opts.assignmentId ?? null,
@@ -216,9 +251,10 @@ const usePomodoroStore = create<PomodoroState>()(
             courseName: opts.courseName ?? null,
             courseColor: opts.courseColor ?? null,
             timeBlockId: opts.timeBlockId ?? null,
-            phaseEndsAt: Date.now() + FOCUS_DURATION * 1000,
-            totalSeconds: FOCUS_DURATION,
-            secondsRemaining: FOCUS_DURATION,
+            phaseEndsAt: Date.now() + focusMinutes * 60 * 1000,
+            focusMinutes,
+            totalSeconds: focusMinutes * 60,
+            secondsRemaining: focusMinutes * 60,
             sessionIndex: 0,
             totalSessions: opts.sessions ?? DEFAULT_SESSIONS,
             completedFocusSessions: 0,
@@ -288,6 +324,7 @@ const usePomodoroStore = create<PomodoroState>()(
         courseColor: state.courseColor,
         timeBlockId: state.timeBlockId,
         phaseEndsAt: state.phaseEndsAt,
+        focusMinutes: state.focusMinutes,
         totalSeconds: state.totalSeconds,
         secondsRemaining: state.secondsRemaining,
         sessionIndex: state.sessionIndex,
