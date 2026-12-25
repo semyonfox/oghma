@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { isoToDateKey } from "@/lib/notes/utils/calendar-date";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 export default function DeadlineMoved({
   assignment,
@@ -22,7 +23,7 @@ export default function DeadlineMoved({
   if (!previous_due_at || !dueAt || !due_at || status === "done") return null;
 
   const sameDay = isoToDateKey(previous_due_at) === isoToDateKey(dueAt);
-  const locale = activeLocale === "en" ? "en-IE" : activeLocale;
+  const locale = dateLocale(activeLocale);
   const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const date = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" });
   const show = (value: string) => (sameDay ? time : date).format(new Date(value)).replace(",", "");
