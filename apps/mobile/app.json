@@ -46,7 +46,8 @@
       "expo-secure-store",
       "expo-font",
       "./plugins/with-release-signing.cjs",
-      "expo-web-browser"
+      "expo-web-browser",
+      ["expo-notifications", { "icon": "./assets/notification-icon.png" }]
     ],
     "icon": "./assets/icon.png"
   }

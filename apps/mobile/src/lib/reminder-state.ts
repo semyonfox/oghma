@@ -35,7 +35,7 @@ export function plannedReminders(items: ReminderItem[], now: number) {
       return [{
         id: `${item.id}:${hours}`,
         at,
-        title: `${item.title} is due in ${hours} hours`,
+        title: `Due in ${hours} hours: ${item.title}`,
         body: `Due ${when(item.dueAt)}. Nothing handed in when Canvas was last checked, ${when(item.checkedAt)}.${late}`,
       }];
     }),
