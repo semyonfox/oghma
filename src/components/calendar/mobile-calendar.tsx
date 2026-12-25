@@ -47,6 +47,7 @@ export default function MobileCalendar({
     setSelectedDate,
     timeBlocks,
     reviewDates,
+    examLoad,
     exams,
     phoneView: view,
     setPhoneView,
@@ -129,7 +130,8 @@ export default function MobileCalendar({
                   day.assignments.length +
                   day.timeBlocks.length +
                   exams.filter((exam) => isoToDateKey(exam.exam_at) === day.date).length +
-                  (reviewDates.has(day.date) ? 1 : 0);
+                  (reviewDates.has(day.date) ? 1 : 0) +
+                  (examLoad[day.date] > 0 ? 1 : 0);
                 return (
                   <button
                     key={day.date}

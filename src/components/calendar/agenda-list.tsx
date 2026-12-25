@@ -30,7 +30,7 @@ const rowTitle =
 /** the next two weeks as one list, days with nothing on them left out */
 export default function AgendaList({ onRetry }: { onRetry: () => void }) {
   const { t, activeLocale } = useI18n();
-  const { selectedDate, timeBlocks, exams, loading, error: blocksError, examsError } = useCalendarStore();
+  const { selectedDate, timeBlocks, exams, examLoad, loading, error: blocksError, reviewDatesError, examsError } = useCalendarStore();
   const { assignments, error: tasksError, loading: tasksLoading } = useAssignmentStore();
   const { toggleBlock, toggleAssignment } = useCalendarItemActions();
   const [blockToMove, setBlockToMove] = useState<TimeBlock | null>(null);
@@ -50,10 +50,10 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
 
   const days = Array.from({ length: LIST_DAYS }, (_, index) => addDaysToDateKey(selectedDate, index))
     .flatMap((key) => {
-      const items = byDate.get(key);
-      return items ? [{ key, items: items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) }] : [];
+      const items = byDate.get(key) ?? [];
+      return items.length > 0 || examLoad[key] > 0 ? [{ key, items: items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) }] : [];
     });
-  const failed = blocksError || tasksError || examsError;
+  const failed = blocksError || tasksError || reviewDatesError || examsError;
 
   const tick = (done: boolean, label: string, onClick: (control: HTMLElement) => void) => (
     <button
@@ -100,7 +100,12 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
               </span>
               <time dateTime={key} className="text-[13px] text-text-tertiary">{dayMonth.format(date)}</time>
             </h2>
-            <ul className="divide-y divide-border-subtle">
+            {examLoad[key] > 0 && (
+              <p className="my-1 rounded-radius-sm bg-accent-soft px-2 py-1.5 text-[13px] text-text-secondary">
+                {t("exam.calendar_load", { count: examLoad[key] })}
+              </p>
+            )}
+            <ul className="empty:hidden divide-y divide-border-subtle">
               {items.map((item) => {
                 const clock = (
                   <time dateTime={item.at} className="w-11 shrink-0 font-mono text-xs tabular-nums text-text-tertiary">

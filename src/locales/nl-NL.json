@@ -7,6 +7,7 @@
   "exam.error": "Examendoelen konden niet worden geladen of opgeslagen. Probeer opnieuw.",
   "exam.summary": "{count} kaarten in {days} dagen",
   "exam.weighted": "Onderwerppunten van gecontroleerde examens bepalen de volgorde.",
+  "exam.confirm_remove": "Examen verwijderen",
   "exam.unweighted": "Geen gecontroleerde onderwerpgewichten beschikbaar.",
   "exam.impossible": "Sommige herhalingen passen met de daglimiet niet vóór het examen. Plan meer tijd of beperk de omvang.",
   "exam.review": "Examen voorrang geven",

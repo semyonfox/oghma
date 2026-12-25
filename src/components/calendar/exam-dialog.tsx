@@ -32,6 +32,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
   const [hours, setHours] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   const courses = new Map<string, string>();
   for (const { canvas_course_id: id, course_name: courseName } of assignments) {
@@ -49,6 +50,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
     setCourseId(exam?.canvas_course_id ?? "");
     setHours(exam?.estimated_hours?.toString() ?? "");
     setError(false);
+    setRemoving(false);
   }, [exam, initialDate, open]);
 
   const run = async (action: () => Promise<boolean>) => {
@@ -169,19 +171,32 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void run(() => deleteExam(exam.id))}
-                  className="min-h-11 rounded-radius-md border border-border-subtle px-4 text-sm font-medium text-error-700 hover:bg-error-500/10 disabled:opacity-50 dark:text-error-300"
+                  onClick={() => setRemoving(!removing)}
+                  className={`min-h-11 rounded-radius-md border border-border-subtle px-4 text-sm font-medium disabled:opacity-50 ${removing ? "text-text-secondary hover:bg-subtle" : "text-error-700 hover:bg-error-500/10 dark:text-error-300"}`}
                 >
-                  {t("Delete")}
+                  {removing ? t("exam.cancel") : t("exam.remove")}
                 </button>
               )}
-              <button
-                type="submit"
-                disabled={saving || !name.trim() || !date}
-                className="min-h-11 flex-1 rounded-radius-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover disabled:opacity-50"
-              >
-                {exam ? t("exam.save") : t("exam.add")}
-              </button>
+              {exam && removing ? (
+                <button
+                  key="confirm"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void run(() => deleteExam(exam.id))}
+                  className="min-h-11 flex-1 rounded-radius-md bg-error-600 px-4 text-sm font-medium text-white hover:bg-error-700 disabled:opacity-50"
+                >
+                  {t("exam.confirm_remove")}
+                </button>
+              ) : (
+                <button
+                  key="save"
+                  type="submit"
+                  disabled={saving || !name.trim() || !date}
+                  className="min-h-11 flex-1 rounded-radius-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover disabled:opacity-50"
+                >
+                  {exam ? t("exam.save") : t("exam.add")}
+                </button>
+              )}
             </div>
           </form>
         </DialogPanel>

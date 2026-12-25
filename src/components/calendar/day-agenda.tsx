@@ -45,6 +45,7 @@ export default function DayAgenda({
     error: blocksError,
     reviewDates,
     reviewDatesError,
+    examLoad,
     exams,
     examsError,
   } = useCalendarStore();
@@ -73,7 +74,9 @@ export default function DayAgenda({
         new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
     );
   const dayExams = exams.filter((exam) => isoToDateKey(exam.exam_at) === dateKey);
-  const empty = dayAssignments.length === 0 && dayBlocks.length === 0 && dayExams.length === 0;
+  const examCards = examLoad[dateKey] ?? 0;
+  const empty =
+    dayAssignments.length === 0 && dayBlocks.length === 0 && dayExams.length === 0 && examCards === 0;
   const initialLoading =
     (assignmentsLoading || blocksLoading) && empty;
   const error = assignmentsError || blocksError || reviewDatesError || examsError;
@@ -152,7 +155,7 @@ export default function DayAgenda({
           </button>
         </div>
       ) : (
-        <div className="obsidian-scrollbar mobile-dock-clearance min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-6">
+        <div className={`obsidian-scrollbar mobile-dock-clearance min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-6 ${showHeading ? "" : "pt-4"}`}>
           {error && (
             <div
               role="alert"
@@ -167,6 +170,12 @@ export default function DayAgenda({
                 {t("Try again")}
               </button>
             </div>
+          )}
+
+          {examCards > 0 && (
+            <p className="rounded-radius-sm bg-accent-soft px-2 py-1.5 text-[13px] text-text-secondary">
+              {t("exam.calendar_load", { count: examCards })}
+            </p>
           )}
 
           {dayExams.map((exam) => (

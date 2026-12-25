@@ -7,6 +7,7 @@
   "exam.error": "Could not load or save exam targets. Try again.",
   "exam.summary": "{count} cards over {days} days",
   "exam.weighted": "Reviewed paper topic marks guide the order.",
+  "exam.confirm_remove": "Remove exam",
   "exam.unweighted": "No reviewed topic weights available.",
   "exam.impossible": "Some reviews cannot fit before the exam within the daily cap. Allow more time or narrow the scope.",
   "exam.review": "Prioritise exam",
