@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
     globalSearchOpen: vi.fn(),
     pathname: "/notes",
     openFocusPicker: vi.fn(),
+    openFocusView: vi.fn(),
     pomodoroPhase: "idle",
   };
 });
@@ -52,7 +53,7 @@ vi.mock("@/lib/global-search/state", () => ({
 vi.mock("@/lib/notes/state/pomodoro", () => ({
   __esModule: true,
   default: (selector: (value: unknown) => unknown) =>
-    selector({ phase: mocks.pomodoroPhase, openPicker: mocks.openFocusPicker }),
+    selector({ phase: mocks.pomodoroPhase, openPicker: mocks.openFocusPicker, openView: mocks.openFocusView, secondsRemaining: 90 }),
 }));
 
 import PrimaryNavigation from "@/components/navigation/primary-navigation";
@@ -114,19 +115,13 @@ describe("PrimaryNavigation AI chat entry", () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  it("disables the focus button while a session is running", () => {
+  it("opens the running session from the focus button", () => {
     mocks.pomodoroPhase = "focus";
     render(React.createElement(PrimaryNavigation));
 
-    const button = screen.getByRole("button", {
-      name: "Focus",
-    }) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole("button", { name: "Focus session in progress" }));
 
-    expect(button.disabled).toBe(true);
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(button.getAttribute("title")).toBe("Focus session in progress");
-
-    fireEvent.click(button);
+    expect(mocks.openFocusView).toHaveBeenCalledTimes(1);
     expect(mocks.openFocusPicker).not.toHaveBeenCalled();
   });
 

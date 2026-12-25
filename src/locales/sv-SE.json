@@ -1550,5 +1550,18 @@
   "Another course...": "Annan kurs...",
   "What are you working on?": "Vad arbetar du med?",
   "No task, just the timer": "Ingen uppgift, bara timern",
-  "Due {date}": "Inlämning {date}"
+  "Due {date}": "Inlämning {date}",
+  "Paused": "Pausad",
+  "End session": "Avsluta passet",
+  "Open focus view": "Öppna fokusvyn",
+  "Round {current} of {total}": "Runda {current} av {total}",
+  "Session finished": "Passet är klart",
+  "This is the last round": "Det här är sista rundan",
+  "Next: {count} min of focus": "Sedan: {count} min fokus",
+  "Next: {count} min break": "Sedan: {count} min paus",
+  "Ends at {time}": "Slutar {time}",
+  "Take a break": "Ta en paus",
+  "Session length": "Passets längd",
+  "{count} min": "{count} min",
+  "Start {count} min": "Starta {count} min"
 }

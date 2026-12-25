@@ -1550,5 +1550,18 @@
   "Another course...": "Anderer Kurs...",
   "What are you working on?": "Woran arbeitest du?",
   "No task, just the timer": "Keine Aufgabe, nur der Timer",
-  "Due {date}": "Fällig: {date}"
+  "Due {date}": "Fällig: {date}",
+  "Paused": "Pausiert",
+  "End session": "Sitzung beenden",
+  "Open focus view": "Fokusansicht öffnen",
+  "Round {current} of {total}": "Runde {current} von {total}",
+  "Session finished": "Sitzung beendet",
+  "This is the last round": "Das ist die letzte Runde",
+  "Next: {count} min of focus": "Danach: {count} Min. Fokus",
+  "Next: {count} min break": "Danach: {count} Min. Pause",
+  "Ends at {time}": "Endet um {time}",
+  "Take a break": "Mach eine Pause",
+  "Session length": "Sitzungsdauer",
+  "{count} min": "{count} Min.",
+  "Start {count} min": "{count} Min. starten"
 }

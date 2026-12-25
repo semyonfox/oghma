@@ -1550,5 +1550,18 @@
   "Another course...": "दूसरा कोर्स...",
   "What are you working on?": "आप किस पर काम कर रहे हैं?",
   "No task, just the timer": "कोई कार्य नहीं, सिर्फ़ टाइमर",
-  "Due {date}": "नियत तिथि: {date}"
+  "Due {date}": "नियत तिथि: {date}",
+  "Paused": "रुका हुआ",
+  "End session": "सत्र समाप्त करें",
+  "Open focus view": "फ़ोकस दृश्य खोलें",
+  "Round {current} of {total}": "{total} में से राउंड {current}",
+  "Session finished": "सत्र पूरा हुआ",
+  "This is the last round": "यह आख़िरी राउंड है",
+  "Next: {count} min of focus": "अगला: {count} मिनट फ़ोकस",
+  "Next: {count} min break": "अगला: {count} मिनट का विराम",
+  "Ends at {time}": "{time} बजे समाप्त",
+  "Take a break": "थोड़ा विराम लें",
+  "Session length": "सत्र की अवधि",
+  "{count} min": "{count} मिनट",
+  "Start {count} min": "{count} मिनट शुरू करें"
 }

@@ -1550,5 +1550,18 @@
   "Another course...": "Другой курс...",
   "What are you working on?": "Над чем вы работаете?",
   "No task, just the timer": "Без задачи, только таймер",
-  "Due {date}": "Срок: {date}"
+  "Due {date}": "Срок: {date}",
+  "Paused": "На паузе",
+  "End session": "Завершить сеанс",
+  "Open focus view": "Открыть режим фокуса",
+  "Round {current} of {total}": "Раунд {current} из {total}",
+  "Session finished": "Сеанс завершён",
+  "This is the last round": "Это последний раунд",
+  "Next: {count} min of focus": "Далее: {count} мин фокуса",
+  "Next: {count} min break": "Далее: перерыв {count} мин",
+  "Ends at {time}": "До {time}",
+  "Take a break": "Сделайте перерыв",
+  "Session length": "Длительность сеанса",
+  "{count} min": "{count} мин",
+  "Start {count} min": "Начать: {count} мин"
 }

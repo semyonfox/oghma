@@ -1550,5 +1550,18 @@
   "Another course...": "مقرر آخر...",
   "What are you working on?": "على ماذا تعمل؟",
   "No task, just the timer": "بلا مهمة، المؤقت فقط",
-  "Due {date}": "التسليم {date}"
+  "Due {date}": "التسليم {date}",
+  "Paused": "متوقف مؤقتًا",
+  "End session": "إنهاء الجلسة",
+  "Open focus view": "فتح عرض التركيز",
+  "Round {current} of {total}": "الجولة {current} من {total}",
+  "Session finished": "انتهت الجلسة",
+  "This is the last round": "هذه هي الجولة الأخيرة",
+  "Next: {count} min of focus": "التالي: {count} دقيقة تركيز",
+  "Next: {count} min break": "التالي: استراحة {count} دقيقة",
+  "Ends at {time}": "تنتهي في {time}",
+  "Take a break": "خذ استراحة",
+  "Session length": "مدة الجلسة",
+  "{count} min": "{count} دقيقة",
+  "Start {count} min": "ابدأ {count} دقيقة"
 }

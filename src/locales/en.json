@@ -1550,5 +1550,18 @@
   "Another course...": "Another course...",
   "What are you working on?": "What are you working on?",
   "No task, just the timer": "No task, just the timer",
-  "Due {date}": "Due {date}"
+  "Due {date}": "Due {date}",
+  "Paused": "Paused",
+  "End session": "End session",
+  "Open focus view": "Open focus view",
+  "Round {current} of {total}": "Round {current} of {total}",
+  "Session finished": "Session finished",
+  "This is the last round": "This is the last round",
+  "Next: {count} min of focus": "Next: {count} min of focus",
+  "Next: {count} min break": "Next: {count} min break",
+  "Ends at {time}": "Ends at {time}",
+  "Take a break": "Take a break",
+  "Session length": "Session length",
+  "{count} min": "{count} min",
+  "Start {count} min": "Start {count} min"
 }

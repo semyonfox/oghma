@@ -1550,5 +1550,18 @@
   "Another course...": "Ander vak...",
   "What are you working on?": "Waar werk je aan?",
   "No task, just the timer": "Geen taak, alleen de timer",
-  "Due {date}": "Inleveren: {date}"
+  "Due {date}": "Inleveren: {date}",
+  "Paused": "Gepauzeerd",
+  "End session": "Sessie beëindigen",
+  "Open focus view": "Focusweergave openen",
+  "Round {current} of {total}": "Ronde {current} van {total}",
+  "Session finished": "Sessie afgerond",
+  "This is the last round": "Dit is de laatste ronde",
+  "Next: {count} min of focus": "Hierna: {count} min focus",
+  "Next: {count} min break": "Hierna: {count} min pauze",
+  "Ends at {time}": "Eindigt om {time}",
+  "Take a break": "Neem een pauze",
+  "Session length": "Sessieduur",
+  "{count} min": "{count} min",
+  "Start {count} min": "Start {count} min"
 }

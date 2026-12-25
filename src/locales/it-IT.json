@@ -1550,5 +1550,18 @@
   "Another course...": "Altro corso...",
   "What are you working on?": "A cosa stai lavorando?",
   "No task, just the timer": "Nessuna attività, solo il timer",
-  "Due {date}": "Scadenza: {date}"
+  "Due {date}": "Scadenza: {date}",
+  "Paused": "In pausa",
+  "End session": "Termina sessione",
+  "Open focus view": "Apri la vista di concentrazione",
+  "Round {current} of {total}": "Round {current} di {total}",
+  "Session finished": "Sessione terminata",
+  "This is the last round": "Questo è l’ultimo round",
+  "Next: {count} min of focus": "Poi: {count} min di concentrazione",
+  "Next: {count} min break": "Poi: {count} min di pausa",
+  "Ends at {time}": "Termina alle {time}",
+  "Take a break": "Fai una pausa",
+  "Session length": "Durata della sessione",
+  "{count} min": "{count} min",
+  "Start {count} min": "Avvia {count} min"
 }
