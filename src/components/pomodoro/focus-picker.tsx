@@ -113,7 +113,7 @@ export default function FocusPicker() {
             ))}
           </li>
         </ul>
-        <div className="sticky bottom-0 -mx-3 -mb-3 flex flex-col gap-3 border-t border-border-subtle bg-surface-overlay p-3">
+        <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-col gap-3 border-t border-border-subtle bg-surface-overlay p-3">
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium text-text-secondary">{t("Session length")}</legend>
             <div className="grid grid-cols-3 gap-0.5 rounded-radius-lg bg-subtle p-0.5">
