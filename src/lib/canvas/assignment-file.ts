@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError } from "@/lib/api-errors";
 import { canvasIdSchema } from "@/lib/canvas-mcp/src/tools/canvas-id";
@@ -84,7 +85,7 @@ function servedType({ name, type }: OpenableFile) {
 export async function openAssignmentFile(
   loaded: LoadedAssignment,
   { fileId, attempt, download }: { fileId: string; attempt: number | null; download: boolean },
-): Promise<Response> {
+): Promise<NextResponse> {
   const file = attempt === null ? await briefFile(loaded, fileId) : await submittedFile(loaded, fileId, attempt);
   const opened = await loaded.client.openFile(file.url);
   if (!opened.ok) {
@@ -95,7 +96,7 @@ export async function openAssignmentFile(
   const headers = storedObjectHeaders(servedType(file), download ? new Set() : INLINE_TYPES);
   const disposition = headers["Content-Disposition"] ?? "inline";
   const name = encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-  return new Response(opened.value, {
+  return new NextResponse(opened.value, {
     headers: {
       ...headers,
       "Content-Disposition": `${disposition}; filename*=UTF-8''${name}`,
