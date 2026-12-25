@@ -1,6 +1,7 @@
 import sql from "@/database/pgsql";
 import { ApiError, requireAuth, requireValidId, type RouteParamsContext } from "@/lib/api-error";
 import { loadCanvasCredentials } from "./credentials";
+import { CANVAS_NOT_FOUND } from "./assignment-materials";
 import { CanvasClient } from "./client";
 import { canvasHostFromInput } from "./institution-search";
 import { CANVAS_ASSIGNMENT_INSTANCE_CONFLICT } from "./assignment-conflict";
@@ -72,8 +73,12 @@ async function readAssignment(
   const result = await client.getAssignment(courseId, assignmentId, checkSubmission);
   if (result.unauthorized)
     throw new ApiError(409, "Your Canvas token is invalid or expired. Reconnect Canvas in Settings");
-  if (!result.data || result.error || result.forbidden || String(result.data.id) !== assignmentId) {
-    throw new ApiError(result.forbidden ? 403 : 502, "Could not load this assignment from Canvas");
+  if (result.error === CANVAS_NOT_FOUND)
+    throw new ApiError(404, "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.");
+  if (result.forbidden)
+    throw new ApiError(403, "Canvas will not show you this assignment. Ask your lecturer if you still need it.");
+  if (!result.data || result.error || String(result.data.id) !== assignmentId) {
+    throw new ApiError(502, "Could not load this assignment from Canvas");
   }
   return {
     id,

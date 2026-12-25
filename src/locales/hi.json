@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Canvas में जमा करें",
   "Submitting...": "जमा किया जा रहा है...",
   "Text entry": "टेक्स्ट दर्ज करें",
-  "This assignment is locked in Canvas.": "यह असाइनमेंट Canvas में लॉक है।",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "आपका काम Canvas में आपके शिक्षक को भेजा जाएगा। जमा करने से पहले ऊपर की सामग्री जाँच लें।",
   "Website URL": "वेबसाइट का पता",
   "Your submission": "आपका काम",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "आपके शिक्षक ने यह फ़ाइल Canvas में उपलब्ध नहीं कराई है।",
   "This file is not part of this assignment.": "यह फ़ाइल इस असाइनमेंट का हिस्सा नहीं है।",
   "Your lecturer has removed this file from Canvas.": "आपके शिक्षक ने यह फ़ाइल Canvas से हटा दी है।",
-  "This file is too large to open here. Open it in Canvas.": "यह फ़ाइल यहाँ खोलने के लिए बहुत बड़ी है। इसे Canvas में खोलें।"
+  "This file is too large to open here. Open it in Canvas.": "यह फ़ाइल यहाँ खोलने के लिए बहुत बड़ी है। इसे Canvas में खोलें।",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "यह असाइनमेंट अब Canvas में नहीं है। हो सकता है आपके शिक्षक ने इसे हटा या छिपा दिया हो। अगर आपको इसकी ज़रूरत है तो उनसे पूछें।",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas आपको यह असाइनमेंट नहीं दिखा रहा है। अगर आपको इसकी ज़रूरत है तो अपने शिक्षक से पूछें।",
+  "Marked, not released yet": "जाँचा गया, अभी जारी नहीं हुआ",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "आपके शिक्षक ने इसे जाँच लिया है लेकिन अभी जारी नहीं किया है। जारी होने पर आपके अंक और फ़ीडबैक यहाँ दिखेंगे।",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas ने कोई फ़ीडबैक नहीं भेजा। जाँचने के लिए असाइनमेंट Canvas में खोलें।",
+  "This assignment opens on {date}. The instructions and files show here then.": "यह असाइनमेंट {date} को खुलेगा। निर्देश और फ़ाइलें तब यहाँ दिखेंगी।",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "आपके शिक्षक ने यह असाइनमेंट लॉक किया है। उनसे पूछें कि यह कब खुलेगा।",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "सबमिशन {date} को बंद हो गए। अगर आपको अभी भी जमा करना है तो अपने शिक्षक से संपर्क करें।"
 }

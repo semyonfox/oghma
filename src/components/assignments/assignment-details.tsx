@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import Link from "next/link";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { CheckCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import CanvasProse from "./canvas-prose";
@@ -41,16 +43,34 @@ function assignmentEndpoint(assignment: Assignment | CourseworkSelection) {
   return `/api/canvas/coursework/assignment?${params}`;
 }
 
+async function loadFailure(response: Response) {
+  if (response.status === 409) {
+    const conflict = await readCanvasAssignmentInstanceConflict(response);
+    return conflict ?? "Your Canvas token is invalid or expired. Please reconnect.";
+  }
+  if (response.status === 403 || response.status === 404) {
+    return z.object({ error: z.string() }).parse(await response.json()).error;
+  }
+  return "Could not load Canvas details. Try again.";
+}
+
 function fileQuery(url: string, assignmentId: string) {
   const { hostname, pathname } = new URL(url);
   return new URLSearchParams({ domain: hostname, courseId: pathname.split("/")[2], assignmentId }).toString();
 }
 
-function Restriction({ reason }: { reason: NonNullable<SubmissionDetails["restriction"]> }) {
-  const { t } = useI18n();
+function Restriction({ details, now }: { details: SubmissionDetails; now: number }) {
+  const { t, activeLocale } = useI18n();
+  const { unlock_at, lock_at } = details.assignment;
+  const opens = unlock_at && Date.parse(unlock_at) > now ? formatDate(unlock_at, activeLocale) : null;
+  if (!details.restriction) return null;
   const reasons = {
-    locked: t("This assignment is locked in Canvas."),
-    closed: t("The submission window has closed."),
+    locked: opens
+      ? t("This assignment opens on {date}. The instructions and files show here then.", { date: opens })
+      : t("Your lecturer has locked this assignment. Ask them when it opens."),
+    closed: t("Submissions closed on {date}. Contact your lecturer if you still need to hand this in.", {
+      date: lock_at ? formatDate(lock_at, activeLocale) : "",
+    }),
     excused: t("You are excused from this assignment."),
     attempts: t("You have used all available attempts."),
     group: t("Submit group work in Canvas so you can check who it covers."),
@@ -58,7 +78,7 @@ function Restriction({ reason }: { reason: NonNullable<SubmissionDetails["restri
     unsupported: t("This assignment does not accept a file, text or website submission here."),
     unavailable: t("Check submission availability in Canvas."),
   };
-  return <p className="text-sm leading-relaxed text-text-secondary">{reasons[reason]}</p>;
+  return <p className="text-sm leading-relaxed text-text-secondary">{reasons[details.restriction]}</p>;
 }
 
 export default function AssignmentDetails({
@@ -76,6 +96,7 @@ export default function AssignmentDetails({
   const endpoint = assignmentEndpoint(assignment);
   const [details, setDetails] = useState<SubmissionDetails | null>(null);
   const [error, setError] = useState("");
+  const [errorStatus, setErrorStatus] = useState(0);
   const [reload, setReload] = useState(0);
   const [section, setSection] = useState<Section>(initialSection);
   const [saving, setSaving] = useState(false);
@@ -116,8 +137,10 @@ export default function AssignmentDetails({
       try {
         const response = await fetch(path, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) {
-          const conflict = await readCanvasAssignmentInstanceConflict(response);
-          if (!controller.signal.aborted) setError(conflict ?? "Could not load Canvas details. Try again.");
+          const message = await loadFailure(response);
+          if (controller.signal.aborted) return;
+          setErrorStatus(response.status);
+          setError(message);
           return;
         }
         const data = submissionDetails.parse(await response.json());
@@ -125,7 +148,9 @@ export default function AssignmentDetails({
         setDetails(data);
         setNow(Date.now());
       } catch {
-        if (!controller.signal.aborted) setError("Could not load Canvas details. Try again.");
+        if (controller.signal.aborted) return;
+        setErrorStatus(0);
+        setError("Could not load Canvas details. Try again.");
       }
     }
     void load(endpoint);
@@ -294,15 +319,22 @@ export default function AssignmentDetails({
                 {error && (
                   <div role="alert" className="space-y-2 text-sm text-error-700 dark:text-error-300">
                     <p>{t(error)}</p>
-                    <button
-                      onClick={() => {
-                        setError("");
-                        setReload((value) => value + 1);
-                      }}
-                      className="min-h-11 text-accent underline"
-                    >
-                      {t("Try again")}
-                    </button>
+                    {errorStatus === 409 && (
+                      <Link href="/settings#canvas" className="flex min-h-11 items-center text-accent underline">
+                        {t("Reconnect Canvas in Settings")}
+                      </Link>
+                    )}
+                    {![403, 404, 409].includes(errorStatus) && (
+                      <button
+                        onClick={() => {
+                          setError("");
+                          setReload((value) => value + 1);
+                        }}
+                        className="min-h-11 text-accent underline"
+                      >
+                        {t("Try again")}
+                      </button>
+                    )}
                   </div>
                 )}
                 {section === "brief" && !loading && (
@@ -314,10 +346,13 @@ export default function AssignmentDetails({
                         <p className="whitespace-pre-wrap text-sm text-text-secondary">{description}</p>
                       )
                     ) : (
-                      !error && <p className="text-sm text-text-tertiary">{t("No description")}</p>
+                      !error &&
+                      details?.restriction !== "locked" && (
+                        <p className="text-sm text-text-tertiary">{t("No description")}</p>
+                      )
                     )}
-                    {details?.restriction && <Restriction reason={details.restriction} />}
-                    {details && (
+                    {details && <Restriction details={details} now={now} />}
+                    {details && !(unopened && details.restriction === "locked") && (
                       <AssignmentMaterials
                         assignmentId={details.trackerId}
                         canImport={details.contentImport}
@@ -349,9 +384,9 @@ export default function AssignmentDetails({
                       </p>
                     </div>
                   ) : (
-                    details.restriction && <Restriction reason={details.restriction} />
+                    <Restriction details={details} now={now} />
                   ))}
-                {section === "feedback" && !loading && (
+                {section === "feedback" && !loading && (details || !error || item.submission?.graded_at || feedback) && (
                   <FeedbackRecord item={item} details={details} feedback={feedback} />
                 )}
                 {section === "history" && details && (

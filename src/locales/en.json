@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Submit to Canvas",
   "Submitting...": "Submitting...",
   "Text entry": "Text entry",
-  "This assignment is locked in Canvas.": "This assignment is locked in Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "This sends your work to your lecturer in Canvas. Check the content above before submitting.",
   "Website URL": "Website URL",
   "Your submission": "Your submission",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Your lecturer has not made this file available in Canvas.",
   "This file is not part of this assignment.": "This file is not part of this assignment.",
   "Your lecturer has removed this file from Canvas.": "Your lecturer has removed this file from Canvas.",
-  "This file is too large to open here. Open it in Canvas.": "This file is too large to open here. Open it in Canvas."
+  "This file is too large to open here. Open it in Canvas.": "This file is too large to open here. Open it in Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas will not show you this assignment. Ask your lecturer if you still need it.",
+  "Marked, not released yet": "Marked, not released yet",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas did not send any feedback. Open the assignment in Canvas to check.",
+  "This assignment opens on {date}. The instructions and files show here then.": "This assignment opens on {date}. The instructions and files show here then.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Your lecturer has locked this assignment. Ask them when it opens.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Submissions closed on {date}. Contact your lecturer if you still need to hand this in."
 }

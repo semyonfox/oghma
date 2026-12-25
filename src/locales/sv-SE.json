@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Lämna in i Canvas",
   "Submitting...": "Lämnar in...",
   "Text entry": "Textinmatning",
-  "This assignment is locked in Canvas.": "Uppgiften är låst i Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "Ditt arbete skickas till läraren i Canvas. Kontrollera innehållet ovan innan du lämnar in.",
   "Website URL": "Webbadress",
   "Your submission": "Din inlämning",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Din lärare har inte gjort filen tillgänglig i Canvas.",
   "This file is not part of this assignment.": "Filen hör inte till den här uppgiften.",
   "Your lecturer has removed this file from Canvas.": "Din lärare har tagit bort filen från Canvas.",
-  "This file is too large to open here. Open it in Canvas.": "Filen är för stor för att öppnas här. Öppna den i Canvas."
+  "This file is too large to open here. Open it in Canvas.": "Filen är för stor för att öppnas här. Öppna den i Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "Uppgiften finns inte längre i Canvas. Din lärare kan ha tagit bort eller dolt den. Fråga om du fortfarande behöver den.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas visar inte den här uppgiften för dig. Fråga din lärare om du fortfarande behöver den.",
+  "Marked, not released yet": "Bedömd, inte publicerad än",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Din lärare har bedömt uppgiften men inte publicerat resultatet än. Ditt betyg och din återkoppling visas här när det sker.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas skickade ingen återkoppling. Öppna uppgiften i Canvas för att kontrollera.",
+  "This assignment opens on {date}. The instructions and files show here then.": "Uppgiften öppnar {date}. Instruktioner och filer visas här då.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Din lärare har låst uppgiften. Fråga när den öppnar.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inlämningen stängde {date}. Kontakta din lärare om du fortfarande behöver lämna in."
 }

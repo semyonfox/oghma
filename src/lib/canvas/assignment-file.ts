@@ -26,7 +26,7 @@ const ownSubmission = attemptFiles.extend({
   submission_history: z.array(attemptFiles).nullish(),
 });
 
-const RECONNECT = "Your Canvas token is invalid or expired. Reconnect Canvas in Settings";
+const RECONNECT = "Your Canvas token is invalid or expired. Please reconnect.";
 const RESTRICTED = "Your lecturer has not made this file available in Canvas.";
 
 interface OpenableFile {

@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "تسليم في Canvas",
   "Submitting...": "جارٍ التسليم...",
   "Text entry": "إدخال نص",
-  "This assignment is locked in Canvas.": "هذا الواجب مقفل في Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "سيُرسَل عملك إلى المدرّس في Canvas. راجع المحتوى أعلاه قبل التسليم.",
   "Website URL": "رابط الموقع",
   "Your submission": "عملك",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "لم يُتح المحاضر هذا الملف في Canvas.",
   "This file is not part of this assignment.": "هذا الملف ليس جزءًا من هذا الواجب.",
   "Your lecturer has removed this file from Canvas.": "أزال المحاضر هذا الملف من Canvas.",
-  "This file is too large to open here. Open it in Canvas.": "هذا الملف كبير جدًا ولا يمكن فتحه هنا. افتحه في Canvas."
+  "This file is too large to open here. Open it in Canvas.": "هذا الملف كبير جدًا ولا يمكن فتحه هنا. افتحه في Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "لم يعد هذا الواجب موجودًا في Canvas. ربما أزاله المحاضر أو أخفاه. اسأله إن كنت لا تزال بحاجة إليه.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "لا يسمح Canvas بعرض هذا الواجب لك. اسأل المحاضر إن كنت لا تزال بحاجة إليه.",
+  "Marked, not released yet": "تم التصحيح ولم تُنشر الدرجة بعد",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "صحح المحاضر هذا الواجب لكنه لم ينشر النتيجة بعد. ستظهر درجتك والملاحظات هنا عند نشرها.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "لم يرسل Canvas أي ملاحظات. افتح الواجب في Canvas للتحقق.",
+  "This assignment opens on {date}. The instructions and files show here then.": "يُفتح هذا الواجب في {date}. ستظهر التعليمات والملفات هنا حينها.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "أغلق المحاضر هذا الواجب. اسأله عن موعد فتحه.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "أُغلق التسليم في {date}. تواصل مع المحاضر إن كنت لا تزال بحاجة إلى تسليم الواجب."
 }

@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Consegna su Canvas",
   "Submitting...": "Consegna in corso...",
   "Text entry": "Inserimento testo",
-  "This assignment is locked in Canvas.": "Il compito è bloccato su Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "Il lavoro verrà inviato al docente su Canvas. Controlla il contenuto prima di consegnarlo.",
   "Website URL": "Indirizzo web",
   "Your submission": "La tua consegna",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Il docente non ha reso disponibile questo file in Canvas.",
   "This file is not part of this assignment.": "Questo file non fa parte di questo compito.",
   "Your lecturer has removed this file from Canvas.": "Il docente ha rimosso questo file da Canvas.",
-  "This file is too large to open here. Open it in Canvas.": "Questo file è troppo grande per essere aperto qui. Aprilo in Canvas."
+  "This file is too large to open here. Open it in Canvas.": "Questo file è troppo grande per essere aperto qui. Aprilo in Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "Questo compito non è più in Canvas. Il docente potrebbe averlo rimosso o nascosto. Chiedi al docente se ti serve ancora.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas non ti mostra questo compito. Chiedi al docente se ti serve ancora.",
+  "Marked, not released yet": "Valutato, non ancora pubblicato",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Il docente ha valutato questo compito ma non ha ancora pubblicato il risultato. Il voto e i commenti appariranno qui quando lo farà.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas non ha inviato commenti. Apri il compito in Canvas per controllare.",
+  "This assignment opens on {date}. The instructions and files show here then.": "Questo compito si apre il {date}. Le istruzioni e i file appariranno qui in quel momento.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Il docente ha bloccato questo compito. Chiedi quando si aprirà.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Le consegne si sono chiuse il {date}. Contatta il docente se devi ancora consegnare."
 }

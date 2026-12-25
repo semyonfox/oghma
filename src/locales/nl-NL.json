@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Inleveren in Canvas",
   "Submitting...": "Bezig met inleveren...",
   "Text entry": "Tekstinvoer",
-  "This assignment is locked in Canvas.": "Deze opdracht is vergrendeld in Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "Je stuurt je werk via Canvas naar je docent. Controleer de inhoud hierboven voor je het inlevert.",
   "Website URL": "Webadres",
   "Your submission": "Je inzending",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Je docent heeft dit bestand niet beschikbaar gemaakt in Canvas.",
   "This file is not part of this assignment.": "Dit bestand hoort niet bij deze opdracht.",
   "Your lecturer has removed this file from Canvas.": "Je docent heeft dit bestand uit Canvas verwijderd.",
-  "This file is too large to open here. Open it in Canvas.": "Dit bestand is te groot om hier te openen. Open het in Canvas."
+  "This file is too large to open here. Open it in Canvas.": "Dit bestand is te groot om hier te openen. Open het in Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "Deze opdracht staat niet meer in Canvas. Je docent heeft deze mogelijk verwijderd of verborgen. Vraag het na als je deze nog nodig hebt.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas toont je deze opdracht niet. Vraag je docent of je deze nog nodig hebt.",
+  "Marked, not released yet": "Beoordeeld, nog niet vrijgegeven",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Je docent heeft dit beoordeeld, maar nog niet vrijgegeven. Je cijfer en feedback verschijnen hier zodra dat gebeurt.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas heeft geen feedback gestuurd. Open de opdracht in Canvas om dit te controleren.",
+  "This assignment opens on {date}. The instructions and files show here then.": "Deze opdracht gaat open op {date}. De instructies en bestanden verschijnen dan hier.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Je docent heeft deze opdracht vergrendeld. Vraag wanneer deze opengaat.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Inleveren is gesloten op {date}. Neem contact op met je docent als je dit nog moet inleveren."
 }

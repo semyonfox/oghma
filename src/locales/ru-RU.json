@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Сдать в Canvas",
   "Submitting...": "Отправка...",
   "Text entry": "Ввод текста",
-  "This assignment is locked in Canvas.": "Это задание заблокировано в Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "Работа будет отправлена преподавателю в Canvas. Проверьте содержимое перед отправкой.",
   "Website URL": "Адрес сайта",
   "Your submission": "Ваша работа",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Преподаватель не открыл доступ к этому файлу в Canvas.",
   "This file is not part of this assignment.": "Этот файл не относится к этому заданию.",
   "Your lecturer has removed this file from Canvas.": "Преподаватель удалил этот файл из Canvas.",
-  "This file is too large to open here. Open it in Canvas.": "Этот файл слишком большой, чтобы открыть его здесь. Откройте его в Canvas."
+  "This file is too large to open here. Open it in Canvas.": "Этот файл слишком большой, чтобы открыть его здесь. Откройте его в Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "Этого задания больше нет в Canvas. Возможно, преподаватель удалил или скрыл его. Спросите преподавателя, если оно вам ещё нужно.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas не показывает вам это задание. Спросите преподавателя, если оно вам ещё нужно.",
+  "Marked, not released yet": "Проверено, ещё не опубликовано",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Преподаватель проверил работу, но ещё не опубликовал результат. Оценка и отзыв появятся здесь после публикации.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas не прислал отзыв. Откройте задание в Canvas, чтобы проверить.",
+  "This assignment opens on {date}. The instructions and files show here then.": "Это задание откроется {date}. Тогда здесь появятся инструкции и файлы.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Преподаватель закрыл доступ к этому заданию. Спросите, когда оно откроется.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Приём работ закрылся {date}. Свяжитесь с преподавателем, если вам ещё нужно сдать работу."
 }

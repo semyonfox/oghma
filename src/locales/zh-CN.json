@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "提交到 Canvas",
   "Submitting...": "正在提交...",
   "Text entry": "输入文本",
-  "This assignment is locked in Canvas.": "此作业已在 Canvas 中锁定。",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "作业将通过 Canvas 发送给老师。请在提交前检查以上内容。",
   "Website URL": "网站地址",
   "Your submission": "你的提交",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "你的老师尚未在 Canvas 中开放此文件。",
   "This file is not part of this assignment.": "此文件不属于此作业。",
   "Your lecturer has removed this file from Canvas.": "你的老师已从 Canvas 中移除此文件。",
-  "This file is too large to open here. Open it in Canvas.": "此文件太大，无法在此打开。请在 Canvas 中打开。"
+  "This file is too large to open here. Open it in Canvas.": "此文件太大，无法在此打开。请在 Canvas 中打开。",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "此作业已不在 Canvas 中。你的老师可能已将其移除或隐藏。如果仍然需要，请询问老师。",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas 不向你显示此作业。如果仍然需要，请询问你的老师。",
+  "Marked, not released yet": "已评分，尚未公布",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "你的老师已评分，但尚未公布结果。公布后，你的分数和反馈将显示在此处。",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas 未发送任何反馈。请在 Canvas 中打开此作业查看。",
+  "This assignment opens on {date}. The instructions and files show here then.": "此作业将于 {date} 开放。届时说明和文件将显示在此处。",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "你的老师已锁定此作业。请询问何时开放。",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "提交已于 {date} 截止。如果仍需提交，请联系你的老师。"
 }

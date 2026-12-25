@@ -135,6 +135,7 @@ export function FeedbackRecord({
   const { t, activeLocale } = useI18n();
   const submission = item.submission;
   const marked = submission?.score != null || submission?.grade;
+  const unreleased = !marked && submission?.unreleased;
   return (
     <section className="space-y-5 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -142,7 +143,9 @@ export function FeedbackRecord({
           <p className="text-xl font-medium tabular-nums">
             {marked
               ? formatScore(submission.score, item.points_possible, submission.grade)
-              : t("No grade yet")}
+              : unreleased
+                ? t("Marked, not released yet")
+                : t("No grade yet")}
           </p>
           {submission?.graded_at && (
             <p className="mt-1 text-xs text-text-secondary">
@@ -169,7 +172,11 @@ export function FeedbackRecord({
         ))
       ) : (
         <p className="text-text-secondary">
-          {feedback ? t("No written feedback") : t("Feedback unavailable")}
+          {unreleased
+            ? t("Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.")
+            : feedback
+              ? t("No written feedback")
+              : t("Canvas did not send any feedback. Open the assignment in Canvas to check.")}
         </p>
       )}
       {!!feedback?.rubric?.length && (
