@@ -1211,6 +1211,8 @@
   "Start writing, or type / for blocks and [[ for notes": "Commencez à écrire ou tapez / pour les blocs et [[ pour les notes",
   "Paragraph": "Paragraphe",
   "Reference note": "Lier une note",
+  "No note matches this link": "Aucune note ne correspond à ce lien",
+  "More than one note matches this link": "Plusieurs notes correspondent à ce lien",
   "Bold": "Gras",
   "Italic": "Italique",
   "Strikethrough": "Barré",

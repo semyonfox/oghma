@@ -50,9 +50,26 @@ Fenced code is rendered by [`CodeBlock`](../../src/lib/markdown/components/code-
 Rendered notes, chat answers, and quiz content use the same semantic colours, spacing rhythm, code chrome, table treatment, task controls, and display-math surface. Compact contexts may reduce type and spacing through their renderer variant, but must not redefine Markdown elements component-by-component. Write-mode math uses the same surface tokens so switching between editing and rendered content does not introduce a new visual language.
 
 Backlinks are derived from canonical internal note references and displayed in
-the note inspector. Obsidian-style wikilink storage, transclusion, callouts,
-footnotes, frontmatter rendering, arbitrary local paths, and MDX components are
-not part of this contract unless added deliberately with tests.
+the note inspector. Transclusion, footnotes, frontmatter rendering, arbitrary
+local paths, and MDX components are not part of this contract unless added
+deliberately with tests.
+
+### Obsidian callouts and links
+
+The editor draws Obsidian callouts, `[[links]]` and `![[pictures]]` as
+decorations over the text, in
+[`milkdown-obsidian-view.ts`](../../src/components/editor/milkdown-obsidian-view.ts).
+The document and the saved Markdown never change, so a note exports to Obsidian
+as it was written. Putting the caret in a link or a callout marker shows its
+source. `[!type]-` starts closed. Unknown callout types use the note style.
+
+`POST /api/notes/wiki-links` finds the notes. The app's folders needn't match the
+vault, so a Canvas file ID in the path decides first, then the course code, then
+shared folder names. Two equal matches are reported as such and never guessed. A
+link with no match looks different and says why when pressed.
+
+An embedded note shows as a link. These links aren't in the backlinks list yet,
+and the study map's reading panel still shows the raw text.
 
 ## Security boundary
 

@@ -15,7 +15,7 @@ export const routeSegments = new Set(
   progress questions quiz refresh register related request resend-verification reset-password retry
   review-dates search sections session sessions settings setup shown-in start status streak stream study-map
   study-maps study-plan summary sync syntax-guide tags terms time-blocks token token-state topics trash tree upload
-  vault verify verify-email welcome`.split(/\s+/),
+  vault verify verify-email welcome wiki-links`.split(/\s+/),
 );
 
 // next's own route templates name their dynamic segments, e.g. /blog/[slug]

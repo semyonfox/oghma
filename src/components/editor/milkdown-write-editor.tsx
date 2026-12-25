@@ -9,6 +9,7 @@ import { ManualCardDialog } from "@/components/notes/manual-note-cards";
 import NoteReferencePicker, { type NoteOption } from "./note-reference-picker";
 import { milkdownLocale, milkdownMenus } from "./milkdown-menus";
 import { codeBlockWithMeta, escapedBrackets, keepObsidianSyntax } from "./milkdown-obsidian";
+import { obsidianView, openAtHeading, showRequestedHeading } from "./milkdown-obsidian-view";
 import { createPortal } from "react-dom";
 import { Crepe, CrepeFeature } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
@@ -437,6 +438,7 @@ export default function MilkdownWriteEditor({
     defaultValue: splitFrontmatter(value).body,
     placeholderText: placeholder,
     makeCardLabel: t("cards.shortcut"),
+    noteId: currentNoteId,
     translate: t,
   }));
 
@@ -467,7 +469,7 @@ export default function MilkdownWriteEditor({
       });
     };
 
-    const { defaultValue, placeholderText, makeCardLabel, translate } = readMountOptions();
+    const { defaultValue, placeholderText, makeCardLabel, noteId, translate } = readMountOptions();
     const crepe = new Crepe({
       root,
       ariaLabel: translate("Note editor"),
@@ -519,6 +521,14 @@ export default function MilkdownWriteEditor({
     });
     crepe.editor.config(keepObsidianSyntax);
     crepe.editor.use(safeRawHtmlPlugin).use(codeBlockWithMeta).use(escapedBrackets);
+    crepe.editor.use(obsidianView({
+      labels: {
+        missing: translate("No note matches this link"),
+        several: translate("More than one note matches this link"),
+      },
+      noteId,
+      onDeadLink: (message) => toast.info(message),
+    }));
 
     crepe.on((listener) => {
       listener.markdownUpdated((_ctx, markdown) => {
@@ -562,6 +572,7 @@ export default function MilkdownWriteEditor({
       }
       lastDocumentMarkdownRef.current = crepe.getMarkdown();
       syncBlocks();
+      crepe.editor.action((ctx) => showRequestedHeading(ctx.get(editorViewCtx), noteId));
       // ProseMirror mutates the DOM on most keystrokes and every pass walks
       // all code blocks, so run at most one pass per frame
       observer = new MutationObserver(() => {
@@ -714,6 +725,7 @@ export default function MilkdownWriteEditor({
         if (event.metaKey || event.ctrlKey) {
           window.open(buildInternalNoteHref(noteId), "_blank");
         } else {
+          openAtHeading(noteId, anchor?.dataset.heading);
           onOpenNote?.(noteId);
         }
       }}

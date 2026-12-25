@@ -1211,6 +1211,8 @@
   "Start writing, or type / for blocks and [[ for notes": "开始写作，输入 / 添加内容块，输入 [[ 引用笔记",
   "Paragraph": "段落",
   "Reference note": "引用笔记",
+  "No note matches this link": "没有与此链接匹配的笔记",
+  "More than one note matches this link": "有多个笔记与此链接匹配",
   "Bold": "加粗",
   "Italic": "斜体",
   "Strikethrough": "删除线",
