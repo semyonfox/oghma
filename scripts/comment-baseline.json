@@ -246,7 +246,6 @@
   "src/components/navigation/page-bar.tsx": 1,
   "src/components/navigation/primary-navigation.tsx": 1,
   "src/components/navigation/sidebar-navigation.tsx": 3,
-  "src/components/navigation/use-menu-headings.ts": 2,
   "src/components/navigation/use-sidebar-summary.ts": 2,
   "src/components/navigation/use-swipe-dismiss.ts": 15,
   "src/components/notes/mobile-library.tsx": 16,
