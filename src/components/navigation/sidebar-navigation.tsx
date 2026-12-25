@@ -12,7 +12,7 @@ import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 import useSidebarSummary from "./use-sidebar-summary";
 
 interface SidebarNavigationProps {
-  activeSection: NavItem["section"];
+  activeSection: NavItem["section"] | null;
   homeHref: string;
   onNavClick: (item: NavItem) => void;
   onSearchClick: () => void;

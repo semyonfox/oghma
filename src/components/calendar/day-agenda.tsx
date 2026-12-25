@@ -2,12 +2,10 @@
 
 import { useState } from "react";
 import {
-  CheckCircleIcon,
   PlayIcon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
-import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
 import usePomodoroStore from "@/lib/notes/state/pomodoro";
@@ -15,10 +13,13 @@ import { isoToDateKey, parseLocalDateKey } from "@/lib/notes/utils/calendar-date
 import { getEffectiveAssignmentStatus } from "@/lib/notes/utils/assignment-status";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
+import DeadlineMoved from "@/components/assignments/deadline-moved";
 import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useCalendarItemActions from "./use-calendar-item-actions";
+import DoneCircle from "./done-circle";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 interface DayAgendaProps {
   dateKey: string;
@@ -52,7 +53,7 @@ export default function DayAgenda({
   const startFocus = usePomodoroStore((state) => state.start);
   const date = parseLocalDateKey(dateKey);
   const heading = date
-    ? new Intl.DateTimeFormat(activeLocale, {
+    ? new Intl.DateTimeFormat(dateLocale(activeLocale), {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -80,7 +81,7 @@ export default function DayAgenda({
   const initialLoading =
     (assignmentsLoading || blocksLoading) && empty;
   const error = assignmentsError || blocksError || reviewDatesError || examsError;
-  const timeFormatter = new Intl.DateTimeFormat(activeLocale, {
+  const timeFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -213,11 +214,7 @@ export default function DayAgenda({
                           block.completed ? t("Mark incomplete") : t("Mark complete")
                         }
                       >
-                        {block.completed ? (
-                          <CheckCircleSolid className="h-5 w-5 text-success-500" />
-                        ) : (
-                          <CheckCircleIcon className="h-5 w-5" />
-                        )}
+                        <DoneCircle done={block.completed} className="h-5 w-5" />
                       </button>
                       <button
                         type="button"
@@ -285,11 +282,7 @@ export default function DayAgenda({
                           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent"
                           aria-label={completed ? t("Mark as upcoming") : t("Mark as done")}
                         >
-                          {completed ? (
-                            <CheckCircleSolid className="h-5 w-5 text-success-500" />
-                          ) : (
-                            <CheckCircleIcon className="h-5 w-5" />
-                          )}
+                          <DoneCircle done={completed} className="h-5 w-5" />
                         </button>
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-1.5">
@@ -327,6 +320,7 @@ export default function DayAgenda({
                               </>
                             )}
                           </p>
+                          <DeadlineMoved assignment={assignment} className="mt-1 justify-between" />
                         </div>
                         {!completed && (
                           <button

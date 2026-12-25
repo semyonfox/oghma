@@ -5,6 +5,7 @@ import { CheckIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { CourseDot, FocusControls } from "./focus-parts";
 import useFocusTimer from "./use-focus-timer";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 export default function FocusView() {
   const { t, activeLocale } = useI18n();
@@ -12,7 +13,7 @@ export default function FocusView() {
   const { active, viewing, closeView, running, onBreak, complete, progress, status, courseColor, courseName, phaseEndsAt } = timer;
   const done = onBreak ? timer.sessionIndex : complete ? timer.totalSessions : timer.sessionIndex;
   const endsAt = phaseEndsAt
-    ? new Intl.DateTimeFormat(activeLocale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(phaseEndsAt)
+    ? new Intl.DateTimeFormat(dateLocale(activeLocale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(phaseEndsAt)
     : null;
 
   return (
@@ -51,7 +52,7 @@ export default function FocusView() {
                 <span className="text-6xl font-semibold tabular-nums tracking-tight min-[380px]:text-7xl">{timer.clock}</span>
               )}
               {complete
-                ? timer.totalMinutesLogged > 0 && <span className="text-sm text-text-secondary">{t("{count}m logged", { count: timer.totalMinutesLogged })}</span>
+                ? timer.totalMinutesLogged > 0 && <span className="text-sm text-text-secondary">{t("{count} min logged", { count: timer.totalMinutesLogged })}</span>
                 : endsAt && <span className="text-sm text-text-secondary">{t("Ends at {time}", { time: endsAt })}</span>}
             </div>
           </div>

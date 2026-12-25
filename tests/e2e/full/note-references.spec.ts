@@ -47,7 +47,8 @@ test("a toolbar user can reference a note and create a backlink", async ({
     })
     .toContain(source.id);
 
-  await page.getByRole("tab", { name: "Details", exact: true }).click();
+  await page.getByRole("button", { name: "Open in the side panel" }).click();
+  await page.getByRole("button", { name: /^Details/ }).click();
   const linksTo = page.getByText("Links to", { exact: true });
   await expect(linksTo).toBeVisible();
   await expect(linksTo.locator("..").getByText(target.title)).toBeVisible();

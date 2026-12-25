@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ChangeEvent } from "react";
+import { formatFileSize } from "@/components/assignments/coursework-labels";
 import { z } from "zod";
 import { messageFor, requestJson } from "@/components/study-map/study-client";
 import {
@@ -47,12 +48,6 @@ interface Entry {
 
 function isCommitted(outcome: Outcome | null): boolean {
   return outcome !== null && outcome.kind !== "error";
-}
-
-function sizeLabel(bytes: number): string {
-  return bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 // the file is read locally to show what will be imported, nothing is sent until Import
@@ -308,12 +303,12 @@ export default function ExamPaperImportControl({
                     </p>
                   ) : (
                     <p className="text-sm text-text-tertiary">
-                      {sizeLabel(entry.file.size)}
+                      {formatFileSize(entry.file.size)}
                     </p>
                   )}
                 </div>
                 <p
-                  className={`text-sm sm:max-w-xs sm:text-right ${failed ? "text-error-600" : "text-text-secondary"}`}
+                  className={`text-sm sm:max-w-xs sm:text-right ${failed ? "text-error-700 dark:text-error-300" : "text-text-secondary"}`}
                 >
                   {entry.invalid ??
                     (entry.outcome
@@ -334,12 +329,12 @@ export default function ExamPaperImportControl({
         {progress}
       </p>
       {selectionError && (
-        <p role="alert" className="text-sm text-error-600">
+        <p role="alert" className="text-sm text-error-700 dark:text-error-300">
           {selectionError}
         </p>
       )}
       {refreshError && (
-        <p role="alert" className="text-sm text-error-600">
+        <p role="alert" className="text-sm text-error-700 dark:text-error-300">
           {refreshError}
         </p>
       )}

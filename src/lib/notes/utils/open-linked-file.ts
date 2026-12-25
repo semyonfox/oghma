@@ -7,7 +7,7 @@ function optionalString(value: unknown): string | null {
 }
 
 /** Resolve a note id to the viewer it needs, from the tree when it is loaded. */
-async function resolveFileSpec(noteId: string): Promise<FileSpec | null> {
+export async function resolveFileSpec(noteId: string): Promise<FileSpec | null> {
   const known = useNoteTreeStore.getState().tree.items[noteId]?.data;
   if (known) return buildFileSpec(known);
 

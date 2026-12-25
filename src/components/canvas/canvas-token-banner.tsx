@@ -60,7 +60,7 @@ export default function CanvasTokenBanner() {
       </p>
       <a
         href="/settings#canvas"
-        className="shrink-0 rounded-radius-md border border-error-500/40 bg-surface px-3 py-1 text-xs font-semibold text-error-700 hover:bg-subtle dark:text-error-300"
+        className="inline-flex min-h-11 shrink-0 items-center rounded-radius-md border border-error-500/40 bg-surface px-3 text-xs font-semibold text-error-700 hover:bg-subtle dark:text-error-300 lg:min-h-8"
       >
         {t("Reconnect")}
       </a>
@@ -68,7 +68,7 @@ export default function CanvasTokenBanner() {
         type="button"
         onClick={dismiss}
         aria-label={t("Dismiss")}
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-radius-md hover:bg-error-500/10"
+        className="ui-icon-button"
       >
         <XMarkIcon className="h-4 w-4" aria-hidden="true" />
       </button>

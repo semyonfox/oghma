@@ -1,5 +1,6 @@
 "use client";
 
+import { settingRow } from "@/lib/settings/sections";
 import { userMessage } from "@/lib/user-message";
 import { type ChangeEvent, useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -459,7 +460,7 @@ export default function DataExportSection() {
               </button>
             </div>
           )}
-          <div className="py-5">
+          <div {...settingRow("import")} className="py-5">
             <h3 className="text-sm/6 font-medium text-text">
               {t("Import Notes")}
             </h3>
@@ -610,7 +611,7 @@ export default function DataExportSection() {
             </div>
           </div>
 
-          <div className="py-5">
+          <div {...settingRow("export")} className="py-5">
             <h3 className="text-sm/6 font-medium text-text">
               {t("Export Notes")}
             </h3>

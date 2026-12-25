@@ -124,7 +124,7 @@ function InspectorHeader({
       </div>
       <button
         type="button"
-        className="-mr-2 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-radius-md text-text-tertiary hover:bg-subtle-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+        className="ui-icon-button -mr-2 -mt-1"
         onClick={onClose}
         aria-label="Close inspector"
       >

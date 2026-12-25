@@ -435,7 +435,7 @@ export default function PaperEditor({
         </a>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-error-600">
+        <p role="alert" className="text-sm text-error-700 dark:text-error-300">
           {error}
         </p>
       )}

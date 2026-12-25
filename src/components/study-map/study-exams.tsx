@@ -118,7 +118,7 @@ export default function StudyExams({
         {message.text}
       </p>
     ) : jobError && !queued.has(noteId) ? (
-      <p role="alert" className="mt-2 text-sm text-error-600">
+      <p role="alert" className="mt-2 text-sm text-error-700 dark:text-error-300">
         Analysis failed: {jobError}
       </p>
     ) : null;

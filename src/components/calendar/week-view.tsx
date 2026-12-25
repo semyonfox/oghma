@@ -2,8 +2,7 @@
 
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
 import { useEffect, useRef, useState } from "react";
-import { XMarkIcon, CheckCircleIcon } from "@heroicons/react/20/solid";
-import { CheckCircleIcon as CheckCircleOutline } from "@heroicons/react/24/outline";
+import { XMarkIcon } from "@heroicons/react/20/solid";
 import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -11,7 +10,6 @@ import {
   formatDateKey,
   isoToDateKey,
 } from "@/lib/notes/utils/calendar-date";
-import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
 import { getAssignmentTypeLabel } from "@/lib/notes/utils/assignment-type";
 import {
   WEEK_END_HOUR,
@@ -25,6 +23,8 @@ import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useAssignmentDrop, { STUDY_BLOCK_DRAG_TYPE } from "./use-assignment-drop";
 import useCalendarItemActions from "./use-calendar-item-actions";
+import DoneCircle from "./done-circle";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 const MIN_HOUR_HEIGHT = 56;
 const HOURS = Array.from(
@@ -97,8 +97,8 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
   const weekDays = getDays(anchor, activeLocale, days);
   const gridTemplateColumns = `3.5rem repeat(${days}, minmax(0, 1fr))`;
   const [now, setNow] = useState(() => new Date());
-  const timeFormatter = new Intl.DateTimeFormat(activeLocale, { hour: "numeric" });
-  const dateFormatter = new Intl.DateTimeFormat(activeLocale, {
+  const timeFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), { hour: "2-digit", minute: "2-digit" });
+  const dateFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -263,28 +263,19 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                   <div
                     key={task.id}
                     title={t("Due: {title}", { title: `${typeLabel}: ${task.title}` })}
-                    className={`flex min-w-0 items-center gap-0.5 rounded-radius-sm border px-0.5 text-xs font-medium ${done ? "border-success-500/30 bg-success-500/10 text-text-tertiary" : "border-border bg-surface text-text-secondary"}`}
+                    className={`flex min-w-0 items-start gap-0.5 rounded-radius-sm border px-0.5 py-0.5 text-xs font-medium ${done ? "border-success-500/30 bg-success-500/10 text-text-tertiary" : "border-border bg-surface text-text-secondary"}`}
                   >
                     <button
                       type="button"
                       onClick={(event) => void toggleAssignment(task.id, done, event.currentTarget)}
-                      className="touch-target-24 relative flex h-5 w-5 shrink-0 items-center justify-center rounded-radius-sm transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className="touch-target-24 relative flex h-5 w-5 shrink-0 items-center justify-center rounded-radius-sm text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                       aria-label={done ? t("Mark as upcoming") : t("Mark as done")}
                     >
-                      {done ? (
-                        <CheckCircleIcon className="h-3.5 w-3.5 text-success-500" />
-                      ) : (
-                        <CheckCircleOutline className="h-3.5 w-3.5 text-text-tertiary" />
-                      )}
+                      <DoneCircle done={done} className="h-3.5 w-3.5" />
                     </button>
-                    <AssignmentTypeIcon
-                      type={task.assignment_type}
-                      className="h-3 w-3 shrink-0 text-text-tertiary"
-                      label={typeLabel}
-                    />
                     <AssignmentDetailsTrigger
                       assignment={task}
-                      className={`min-h-6 min-w-0 flex-1 cursor-pointer truncate rounded-radius-sm px-0.5 text-left transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${done ? "line-through opacity-70" : ""}`}
+                      className={`line-clamp-2 min-w-0 flex-1 cursor-pointer break-words py-0.5 leading-tight rounded-radius-sm px-0.5 text-left transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${done ? "line-through opacity-70" : ""}`}
                     />
                   </div>
                 );
@@ -331,7 +322,7 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
               {positionedByCol[colIdx].map((block) => (
                 <div
                   key={block.id}
-                  className={`group/block absolute rounded-radius-md border px-1.5 py-1 text-xs leading-tight ${block.completed ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
+                  className={`group/block absolute overflow-hidden rounded-radius-md border px-1.5 py-1 text-xs leading-tight ${block.completed ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
                   style={{
                     top: block.top,
                     height: block.height,
@@ -360,12 +351,7 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                   >
                     <XMarkIcon className="h-3 w-3" />
                   </button>
-                  <div className="flex items-center gap-1">
-                    <span
-                      aria-hidden="true"
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${block.completed ? "bg-success-500" : "bg-accent"}`}
-                      style={block.courseColor && !block.completed ? { backgroundColor: block.courseColor } : undefined}
-                    />
+                  <div className="flex h-full items-start gap-1">
                     <button
                       type="button"
                       onClick={(event) => {
@@ -377,18 +363,15 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                           event.currentTarget,
                         );
                       }}
-                      className="touch-target-44 relative shrink-0"
+                      className="touch-target-44 relative shrink-0 text-accent"
+                      style={block.courseColor ? { color: block.courseColor } : undefined}
                       aria-label={
                         block.completed
                           ? t("Mark incomplete")
                           : t("Mark complete")
                       }
                     >
-                      {block.completed ? (
-                        <CheckCircleIcon className="h-3.5 w-3.5 text-success-500" />
-                      ) : (
-                        <CheckCircleOutline className="h-3.5 w-3.5 text-text-tertiary transition-colors hover:text-accent" />
-                      )}
+                      <DoneCircle done={block.completed} className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
@@ -396,7 +379,7 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                       disabled={block.completed}
                       aria-haspopup="dialog"
                       title={block.completed ? block.title : t("Move study block")}
-                      className={`mr-4 min-w-0 truncate rounded-radius-sm text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      className={`max-h-full min-w-0 flex-1 overflow-hidden break-words max-md:pr-3.5 rounded-radius-sm text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         block.completed
                           ? "text-text-tertiary line-through"
                           : "text-text-secondary hover:underline"

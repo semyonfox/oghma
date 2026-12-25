@@ -281,7 +281,7 @@ export function FlowLinkLabels({
               <button
                 type="button"
                 data-flow-overlay
-                className="pointer-events-auto rounded-full p-0.5 text-text-tertiary hover:text-error-600"
+                className="pointer-events-auto rounded-full p-0.5 text-text-tertiary hover:text-error-700 dark:hover:text-error-300"
                 aria-label={`Remove link ${label.text}`}
                 onClick={() => removeLink(label.link!)}
               >

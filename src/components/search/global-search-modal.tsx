@@ -12,19 +12,26 @@ import {
   useId,
 } from "react";
 import { Dialog, Transition } from "@headlessui/react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AcademicCapIcon,
   ChatBubbleLeftRightIcon,
+  ClockIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
   MagnifyingGlassIcon,
   SparklesIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { DESTINATIONS, matchDestinations } from "@/lib/global-search/destinations";
+import { NAV_GROUPS } from "@/components/navigation/nav-items";
+import useMediaQuery from "@/lib/hooks/use-media-query";
+import usePomodoroStore from "@/lib/notes/state/pomodoro";
+import { postNativeOfflineOpen, supportsNativeOffline, useNativeAppBridge } from "@/lib/native-app";
+import { DESTINATIONS, SIDE_PANEL_DESTINATIONS, destinationTitle, matchDestinations, type Destination } from "@/lib/global-search/destinations";
 import useGlobalSearchStore from "@/lib/global-search/state";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import useLayoutStore, { type RightPanelTab } from "@/lib/notes/state/layout";
+import { resolveNoteRoute } from "@/lib/notes/utils/note-route";
 import { isRecord } from "@/lib/utils/is-record";
 
 type ResultType = "destination" | "note" | "chat" | "quiz";
@@ -36,8 +43,10 @@ interface SearchResult {
   title: string;
   subtitle?: string;
   snippet?: string;
-  href: string;
+  href?: string;
+  action?: Destination["action"];
   source: ResultSource;
+  sideTool?: RightPanelTab;
 }
 
 interface ResultsBySection {
@@ -74,28 +83,26 @@ const SECTION_ORDER: (keyof ResultsBySection)[] = [
   "quizzes",
 ];
 
-function resultIcon(type: ResultType) {
+const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
+
+function resultIcon({ type, href, action }: SearchResult) {
   if (type === "note") return DocumentTextIcon;
   if (type === "chat") return ChatBubbleLeftRightIcon;
   if (type === "quiz") return AcademicCapIcon;
-  if (type === "destination") return Cog6ToothIcon;
-  return MagnifyingGlassIcon;
+  if (action === "focus") return ClockIcon;
+  return NAV_ITEMS.find((item) => href?.startsWith(item.href))?.icon ?? Cog6ToothIcon;
 }
 
-function detailIcon(type: ResultType) {
-  if (type === "note") return DocumentTextIcon;
-  if (type === "chat") return SparklesIcon;
-  if (type === "quiz") return AcademicCapIcon;
-  if (type === "destination") return Cog6ToothIcon;
-  return MagnifyingGlassIcon;
-}
-
-function pageResults(ids: string[], translate: (key: string) => string): SearchResult[] {
+function pageResults(
+  ids: string[],
+  usable: (page: Destination) => boolean,
+  translate: (key: string) => string,
+): SearchResult[] {
   return ids.flatMap((id) => {
     const page = DESTINATIONS.find((destination) => destination.id === id);
-    return page
-      ? [{ id, type: "destination", title: translate(page.title), subtitle: page.subtitle, href: page.href, source: "destination" }]
-      : [];
+    if (!page || !usable(page)) return [];
+    const { subtitle, href, action } = page;
+    return [{ id, type: "destination", title: destinationTitle(page, translate), subtitle, href, action, source: "destination" }];
   });
 }
 
@@ -164,6 +171,9 @@ export function normalizeApiResults(
 export default function GlobalSearchModal() {
   const { t } = useI18n();
   const router = useRouter();
+  const pathname = usePathname();
+  const setRightPanelTab = useLayoutStore((state) => state.setRightPanelTab);
+  const setRightPanelOpen = useLayoutStore((state) => state.setRightPanelOpen);
   const { visible, close } = useGlobalSearchStore();
   const [query, setQuery] = useState("");
   const [remoteResults, setRemoteResults] = useState<
@@ -180,18 +190,42 @@ export default function GlobalSearchModal() {
   const abortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
   const trimmedQuery = query.trim();
+  const isPhone = useMediaQuery("(min-width: 1024px)") === false;
+  const nativeApp = !!useNativeAppBridge();
+  const usable = ({ only }: Destination) =>
+    only === undefined ||
+    (only === "phone" && isPhone) ||
+    (only === "native" && nativeApp) ||
+    (only === "offline" && nativeApp && supportsNativeOffline());
 
   const current = resultsQuery === trimmedQuery;
   const typedPages = trimmedQuery
-    ? matchDestinations(trimmedQuery, t).slice(0, 5).map((page) => page.id)
+    ? matchDestinations(trimmedQuery, t).filter(usable).slice(0, 5).map((page) => page.id)
     : HOME_PAGES;
   const meantPages = current ? pages.filter((page) => page.match).map((page) => page.id) : [];
+  const sideMatches = trimmedQuery && resolveNoteRoute(pathname).type === "load"
+    ? matchDestinations(trimmedQuery, t, SIDE_PANEL_DESTINATIONS).map((page) => page.id)
+    : [];
+  const sideResults = SIDE_PANEL_DESTINATIONS
+    .filter((page) => sideMatches.includes(page.id))
+    .sort((a, b) => sideMatches.indexOf(a.id) - sideMatches.indexOf(b.id))
+    .map((page): SearchResult => ({
+      id: `side-${page.id}`,
+      type: "destination",
+      title: t(page.title),
+      subtitle: page.subtitle,
+      source: "destination",
+      sideTool: page.id,
+    }));
+  const pageMatches = pageResults([...new Set([...typedPages, ...meantPages])], usable, t);
+  const best = matchDestinations(trimmedQuery, t, [...DESTINATIONS, ...SIDE_PANEL_DESTINATIONS]).filter(usable)[0];
+  const sideFirst = SIDE_PANEL_DESTINATIONS.some((page) => page === best);
   const results: ResultsBySection = {
-    destinations: pageResults([...new Set([...typedPages, ...meantPages])], t),
+    destinations: sideFirst ? [...sideResults, ...pageMatches] : [...pageMatches, ...sideResults],
     ...(current ? remoteResults : { notes: [], chats: [], quizzes: [] }),
   };
   const onlyClosest = current && !loading && flattenResults(results).length === 0;
-  if (onlyClosest) results.destinations = pageResults(pages.map((page) => page.id), t);
+  if (onlyClosest) results.destinations = pageResults(pages.map((page) => page.id), usable, t);
 
   const flatResults = flattenResults(results);
   const selectedIndex = Math.max(0, flatResults.findIndex((result) => resultKey(result) === selectedKey));
@@ -213,8 +247,21 @@ export default function GlobalSearchModal() {
 
   const openResult = (result: SearchResult | null) => {
     if (!result) return;
-    router.push(result.href);
     handleClose();
+    if (result.sideTool) {
+      setRightPanelTab(result.sideTool);
+      setRightPanelOpen(true);
+    } else if (result.action === "offline") {
+      postNativeOfflineOpen();
+    } else if (result.action === "focus") {
+      const focus = usePomodoroStore.getState();
+      if (focus.phase === "idle") focus.openPicker();
+      else focus.openView();
+    } else if (result.href) {
+      // opening something on the page you're already on shouldn't add a step to Back
+      if (result.href.startsWith(`${window.location.pathname}?open=`)) router.replace(result.href);
+      else router.push(result.href);
+    }
   };
 
   useEffect(() => {
@@ -452,7 +499,7 @@ export default function GlobalSearchModal() {
                             {sectionResults.map((result, index) => {
                               const globalIndex = runningIndex + index;
                               const selected = globalIndex === selectedIndex;
-                              const Icon = resultIcon(result.type);
+                              const Icon = resultIcon(result);
 
                               return (
                                 <li key={`${result.type}-${result.id}`} role="presentation">
@@ -530,7 +577,7 @@ export default function GlobalSearchModal() {
                           <button
                             type="button"
                             onClick={() =>
-                              openResult(pageResults(["chat"], t)[0])
+                              openResult(pageResults(["chat"], usable, t)[0])
                             }
                             className="rounded-radius-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-subtle"
                           >
@@ -539,7 +586,7 @@ export default function GlobalSearchModal() {
                           <button
                             type="button"
                             onClick={() =>
-                              openResult(pageResults(["notes"], t)[0])
+                              openResult(pageResults(["notes"], usable, t)[0])
                             }
                             className="rounded-radius-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-subtle"
                           >
@@ -557,7 +604,7 @@ export default function GlobalSearchModal() {
                         <div className="flex items-start gap-3">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-radius-md border border-border-subtle bg-surface text-text-tertiary">
                             {(() => {
-                              const Icon = detailIcon(selectedResult.type);
+                              const Icon = resultIcon(selectedResult);
                               return <Icon className="h-5 w-5" />;
                             })()}
                           </span>
@@ -582,7 +629,7 @@ export default function GlobalSearchModal() {
                           </div>
                         ) : (
                           <div className="mt-5 break-all font-mono text-xs text-text-tertiary">
-                            {selectedResult.href}
+                            {selectedResult.href?.split("?")[0]}
                           </div>
                         )}
 

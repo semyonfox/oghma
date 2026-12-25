@@ -14,6 +14,7 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { CourseworkSelection } from "./assignment-details";
 import AssignmentTypeIcon from "./assignment-type-icon";
 import { formatDate, formatScore, WorkStatus } from "./coursework-labels";
+import { ChevronUpDownIcon } from "@heroicons/react/20/solid";
 
 type Row = CourseworkSelection & { cached?: boolean };
 
@@ -238,7 +239,7 @@ export default function CourseworkList({
               aria-label={t("Status")}
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              className="absolute inset-0 w-full cursor-pointer rounded-radius-md bg-surface px-3 text-base text-text opacity-0 sm:static sm:h-full sm:w-auto sm:text-sm sm:opacity-100"
+              className="absolute inset-0 w-full cursor-pointer appearance-none rounded-radius-md bg-surface px-3 text-base text-text opacity-0 sm:static sm:h-full sm:w-auto sm:pr-8 sm:text-sm sm:opacity-100"
             >
               <option value="">{t("All statuses")}</option>
               {grouped.map((group) => (
@@ -247,6 +248,7 @@ export default function CourseworkList({
                 </option>
               ))}
             </select>
+            <ChevronUpDownIcon className="pointer-events-none absolute right-2 hidden h-4 w-4 text-text-tertiary sm:block" aria-hidden="true" />
           </div>
         )}
       </div>

@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ back: vi.fn() }),
   usePathname: () => "/settings",
 }));

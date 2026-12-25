@@ -21,6 +21,7 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore from "@/lib/notes/state/calendar";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 const blockLengths = [30, 60, 90, 120] as const;
 const taskSchema = z.object({
@@ -180,14 +181,14 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
     });
   }
 
-  const shortDay = new Intl.DateTimeFormat(activeLocale, { weekday: "short" });
-  const fullDay = new Intl.DateTimeFormat(activeLocale, { weekday: "long" });
+  const shortDay = new Intl.DateTimeFormat(dateLocale(activeLocale), { weekday: "short" });
+  const fullDay = new Intl.DateTimeFormat(dateLocale(activeLocale), { weekday: "long" });
   const estimates = new Map([...assignments, ...exams].map((item) => [item.id, item.estimated_hours]));
 
   function estimateRow(task: z.infer<typeof taskSchema> & { missingMinutes?: number }) {
     const { assignmentId, title, dueAt, exam, missingMinutes } = task;
     const titleId = `study-plan-task-${assignmentId}`;
-    const due = new Date(dueAt).toLocaleDateString(activeLocale, {
+    const due = new Date(dueAt).toLocaleDateString(dateLocale(activeLocale), {
       day: "numeric",
       month: "short",
       year: "numeric",

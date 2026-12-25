@@ -60,11 +60,23 @@ describe("pomodoro store", () => {
     });
   });
 
-  it("logs nothing for a skipped focus phase", async () => {
+  it("sends the minutes worked, without pauses, when a round is ended early", async () => {
+    const { default: store } = await loadStore();
+    await store.getState().start({ assignmentId: "assignment-1" });
+
+    vi.advanceTimersByTime(12 * 60_000 + 40_000);
+    store.getState().pause();
+    vi.advanceTimersByTime(30 * 60_000);
+    store.getState().stop();
+
+    expect(patchBodies(fetchMock)).toEqual([{ id: SESSION_ID, completed: false, minutes: 12 }]);
+  });
+
+  it("logs nothing for a round skipped in its first minute", async () => {
     const { default: store } = await loadStore();
     await store.getState().start({});
 
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(59_000);
     store.getState().skip();
 
     expect(patchBodies(fetchMock)).toEqual([{ id: SESSION_ID, completed: false }]);

@@ -14,6 +14,7 @@ import DayStrip from "@/components/calendar/day-strip";
 import WeekView from "@/components/calendar/week-view";
 import AgendaList from "@/components/calendar/agenda-list";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 interface MobileCalendarProps {
   onAddTask: (date: string, time?: string) => void;
@@ -55,8 +56,8 @@ export default function MobileCalendar({
   const assignments = useAssignmentStore((state) => state.assignments);
   const anchor = new Date(currentDate);
   const today = formatDateKey(new Date());
-  const weekdayFormatter = new Intl.DateTimeFormat(activeLocale, { weekday: "narrow" });
-  const fullDateFormatter = new Intl.DateTimeFormat(activeLocale, {
+  const weekdayFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), { weekday: "narrow" });
+  const fullDateFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     weekday: "long",
     day: "numeric",
     month: "long",

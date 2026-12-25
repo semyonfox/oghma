@@ -48,6 +48,7 @@ import CourseRings from "./course-rings";
 import TaskMenu from "./task-menu";
 import RecentGraded from "./recent-graded";
 import AssignmentDetailsTrigger from "./assignment-details-trigger";
+import DeadlineMoved from "./deadline-moved";
 import AssignmentTypeIcon from "./assignment-type-icon";
 import { formatDate } from "./coursework-labels";
 
@@ -505,6 +506,7 @@ export default function AssignmentTracker({
               onSchedule={() => setTaskToSchedule(assignment)}
             />
           </div>
+          <DeadlineMoved assignment={assignment} className={`justify-between ${detailsIndent}`} />
 
           {hoursEstimated > 0 && (
             <div className={`${compact ? "mt-1.5" : "mt-2"} flex items-center gap-2 ${detailsIndent}`}>
@@ -569,8 +571,8 @@ export default function AssignmentTracker({
                 <ChevronUpDownIcon className="h-3.5 w-3.5 text-text-tertiary" />
               </span>
             </ListboxButton>
-            <ListboxOptions className="absolute z-[80] mt-1 max-h-72 w-full min-w-56 overflow-auto rounded-radius-md bg-app-page py-1 text-xs shadow-float focus:outline-none">
-              <ListboxOption value="" className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 bg-app-page px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle border-b border-border-subtle`}>
+            <ListboxOptions className="absolute z-[80] mt-1 max-h-72 w-full min-w-56 overflow-auto rounded-radius-md bg-surface-overlay py-1 text-xs shadow-float focus:outline-none">
+              <ListboxOption value="" className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle border-b border-border-subtle`}>
                 <CheckIcon
                   className={`h-3.5 w-3.5 shrink-0 text-accent ${selectedCourses.length === 0 ? "" : "invisible"}`}
                   aria-hidden="true"
@@ -578,7 +580,7 @@ export default function AssignmentTracker({
                 {t("All Courses")}
               </ListboxOption>
               {courses.map((course) => (
-                <ListboxOption key={course} value={course} className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 bg-app-page px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle`}>
+                <ListboxOption key={course} value={course} className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle`}>
                   {({ selected }) => (
                     <>
                       <CheckIcon

@@ -13,6 +13,7 @@ import useAssignmentStore from "@/lib/notes/state/assignments";
 import type { Assignment } from "@/lib/notes/state/assignments";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 const OTHER_COURSE = "\0other";
 
@@ -102,7 +103,7 @@ export default function NewTaskModal({
       }
 
       const due = saved.due_at
-        ? `${t("Due Date")}: ${new Intl.DateTimeFormat(activeLocale, {
+        ? `${t("Due Date")}: ${new Intl.DateTimeFormat(dateLocale(activeLocale), {
             dateStyle: "medium",
             timeStyle: "short",
           }).format(new Date(saved.due_at))}`

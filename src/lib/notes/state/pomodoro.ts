@@ -61,6 +61,9 @@ interface PomodoroState {
   completePhase: () => void;
 }
 
+/** fired with the minutes logged when a focus round ends before its time is up */
+export const FOCUS_ENDED_EARLY = "oghma:focus-ended-early";
+
 export const SESSION_LENGTHS = [15, 25, 50] as const;
 const DEFAULT_MINUTES = 25;
 const SESSIONS_PER_LONG_BREAK = 4;
@@ -91,16 +94,28 @@ function readSessionId(data: unknown): string | null {
   return typeof data.id === "string" ? data.id : null;
 }
 
-function endServerSession(id: string, completed: boolean): void {
+function readLoggedMinutes(data: unknown): number {
+  if (!data || typeof data !== "object" || !("logged_minutes" in data)) return 0;
+  return typeof data.logged_minutes === "number" ? data.logged_minutes : 0;
+}
+
+function announceEarlyEnd(minutes: number): void {
+  window.dispatchEvent(new CustomEvent<number>(FOCUS_ENDED_EARLY, { detail: minutes }));
+}
+
+function endServerSession(id: string, completed: boolean, minutes = 0): void {
   // keepalive lets the request finish when the tab is closing
   fetch("/api/pomodoro", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id, completed }),
+    body: JSON.stringify(minutes > 0 ? { id, completed, minutes } : { id, completed }),
     keepalive: true,
   })
-    .then((response) => {
-      if (completed && response.ok) window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+    .then(async (response) => {
+      if (!response.ok) return;
+      if (completed || minutes > 0) window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
+      const logged = minutes > 0 ? readLoggedMinutes(await response.json()) : 0;
+      if (logged > 0) announceEarlyEnd(logged);
     })
     .catch(() => {});
 }
@@ -150,20 +165,28 @@ const usePomodoroStore = create<PomodoroState>()(
         }
       };
 
-      // a skipped focus phase isn't a completed pomodoro, so it logs nothing
+      // logs the minutes worked in a round that is cut short. returns them
+      const endRoundEarly = (): number => {
+        const { phase, activeSessionId, assignmentId, phaseEndsAt, secondsRemaining, focusMinutes } = get();
+        if (phase !== "focus") return 0;
+        const left = phaseEndsAt ? secondsUntil(phaseEndsAt) : secondsRemaining;
+        const minutes = Math.floor((focusMinutes * 60 - left) / 60);
+        if (activeSessionId) endServerSession(activeSessionId, false, minutes);
+        if (minutes < 1 && assignmentId) announceEarlyEnd(0);
+        return minutes;
+      };
+
       const advance = (completedNaturally: boolean): void => {
         const state = get();
         const next = phaseAfter(state);
         const seconds = next.minutes * 60;
 
         if (state.phase === "focus") {
-          if (state.activeSessionId) {
-            endServerSession(state.activeSessionId, completedNaturally);
-          }
+          if (completedNaturally && state.activeSessionId) endServerSession(state.activeSessionId, true);
+          const worked = completedNaturally ? state.focusMinutes : endRoundEarly();
           const completedFocusSessions =
             state.completedFocusSessions + (completedNaturally ? 1 : 0);
-          const totalMinutesLogged =
-            state.totalMinutesLogged + (completedNaturally ? state.focusMinutes : 0);
+          const totalMinutesLogged = state.totalMinutesLogged + worked;
 
           if (next.phase === "complete") {
             set({
@@ -235,9 +258,7 @@ const usePomodoroStore = create<PomodoroState>()(
 
         start: async (opts) => {
           const previous = get();
-          if (previous.activeSessionId) {
-            endServerSession(previous.activeSessionId, false);
-          }
+          endRoundEarly();
 
           const run = previous.focusRun + 1;
           const focusMinutes = opts.minutes ?? DEFAULT_MINUTES;
@@ -300,8 +321,7 @@ const usePomodoroStore = create<PomodoroState>()(
         skip: () => advance(false),
 
         stop: () => {
-          const { activeSessionId } = get();
-          if (activeSessionId) endServerSession(activeSessionId, false);
+          endRoundEarly();
           set(IDLE_STATE);
         },
 
@@ -344,10 +364,12 @@ const usePomodoroStore = create<PomodoroState>()(
  */
 export async function restorePomodoro(): Promise<void> {
   await usePomodoroStore.persist.rehydrate();
-  const { phase, paused, phaseEndsAt, stop, tick } = usePomodoroStore.getState();
+  const { phase, paused, phaseEndsAt, activeSessionId, tick } = usePomodoroStore.getState();
   const running = phase !== "idle" && phase !== "complete" && !paused;
   if (running && (!phaseEndsAt || phaseEndsAt < Date.now() - ABANDONED_AFTER_MS)) {
-    stop();
+    // nobody was there to work it, so it logs nothing
+    if (activeSessionId) endServerSession(activeSessionId, false);
+    usePomodoroStore.setState(IDLE_STATE);
     return;
   }
   tick();

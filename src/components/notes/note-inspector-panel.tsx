@@ -2,34 +2,30 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { useRouter } from "next/navigation";
 import {
   ArrowsPointingInIcon,
   ArrowsPointingOutIcon,
-  ClipboardDocumentCheckIcon,
   DocumentIcon,
   DocumentTextIcon,
   FilmIcon,
-  InformationCircleIcon,
   PhotoIcon,
+  PlusIcon,
   SparklesIcon,
-  XMarkIcon,
 } from "@heroicons/react/24/outline";
-import useLayoutStore, { type FileSpec, type RightPanelTab } from "@/lib/notes/state/layout";
+import useLayoutStore, { shownSideTab, sideTabs, type FileSpec } from "@/lib/notes/state/layout";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useSaveIndicatorStore, { saveIndicatorKey } from "@/lib/notes/state/save-indicator";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { FILE_DRAG_MIME, parseFileDragPayload } from "@/lib/notes/utils/file-spec";
+import { displayFileTitle, FILE_DRAG_MIME, parseFileDragPayload } from "@/lib/notes/utils/file-spec";
 import { placeDroppedFile } from "@/lib/notes/utils/open-linked-file";
-import {
-  readSidebarChatSession,
-  rememberSidebarChatSession,
-} from "@/lib/chat/sidebar-session";
-import { buildChatSessionHref, buildNewChatHref } from "@/lib/chat/routes";
 import NoteDetails from "./note-details";
+import SidePanelChoices, { SIDE_TOOLS } from "./side-panel-choices";
+import SidePanelTab, { SIDE_TAB_MIME } from "./side-panel-tab";
 
-const ChatInterface = dynamic(
-  () => import("@/components/chat/chat-interface"),
+const SidePanelChat = dynamic(
+  () => import("./side-panel-chat"),
   { ssr: false }
 );
 const TodoTab = dynamic(
@@ -38,12 +34,6 @@ const TodoTab = dynamic(
 );
 const EditorPane = dynamic(() => import("@/components/editor/editor-pane"));
 
-const TOOL_TABS = ["ai", "meta", "tasks"] as const satisfies readonly RightPanelTab[];
-const TOOL_ICONS = {
-  ai: SparklesIcon,
-  meta: InformationCircleIcon,
-  tasks: ClipboardDocumentCheckIcon,
-};
 const FILE_ICONS = {
   note: DocumentTextIcon,
   pdf: DocumentIcon,
@@ -54,54 +44,6 @@ const FILE_ICONS = {
 };
 // a hidden viewer keeps its place, but each one costs memory
 const MAX_LIVE_VIEWERS = 3;
-
-function NoteSidebarChat({
-  noteId,
-  noteTitle,
-}: {
-  noteId: string;
-  noteTitle?: string;
-}) {
-  const { t } = useI18n();
-  const [sessionId, setSessionId] = useState<string>();
-
-  useEffect(() => {
-    setSessionId(readSidebarChatSession(noteId));
-  }, [noteId]);
-
-  const routeContext = { noteId, noteTitle };
-  const fullChatHref = sessionId
-    ? buildChatSessionHref(sessionId, routeContext)
-    : buildNewChatHref(routeContext);
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
-        <p className="truncate text-xs text-text-secondary" title={noteTitle || t("Untitled")}>
-          {t("Asking about this note")}
-        </p>
-        <a
-          href={fullChatHref}
-          className="flex shrink-0 items-center gap-1 text-xs text-accent underline underline-offset-2 transition-colors hover:text-accent-hover"
-          title={t("Open full chat")}
-        >
-          {t("Open AI chat")}
-        </a>
-      </div>
-      <ChatInterface
-        compact
-        sessionId={sessionId}
-        noteId={noteId}
-        noteTitle={noteTitle}
-        onSessionCreated={(newSessionId) => {
-          rememberSidebarChatSession(noteId, newSessionId);
-          setSessionId(newSessionId);
-        }}
-        className="min-h-0 flex-1"
-      />
-    </div>
-  );
-}
 
 // hidden views keep their size, so scroll positions and PDF pages survive
 function SideView({ id, tabId, active, children }: {
@@ -136,64 +78,24 @@ function SideFileTab({ file, active, onShow, onClose }: {
     return state === "dirty" || state === "error";
   });
   const title = liveTitle || file.title || t("Untitled");
-  const Icon = FILE_ICONS[file.fileType];
 
   return (
-    <div
-      role="presentation"
-      draggable
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData(FILE_DRAG_MIME, JSON.stringify({ file, sourcePane: "B" }));
-      }}
-      onAuxClick={(event) => {
-        if (event.button === 1) onClose();
-      }}
-      className={`group relative flex max-w-48 flex-[0_1_auto] items-stretch border-b-2 -mb-px transition-colors ${
-        active ? "min-w-32 border-accent text-text" : "min-w-20 border-transparent text-text-tertiary hover:text-text"
-      }`}
-    >
-      <button
-        type="button"
-        role="tab"
-        id={`tab-file-${file.fileId}`}
-        data-side-tab={file.fileId}
-        aria-selected={active}
-        aria-controls={active ? `panel-file-${file.fileId}` : undefined}
-        tabIndex={active ? 0 : -1}
-        onClick={onShow}
-        onKeyDown={(event) => {
-          if (event.key === "Delete") onClose();
-        }}
-        title={title}
-        className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 pl-2 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${active ? "pr-7" : "pr-2"}`}
-      >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{title.replace(/\.(pdf|md|markdown)$/i, "")}</span>
-        {unsaved && (
-          <>
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500" aria-hidden="true" />
-            <span className="sr-only">{t("Unsaved")}</span>
-          </>
-        )}
-      </button>
-      {/* keyboard and screen reader users close with Delete or the button in the file's header */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden="true"
-        onClick={onClose}
-        className={`absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-radius-sm hover:bg-subtle hover:text-text ${
-          active ? "" : "pointer-events-none bg-sidebar opacity-0 group-hover:pointer-events-auto group-hover:opacity-100"
-        }`}
-      >
-        <XMarkIcon className="h-3.5 w-3.5" />
-      </button>
-    </div>
+    <SidePanelTab
+      id={file.fileId}
+      panelId={`panel-${file.fileId}`}
+      title={displayFileTitle(title)}
+      tooltip={title}
+      icon={FILE_ICONS[file.fileType]}
+      active={active}
+      unsaved={unsaved}
+      file={file}
+      onShow={onShow}
+      onClose={onClose}
+    />
   );
 }
 
-/** Everything that opens beside the main note: files, AI, details and tasks. */
+/** Everything that opens beside the main note: files, chats, details and tasks. */
 export default function NoteInspectorPanel({
   presentation = "desktop",
 }: {
@@ -202,34 +104,38 @@ export default function NoteInspectorPanel({
   const { t } = useI18n();
   const router = useRouter();
   const paneA = useLayoutStore((s) => s.paneA);
-  const paneB = useLayoutStore((s) => s.paneB);
   const sideFiles = useLayoutStore((s) => s.sideFiles);
-  const savedTab = useLayoutStore((s) => s.rightPanelTab);
+  const savedTab = useLayoutStore(shownSideTab);
+  const chats = useLayoutStore((s) => s.chats);
   const expanded = useLayoutStore((s) => s.rightPanelExpanded);
-  const setRightPanelTab = useLayoutStore((s) => s.setRightPanelTab);
   const setRightPanelExpanded = useLayoutStore((s) => s.setRightPanelExpanded);
-  const showSideFile = useLayoutStore((s) => s.showSideFile);
-  const closeSideFile = useLayoutStore((s) => s.closeSideFile);
+  const showTab = useLayoutStore((s) => s.showSideTab);
+  const openTools = useLayoutStore((s) => s.openTools);
+  const tabOrder = useLayoutStore((s) => s.tabOrder);
+  const closeSideTab = useLayoutStore((s) => s.closeSideTab);
+  const moveSideTab = useLayoutStore((s) => s.moveSideTab);
   const tabListRef = useRef<HTMLDivElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const [dropActive, setDropActive] = useState(false);
 
   // phones open files as pages, so the drawer only holds the tools
   const isDrawer = presentation === "drawer";
   const files = isDrawer ? [] : sideFiles;
-  const shownFileId = savedTab === "file" && !isDrawer ? paneB?.fileId : undefined;
-  const activeTool: RightPanelTab | null = shownFileId ? null : savedTab === "file" ? "ai" : savedTab;
-  const activeTab = shownFileId ?? activeTool;
-  const tabs = [...files.map((file) => file.fileId), ...TOOL_TABS];
+  const tabs = sideTabs({ openTools, chats, sideFiles: files, tabOrder });
+  const activeTab = savedTab && tabs.includes(savedTab) ? savedTab : isDrawer ? tabs[0] ?? null : null;
+  const shownFileId = files.find((file) => file.fileId === activeTab)?.fileId;
+  const shownChatId = chats.find((chat) => chat.id === activeTab)?.id;
 
   const [recentFiles, setRecentFiles] = useState<string[]>([]);
   useEffect(() => {
     if (!shownFileId) return;
     setRecentFiles((recent) => [shownFileId, ...recent.filter((id) => id !== shownFileId)]);
   }, [shownFileId]);
-  const [chatNoteId, setChatNoteId] = useState<string>();
+  // a chat stays mounted once shown, so its answer carries on behind other tabs
+  const [seenChats, setSeenChats] = useState<string[]>([]);
   useEffect(() => {
-    if (activeTool === "ai") setChatNoteId(paneA.fileId);
-  }, [activeTool, paneA.fileId]);
+    if (shownChatId) setSeenChats((seen) => (seen.includes(shownChatId) ? seen : [...seen, shownChatId]));
+  }, [shownChatId]);
 
   // one live editor beside the main one, plus a few read-only viewers
   const live = new Set<string>();
@@ -238,11 +144,6 @@ export default function NoteInspectorPanel({
   recentLive.filter((file) => file.fileType === "note").slice(0, 1).forEach((file) => live.add(file.fileId));
   recentLive.filter((file) => file.fileType !== "note").slice(0, MAX_LIVE_VIEWERS).forEach((file) => live.add(file.fileId));
 
-  const showTab = (tab: string) => {
-    const tool = TOOL_TABS.find((name) => name === tab);
-    if (tool) setRightPanelTab(tool);
-    else showSideFile(tab);
-  };
   const focusTab = (tab: string) =>
     tabListRef.current?.querySelector<HTMLButtonElement>(`[data-side-tab="${CSS.escape(tab)}"]`)?.focus();
 
@@ -254,16 +155,27 @@ export default function NoteInspectorPanel({
     }
   }, [activeTab]);
 
-  const closeFile = (fileId: string) => {
+  const closeTab = (id: string) => {
     const hadFocus = tabListRef.current?.contains(document.activeElement);
-    closeSideFile(fileId);
+    closeSideTab(id);
     if (!hadFocus) return;
     requestAnimationFrame(() => {
-      tabListRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+      const next = tabListRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+      (next ?? addButtonRef.current)?.focus();
     });
   };
 
-  const toolLabels = { ai: t("AI"), meta: t("Details"), tasks: t("Tasks") };
+  const dropTab = (event: React.DragEvent<HTMLDivElement>) => {
+    const id = event.dataTransfer.getData(SIDE_TAB_MIME);
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+    const others = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-side-tab]")]
+      .filter((tab) => tab.dataset.sideTab !== id);
+    const before = others.filter((tab) => {
+      const { left, width } = tab.getBoundingClientRect();
+      return rtl ? event.clientX < left + width / 2 : event.clientX > left + width / 2;
+    });
+    moveSideTab(id, before.length);
+  };
 
   return (
     <div
@@ -295,58 +207,80 @@ export default function NoteInspectorPanel({
           ref={tabListRef}
           role="tablist"
           aria-label={t("Side panel")}
-          className="flex min-w-0 flex-1 items-stretch px-1.5"
+          className="-mb-px flex min-w-0 items-stretch overflow-x-auto overflow-y-hidden pb-px pl-1.5 [scrollbar-width:none]"
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes(SIDE_TAB_MIME)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = "move";
+            setDropActive(false);
+          }}
+          onDrop={(event) => {
+            if (!event.dataTransfer.types.includes(SIDE_TAB_MIME)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            dropTab(event);
+          }}
           onKeyDown={(event) => {
-            const index = tabs.indexOf(activeTab ?? "ai");
-            const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
-              : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
-                : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
+            if (!(event.target instanceof HTMLElement) || !event.target.dataset.sideTab || !tabs.length) return;
+            const index = tabs.indexOf(event.target.dataset.sideTab);
+            const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+            const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+            const by = rtl ? -step : step;
+            if (by && event.ctrlKey && event.shiftKey) {
+              event.preventDefault();
+              moveSideTab(tabs[index], index + by);
+              return;
+            }
+            const next = by ? (index + by + tabs.length) % tabs.length
+              : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
             if (next === null) return;
             event.preventDefault();
             showTab(tabs[next]);
             focusTab(tabs[next]);
           }}
         >
-          {/* only the files scroll, so the tools are always in reach */}
-          {files.length > 0 && (
-            <div role="presentation" className="-mb-px flex min-w-0 items-stretch overflow-x-auto overflow-y-hidden pb-px [scrollbar-width:none]">
-              {files.map((file) => (
-                <SideFileTab
-                  key={file.fileId}
-                  file={file}
-                  active={shownFileId === file.fileId}
-                  onShow={() => showSideFile(file.fileId)}
-                  onClose={() => closeFile(file.fileId)}
-                />
-              ))}
-            </div>
-          )}
-          {TOOL_TABS.map((tab) => {
-            const Icon = TOOL_ICONS[tab];
-            const active = activeTool === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                id={`tab-${tab}`}
-                data-side-tab={tab}
-                aria-selected={active}
-                aria-controls={active ? `panel-${tab}` : undefined}
-                aria-label={toolLabels[tab]}
-                title={toolLabels[tab]}
-                tabIndex={active ? 0 : -1}
-                onClick={() => setRightPanelTab(tab)}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm font-medium -mb-px transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
-                  active ? "border-accent text-text" : "border-transparent text-text-tertiary hover:text-text"
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span className={files.length ? "hidden @lg:inline" : ""}>{toolLabels[tab]}</span>
-              </button>
+          {tabs.map((id) => {
+            const file = files.find((open) => open.fileId === id);
+            const props = { active: activeTab === id, onShow: () => showTab(id), onClose: () => closeTab(id) };
+            if (file) return <SideFileTab key={id} file={file} {...props} />;
+            const chat = chats.find((open) => open.id === id);
+            if (chat) {
+              const title = chat.title || t("New AI chat");
+              return (
+                <SidePanelTab key={id} id={id} panelId={`panel-${id}`} title={title} tooltip={title} icon={SparklesIcon} {...props} />
+              );
+            }
+            const tool = SIDE_TOOLS.find((entry) => entry.id === id);
+            return tool && (
+              <SidePanelTab
+                key={id}
+                id={id}
+                panelId={`panel-${id}`}
+                title={t(tool.label)}
+                tooltip={t(tool.hint)}
+                icon={tool.icon}
+                {...props}
+              />
             );
           })}
         </div>
+        <Popover className="my-auto mr-auto shrink-0 px-1">
+          <PopoverButton
+            ref={addButtonRef}
+            className="ui-icon-button"
+            aria-label={t("Open in the side panel")}
+            title={t("Open in the side panel")}
+          >
+            <PlusIcon className="h-4 w-4" aria-hidden="true" />
+          </PopoverButton>
+          <PopoverPanel
+            anchor={{ to: "bottom end", gap: 4, padding: 8 }}
+            className="z-[60] w-80 max-w-[calc(100vw-1rem)] rounded-radius-lg border border-border-subtle bg-surface-overlay p-1.5 shadow-xl focus:outline-none"
+          >
+            {({ close }) => <SidePanelChoices toolsOnly={isDrawer} onChosen={() => close()} />}
+          </PopoverPanel>
+        </Popover>
         {!isDrawer && (
           <button
             type="button"
@@ -364,48 +298,36 @@ export default function NoteInspectorPanel({
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
+        {!activeTab && (
+          <div className="mx-auto flex h-full max-w-sm flex-col justify-center overflow-y-auto p-4">
+            <p className="px-3 pb-2 text-sm font-medium text-text-secondary">{t("Open something beside your note")}</p>
+            <SidePanelChoices toolsOnly={isDrawer} />
+          </div>
+        )}
         {files.filter((file) => live.has(file.fileId)).map((file) => (
           <SideView
             key={file.fileId}
-            id={`panel-file-${file.fileId}`}
-            tabId={`tab-file-${file.fileId}`}
+            id={`panel-${file.fileId}`}
+            tabId={`tab-${file.fileId}`}
             active={shownFileId === file.fileId}
           >
             <EditorPane pane="B" file={file} />
           </SideView>
         ))}
 
-        {(activeTool === "ai" || (chatNoteId === paneA.fileId && !!paneA.fileId)) && (
-          <SideView id="panel-ai" tabId="tab-ai" active={activeTool === "ai"}>
-            {paneA.fileId ? (
-              <NoteSidebarChat
-                key={paneA.fileId}
-                noteId={paneA.fileId}
-                noteTitle={paneA.title}
-              />
-            ) : (
-              <div className="p-4 flex flex-col items-center gap-2 text-center">
-                <p className="text-xs text-text-tertiary">
-                  {t("Select a note to start chatting with AI.")}
-                </p>
-                <a
-                  href="/chat"
-                  className="text-xs text-text-tertiary hover:text-text-secondary transition-colors"
-                >
-                  {t("Open AI chat")}
-                </a>
-              </div>
-            )}
+        {chats.filter((chat) => chat.id === shownChatId || seenChats.includes(chat.id)).map((chat) => (
+          <SideView key={chat.id} id={`panel-${chat.id}`} tabId={`tab-${chat.id}`} active={chat.id === shownChatId}>
+            <SidePanelChat chat={chat} />
           </SideView>
-        )}
+        ))}
 
-        {activeTool === "meta" && (
+        {activeTab === "meta" && (
           <SideView id="panel-meta" tabId="tab-meta" active>
             <NoteDetails file={paneA} presentation={presentation} />
           </SideView>
         )}
 
-        {activeTool === "tasks" && (
+        {activeTab === "tasks" && (
           <SideView id="panel-tasks" tabId="tab-tasks" active>
             <TodoTab surface={isDrawer ? "full" : "compact"} />
           </SideView>

@@ -185,6 +185,13 @@ export async function syncAssignmentMetadata(
           title = EXCLUDED.title,
           course_name = EXCLUDED.course_name,
           course_color = EXCLUDED.course_color,
+          -- lecturers can move a date twice, so keep the one the student last saw.
+          -- compared by the minute because Canvas swaps 23:59:00 for 23:59:59
+          previous_due_at = CASE
+            WHEN date_trunc('minute', COALESCE(app.assignments.previous_due_at, app.assignments.due_at))
+              = date_trunc('minute', EXCLUDED.due_at) THEN NULL
+            ELSE COALESCE(app.assignments.previous_due_at, app.assignments.due_at)
+          END,
           due_at = EXCLUDED.due_at,
           unlock_at = EXCLUDED.unlock_at,
           lock_at = EXCLUDED.lock_at,

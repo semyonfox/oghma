@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Assignment } from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import AssignmentDetailsTrigger from "./assignment-details-trigger";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 const SHOWN = 3;
 
@@ -16,7 +17,7 @@ function writtenFeedback({ feedback }: Assignment): string | undefined {
 export default function RecentGraded({ assignments }: { assignments: Assignment[] }) {
   const { t, activeLocale } = useI18n();
   const [cutoff] = useState(() => Date.now() - 60 * 86400000);
-  const date = new Intl.DateTimeFormat(activeLocale, { day: "numeric", month: "short" });
+  const date = new Intl.DateTimeFormat(dateLocale(activeLocale), { day: "numeric", month: "short" });
   const recent = assignments
     .filter(a => a.graded_at && Date.parse(a.graded_at) >= cutoff)
     .sort((a, b) => Date.parse(b.graded_at!) - Date.parse(a.graded_at!))

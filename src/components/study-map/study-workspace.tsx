@@ -10,11 +10,11 @@ import {
   ModuleSwitcher,
   ScopeToggle,
   Toast,
-  islandClass,
-  islandDivider,
 } from "./study-chrome";
+import { StudyBarFrame } from "./study-bar";
 import StudyDrawer, { useDockedSheet } from "./study-drawer";
 
+import OpenFromLink from "@/components/navigation/open-from-link";
 import StudySearch from "./study-search";
 
 import { messageFor, requestJson, summarySchema } from "./study-client";
@@ -172,37 +172,32 @@ export default function StudyWorkspace({
     updateLocation({ scope: next === "all" ? "all" : null });
   };
   // rendered once at page level so an open switcher menu survives the map loading or changing
-  const island = (
-    <div className="pointer-events-none absolute left-3 top-3 z-40 flex max-w-[calc(100%-12.25rem)] sm:max-w-[calc(100%-1.5rem)] xl:max-w-[calc(100%-35.75rem)]">
-      <div className={islandClass}>
-        <ModuleSwitcher
-          maps={maps}
-          mapId={mapId}
-          disabled={busy}
-          onSelect={(target) => {
-            if (target === mapId) return;
-            updateLocation({ map: target, note: null, ...clearedFilters });
-            setMapId(target);
-            setNoteId(null);
-            setError(null);
-            setMessage(null);
-            if (panel && !browsingPanels.has(panel)) choosePanel(null);
-          }}
-          onSearch={() => choosePanel("search")}
-          onAddModule={() => choosePanel("create")}
+  const lead = (
+    <>
+      <ModuleSwitcher
+        maps={maps}
+        mapId={mapId}
+        disabled={busy}
+        onSelect={(target) => {
+          if (target === mapId) return;
+          updateLocation({ map: target, note: null, ...clearedFilters });
+          setMapId(target);
+          setNoteId(null);
+          setError(null);
+          setMessage(null);
+          if (panel && !browsingPanels.has(panel)) choosePanel(null);
+        }}
+        onSearch={() => choosePanel("search")}
+        onAddModule={() => choosePanel("create")}
+      />
+      {mapId && (
+        <ScopeToggle
+          scope={scope}
+          count={Math.min(maps.length, MAX_MODULES)}
+          onChange={changeScope}
         />
-        {mapId && (
-          <>
-            <span className={islandDivider} aria-hidden="true" />
-            <ScopeToggle
-              scope={scope}
-              count={Math.min(maps.length, MAX_MODULES)}
-              onChange={changeScope}
-            />
-          </>
-        )}
-      </div>
-    </div>
+      )}
+    </>
   );
   const notices = (
     <>
@@ -229,90 +224,92 @@ export default function StudyWorkspace({
   );
 
   return (
-    <main className="relative h-full min-h-0 overflow-hidden bg-app-page text-text">
-      {mapId ? (
-        <ModuleWorkspace
-          key={mapId}
-          mapId={mapId}
-          initialNoteId={noteId}
-          noteRequest={noteRequest}
-          panel={panel}
-          docked={docked}
-          maps={maps}
-          scope={scope}
-          notices={notices}
-          onPanelChange={choosePanel}
-          onScopeChange={changeScope}
-          onOpenModule={(target, note) => {
-            updateLocation({
-              map: target,
-              note: note ?? null,
-              ...clearedFilters,
-            });
-            setMapId(target);
-            setNoteId(note ?? null);
-            if (note) setNoteRequest((value) => value + 1);
-          }}
-          onRefreshMaps={refreshMaps}
-          onDeleted={deleted}
-          onBusyChange={setBusy}
-        />
-      ) : (
-        <ChromeFrame notices={notices}>
-          {settingUp ? (
-            <p role="status" className="text-sm text-text-secondary">
-              Setting up your modules...
-            </p>
-          ) : (
-            <section className="max-w-md rounded-radius-xl border border-border-subtle bg-surface-overlay p-6 shadow-float">
-              <h2 className="font-serif text-lg font-semibold tracking-tight">No modules yet</h2>
-              <p className="mt-2 text-sm text-text-secondary">
-                Import a course from Canvas and its module map appears here on
-                its own, with its notes grouped by topic.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link href="/settings#canvas" className={primaryClass}>
-                  Connect Canvas
-                </Link>
-                <button
-                  type="button"
-                  className={secondaryClass}
-                  onClick={() => choosePanel("create")}
-                >
-                  Add a module from a folder
-                </button>
-              </div>
-            </section>
-          )}
-        </ChromeFrame>
-      )}
-      {island}
-      <StudyDrawer
-        open={panel === "create" || panel === "search"}
-        title={panel === "search" ? panelTitles.search : panelTitles.create}
-        docked={docked}
-        wide={panel === "search"}
-        onClose={() => choosePanel(null)}
-      >
-        {panel === "search" ? (
-          <StudySearch
-            onOpenMap={(mapId, noteId) => {
-              updateLocation({ map: mapId, note: noteId, ...clearedFilters });
-              setMapId(mapId);
-              setNoteId(noteId);
-              setNoteRequest((value) => value + 1);
-              choosePanel(null);
+    <main className="h-full min-h-0 overflow-hidden bg-app-page text-text">
+      <OpenFromLink page="study-map" onOpen={choosePanel} />
+      <StudyBarFrame lead={lead}>
+        {mapId ? (
+          <ModuleWorkspace
+            key={mapId}
+            mapId={mapId}
+            initialNoteId={noteId}
+            noteRequest={noteRequest}
+            panel={panel}
+            docked={docked}
+            maps={maps}
+            scope={scope}
+            notices={notices}
+            onPanelChange={choosePanel}
+            onScopeChange={changeScope}
+            onOpenModule={(target, note) => {
+              updateLocation({
+                map: target,
+                note: note ?? null,
+                ...clearedFilters,
+              });
+              setMapId(target);
+              setNoteId(note ?? null);
+              if (note) setNoteRequest((value) => value + 1);
             }}
+            onRefreshMaps={refreshMaps}
+            onDeleted={deleted}
+            onBusyChange={setBusy}
           />
         ) : (
-          <MapForm
-            creating
-            busy={busy}
-            onSave={create}
-            onCancel={() => choosePanel(null)}
-          />
+          <ChromeFrame notices={notices}>
+            {settingUp ? (
+              <p role="status" className="text-sm text-text-secondary">
+                Setting up your modules...
+              </p>
+            ) : (
+              <section className="max-w-md rounded-radius-xl border border-border-subtle bg-surface-overlay p-6 shadow-float">
+                <h2 className="font-serif text-lg font-semibold tracking-tight">No modules yet</h2>
+                <p className="mt-2 text-sm text-text-secondary">
+                  Import a course from Canvas and its module map appears here on
+                  its own, with its notes grouped by topic.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link href="/settings#canvas" className={primaryClass}>
+                    Connect Canvas
+                  </Link>
+                  <button
+                    type="button"
+                    className={secondaryClass}
+                    onClick={() => choosePanel("create")}
+                  >
+                    Add a module from a folder
+                  </button>
+                </div>
+              </section>
+            )}
+          </ChromeFrame>
         )}
-      </StudyDrawer>
+        <StudyDrawer
+          open={panel === "create" || panel === "search"}
+          title={panel === "search" ? panelTitles.search : panelTitles.create}
+          docked={docked}
+          wide={panel === "search"}
+          onClose={() => choosePanel(null)}
+        >
+          {panel === "search" ? (
+            <StudySearch
+              onOpenMap={(mapId, noteId) => {
+                updateLocation({ map: mapId, note: noteId, ...clearedFilters });
+                setMapId(mapId);
+                setNoteId(noteId);
+                setNoteRequest((value) => value + 1);
+                choosePanel(null);
+              }}
+            />
+          ) : (
+            <MapForm
+              creating
+              busy={busy}
+              onSave={create}
+              onCancel={() => choosePanel(null)}
+            />
+          )}
+        </StudyDrawer>
+      </StudyBarFrame>
     </main>
   );
 }

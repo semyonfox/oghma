@@ -8,6 +8,7 @@ import useAssignmentStore from "@/lib/notes/state/assignments";
 import usePomodoroStore, { SESSION_LENGTHS } from "@/lib/notes/state/pomodoro";
 import { getEffectiveAssignmentStatus } from "@/lib/notes/utils/assignment-status";
 import { CourseDot } from "./focus-parts";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 const SHOWN = 8;
 const NO_TASK = "";
@@ -21,7 +22,7 @@ export default function FocusPicker() {
   const [minutes, setMinutes] = useState(lastLength);
   const [picked, setPicked] = useState<string | null>(null);
   const { assignments, hasLoaded, fetchAssignments } = useAssignmentStore();
-  const dateFormatter = new Intl.DateTimeFormat(activeLocale, {
+  const dateFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     weekday: "short",
     day: "numeric",
     month: "short",

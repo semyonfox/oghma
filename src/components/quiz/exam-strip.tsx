@@ -6,6 +6,7 @@ import { replanStudy } from "@/lib/notes/state/assignments";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
 import type { QuizDashboardCourse } from "@/lib/quiz/types";
 import type { loadExamPlans } from "@/lib/quiz/exams";
+import { dateLocale } from "@/lib/i18n/date-locale";
 
 type Exam = Awaited<ReturnType<typeof loadExamPlans>>[number];
 // text-base on phones stops iOS zooming into focused inputs
@@ -14,6 +15,11 @@ const field =
 const label = "grid min-w-0 gap-1 text-xs font-medium text-text-secondary";
 const rowAction =
   "rounded-radius-md px-2 py-1 text-text-secondary transition-colors hover:bg-subtle hover:text-text disabled:opacity-50";
+
+function calendarDaysUntil(at: string) {
+  const midnight = (date: Date) => date.setHours(0, 0, 0, 0);
+  return Math.round((midnight(new Date(at)) - midnight(new Date())) / 86_400_000);
+}
 
 export default function ExamStrip({
   courses,
@@ -41,6 +47,8 @@ export default function ExamStrip({
     { id: string; title: string }[]
   >([]);
   const [maps, setMaps] = useState<{ id: string; name: string }[]>([]);
+
+  const relativeDay = new Intl.RelativeTimeFormat(activeLocale, { numeric: "auto" });
 
   async function reload() {
     const res = await fetch(
@@ -121,7 +129,7 @@ export default function ExamStrip({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-serif text-lg text-text">{t("exam.title")}</h2>
+          <h2 className="text-sm font-semibold text-text">{t("exam.title")}</h2>
           <p className="max-w-[70ch] text-xs leading-normal text-text-tertiary">{t("exam.read_only")}</p>
         </div>
         {!formOpen && (
@@ -135,7 +143,7 @@ export default function ExamStrip({
         )}
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-text">
+        <p role="alert" className="mt-2 text-sm text-error-700 dark:text-error-300">
           {t("exam.error")}
         </p>
       )}
@@ -152,18 +160,22 @@ export default function ExamStrip({
                   className="text-sm text-text-secondary"
                   dateTime={exam.exam_at}
                 >
-                  {new Date(exam.exam_at).toLocaleDateString(activeLocale)}
+                  {new Date(exam.exam_at).toLocaleDateString(dateLocale(activeLocale), {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
                 </time>
               </p>
               <p className="text-sm text-text-secondary">
                 {t("exam.summary", {
                   count: exam.plan.total,
-                  days: exam.daysLeft,
+                  when: relativeDay.format(calendarDaysUntil(exam.exam_at), "day"),
                 })}
               </p>
-              <p className="text-xs text-text-secondary">
-                {t(exam.weighted ? "exam.weighted" : "exam.unweighted")}
-              </p>
+              {exam.weighted && (
+                <p className="text-xs text-text-secondary">{t("exam.weighted")}</p>
+              )}
               {exam.plan.impossible && (
                 <p className="mt-1 text-sm text-text">{t("exam.impossible")}</p>
               )}

@@ -1,9 +1,9 @@
 "use client";
 
+import { dateLocale } from "@/lib/i18n/date-locale";
 import { useState } from "react";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
-import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
 import AssignmentDetailsTrigger from "@/components/assignments/assignment-details-trigger";
+import DeadlineMoved from "@/components/assignments/deadline-moved";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useCalendarStore, { type CalendarExam, type TimeBlock } from "@/lib/notes/state/calendar";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -17,6 +17,7 @@ import { LIST_DAYS } from "./calendar-fetch-range";
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useCalendarItemActions from "./use-calendar-item-actions";
+import DoneCircle from "./done-circle";
 
 type Item = { at: string } & (
   | { kind: "exam"; exam: CalendarExam }
@@ -35,9 +36,9 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
   const { toggleBlock, toggleAssignment } = useCalendarItemActions();
   const [blockToMove, setBlockToMove] = useState<TimeBlock | null>(null);
   const today = formatDateKey(new Date());
-  const time = new Intl.DateTimeFormat(activeLocale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const weekday = new Intl.DateTimeFormat(activeLocale, { weekday: "long" });
-  const dayMonth = new Intl.DateTimeFormat(activeLocale, { day: "numeric", month: "long" });
+  const time = new Intl.DateTimeFormat(dateLocale(activeLocale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const weekday = new Intl.DateTimeFormat(dateLocale(activeLocale), { weekday: "long" });
+  const dayMonth = new Intl.DateTimeFormat(dateLocale(activeLocale), { day: "numeric", month: "long" });
 
   const byDate = new Map<string, Item[]>();
   const place = (item: Item) => {
@@ -62,11 +63,7 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       aria-label={label}
     >
-      {done ? (
-        <CheckCircleSolid className="h-5 w-5 text-success-500" aria-hidden="true" />
-      ) : (
-        <CheckCircleIcon className="h-5 w-5" aria-hidden="true" />
-      )}
+      <DoneCircle done={done} className="h-5 w-5" />
     </button>
   );
 
@@ -136,6 +133,7 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
                         <p className="-mt-2 truncate px-1 pb-1 text-[13px] text-text-tertiary">
                           {t("Due")}{task.course_name ? ` · ${task.course_name}` : ""}
                         </p>
+                        <DeadlineMoved assignment={task} className="justify-between px-1" />
                       </div>
                     </li>
                   );

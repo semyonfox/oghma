@@ -19,9 +19,11 @@ import { CourseGrades, GradeBreakdown } from "@/components/assignments/gradebook
 import { formatDate } from "@/components/assignments/coursework-labels";
 import { courseworkOverview, courseDetails } from "@/lib/canvas/coursework";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { dateLocale } from "@/lib/i18n/date-locale";
 import { isRtlLocale } from "@/locales";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
 import useLayoutStore from "@/lib/notes/state/layout";
+import NativeSelect from "@/components/assignments/native-select";
 
 type Tab = "assignments" | "grades" | "feedback";
 
@@ -133,8 +135,8 @@ function Coursework({ userId }: { userId: string | null }) {
   }, [setActiveNav]);
   useEffect(preloadAssignmentDetails, []);
   useEffect(() => {
-    if ((!courseId && !completed && tab === "feedback") || overview.error != null) void fetchAssignments();
-  }, [fetchAssignments, tab, courseId, completed, overview.error, version]);
+    void fetchAssignments();
+  }, [fetchAssignments, version]);
 
   function navigate(nextTab: Tab, id = courseId, finished = completed) {
     const query = new URLSearchParams();
@@ -200,18 +202,19 @@ function Coursework({ userId }: { userId: string | null }) {
         <main className="mobile-dock-clearance min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-[var(--mobile-dock-space,0px)]">
           <PageBar
             title={t("Coursework")}
-            detail={data && `${data.domain} · ${t("Updated at {time}", {
-              time: new Date(now).toLocaleTimeString(activeLocale === "en" ? "en-IE" : activeLocale, {
+            detail={data && t("Updated at {time}", {
+              time: new Date(now).toLocaleTimeString(dateLocale(activeLocale), {
                 hour: "2-digit",
                 minute: "2-digit",
               }),
-            })}`}
+            })}
             actions={
               <>
-                <select
+                <NativeSelect
                   aria-label={t("Course list")}
                   value={completed ? "finished" : "active"}
-                  className="h-8 min-w-0 max-w-60 truncate rounded-radius-md border border-border bg-surface px-2 text-[13px] text-text"
+                  wrapperClassName="max-w-60"
+                  className="h-8 rounded-radius-md border border-border bg-surface pl-3 text-[13px] font-medium text-text-secondary hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   onChange={(event) =>
                     navigate(
                       event.target.value === "finished" ? "grades" : "assignments",
@@ -222,7 +225,7 @@ function Coursework({ userId }: { userId: string | null }) {
                 >
                   <option value="active">{t("Active courses")}</option>
                   <option value="finished">{t("Finished courses")}</option>
-                </select>
+                </NativeSelect>
                 {refreshButton}
               </>
             }
@@ -230,9 +233,10 @@ function Coursework({ userId }: { userId: string | null }) {
           <CanvasTokenBanner />
           <div className="mx-auto max-w-[1080px] px-4 pb-10 pt-4 sm:px-7 lg:px-10 lg:pt-5">
             <div className="flex min-w-0 items-center lg:hidden">
-              <select
+              <NativeSelect
                 aria-label={t("Choose a course")}
-                className="min-h-11 min-w-0 flex-1 truncate rounded-radius-md border border-border bg-surface px-2 text-base text-text sm:text-sm lg:hidden"
+                wrapperClassName="flex-1"
+                className="min-h-11 rounded-radius-md border border-border bg-surface pl-3 text-base text-text sm:text-sm"
                 value={selected?.id ?? ""}
                 onChange={(event) =>
                   event.target.value === "switch"
@@ -249,7 +253,7 @@ function Coursework({ userId }: { userId: string | null }) {
                 <option value="switch">
                   {completed ? t("All active courses") : t("Finished courses")}
                 </option>
-              </select>
+              </NativeSelect>
             </div>
             {selected && (
               <div className="mt-5 hidden min-w-0 items-center gap-2 text-sm text-text-secondary lg:flex">

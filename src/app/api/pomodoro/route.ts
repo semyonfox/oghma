@@ -69,7 +69,8 @@ export const POST = withErrorHandler(async (request) => {
 /**
  * PATCH /api/pomodoro
  * End a Pomodoro session. A completed focus session adds its time to the
- * linked assignment's logged_hours and ticks study blocks it finishes. Ending an already-ended session is a no-op,
+ * linked assignment's logged_hours and ticks study blocks it finishes. One
+ * ended early adds the minutes worked, which leaves out pauses. Ending an already-ended session is a no-op,
  * so retries and duplicate tabs can't log the same pomodoro twice.
  */
 export const PATCH = withErrorHandler(async (request) => {
@@ -77,7 +78,7 @@ export const PATCH = withErrorHandler(async (request) => {
 
   const parsed = validateBody(pomodoroEndSchema, await parseJsonObject(request));
   if (!parsed.success) return parsed.response;
-  const { id, completed } = parsed.data;
+  const { id, completed, minutes: worked } = parsed.data;
 
   const result = await sql.begin(async (tx: postgres.TransactionSql) => {
     const [ended] = await tx<PomodoroSessionRow[]>`
@@ -94,25 +95,30 @@ export const PATCH = withErrorHandler(async (request) => {
         SELECT * FROM app.pomodoro_sessions
         WHERE id = ${id}::uuid AND user_id = ${user.user_id}::uuid
       `;
-      return existing ?? null;
+      return existing ? { ...existing, logged_minutes: 0 } : null;
     }
 
     // scope the UPDATE to user_id to prevent cross-user write (C1 class)
-    if (completed && ended.type === 'focus' && ended.assignment_id && ended.ended_at) {
-      const minutes = creditedFocusMinutes(ended.started_at, ended.ended_at, ended.duration_mins);
+    let logged = 0;
+    if (ended.type === 'focus' && ended.assignment_id && ended.ended_at) {
+      const elapsed = creditedFocusMinutes(ended.started_at, ended.ended_at, ended.duration_mins);
+      const minutes = completed ? elapsed : Math.min(worked ?? 0, elapsed);
       if (minutes > 0) {
         await tx`
           UPDATE app.assignments
           SET logged_hours = logged_hours + ${minutes / 60}
           WHERE id = ${ended.assignment_id}::uuid AND user_id = ${user.user_id}::uuid
         `;
-        await tickFocusedBlocks(tx, user.user_id, {
-          ...ended, assignment_id: ended.assignment_id, ended_at: ended.ended_at,
-        });
+        if (completed) {
+          await tickFocusedBlocks(tx, user.user_id, {
+            ...ended, assignment_id: ended.assignment_id, ended_at: ended.ended_at,
+          });
+        }
+        logged = minutes;
       }
     }
 
-    return ended;
+    return { ...ended, logged_minutes: Math.round(logged) };
   });
 
   if (!result) return tracedError('Session not found', 404);
