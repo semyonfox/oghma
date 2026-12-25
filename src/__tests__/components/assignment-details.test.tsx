@@ -234,6 +234,27 @@ describe("assignment details", () => {
     expect(body).not.toContain("Check timing.");
     expect(body).not.toContain("Add a trace.");
   });
+  it("explains marked work that is not released, and work that opens later", async () => {
+    const task = { ...details.assignment, unlock_at: "2099-01-20T09:00:00Z", submission: { posted_at: null, unreleased: true } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...details, description: null, restriction: "locked", assignment: task })));
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} initialSection="feedback" />);
+    await screen.findByText("Marked, not released yet");
+    expect(screen.queryByText("No grade yet")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
+    expect(screen.getByText(/This assignment opens on/)).toBeTruthy();
+    expect(screen.queryByText("No description")).toBeNull();
+  });
+  it.each([
+    [404, "This assignment is gone", "This assignment is gone", false, false],
+    [409, "Token expired", "Please reconnect", true, false],
+    [502, "Internal wording", "Could not load Canvas details", false, true],
+  ])("offers the right next step after a %i", async (status, error, message, reconnect, retry) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error }, { status })));
+    render(<AssignmentDetails assignment={assignment} onClose={vi.fn()} />);
+    expect((await screen.findByRole("alert")).textContent).toContain(message);
+    expect(!!screen.queryByRole("link", { name: "Reconnect Canvas in Settings" })).toBe(reconnect);
+    expect(!!screen.queryByRole("button", { name: "Try again" })).toBe(retry);
+  });
   it("shows the reconnect message without a Canvas link or submission form on an instance conflict", async () => {
     const error = "Reconnect to the Canvas instance this assignment came from, or sync assignments again.";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ error }, { status: 409 })));

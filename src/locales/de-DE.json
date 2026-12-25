@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "In Canvas abgeben",
   "Submitting...": "Wird abgegeben...",
   "Text entry": "Texteingabe",
-  "This assignment is locked in Canvas.": "Diese Aufgabe ist in Canvas gesperrt.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "Du sendest deine Arbeit über Canvas an deine Lehrkraft. Prüfe den Inhalt oben vor der Abgabe.",
   "Website URL": "Webadresse",
   "Your submission": "Deine Abgabe",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Deine Lehrkraft hat diese Datei in Canvas nicht freigegeben.",
   "This file is not part of this assignment.": "Diese Datei gehört nicht zu dieser Aufgabe.",
   "Your lecturer has removed this file from Canvas.": "Deine Lehrkraft hat diese Datei aus Canvas entfernt.",
-  "This file is too large to open here. Open it in Canvas.": "Diese Datei ist zu groß, um sie hier zu öffnen. Öffne sie in Canvas."
+  "This file is too large to open here. Open it in Canvas.": "Diese Datei ist zu groß, um sie hier zu öffnen. Öffne sie in Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "Diese Aufgabe ist nicht mehr in Canvas. Deine Lehrkraft hat sie möglicherweise entfernt oder verborgen. Frage nach, falls du sie noch brauchst.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas zeigt dir diese Aufgabe nicht an. Frage deine Lehrkraft, falls du sie noch brauchst.",
+  "Marked, not released yet": "Bewertet, noch nicht freigegeben",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Deine Lehrkraft hat dies bewertet, aber noch nicht freigegeben. Note und Feedback erscheinen hier, sobald sie freigegeben sind.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas hat kein Feedback gesendet. Öffne die Aufgabe in Canvas, um nachzusehen.",
+  "This assignment opens on {date}. The instructions and files show here then.": "Diese Aufgabe wird am {date} geöffnet. Anweisungen und Dateien erscheinen dann hier.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Deine Lehrkraft hat diese Aufgabe gesperrt. Frage nach, wann sie geöffnet wird.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Die Abgabe endete am {date}. Wende dich an deine Lehrkraft, wenn du noch abgeben musst."
 }

@@ -232,6 +232,20 @@ describe("Canvas assignment submissions", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: expect.stringContaining("Reconnect Canvas") });
   });
+  it("says when work is marked but not released, without passing on the mark", async () => {
+    mocks.record.mockResolvedValue({ data: { ...receipt, workflow_state: "graded", posted_at: null, score: 15, grade: "15", graded_at: "2026-10-09T09:00:00Z" } });
+    const { assignment: { submission }, history } = await review();
+    expect(submission).toMatchObject({ unreleased: true, score: null, grade: null });
+    expect(history[0]).toMatchObject({ score: null, grade: null });
+    mocks.record.mockResolvedValue({ data: { ...receipt, posted_at: null } });
+    expect((await review()).assignment.submission?.unreleased).toBe(false);
+  });
+  it("tells a removed assignment apart from a failed load", async () => {
+    mocks.assignment.mockResolvedValue({ data: null, forbidden: false, error: "Canvas API error: 404" });
+    expect((await GET(new NextRequest(endpoint), context)).status).toBe(404);
+    mocks.assignment.mockResolvedValue({ data: null, forbidden: false, error: "Canvas API error: 500" });
+    expect((await GET(new NextRequest(endpoint), context)).status).toBe(502);
+  });
   it("does not retry a write after a lost response", async () => {
     mocks.fetch.mockRejectedValue(new Error("connection lost"));
     const response = await POST(request({ type: "online_text_entry", content: "Essay" }), context);

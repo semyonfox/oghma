@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Déposer sur Canvas",
   "Submitting...": "Dépôt en cours...",
   "Text entry": "Saisie de texte",
-  "This assignment is locked in Canvas.": "Ce devoir est verrouillé sur Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "Votre travail sera envoyé à votre enseignant sur Canvas. Vérifiez le contenu ci-dessus avant le dépôt.",
   "Website URL": "Adresse web",
   "Your submission": "Votre travail",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Votre enseignant n'a pas rendu ce fichier disponible dans Canvas.",
   "This file is not part of this assignment.": "Ce fichier ne fait pas partie de ce devoir.",
   "Your lecturer has removed this file from Canvas.": "Votre enseignant a supprimé ce fichier de Canvas.",
-  "This file is too large to open here. Open it in Canvas.": "Ce fichier est trop volumineux pour être ouvert ici. Ouvrez-le dans Canvas."
+  "This file is too large to open here. Open it in Canvas.": "Ce fichier est trop volumineux pour être ouvert ici. Ouvrez-le dans Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "Ce devoir n'est plus dans Canvas. Votre enseignant l'a peut-être supprimé ou masqué. Demandez-lui si vous en avez encore besoin.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas ne vous montre pas ce devoir. Demandez à votre enseignant si vous en avez encore besoin.",
+  "Marked, not released yet": "Noté, pas encore publié",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Votre enseignant a noté ce devoir mais n'a pas encore publié le résultat. Votre note et les commentaires apparaîtront ici à ce moment-là.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas n'a envoyé aucun commentaire. Ouvrez le devoir dans Canvas pour vérifier.",
+  "This assignment opens on {date}. The instructions and files show here then.": "Ce devoir ouvre le {date}. Les consignes et les fichiers apparaîtront ici à ce moment-là.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Votre enseignant a verrouillé ce devoir. Demandez-lui quand il ouvrira.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Les remises ont fermé le {date}. Contactez votre enseignant si vous devez encore rendre ce devoir."
 }

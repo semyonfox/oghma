@@ -1247,7 +1247,6 @@
   "Submit to Canvas": "Entregar en Canvas",
   "Submitting...": "Entregando...",
   "Text entry": "Entrada de texto",
-  "This assignment is locked in Canvas.": "Esta tarea está bloqueada en Canvas.",
   "This sends your work to your lecturer in Canvas. Check the content above before submitting.": "Vas a enviar el trabajo a tu docente por Canvas. Revisa el contenido antes de entregarlo.",
   "Website URL": "Dirección web",
   "Your submission": "Tu entrega",
@@ -1514,5 +1513,13 @@
   "Your lecturer has not made this file available in Canvas.": "Tu profesor no ha publicado este archivo en Canvas.",
   "This file is not part of this assignment.": "Este archivo no forma parte de esta tarea.",
   "Your lecturer has removed this file from Canvas.": "Tu profesor ha eliminado este archivo de Canvas.",
-  "This file is too large to open here. Open it in Canvas.": "Este archivo es demasiado grande para abrirlo aquí. Ábrelo en Canvas."
+  "This file is too large to open here. Open it in Canvas.": "Este archivo es demasiado grande para abrirlo aquí. Ábrelo en Canvas.",
+  "This assignment is no longer in Canvas. Your lecturer may have removed or hidden it. Ask them if you still need it.": "Esta tarea ya no está en Canvas. Es posible que tu profesor la haya eliminado u ocultado. Pregúntale si todavía la necesitas.",
+  "Canvas will not show you this assignment. Ask your lecturer if you still need it.": "Canvas no te muestra esta tarea. Pregunta a tu profesor si todavía la necesitas.",
+  "Marked, not released yet": "Calificada, aún sin publicar",
+  "Your lecturer has marked this but has not released it yet. Your mark and feedback will show here when they do.": "Tu profesor ha calificado esta tarea, pero aún no ha publicado el resultado. Tu nota y los comentarios aparecerán aquí cuando lo haga.",
+  "Canvas did not send any feedback. Open the assignment in Canvas to check.": "Canvas no envió comentarios. Abre la tarea en Canvas para comprobarlo.",
+  "This assignment opens on {date}. The instructions and files show here then.": "Esta tarea se abre el {date}. Las instrucciones y los archivos aparecerán aquí entonces.",
+  "Your lecturer has locked this assignment. Ask them when it opens.": "Tu profesor ha bloqueado esta tarea. Pregúntale cuándo se abrirá.",
+  "Submissions closed on {date}. Contact your lecturer if you still need to hand this in.": "Las entregas se cerraron el {date}. Contacta con tu profesor si todavía necesitas entregarla."
 }

@@ -12,6 +12,7 @@ const flags = z.object({
     has_feedback: z.boolean().nullish(),
     feedback: z.object({ comment: z.string().nullish(), author_name: z.string().nullish() }).nullish(),
     posted_at: timestamp,
+    unreleased: z.boolean().nullish(),
 });
 
 export const submissionMark = flags
@@ -25,7 +26,8 @@ export const submissionMark = flags
     })
     .transform((item) => {
         if (item.posted_at !== null && !item.excused) return item;
-        return { ...item, grade: null, score: null, graded_at: null, graded: false };
+        const unreleased = !item.excused && Boolean(item.unreleased || item.graded || item.workflow_state === "graded");
+        return { ...item, grade: null, score: null, graded_at: null, graded: false, unreleased };
     });
 
 export const studentAssignment = z.object({
