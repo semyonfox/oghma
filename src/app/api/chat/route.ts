@@ -395,13 +395,11 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 generation = flushChatGenerationText(
                   closeChatThinkingWindow(generation),
                 );
-                const detail =
-                  error instanceof Error ? error.message : String(error);
                 const interrupted = PersonalOpenRouterKeyError.from(error)?.userMessage
                   ?? "Response interrupted while generating. Partial output was saved.";
                 logger.error("LLM stream interrupted", {
                   chatStreamId,
-                  error: detail,
+                  error,
                   model: getLlmModel(),
                   thinkingMode,
                   stepCount: generation.stepCount,
@@ -411,10 +409,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 });
                 await persistInterrupted(interrupted).catch((persistError) => {
                   logger.error("Failed to persist interrupted LLM stream", {
-                    error:
-                      persistError instanceof Error
-                        ? persistError.message
-                        : String(persistError),
+                    error: persistError,
                   });
                 });
                 // persisting the user message marked the session generating;
@@ -423,10 +418,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                   (statusError) =>
                     logger.error("Failed to mark chat generation as failed", {
                       chatStreamId,
-                      error:
-                        statusError instanceof Error
-                          ? statusError.message
-                          : String(statusError),
+                      error: statusError,
                     }),
                 );
                 sendError(writer, interrupted);
@@ -544,11 +536,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
               writer.close();
             } catch (error) {
               void Metrics.llmError();
-              const detail =
-                error instanceof Error ? error.message : String(error);
               logger.error("LLM stream failed", {
                 chatStreamId,
-                error: detail,
+                error,
                 model: getLlmModel(),
                 thinkingMode,
                 elapsedMs: Date.now() - startedAt,
@@ -560,10 +550,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 "Response interrupted while generating. Partial output was saved.",
               ).catch((persistError) => {
                 logger.error("Failed to persist interrupted LLM stream", {
-                  error:
-                    persistError instanceof Error
-                      ? persistError.message
-                      : String(persistError),
+                  error: persistError,
                 });
               });
               if (activeSessionId) {
@@ -571,10 +558,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                   (statusError) =>
                     logger.error("Failed to mark chat generation as failed", {
                       chatStreamId,
-                      error:
-                        statusError instanceof Error
-                          ? statusError.message
-                          : String(statusError),
+                      error: statusError,
                     }),
                 );
               }
@@ -743,18 +727,14 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     });
   } catch (error) {
     void Metrics.llmError();
-    const detail = error instanceof Error ? error.message : String(error);
     logger.error("LLM call failed", {
-      error: detail,
+      error,
       model: getLlmModel(),
       thinkingMode,
     });
     await markChatGenerationFailed(scope.sessionId).catch((statusError) =>
       logger.error("Failed to mark chat generation as failed", {
-        error:
-          statusError instanceof Error
-            ? statusError.message
-            : String(statusError),
+        error: statusError,
       }),
     );
     const keyFailure = PersonalOpenRouterKeyError.from(error);

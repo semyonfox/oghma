@@ -3,6 +3,7 @@ import winston from "winston";
 import { PassThrough } from "node:stream";
 import { captureException } from "@sentry/core";
 import logger, { redactSensitive } from "@/lib/logger";
+import { ApiError } from "@/lib/api-errors";
 import { withJobTrace, withTrace } from "@/lib/trace";
 // stands in for the rotating file transport, which writes through a public
 // logStream and never listens for that stream's errors
@@ -59,6 +60,26 @@ describe("operational diagnostics privacy", () => {
     const line = await withJobTrace(() => logged(() => logger.info("job completed", { operation: "worker.canvas", route: "/api/notes/private title" })));
     expect(line).toMatchObject({ operation: "worker.canvas", jobId: expect.stringMatching(/^[0-9a-f]{8}$/) });
     expect(line).not.toHaveProperty("route");
+  });
+  it("says which request, job, attempt and rows a worker line is about, and nothing else from the message", async () => {
+    const noteId = "00000000-0000-4000-8000-000000000001";
+    const line = await withJobTrace(() => logged(() => logger.warn("file has no text", {
+      stage: "no converter available", source: "skipped", fileType: "Private Essay.docx", queue: "student@example.test",
+      markerJobId: "Private Essay.docx", filename: "Private Essay.docx", userId: noteId,
+    })), {
+      id: "queue-1", name: "extract", attemptsMade: 1,
+      data: { type: "extract", noteId, jobId: "Private title", requestId: "0123abcd", s3Key: "private.docx", filename: "Private Essay.docx" },
+    });
+    expect(line).toEqual({
+      level: "warn", message: "file has no text", service: "oghmanotes", stage: "no converter available", source: "skipped",
+      job: "extract", attempt: 2, noteId, requestId: "0123abcd", jobId: expect.stringMatching(/^[0-9a-f]{8}$/),
+    });
+  });
+  it("logs an expected failure as a warning without a crash report", async () => {
+    vi.mocked(captureException).mockClear();
+    const line = await logged(() => logger.error("vault import failed", { error: new ApiError(422, "The ZIP is damaged") }));
+    expect(line).toMatchObject({ level: "warn", errorType: "ApiError" });
+    expect(captureException).not.toHaveBeenCalled();
   });
   it("keeps the duplicate-account security category without identity", () => {
     const result = redactSensitive.transform({ level: "error", message: "private identity", category: "duplicate_account_detected", user_ids: ["private-user"], emailHash: "private-hash" });

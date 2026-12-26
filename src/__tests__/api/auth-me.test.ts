@@ -19,7 +19,7 @@ vi.mock("@/lib/auth/oauth", () => ({
 }));
 vi.mock("@/database/pgsql", () => ({ default: mocks.sql }));
 vi.mock("@/lib/logger", () => ({
-  default: { error: mocks.loggerError },
+  default: { info: vi.fn(), warn: vi.fn(), error: mocks.loggerError },
 }));
 
 import { NextRequest } from "next/server";

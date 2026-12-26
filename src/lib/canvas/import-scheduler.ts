@@ -2,6 +2,7 @@ import logger from "@/lib/logger";
 import sql from "../../database/pgsql";
 import type postgres from "postgres";
 import { enqueueCanvasJob } from "../queue.ts";
+import { getTraceContext, withoutTrace } from "../trace";
 
 export type ImportServiceClass = "free" | "semester" | "academic_year";
 
@@ -202,11 +203,14 @@ export async function dispatchFairCanvasFiles(limit = 10): Promise<number> {
   let enqueued = 0;
   for (const record of selected) {
     try {
-      await enqueueCanvasJob("canvas-file", {
+      const publish = () => enqueueCanvasJob("canvas-file", {
         importRecordId: record.id,
         jobId: record.job_id,
         userId: record.user_id,
       });
+      // the freed slot can go to another user's import, which this request did not start
+      const sameImport = getTraceContext()?.subject?.importJobId === record.job_id;
+      await (sameImport ? publish() : withoutTrace(publish));
       enqueued += 1;
     } catch (error) {
       await sql`

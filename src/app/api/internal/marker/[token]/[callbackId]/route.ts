@@ -9,6 +9,8 @@ import {
 } from "@/lib/queue";
 import { summarizeRunPodJobStatus } from "@/lib/marker/runpod";
 import { isPlainObject } from "@/lib/marker/output";
+import { withRequestTrace } from "@/lib/http/request-trace";
+import logger from "@/lib/logger";
 import { BodyTooLargeError, readBoundedBody } from "@/lib/http/bounded-body";
 
 interface MarkerJobRow {
@@ -38,10 +40,10 @@ function providerError(value: unknown, fallback: string | null = null): string |
   return value.replace(/https?:\/\/\S+/gi, "[redacted-url]").slice(0, 1_000);
 }
 
-export async function POST(
+export const POST = withRequestTrace(async (
   request: Request,
   context: { params: Promise<{ token: string; callbackId: string }> },
-) {
+) => {
   const { token, callbackId } = await context.params;
   if (!tokenMatches(token)) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -135,6 +137,12 @@ export async function POST(
     // already handled or cancelled; a 2xx stops RunPod redelivering it
     return NextResponse.json({ accepted: true, cancelled: job.status === "cancelled" });
   }
+  if (!completed) {
+    logger.error("marker conversion failed", {
+      markerJobId: callbackId, provider: "runpod", stage: "provider reported failure",
+      error: new Error(error ?? "Marker conversion failed"),
+    });
+  }
   try {
     if (completed) {
       await enqueueMarkerCompletionJob(callbackId);
@@ -142,6 +150,7 @@ export async function POST(
       await enqueueMarkerFailureJob(callbackId);
     }
   } catch (error) {
+    logger.error("marker continuation enqueue failed", { markerJobId: callbackId, error });
     const message = providerError(
       error instanceof Error ? error.message : String(error),
       "Marker continuation queue is unavailable",
@@ -157,4 +166,4 @@ export async function POST(
     return NextResponse.json({ error: "queue unavailable" }, { status: 503 });
   }
   return NextResponse.json({ accepted: true });
-}
+});

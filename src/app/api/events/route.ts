@@ -32,7 +32,7 @@ function format(event: ServerEvent): string {
 // outage also turns off disconnect cancellation in the worker
 function presenceFailed(error: unknown): void {
   logger.warn("chat presence update failed", {
-    error: error instanceof Error ? error.message : String(error),
+    error,
   });
 }
 

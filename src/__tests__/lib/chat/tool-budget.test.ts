@@ -46,6 +46,29 @@ describe("tool budget controls", () => {
     ]);
   });
 
+  it("keeps the last calls for offering a change once files are listed", async () => {
+    const run = vi.fn(async () => ({ ok: true }));
+    const any = tool({ inputSchema: z.object({}), execute: run });
+    const start = () => {
+      const { tools } = buildToolBudgetControls(10, { listFiles: any, getChunks: any, organiseFiles: any }, (name) => name === "organiseFiles");
+      return async (name: string) => (await tools[name].execute?.({}, toolOptions)) as unknown;
+    };
+    const times = async (call: ReturnType<typeof start>, count: number) => Promise.all(Array.from({ length: count }, () => call("getChunks")));
+    const refused = expect.objectContaining({ type: "tool-call-limit" });
+
+    const sorting = start();
+    await sorting("listFiles");
+    expect((await times(sorting, 12)).filter((result) => refused.asymmetricMatch(result))).toHaveLength(6);
+    run.mockRejectedValueOnce(new Error("No such file"));
+    await expect(sorting("organiseFiles")).rejects.toThrow("No such file");
+    expect(await sorting("getChunks")).toEqual(refused);
+    expect(await sorting("organiseFiles")).toEqual({ ok: true });
+    expect(await sorting("getChunks")).toEqual({ ok: true });
+
+    const asking = start();
+    expect(await times(asking, 10)).not.toContainEqual(refused);
+  });
+
   it("instructs the model to preserve progress after tools are disabled", () => {
     expect(buildToolBudgetInstruction(3)).toContain(
       "up to 3 tool-call attempts",

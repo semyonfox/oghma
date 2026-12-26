@@ -25,7 +25,7 @@ vi.mock("@/lib/rate-limiter", () => ({
   getClientIp: vi.fn(() => "127.0.0.1"),
 }));
 vi.mock("@/lib/logger", () => ({
-  default: { error: vi.fn(), warn: vi.fn() },
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/api-error", async (original) => ({
   ...(await original<typeof import("@/lib/api-error")>()),

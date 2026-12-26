@@ -50,7 +50,7 @@ const WORKER_STOPPED = "Extraction worker stopped responding";
 export async function recoverStuckDirectExtractions(limit = 50): Promise<number> {
   // one requeue per file. a file that kills the worker again fails instead of
   // taking the shared worker down every half hour
-  await sql`
+  const abandoned = await sql<{ note_id: string }[]>`
     UPDATE app.ingestion_jobs job
     SET status = 'failed', updated_at = NOW()
     WHERE job.status = 'processing'
@@ -61,7 +61,11 @@ export async function recoverStuckDirectExtractions(limit = 50): Promise<number>
         WHERE marker.note_id = job.note_id
           AND marker.status NOT IN ('completed', 'failed', 'invalid_result', 'cancelled')
       )
+    RETURNING job.note_id
   `;
+  for (const { note_id: noteId } of abandoned) {
+    logger.error("direct extraction abandoned: worker stopped twice on this file", { noteId });
+  }
   // the pending branch picks up a requeue whose publish failed
   const rows = await sql<{
     id: string;
@@ -234,12 +238,12 @@ export async function processDirectExtraction(
     const chunksStored = result.chunksStored ?? 0;
     await sql`
       UPDATE app.ingestion_jobs
-      SET status = 'done', chunks_stored = ${chunksStored}, error = NULL, updated_at = NOW()
+      SET status = 'done', chunks_stored = ${chunksStored}, error = ${result.noText ?? null}, updated_at = NOW()
       WHERE note_id = ${noteId}::uuid
         AND user_id = ${userId}::uuid
         AND status = 'processing'
     `;
-    logger.info("direct extraction completed");
+    logger.info("direct extraction completed", { chunkCount: chunksStored });
   } catch (error) {
     const message = errorMessage(error);
     await sql`
@@ -412,7 +416,7 @@ export async function processExtractionRetry(msg: ExtractionRetryMessage) {
           if (completed) {
             await sql`
               UPDATE app.ingestion_jobs
-              SET status = 'done', chunks_stored = ${result.chunksStored ?? 0}, error = NULL, updated_at = NOW()
+              SET status = 'done', chunks_stored = ${result.chunksStored ?? 0}, error = ${result.noText ?? null}, updated_at = NOW()
               WHERE note_id = ${noteId}::uuid AND user_id = ${userId}::uuid
                 AND status <> 'cancelled'
             `;
@@ -529,7 +533,7 @@ export async function recoverPendingExtractionRetries(limit: number = 50) {
 
       enqueued += 1;
     } catch (error) {
-      logger.error("extraction retry recovery enqueue failed", { error });
+      logger.error("extraction retry recovery enqueue failed", { noteId: row.note_id, jobId: row.job_id, error });
     }
   }
   return enqueued;

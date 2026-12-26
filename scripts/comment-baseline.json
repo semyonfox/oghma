@@ -339,6 +339,7 @@
   "src/components/study-map/use-board-edits.ts": 3,
   "src/components/study-map/use-flow-camera.ts": 26,
   "src/database/pgsql.ts": 14,
+  "src/instrumentation.ts": 1,
   "src/locales/index.ts": 8,
   "src/proxy.ts": 5,
   "src/sentry.edge.config.ts": 1,

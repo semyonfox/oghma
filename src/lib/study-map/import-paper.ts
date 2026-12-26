@@ -224,7 +224,7 @@ async function queueIndexing(
   } catch (error) {
     logger.warn("exam paper reindex could not be queued", {
       noteId: textNoteId,
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
     return "retry-needed";
   }
@@ -286,10 +286,7 @@ export async function importExamPaper(
       } catch (cleanupError) {
         logger.warn("exam import cleanup needs retry", {
           key: upload.key,
-          error:
-            cleanupError instanceof Error
-              ? cleanupError.message
-              : String(cleanupError),
+          error: cleanupError,
         });
       }
     }
@@ -304,10 +301,7 @@ export async function importExamPaper(
         .catch((cleanupError: unknown) => {
           logger.warn("unused exam paper object could not be removed", {
             key: upload.key,
-            error:
-              cleanupError instanceof Error
-                ? cleanupError.message
-                : String(cleanupError),
+            error: cleanupError,
           });
         });
     return {

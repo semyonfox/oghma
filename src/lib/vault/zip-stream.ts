@@ -2,6 +2,7 @@
  * use central directory offsets so embedded ZIP signatures never start entries
  */
 
+import { ApiError } from "@/lib/api-errors";
 import { createHash } from "node:crypto";
 import { closeSync, mkdtempSync, openSync, writeSync } from "node:fs";
 import { readFile, rm, unlink } from "node:fs/promises";
@@ -18,10 +19,11 @@ import {
   VaultImportCancelledError,
 } from "./tree-builder";
 
-export class VaultUserError extends Error {
+export class VaultUserError extends ApiError {
   constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
+    super(422, message);
     this.name = "VaultUserError";
+    this.cause = options?.cause;
   }
 }
 

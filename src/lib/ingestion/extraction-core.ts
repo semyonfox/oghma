@@ -1,3 +1,4 @@
+import logger from "@/lib/logger";
 import type { PDFParse } from "pdf-parse";
 
 import { processExtractedText } from "@/lib/canvas/text-processing";
@@ -43,7 +44,9 @@ async function extractPdfTextLayer(
     const rawText = processExtractedText(result.text);
     if (!rawText) return null;
     return { rawText, chunks: chunkText(rawText) };
-  } catch {
+  } catch (error) {
+    // the converter gets the file next, so this is only worth a warning
+    logger.warn("pdf text layer unreadable", { error });
     return null;
   } finally {
     // the long-lived worker parses every imported PDF; without this each

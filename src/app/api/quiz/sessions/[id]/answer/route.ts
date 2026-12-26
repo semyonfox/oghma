@@ -246,7 +246,7 @@ async function maybeAdvanceStreak(
   } catch (error) {
     // the review already committed, so a streak failure must not fail the answer
     logger.warn("quiz streak update failed", {
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
     return null;
   }

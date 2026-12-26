@@ -92,7 +92,7 @@ const SHUTDOWN_GRACE_MS = positiveIntegerEnv("WORKER_SHUTDOWN_GRACE_MS", 90_000)
 const MARKER_DISPATCH_CONSUMER_ENABLED = markerDispatchConsumerEnabled();
 
 export async function processCanvasJob(job: CanvasJob): Promise<void> {
-  const handled = await monitorOperation("worker.canvas", () =>
+  await monitorOperation("worker.canvas", () =>
     dispatchCanvasJob(job, {
       processDiscoverJob: unlessCanvasPaused(processDiscoverJob),
       processCanvasFile: unlessCanvasPaused(processCanvasFile),
@@ -110,20 +110,20 @@ export async function processCanvasJob(job: CanvasJob): Promise<void> {
         monitorOperation("worker.note-reindex", () =>
           reindexNote(noteId, userId),
         ),
+    }).then((handled) => {
+      if (!handled) logger.warn("worker received an unknown queue job");
     }),
+    job,
   );
-  if (!handled) {
-    logger.warn("worker received an unknown queue job");
-  }
 }
 
 // Run each step on its own so one failing repair does not skip the others.
-async function runSteps(steps: Array<[string, () => Promise<unknown>]>): Promise<void> {
-  for (const [step, work] of steps) {
+async function runSteps(steps: Array<[step: string, work: () => Promise<unknown>, jobId?: string]>): Promise<void> {
+  for (const [step, work, jobId] of steps) {
     try {
       await work();
     } catch (error) {
-      logger.error("worker maintenance step failed", { step, error });
+      logger.error("worker maintenance step failed", { step, jobId, error });
     }
   }
 }
@@ -137,12 +137,12 @@ async function settleStuckJobs(): Promise<void> {
     LIMIT 50
   `;
   const jobIds = [...new Set([...recovered, ...settled.map((job) => job.id)])];
-  await runSteps(jobIds.map((jobId) => [`complete ${jobId}`, async () => {
+  await runSteps(jobIds.map((jobId) => ["complete canvas job", async () => {
     const [job] = await sql<{ user_id: string }[]>`
       SELECT user_id FROM app.canvas_import_jobs WHERE id = ${jobId}::uuid
     `;
     if (job) await checkAndCompleteJob(jobId, job.user_id);
-  }]));
+  }, jobId]));
 }
 
 // Re-enqueue jobs whose publication was lost, without treating an active
@@ -161,8 +161,9 @@ async function republishQueuedCanvasJobs(): Promise<void> {
     RETURNING job.id, job.user_id, job.execution_attempts
   `;
   await runSteps(queued.map((row) => [
-    `republish discovery ${row.id}`,
+    "republish discovery",
     () => enqueueCanvasDiscoverJob(row.id, row.user_id, row.execution_attempts),
+    row.id,
   ]));
 }
 
@@ -205,8 +206,8 @@ async function refreshStudyPlans(): Promise<void> {
       const result = await syncAssignments(user_id);
       if (result.errors || (!result.synced && result.code !== "not_connected"))
         logger.warn("study assignment refresh incomplete");
-    } catch {
-      logger.error("study assignment refresh failed");
+    } catch (error) {
+      logger.error("study assignment refresh failed", { error });
     }
     await runSteps([["refresh study plan", () => replan(user_id)]]);
   }
@@ -230,9 +231,10 @@ async function runDailyMaintenance(): Promise<void> {
 
 const consumers = await startQueueConsumers({
   processJob: processCanvasJob,
-  processChatGeneration: (generationId, attemptsStarted, maxAttempts) =>
+  processChatGeneration: (generationId, attemptsStarted, maxAttempts, message) =>
     monitorOperation("worker.chat", () =>
       processChatGeneration(generationId, attemptsStarted, maxAttempts),
+      message,
     ),
   jobConcurrency: MAX_CONCURRENT_JOBS,
   chatConcurrency: positiveIntegerEnv("CHAT_GENERATION_CONCURRENCY", 2),
