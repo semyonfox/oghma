@@ -14,9 +14,9 @@ export const POST = withErrorHandler(async () => {
   if (result.synced) {
     try {
       await replan(user.user_id);
-    } catch {
+    } catch (error) {
       // Canvas changes are already committed, so keep the sync response successful
-      logger.error("study planning failed after assignment sync");
+      logger.error("study planning failed after assignment sync", { error });
     }
   }
   return NextResponse.json(result);

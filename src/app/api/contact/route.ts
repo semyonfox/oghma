@@ -75,7 +75,7 @@ async function sendContactNotification(body: z.infer<typeof contactSchema>) {
     return { delivered: true, error: null };
   } catch (error) {
     logger.warn("contact notification delivery failed", {
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
     return { delivered: false, error: "contact_email_delivery_failed" };
   }
@@ -156,10 +156,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     // retry merely because recording notification delivery failed.
     logger.warn("failed to update contact forwarding status", {
       leadId: lead.id,
-      error:
-        updateError instanceof Error
-          ? updateError.message
-          : String(updateError),
+      error: updateError,
     });
   }
 

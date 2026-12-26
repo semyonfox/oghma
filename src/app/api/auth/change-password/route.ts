@@ -2,6 +2,7 @@ import sql from "@/database/pgsql";
 import { createErrorResponse, validateSession } from "@/lib/auth/session";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { ApiError, assertTrustedOrigin } from "@/lib/api-error";
+import { withRequestTrace } from "@/lib/http/request-trace";
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { generateSecureToken, hashToken } from "@/lib/auth/tokens";
@@ -12,7 +13,7 @@ type PasswordAccount = {
   hashed_password: string | null;
 };
 
-export async function POST(request: NextRequest): Promise<Response> {
+export const POST = withRequestTrace(async (request: NextRequest): Promise<Response> => {
   try {
     assertTrustedOrigin(request);
     const user = await validateSession();
@@ -61,9 +62,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (error instanceof ApiError) {
       return createErrorResponse(error.userMessage, error.statusCode);
     }
-    logger.error("change password error", {
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("change password error", { error });
     return createErrorResponse("Failed to change password", 500);
   }
-}
+});

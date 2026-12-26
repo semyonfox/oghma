@@ -61,6 +61,7 @@ export async function processChatGeneration(
   const { generation: claimedGeneration, leaseToken, resumed } = claim;
   const payload = claimedGeneration.request_payload;
   if (!payload) {
+    logger.warn("chat generation failed: replay inputs expired", { generationId });
     // throwing here would leave the row leased, and recovery would claim it again forever
     await failChatGeneration(
       generationId,
@@ -71,6 +72,7 @@ export async function processChatGeneration(
   }
   const { user_id: userId, session_id: sessionId } = claimedGeneration;
   if (payload.userId !== userId || payload.sessionId !== sessionId) {
+    logger.error("chat generation failed: replay owner mismatch", { generationId });
     await failChatGeneration(generationId, "Chat generation replay owner mismatch", leaseToken);
     return;
   }

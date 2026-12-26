@@ -13,6 +13,7 @@ import {
   type CloudflarePulledMessage,
 } from "@/lib/queue";
 import { requireJobString, type CanvasJob } from "@/lib/canvas/job-dispatch";
+import { withJobTrace, type JobMessage } from "@/lib/trace";
 
 export interface ConsumerOptions {
   processJob: (job: CanvasJob) => Promise<void>;
@@ -20,6 +21,7 @@ export interface ConsumerOptions {
     generationId: string,
     attemptsStarted: number,
     maxAttempts: number,
+    message: JobMessage,
   ) => Promise<void>;
   jobConcurrency: number;
   chatConcurrency: number;
@@ -71,6 +73,7 @@ async function startBullMqConsumers(options: ConsumerOptions): Promise<QueueCons
           generationId,
           job.attemptsStarted,
           job.opts.attempts ?? 1,
+          job,
         );
       },
       { connection, concurrency: options.chatConcurrency, ...BULLMQ_LOCK },
@@ -88,7 +91,12 @@ async function startBullMqConsumers(options: ConsumerOptions): Promise<QueueCons
 
   for (const worker of workers) {
     worker.on("failed", (job, error) => {
-      logger.error("worker job failed", { queue: worker.name, jobName: job?.name, error });
+      // attemptsMade already counts the attempt that just failed
+      const failed = job && { id: job.id, name: job.name, data: job.data, attemptsMade: job.attemptsMade - 1 };
+      withJobTrace(
+        () => logger.error("worker job failed", { queue: worker.name, maxAttempts: job?.opts.attempts ?? 1, error }),
+        failed,
+      );
     });
     let lastReportedAt = -Infinity;
     worker.on("error", (error) => {
@@ -137,11 +145,13 @@ export async function processCloudflareQueueBatch(
   const retries: { lease_id: string; delay_seconds: number }[] = [];
   await Promise.all(
     batch.messages.map(async (message) => {
+      let job: CanvasJob | undefined;
       try {
-        await processJob(cloudflareJobFromMessage(message));
+        job = cloudflareJobFromMessage(message);
+        await processJob(job);
         acks.push(message.lease_id);
       } catch (error) {
-        logger.error("worker job failed", { queue: queueName, error });
+        withJobTrace(() => logger.error("worker job failed", { queue: queueName, error }), job);
         retries.push({ lease_id: message.lease_id, delay_seconds: retryDelaySeconds });
       }
     }),

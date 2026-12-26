@@ -190,7 +190,7 @@ async function searchChunkIds(userId: string, query: string): Promise<string[]> 
     chunkIds = hits.map((hit) => hit.chunkId);
   } catch (error) {
     logger.warn("quiz semantic search unavailable, using keyword match", {
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
     return keywordChunkIds(userId, query);
   }

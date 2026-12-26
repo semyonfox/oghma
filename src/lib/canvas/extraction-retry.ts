@@ -51,7 +51,11 @@ export async function stageCanvasExtractionRetry(msg: ExtractionRetryMessage, er
         AND status NOT IN ('done', 'cancelled')`;
     return rows;
   });
-  if (!staged || staged.status === "error") return;
+  if (!staged) return;
+  if (staged.status === "error") {
+    logger.error("extraction retries exhausted", { noteId: msg.noteId, jobId: msg.jobId, importRecordId: msg.importRecordId });
+    return;
+  }
   await enqueueExtractRetryJob({ ...msg, attempt: staged.retry_attempts + 1, retrySeq: staged.retry_seq },
     Math.max(0, Math.ceil((new Date(staged.next_attempt_at).getTime() - Date.now()) / 1000)))
     .catch((error: unknown) => logger.warn("extraction retry enqueue failed", { error }));

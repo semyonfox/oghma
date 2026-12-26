@@ -4,6 +4,15 @@ Status: locally verified on October 8, 2026, including source-map upload and Sen
 
 Sentry project `semyon-g7/oghma` receives web, server, edge and worker events, distinguished by the `service` tag. It remains disabled when no DSN is configured. The [homelab runbook](../../infra/HOMELAB.md) owns deployment targets and runtime environment locations.
 
+## Follow one failure
+
+1. Start from the `traceId` in the error response or the `x-request-id` response header. Behind nginx it is also in the access log.
+2. Search the app and worker logs for that id as `requestId`. A `job queued` line names the queue message, and every line of that job carries the same `requestId` with its own `jobId`, `job` and `attempt`. Retries of one message share the `jobId`.
+3. Search Sentry for the tag `requestId:<id>` or `jobId:<id>`. Sentry drops an event identical to the one just before it, so a repeated failure may only show the first id. The logs keep every one.
+4. Work picked up from a database table has no request id: study jobs, Marker results collected later, and anything republished by a recovery poll. Follow those by the row id on the line, such as `noteId` or `markerJobId`.
+
+A file that imports with nothing to read logs `file has no text` with its `noteId`, `fileType` and `stage`. For direct uploads the reason is also in `app.ingestion_jobs.error`, with status `done`.
+
 ## Configuration
 
 | Setting                     | Where                      | Purpose                                                                           |
@@ -28,13 +37,14 @@ Since 2026-10-25 both env files set `SENTRY_DSN`. The token is the `jenkins-oghm
 - Next.js instrumentation captures request failures and browser errors. The root, route and editor error boundaries report rendering failures.
 - `npm run worker` preloads the Node SDK before importing worker code. The worker image uses this same command and flushes pending events on graceful shutdown.
 - Caught Winston errors are captured before log redaction, including an exception passed as a positional argument. A message-only log has only the logging call stack.
-- Log messages are fixed strings. An ESLint rule rejects template literals and variables as the first `logger` argument, so ids, file names and error text go in metadata. Production logs keep the message plus validated `task`, `operation` and `stage` names, the error class, the error code (a PostgreSQL SQLSTATE such as `25P03`, or a Node code such as `ECONNRESET`), a status class and `durationMs`. Everything else, including identifiers and error text, is still dropped. Error events carry the same names, the code and the log message as Sentry tags.
+- Log messages are fixed strings. An ESLint rule rejects template literals and variables as the first `logger` argument, so ids, file names and error text go in metadata. Production logs keep the message plus validated `task`, `operation`, `stage` and `step` names, `queue`, `provider`, `source` and `fileType` words, counts, the error class, the error code (a PostgreSQL SQLSTATE such as `25P03`, or a Node code such as `ECONNRESET`), a status class and `durationMs`. Row ids (`noteId`, `importJobId`, `importRecordId`, `markerJobId`, `generationId`, `studyMapId`) are kept in our own logs only when they are UUIDs, and never go to Sentry. Everything else, including user ids, file names and error text, is still dropped. Error events carry the same names, the code and the log message as Sentry tags.
 - Study jobs, Canvas jobs and chat jobs have named processing spans. Their child HTTP/database spans show where time is spent. Idle study polling does not create a processing span.
 - A failed chat marks its processing span as an error even when partial output is saved and the queue handler returns normally. Explicit cancellation remains outside error reporting. Worker and chat failure handlers pass the original exception to retain its stack.
 - Errors are unsampled. Traces are sampled. A 10% setting cannot guarantee that every slow operation is captured. Routine health-check spans are excluded.
 - Request/response bodies, headers, cookies, query parameters, queue arguments, database values, AI inputs/outputs and stack variables are disabled at collection time.
 - The outgoing filters also remove raw error text, breadcrumbs, extra context, arbitrary span attributes, SQL text and span links. Stack file/function/line information is retained. Unknown URL segments become `[id]` to avoid exporting note identifiers or share tokens.
 - Every error uses the dummy IP `0.0.0.0` to prevent ingestion from inferring a location. Sentry's affected-user count therefore represents one shared placeholder, not real users. Uploaded source maps supply source-code context; runtime variables and document contents remain excluded.
+- An `ApiError` below 500 is the user's own input or account, such as a damaged ZIP. It is logged as a warning and not sent to Sentry.
 - Replay, profiling, Sentry logs and metrics are not enabled by this integration. Existing optional anonymous counters are separate.
 
 ## Verification and rollout

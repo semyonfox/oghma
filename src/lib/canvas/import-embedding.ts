@@ -23,6 +23,7 @@ import {
   extractContentFromBuffer,
   type ExtractionResult,
 } from "../ingestion/extraction-core.ts";
+import { reportNoText } from "../ingestion/no-text";
 import { persistMarkerAssetsForNote } from "../marker/output.ts";
 import { createAsyncLimiter } from "./async-limiter";
 import { parseEnvConcurrency } from "./import-metrics";
@@ -74,6 +75,8 @@ export interface RagPipelineResult {
   chunksStored: number;
   pendingMarker?: boolean;
   skipped?: boolean;
+  /** why the file ended up with nothing readable */
+  noText?: string;
 }
 
 export type FindOrCreateNote = (
@@ -238,9 +241,10 @@ export async function processRagPipeline(
     );
     const isText = source === "text";
 
+    const noText = reportNoText({ text: rawText, source, mimeType, noteId, jobId });
     // skipped: non-PDF binary with no Marker and no text fallback — stored as attachment only
     if (source === "skipped") {
-      return { noteId, chunksStored: 0 };
+      return { noteId, chunksStored: 0, noText };
     }
 
     logger.info("canvas-import-file-extracted", {
@@ -265,7 +269,7 @@ export async function processRagPipeline(
       if (ragOpts.cacheId && !result.skipped) {
         await captureImportedPdfCache({ cacheId: ragOpts.cacheId, sourceNoteId: result.noteId });
       }
-      return result;
+      return { ...result, noText };
     };
     if (isText) {
       const searchText = stripMarkdown(rawText);
@@ -404,6 +408,7 @@ export async function processRagPipeline(
       return null;
     }
     if (retryOnFailure && jobId && importRecordId) {
+      logger.warn("extraction failed, staging a retry", { noteId, jobId, importRecordId, error });
       await stageCanvasExtractionRetry({ noteId, userId, s3Key, filename, mimeType,
         parentFolderId: extractedParentFolderId, attempt, importRecordId, jobId },
       error instanceof Error ? error.message : String(error));
@@ -473,10 +478,10 @@ export async function processRagPipeline(
         `;
         throw enqueueError;
       }
-      logger.info("extraction retry staged after indexing failure", { error });
+      logger.warn("extraction retry staged after indexing failure", { noteId, error });
       return null;
     }
-    logger.error("note indexing failed", { error });
+    logger.error("note indexing failed", { noteId, jobId, error });
     throw error;
   }
 }

@@ -98,7 +98,7 @@ export const GET = withErrorHandler(
                     replayAvailable = false;
                     logger.warn("Chat replay unavailable; waiting for durable state", {
                       generationId: id,
-                      error: error instanceof Error ? error.message : String(error),
+                      error,
                     });
                   }
                 } else {

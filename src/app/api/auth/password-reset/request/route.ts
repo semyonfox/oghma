@@ -8,6 +8,7 @@ import { waitForResponseFloor } from "@/lib/auth/response-floor";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import logger from "@/lib/logger";
 import { ApiError, assertTrustedOrigin } from "@/lib/api-error";
+import { withRequestTrace } from "@/lib/http/request-trace";
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
@@ -15,7 +16,7 @@ function resetAckResponse(): Response {
   return Response.json({ message: "If that email exists, we sent a reset link" });
 }
 
-export async function POST(request: NextRequest): Promise<Response> {
+export const POST = withRequestTrace(async (request: NextRequest): Promise<Response> => {
   try {
     assertTrustedOrigin(request);
     // the per-email rule alone lets one client mail every address on a list
@@ -63,9 +64,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (error instanceof ApiError) {
       return createErrorResponse(error.userMessage, error.statusCode);
     }
-    logger.error("password reset request error", {
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("password reset request error", { error });
     return createErrorResponse("Failed to send reset email", 500);
   }
-}
+});

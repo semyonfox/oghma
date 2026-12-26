@@ -13,7 +13,7 @@ vi.mock("@/lib/storage/init", () => ({ getStorageProvider: () => storage }));
 vi.mock("@/lib/notes/storage/s3-storage", () => ({
   getSettingsFromS3: vi.fn(), saveSettingsToS3: vi.fn(),
 }));
-vi.mock("@/lib/logger", () => ({ default: { error: vi.fn(), warn: vi.fn() } }));
+vi.mock("@/lib/logger", () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api-error", async (original) => ({
   ...(await original<typeof import("@/lib/api-error")>()),
   assertTrustedOrigin: vi.fn(),
@@ -102,7 +102,7 @@ describe("POST /api/auth/avatar", () => {
   });
 
   it("uses the canonical string user ID when reading the current avatar", async () => {
-    const response = await GET();
+    const response = await GET(new Request("http://localhost/api/auth/avatar"));
 
     expect(response.status).toBe(200);
     expect(getSettingsFromS3).toHaveBeenCalledWith("user-1");
@@ -121,13 +121,13 @@ describe("GET /api/auth/avatar/image", () => {
 
   it("streams in one storage call and answers a missing object with 404", async () => {
     storage.getObjectStream.mockRejectedValue(new ObjectNotFoundError());
-    expect((await getAvatarImage()).status).toBe(404);
+    expect((await getAvatarImage(new Request("http://localhost/api/auth/avatar/image"))).status).toBe(404);
     expect(storage.hasObject).not.toHaveBeenCalled();
   });
 
   it("reports a storage outage as a failure, not a missing avatar", async () => {
     storage.getObjectStream.mockRejectedValue(new Error("connect ECONNREFUSED"));
-    expect((await getAvatarImage()).status).toBe(500);
+    expect((await getAvatarImage(new Request("http://localhost/api/auth/avatar/image"))).status).toBe(500);
   });
 
   it("never renders a stored non-image type inline", async () => {
@@ -135,7 +135,7 @@ describe("GET /api/auth/avatar/image", () => {
       body: Readable.from([Buffer.from("<html></html>")]),
       contentType: "text/html",
     });
-    const response = await getAvatarImage();
+    const response = await getAvatarImage(new Request("http://localhost/api/auth/avatar/image"));
     expect(response.headers.get("Content-Type")).toBe("application/octet-stream");
     expect(response.headers.get("Content-Disposition")).toBe("attachment");
     expect(response.headers.get("Content-Security-Policy")).toBe("sandbox");
@@ -146,7 +146,7 @@ describe("GET /api/auth/avatar/image", () => {
       body: Readable.from([Buffer.from([0x89, 0x50])]),
       contentType: "image/png",
     });
-    const response = await getAvatarImage();
+    const response = await getAvatarImage(new Request("http://localhost/api/auth/avatar/image"));
     expect(response.headers.get("Content-Type")).toBe("image/png");
     expect(response.headers.get("Content-Disposition")).toBeNull();
   });

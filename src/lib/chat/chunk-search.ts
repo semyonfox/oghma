@@ -1,3 +1,4 @@
+import logger from "@/lib/logger";
 import sql from "@/database/pgsql";
 import { embedText } from "@/lib/rag/embeddings";
 import { searchChunkVectors } from "@/lib/qdrant";
@@ -95,8 +96,8 @@ export async function searchChatChunks({
           "semantic",
         );
       }
-    } catch {
-      // embedding unavailable
+    } catch (error) {
+      logger.warn("chat semantic search unavailable, using keyword match", { error });
       void Metrics.searchLatency("semantic", 0);
     }
   }

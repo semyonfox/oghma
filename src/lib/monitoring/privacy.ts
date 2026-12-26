@@ -39,6 +39,8 @@ const tagPatterns = {
   operation: /^[a-z][a-z0-9 ._:-]{0,79}$/,
   task: /^[a-z][a-z0-9 ._:-]{0,79}$/,
   stage: /^[a-z][a-z0-9 ._:-]{0,79}$/,
+  step: /^[a-z][a-z0-9 ._:-]{0,79}$/,
+  job: /^[a-z][a-z-]{0,59}$/,
   errorCode: /^[A-Za-z0-9_.-]{1,40}$/,
   redisCommand: /^[A-Za-z][A-Za-z0-9_.:-]{0,39}$/,
   logMessage: /^[A-Za-z][A-Za-z0-9 ,.:;()'/_-]{0,119}$/,

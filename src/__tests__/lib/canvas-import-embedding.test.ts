@@ -69,6 +69,7 @@ vi.mock("@/lib/marker/serverless.ts", () => ({
   MarkerSubmissionCancelledError: mocks.MarkerSubmissionCancelledError,
 }));
 
+import logger from "@/lib/logger.ts";
 import { processRagPipeline } from "@/lib/canvas/import-embedding";
 
 describe("processRagPipeline PDF bundles", () => {
@@ -121,6 +122,19 @@ describe("processRagPipeline PDF bundles", () => {
         extractedFromNoteId: "pdf-note",
       }),
     );
+  });
+
+  it.each([
+    ["no converter", { rawText: "", chunks: [], source: "skipped" }, "No text: no converter available"],
+    ["pictures only", { rawText: "![](page-1.png)\n\n![](page-2.png)", chunks: [], source: "marker" }, "No text: extraction returned no text"],
+  ])("says when a file ends up with no text: %s", async (_name, extraction, noText) => {
+    mocks.extractContentFromBuffer.mockResolvedValue(extraction);
+    const result = await processRagPipeline("pdf-note", "user-1", null, Buffer.from("PK"), {
+      filename: "essay.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }, findOrCreateNote);
+    expect(result?.noText).toBe(noText);
+    expect(logger.warn).toHaveBeenCalledWith("file has no text", expect.objectContaining({ noteId: "pdf-note", fileType: "docx" }));
   });
 
   it("records the bundle as the Marker completion parent", async () => {

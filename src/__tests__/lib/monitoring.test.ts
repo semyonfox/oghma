@@ -254,12 +254,13 @@ describe("monitored worker operations", () => {
         flush: async () => true,
       }),
     });
+    const noteId = "00000000-0000-4000-8000-000000000001";
     const failure = new TypeError("private document content");
     await expect(
       monitorOperation("study.classify", async () => {
         logger.error("operation failed", { error: failure });
         throw failure;
-      }),
+      }, { id: "1", name: "extract", data: { requestId: "0123abcd", noteId, filename: "private document content" } }),
     ).rejects.toBe(failure);
     await Sentry.flush(1000);
     const items: Array<[{ type: string }, unknown]> = [];
@@ -268,7 +269,7 @@ describe("monitored worker operations", () => {
     const errors = items.filter(([header]) => header.type === "event");
     expect(errors).toHaveLength(1);
     expect(errors[0][1]).toMatchObject({
-      tags: { service: "worker", operation: "study.classify", jobId: expect.stringMatching(/^[0-9a-f]{8}$/) },
+      tags: { service: "worker", operation: "study.classify", requestId: "0123abcd", job: "extract", jobId: expect.stringMatching(/^[0-9a-f]{8}$/) },
       exception: {
         values: [
           expect.objectContaining({
@@ -287,6 +288,7 @@ describe("monitored worker operations", () => {
       },
     });
     expect(JSON.stringify(envelopes)).not.toContain("private document content");
+    expect(JSON.stringify(envelopes)).not.toContain(noteId);
     const spans = items.filter(([header]) => header.type === "span");
     expect(spans.map(([, payload]) => payload)).toContainEqual(
       expect.objectContaining({

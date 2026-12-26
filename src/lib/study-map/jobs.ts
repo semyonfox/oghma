@@ -544,6 +544,10 @@ export async function processNextStudyJob(): Promise<boolean> {
         await publishJob(job, input, result, controller.signal);
         if (job.kind === "taxonomy")
           await classifyAutomatically(job.user_id, job.map_id);
+      }, {
+        id: job.id,
+        name: `study-${job.kind}`,
+        data: { noteId: job.note_id, studyMapId: job.map_id },
       });
     } catch (error) {
       const safeMessage = failureMessage(error, controller.signal.aborted);

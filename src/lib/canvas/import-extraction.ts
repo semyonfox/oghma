@@ -14,6 +14,7 @@ import {
  */
 
 export { PROCESSABLE_TYPES, resolveMimeType } from "./file-types";
+import { ApiError } from "@/lib/api-errors";
 import { isCanvasFileRestricted } from "./assignment-materials";
 import { resolveMimeType } from "./file-types";
 import { markCanvasTokenInvalid } from "./credentials";
@@ -162,7 +163,7 @@ export async function fetchResource<T>(
   const { data, forbidden, unauthorized, error } = await fetchFn(courseId);
   if (unauthorized) {
     await markCanvasTokenInvalid(userId);
-    throw new Error("Invalid or expired Canvas token");
+    throw new Error("Invalid or expired Canvas token", { cause: new ApiError(401, "Invalid or expired Canvas token") });
   }
   const issue = error ?? (!data && !forbidden ? "Canvas returned an empty response" : null);
   if (forbidden || issue) {
@@ -343,7 +344,7 @@ export async function processCanvasFile({
     const activeJobId = dbJobId;
     await withCanvasExecution({ jobId: activeJobId, userId: activeUserId, importId: importRecordId, token: claimToken }, async () => {
     if (!canvas_token || !canvas_domain)
-      throw new Error("Canvas credentials not found");
+      throw new ApiError(409, "Canvas credentials not found");
     const plainToken = decrypt(canvas_token, activeUserId);
     const client = new CanvasClient(canvas_domain, plainToken);
     const storage = getStorageProvider();
@@ -403,7 +404,8 @@ export async function processCanvasFile({
   } catch (err) {
     if (err instanceof CanvasClaimLostError) return true;
     const message = errorMessage(err);
-    logger.error("canvas file failed", { error: err });
+    // the student or lecturer has to act on a permanent one, so it is not a crash
+    logger[isPermanentCanvasImportError(err) ? "warn" : "error"]("canvas file failed", { error: err });
     const retryable =
       Boolean(record && dbJobId && dbUserId) &&
       !isPermanentCanvasImportError(err) &&
@@ -421,7 +423,9 @@ export async function processCanvasFile({
           AND user_id = ${dbUserId ?? null}::uuid
           AND status IN ('downloading', 'processing', 'indexing')
       `;
-    } catch {}
+    } catch (statusError) {
+      logger.warn("canvas file failure not saved, claim recovery will settle it", { error: statusError });
+    }
     if (retryable) return true;
     if (dbJobId && dbUserId) {
       await checkAndCompleteJob(dbJobId, dbUserId);
@@ -429,7 +433,7 @@ export async function processCanvasFile({
     return false;
   } finally {
     await dispatchFairCanvasFiles(1).catch((dispatchError: unknown) => {
-      logger.error("Failed to release next fair import file:", dispatchError);
+      logger.error("failed to release next fair import file", { error: dispatchError });
     });
   }
 }
@@ -560,7 +564,7 @@ export async function processCanvasExtract({
   } finally {
     await dispatchFairCanvasFiles(1).catch((error: unknown) => {
       logger.warn("canvas-import-extraction-dispatch-deferred", {
-        jobId, importRecordId, error: errorMessage(error),
+        jobId, importRecordId, error,
       });
     });
   }
@@ -614,6 +618,11 @@ async function recoverExpiredCanvasExtracts(limit: number): Promise<CanvasFileMe
       return changed?.status ?? null;
     });
     if (reclaimed === 'pending_extract') ready.push(row);
+    else if (reclaimed === 'error') {
+      logger.error("canvas extraction abandoned: worker keeps stopping on this file", {
+        jobId: row.jobId, importRecordId: row.importRecordId,
+      });
+    }
   }
   return ready;
 }
@@ -651,7 +660,7 @@ export async function recoverPendingCanvasExtracts(limit = 50): Promise<number> 
     } catch (error) {
       logger.warn("canvas-import-extraction-recovery-deferred", {
         jobId: row.jobId, importRecordId: row.importRecordId,
-        error: errorMessage(error),
+        error,
       });
     }
   }

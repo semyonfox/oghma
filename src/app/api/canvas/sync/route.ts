@@ -34,10 +34,6 @@ interface AutomaticSyncBlocker {
   status: string;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function automaticSyncBlocked(blocker: AutomaticSyncBlocker) {
   const active = ACTIVE_CANVAS_JOB_STATUSES.has(blocker.status);
   return NextResponse.json({
@@ -215,7 +211,7 @@ export const POST = withErrorHandler(async (request) => {
     await enqueueCanvasDiscoverJob(jobId, user.user_id);
   } catch (queueErr) {
     logger.warn("queue enqueue failed for sync (job still queued in DB)", {
-      error: errorMessage(queueErr),
+      error: queueErr,
     });
   }
 

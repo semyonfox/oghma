@@ -237,7 +237,7 @@ async function stageCanvasExtraction(
     logger.warn("canvas-import-extraction-enqueue-deferred", {
       jobId: opts.jobId,
       importRecordId,
-      error: errorMessage(error),
+      error,
     });
   }
 }
