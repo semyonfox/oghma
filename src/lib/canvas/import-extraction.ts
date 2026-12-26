@@ -525,7 +525,7 @@ export async function processCanvasExtract({
               },
             );
             if (result && !result.pendingMarker) {
-              await setImportStatus(importRecordId, "complete", { noteId: result.noteId }, jobId);
+              await setImportStatus(importRecordId, "complete", { noteId: result.noteId, message: result.noText }, jobId);
             }
           } finally {
             clearTimeout(warning);

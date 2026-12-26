@@ -1601,5 +1601,9 @@
   "Past chats": "过往对话",
   "Carry on a chat in its own tab": "在单独的标签页中继续对话",
   "Search your chats": "搜索你的对话",
-  "No matching chats": "没有匹配的对话"
+  "No matching chats": "没有匹配的对话",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "此 PDF 已损坏或受密码保护,无法读取其中的文字。请保存一份已解锁的副本并上传。",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "此 PDF 太大,无法读取其中的文字。原始 PDF 仍可使用。",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "此 PDF 中未找到文字,因此搜索和 AI 无法使用它。原始 PDF 仍可使用。",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "没有可读文字的已导入文件:{count}。你可以打开它们,但搜索和 AI 无法使用。"
 }

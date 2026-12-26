@@ -5,6 +5,7 @@ import type { z } from "zod";
 import sql from "@/database/pgsql";
 import { ApiError } from "@/lib/api-errors";
 import logger from "@/lib/logger";
+import { getRequestId } from "@/lib/trace";
 import { classifyStudySource } from "./classification";
 import { studyProviderStatus } from "./config";
 import { extractStudyPaper, proposeStudyTopics } from "./generation";
@@ -71,6 +72,7 @@ interface ClaimedJob {
   note_id: string | null;
   kind: StudyJobKind;
   lease_token: string;
+  request_id: string | null;
 }
 
 async function requireProvider(tx: Transaction, userId: string, kind: StudyJobKind): Promise<void> {
@@ -268,8 +270,8 @@ export async function enqueueStudyJobs(
         )
           continue;
         const rows = await tx<{ id: string }[]>`
-          INSERT INTO app.study_jobs (user_id, map_id, note_id, kind)
-          VALUES (${userId}::uuid, ${mapId}::uuid, ${request.kind === "taxonomy" ? null : candidate.note_id}::uuid, ${request.kind})
+          INSERT INTO app.study_jobs (user_id, map_id, note_id, kind, request_id)
+          VALUES (${userId}::uuid, ${mapId}::uuid, ${request.kind === "taxonomy" ? null : candidate.note_id}::uuid, ${request.kind}, ${getRequestId() ?? null})
           ON CONFLICT DO NOTHING RETURNING id
         `;
         inserted += rows.length;
@@ -299,7 +301,7 @@ async function claimJob(): Promise<ClaimedJob | undefined> {
       UPDATE app.study_jobs job SET state = 'running', attempts = attempts + 1,
         lease_token = ${randomUUID()}::uuid, lease_until = clock_timestamp() + INTERVAL '5 minutes', error = NULL, updated_at = NOW()
       FROM next WHERE job.id = next.id
-      RETURNING job.id, job.user_id, job.map_id, job.note_id, job.kind, job.lease_token
+      RETURNING job.id, job.user_id, job.map_id, job.note_id, job.kind, job.lease_token, job.request_id
     `;
     return job;
   });
@@ -547,7 +549,7 @@ export async function processNextStudyJob(): Promise<boolean> {
       }, {
         id: job.id,
         name: `study-${job.kind}`,
-        data: { noteId: job.note_id, studyMapId: job.map_id },
+        data: { noteId: job.note_id, studyMapId: job.map_id, requestId: job.request_id },
       });
     } catch (error) {
       const safeMessage = failureMessage(error, controller.signal.aborted);

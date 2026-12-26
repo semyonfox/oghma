@@ -398,11 +398,15 @@ export function refusedEntriesMessage({ count, examples }: RefusedVaultEntries):
     `or it is more than ${MAX_PATH_DEPTH - 1} folders deep. To add ${count === 1 ? "it, rename or move it" : "them, rename or move them"} and import a ZIP with only ${count === 1 ? "that file" : "those files"}.`;
 }
 
+function shownName(name: string): string {
+  const shown = name.replace(/[\x00-\x1f\x7f]/g, "_");
+  return shown.length > 80 ? `${shown.slice(0, 79)}…` : shown;
+}
+
 function refuseEntry(refused: RefusedVaultEntries, name: string): void {
   refused.count++;
   if (refused.examples.length === MAX_REFUSED_EXAMPLES) return;
-  const shown = name.replace(/[\x00-\x1f\x7f]/g, "_");
-  refused.examples.push(shown.length > 80 ? `${shown.slice(0, 79)}…` : shown);
+  refused.examples.push(shownName(name));
 }
 
 export async function processVaultZipStream(
@@ -461,9 +465,6 @@ export async function processVaultZipStream(
     try {
       for (const [index, entry] of entries.entries()) {
         checkActive();
-        if (entry.uncompressed > limits.maxEntryBytes) {
-          throw new VaultUserError(`A file in the ZIP is larger than ${formatMegabytes(limits.maxEntryBytes)}`);
-        }
         if (entry.uncompressed > limits.maxDecompressedBytes - totalSize) {
           throw new VaultUserError(`The ZIP expands to more than ${formatMegabytes(limits.maxDecompressedBytes)}`);
         }
@@ -473,6 +474,11 @@ export async function processVaultZipStream(
         }
         const nextOffset = entries[index + 1]?.offset ?? directory.offset;
         const rawName = await readLocalHeader(reader, entry, nextOffset);
+        if (entry.uncompressed > limits.maxEntryBytes) {
+          throw new VaultUserError(
+            `"${shownName(rawName)}" is larger than ${formatMegabytes(limits.maxEntryBytes)}, the most one file in a ZIP can be. Take it out of the ZIP and import again.`,
+          );
+        }
         const isFile = !/[/\\]$/.test(rawName) && !shouldIgnore(rawName);
         const name = isFile ? sanitizePath(rawName) : null;
         if (isFile && !name) refuseEntry(refused, rawName);

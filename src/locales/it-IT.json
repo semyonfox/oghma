@@ -1601,5 +1601,9 @@
   "Past chats": "Chat precedenti",
   "Carry on a chat in its own tab": "Continua una chat nella sua scheda",
   "Search your chats": "Cerca nelle tue chat",
-  "No matching chats": "Nessuna chat corrispondente"
+  "No matching chats": "Nessuna chat corrispondente",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "Questo PDF è danneggiato o protetto da password, quindi non è stato possibile leggerne il testo. Salva una copia sbloccata e caricala.",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "Questo PDF è troppo grande per leggerne il testo. Il PDF originale è ancora disponibile.",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "In questo PDF non è stato trovato testo, quindi la ricerca e l'IA non possono usarlo. Il PDF originale è ancora disponibile.",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "File importati senza testo leggibile: {count}. Puoi aprirli, ma la ricerca e l'IA non possono usarli."
 }
