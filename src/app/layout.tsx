@@ -29,14 +29,24 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-geist-mono",
+  // most pages have no code or metadata on first paint, so it loads where it is used
+  preload: false,
 });
 
 const literata = Literata({
   subsets: ["latin"],
-  // note text is set in Literata, so emphasis needs the real italic, not a synthetic slant
-  style: ["normal", "italic"],
   display: "swap",
   variable: "--font-literata",
+});
+
+// note text is set in Literata, so emphasis needs the real italic, not a synthetic slant.
+// it joins the same font family, and apart from it so only text that slants loads it
+const literataItalic = Literata({
+  subsets: ["latin"],
+  style: ["italic"],
+  display: "swap",
+  variable: "--font-literata-italic",
+  preload: false,
 });
 
 export const viewport: Viewport = {
@@ -130,7 +140,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang={locale}
       dir={isRtlLocale(locale) ? "rtl" : "ltr"}
-      className={`${geist.variable} ${geistMono.variable} ${literata.variable}`}
+      className={`${geist.variable} ${geistMono.variable} ${literata.variable} ${literataItalic.variable}`}
       suppressHydrationWarning
     >
       <head>

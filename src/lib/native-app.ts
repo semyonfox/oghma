@@ -1,30 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { z } from "zod";
+// every page loads this, sign in included, so it uses zod's small build
+import * as z from "zod/mini";
 
 // Validate the version-1 bridge contract at each app boundary independently.
 // A website-only checkout must not need the mobile app's Expo configuration.
-const offlineSnapshotSchema = z.object({
-  ownerId: z.string().uuid(),
-  note: z.object({
-    id: z.string().uuid(),
-    title: z.string().max(500),
-    content: z.string().max(200_000),
-    savedAt: z.string().datetime(),
-  }).strict(),
-}).strict();
+const offlineSnapshotSchema = z.strictObject({
+  ownerId: z.uuid(),
+  note: z.strictObject({
+    id: z.uuid(),
+    title: z.string().check(z.maxLength(500)),
+    content: z.string().check(z.maxLength(200_000)),
+    savedAt: z.iso.datetime(),
+  }),
+});
 type OfflineSnapshot = z.infer<typeof offlineSnapshotSchema>;
 
 const reminderListSchema = z.object({
-  ownerId: z.string().uuid(),
+  ownerId: z.uuid(),
   stale: z.boolean(),
   items: z.array(z.object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     title: z.string(),
-    dueAt: z.string().datetime(),
-    lockAt: z.string().datetime().nullable(),
-    checkedAt: z.string().datetime(),
+    dueAt: z.iso.datetime(),
+    lockAt: z.nullable(z.iso.datetime()),
+    checkedAt: z.iso.datetime(),
   })),
 });
 type ReminderList = z.infer<typeof reminderListSchema>;
@@ -102,7 +103,7 @@ let offlineAccountGeneration = 0;
 
 export function postNativeOfflineAccount(ownerId: string | null): boolean {
   if (!supportsNativeOffline()) return false;
-  if (ownerId !== null && !z.string().uuid().safeParse(ownerId).success)
+  if (ownerId !== null && !z.uuid().safeParse(ownerId).success)
     return false;
   if (!ownerId || offlineAccount !== ownerId) ++offlineAccountGeneration;
   offlineAccount = ownerId;
@@ -120,7 +121,7 @@ export async function syncNativeOfflineAccount(
   if (signal.aborted || generation !== offlineAccountGeneration) return;
   if (!response.ok) return;
   const result = z
-    .object({ user: z.object({ user_id: z.string().uuid() }) })
+    .object({ user: z.object({ user_id: z.uuid() }) })
     .safeParse(await response.json());
   if (
     !signal.aborted &&
