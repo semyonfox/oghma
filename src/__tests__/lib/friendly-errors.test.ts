@@ -61,7 +61,7 @@ describe("friendly error helpers", () => {
 
   it("falls back to generic friendly message for unknown errors", () => {
     expect(toFriendlyChatError("socket exploded")).toBe(
-      "Something went wrong. Please try again.",
+      "Could not get a reply from AI Chat. Your earlier messages are still saved. Try sending your message again.",
     );
   });
 });

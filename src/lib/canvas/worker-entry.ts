@@ -25,6 +25,7 @@ import {
 import { dispatchMarkerJob } from "../marker/dispatch";
 import { recoverMarkerDispatchJobs } from "../marker/recovery";
 import { markerDispatchConsumerEnabled } from "../marker/worker-config";
+import { actionExpired } from "../chat/actions";
 import { processChatGeneration } from "../chat/generate-background";
 import {
   pruneChatGenerationPayloads,
@@ -221,7 +222,7 @@ async function runDailyMaintenance(): Promise<void> {
     // process those second and let one daily pass finish both
     ["purge expired trash", purgeExpiredTrash],
     ["note deletion cleanup", processPendingNoteDeletionCleanup],
-    ["expire chat tool actions", () => sql`DELETE FROM app.chat_tool_actions WHERE expires_at <= NOW()`],
+    ["expire chat tool actions", () => sql`DELETE FROM app.chat_tool_actions WHERE ${actionExpired()}`],
     ["trashed vector visibility", reconcileTrashedVectorVisibility],
     ["purge deleted accounts", purgeDeletedAccounts],
   ]);

@@ -1,12 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
 import type postgres from "postgres";
+import { Temporal } from "temporal-polyfill";
 import sql from "@/database/pgsql";
 import { pomodoroCountForRange } from "@/lib/calendar/time-blocks";
 import { encrypt } from "@/lib/crypto";
 import type { StudyPlanInput } from "@/lib/validations/schemas";
 import { expandBusyCalendar, readBusyCalendar } from "./busy";
 import { loadFocus } from "./focus";
-import { describeAssignment, planStudy, type Assignment, type Interval, type Preferences, type Shortfall } from "./plan";
+import { visibleBlocks } from "./visible-blocks";
+import { describeAssignment, planStudy, studyWindows, subtract, type Assignment, type Interval, type Preferences, type Shortfall } from "./plan";
 
 interface StoredPlan extends Preferences {
   enabled: boolean;
@@ -80,6 +82,41 @@ function publicPlan(plan: StoredPlan, assignments: Assignment[]) {
 
 export function getStudyPlan(userId: string) {
   return sql.begin(async tx => publicPlan(await loadPlan(tx, userId), await loadAssignments(tx, userId)));
+}
+
+export async function getFreeTime(userId: string, from: Date, to: Date) {
+  const plan = await sql.begin(tx => loadPlan(tx, userId));
+  let busy: Interval[] = [];
+  let busyCalendarFailed = false;
+  if (plan.encrypted) {
+    try {
+      const calendar = await readBusyCalendar(plan.encrypted, userId, plan.timezone);
+      if (!calendar) throw new Error("Unreadable calendar");
+      busy = expandBusyCalendar(calendar, from, to);
+    } catch {
+      busyCalendarFailed = true;
+    }
+  }
+  const blocks = await sql<{ starts_at: Date; ends_at: Date }[]>`
+    SELECT tb.starts_at, tb.ends_at FROM app.time_blocks tb
+    LEFT JOIN app.assignments a ON a.id = tb.assignment_id AND a.user_id = tb.user_id
+    WHERE tb.user_id = ${userId}::uuid AND tb.starts_at < ${to} AND tb.ends_at > ${from}
+      AND ${visibleBlocks()}
+  `;
+  const taken = [...busy, ...blocks.map(b => ({ start: b.starts_at.getTime(), end: b.ends_at.getTime() }))];
+  const local = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(plan.timezone);
+  const free: { start: string; end: string }[] = [];
+  const last = local(to.getTime()).toPlainDate();
+  for (let day = local(from.getTime()).toPlainDate(); Temporal.PlainDate.compare(day, last) <= 0; day = day.add({ days: 1 })) {
+    for (const slot of taken.reduce(subtract, studyWindows(plan, day))) {
+      const start = Math.max(slot.start, from.getTime());
+      const end = Math.min(slot.end, to.getTime());
+      if (end - start < 30 * 60_000) continue;
+      const show = (ms: number) => local(ms).toString({ timeZoneName: "never", smallestUnit: "minute" });
+      free.push({ start: show(start), end: show(end) });
+    }
+  }
+  return { free, blockMinutes: plan.blockMinutes, dailyMinutes: plan.dailyMinutes, ...(busyCalendarFailed && { busyCalendarFailed }) };
 }
 
 async function saveSettings(tx: postgres.TransactionSql, userId: string, input: StudyPlanInput) {

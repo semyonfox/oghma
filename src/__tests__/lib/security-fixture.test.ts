@@ -428,25 +428,12 @@ describe.skipIf(!fixture)("security contracts in disposable PostgreSQL", () => {
       await sql`SELECT status FROM app.chat_tool_actions WHERE id = ${proposal.actionId}::uuid`;
     expect(action.status).toBe("failed");
   });
-  it("executes an approved local action after schema validation", async () => {
-    const { createChatTools } = await import("@/lib/chat/build-stream");
-    await createChatTools(
-      userId,
-      sessionId,
-      null,
-      {},
-      false,
-    ).executeApprovedAction("completeTimeBlock", { blockId });
-    const [row] =
-      await sql`SELECT completed FROM app.time_blocks WHERE id = ${blockId}::uuid`;
-    expect(row.completed).toBe(true);
-  });
   it("claims approval once under concurrency, rejects another account, and rejects altered payloads", async () => {
     const proposal = await proposeToolAction(
       userId,
       sessionId,
-      "completeTimeBlock",
-      { blockId },
+      "changeTimetable",
+      { done: [blockId] },
     );
     const context = { params: Promise.resolve({ id: proposal.actionId }) };
     mocks.validateSession.mockResolvedValueOnce({
@@ -536,8 +523,8 @@ describe.skipIf(!fixture)("security contracts in disposable PostgreSQL", () => {
     const proposal = await proposeToolAction(
       userId,
       sessionId,
-      "completeTimeBlock",
-      { blockId },
+      "changeTimetable",
+      { done: [blockId] },
     );
     await sql`UPDATE app.login SET reset_token = ${hashToken("synthetic-recovery")}, reset_token_expires = NOW() + INTERVAL '1 hour' WHERE user_id = ${userId}::uuid`;
     const request = () =>

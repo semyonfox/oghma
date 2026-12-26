@@ -264,7 +264,7 @@ const useNoteTreeStore = create<NoteTreeState>((set, get) => {
             }));
           }
         });
-      } catch { report(generation, "Failed to load folder contents"); }
+      } catch { report(generation, "Could not open this folder. Your files are still saved. Try opening it again."); }
     },
 
     refreshChildren: (parentId) => enqueue(`branch:${parentId ?? ROOT_ID}`, async (operation) => {

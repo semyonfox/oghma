@@ -42,6 +42,7 @@ import { requireAnalyticsAdmin } from "@/lib/marketing/admin";
 import { RATE_LIMITS } from "@/lib/rate-limit-config";
 import { generateJWTToken, validateSession } from "@/lib/auth/session";
 import { POST as logout } from "@/app/api/auth/logout/route";
+import { getAppAction } from "@/lib/chat/app-actions";
 import { createChatTools } from "@/lib/chat/build-stream";
 import { GET as attachment, POST as upload } from "@/app/api/upload/route";
 import { POST as trashAction } from "@/app/api/trash/route";
@@ -146,8 +147,8 @@ beforeEach(async () => {
   await fixture`INSERT INTO app.chat_generations (id, session_id, user_id, status, request_payload)
     VALUES (${generationId}::uuid, ${sessionId}::uuid, ${owner}::uuid, 'completed', '{}'::jsonb)`;
   await fixture`INSERT INTO app.chat_tool_actions (id, session_id, user_id, session_version, tool_name, input, expires_at)
-    VALUES (${actionId}::uuid, ${sessionId}::uuid, ${owner}::uuid, 0, 'renameNote',
-      ${fixture.json({ noteId, newTitle: 'renamed fixture' })}, NOW() + INTERVAL '1 hour')`;
+    VALUES (${actionId}::uuid, ${sessionId}::uuid, ${owner}::uuid, 0, 'organiseFiles',
+      ${fixture.json({ files: [{ id: noteId, newTitle: 'renamed fixture' }] })}, NOW() + INTERVAL '1 hour')`;
   const questionId = randomUUID();
   await fixture`INSERT INTO app.quiz_questions (id, user_id, note_id, chunk_id, question_type, bloom_level, question_text, correct_answer)
     VALUES (${questionId}::uuid, ${owner}::uuid, ${noteId}::uuid, ${chunkId}::uuid, 'fill_in', 1, ${privateText}, 'answer')`;
@@ -212,7 +213,11 @@ const rows: MatrixRow[] = [
 
   { name: "generation cancel", run: () => cancelGeneration(request("/", "POST"), context(generationId)) },
   { name: "generation stream", run: () => streamGeneration(request(), context(generationId)) },
-  { name: "chat action approve", run: () => approveAction(request("/", "POST", { decision: "approve" }), context(actionId)), otherStatus: 409 },
+  { name: "chat action approve", run: async () => {
+    const preview = await getAppAction("organiseFiles")!.preview({ userId: owner, sessionId }, { files: [{ id: noteId, newTitle: "renamed fixture" }] });
+    await fixture`UPDATE app.chat_tool_actions SET preview = ${JSON.stringify(preview)}::text::jsonb WHERE id = ${actionId}::uuid`;
+    return approveAction(request("/", "POST", { decision: "approve" }), context(actionId));
+  }, otherStatus: 409 },
   { name: "quiz card", run: () => card(request(), context(cardId)) },
   { name: "quiz answer", run: () => answer(request("/", "POST", { cardId, userAnswer: "answer" }), context(quizId)) },
   { name: "trash restore", run: async () => {
@@ -349,8 +354,8 @@ it("sets the durable marker even when creation cannot publish to the queue", asy
 });
 it("makeMDNote succeeds with a durable marker when its enqueue fails", async () => {
   mocks.enqueue.mockRejectedValue(new Error("queue unavailable"));
-  const { executeApprovedAction } = createChatTools(owner, sessionId, null, {}, true);
-  await expect(executeApprovedAction("makeMDNote", { title: "created action", text: "body from action" })).resolves.toMatchObject({ title: "created action" });
+  const save = getAppAction("makeMDNote")!, who = { userId: owner, sessionId }, input = { title: "created action", text: "body from action" };
+  await save.approve(who, input, JSON.parse(JSON.stringify(await save.preview(who, input))));
   const [created] = await fixture`SELECT extracted_text, reindex_requested_at FROM app.notes WHERE user_id = ${owner}::uuid AND title = 'created action'`;
   expect(created.extracted_text).toBeNull();
   expect(created.reindex_requested_at).not.toBeNull();
