@@ -17,6 +17,7 @@ Status means:
 | I need to… | Use |
 |---|---|
 | Understand the product | [Project README](../README.md) |
+| Start using OghmaNotes as a student | [First-week student guide](product/first-week.md) |
 | Learn the code as a new contributor | [Contributor architecture](ARCHITECTURE.md) |
 | Run the app locally | [Local setup](../SETUP.md) |
 | Find current work | [Current-work pointers](../TODO.md) |
@@ -75,6 +76,7 @@ Status means:
 
 | Document | Status | Owns |
 |---|---|---|
+| [First-week student guide](product/first-week.md) | Current | First-week setup and daily study guide for students |
 | [Roadmap](product/roadmap.md) | Target | Product outcomes, phases and sequencing |
 | [Launch checklist](product/launch-checklist.md) | Current | Beta and paid-launch gates |
 | [Positioning](product/positioning.md) | Current | Public promise, message hierarchy and claim boundaries |
