@@ -110,9 +110,11 @@ function withCourse(title: string, courseName: string | null): string {
 function feedDescription(html: string | null): string | null {
   const text = stripHtmlToText(html);
   if (!text) return null;
-  return text.length > MAX_DESCRIPTION_CHARS
-    ? `${text.slice(0, MAX_DESCRIPTION_CHARS)}…`
-    : text;
+  if (text.length <= MAX_DESCRIPTION_CHARS) return text;
+  // leave a character out if its second UTF-16 code unit would be cut off
+  const last = MAX_DESCRIPTION_CHARS - 1;
+  const end = (text.codePointAt(last) ?? 0) > 0xffff ? last : MAX_DESCRIPTION_CHARS;
+  return `${text.slice(0, end)}…`;
 }
 
 export function assignmentToIcalEvent(
