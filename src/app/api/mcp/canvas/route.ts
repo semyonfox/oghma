@@ -2,6 +2,7 @@ import { readBoundedBody, BodyTooLargeError } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import logger from "@/lib/logger";
+import { withRequestTrace } from "@/lib/http/request-trace";
 import { loadCanvasCredentials } from "@/lib/canvas/credentials";
 import {
   createCanvasMcpServer,
@@ -26,7 +27,7 @@ function extractBearerToken(request: NextRequest): string | null {
 
 // internal endpoint for the chat MCP client. the bearer token is minted
 // server-side per user, so the Canvas connection used is always the caller's
-export async function POST(request: NextRequest): Promise<Response> {
+export const POST = withRequestTrace(async (request: NextRequest): Promise<Response> => {
   const token = extractBearerToken(request);
   if (!token) {
     return errorResponse("Missing internal MCP token", 401);
@@ -71,13 +72,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (error instanceof BodyTooLargeError) {
       return errorResponse("Request body too large", 413);
     }
-    logger.error("Canvas MCP request failed", {
-      userId,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    logger.error("Canvas MCP request failed", { error });
     return errorResponse("Canvas MCP request failed", 500);
   } finally {
     await transport.close().catch(() => {});
     await server?.close().catch(() => {});
   }
-}
+});

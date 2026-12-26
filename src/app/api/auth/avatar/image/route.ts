@@ -9,8 +9,9 @@ import {
 import { getSettingsFromS3 } from "@/lib/notes/storage/s3-storage";
 import { getAuthenticatedUserId } from "@/lib/auth/session";
 import logger from "@/lib/logger";
+import { withRequestTrace } from "@/lib/http/request-trace";
 
-export async function GET() {
+export const GET = withRequestTrace(async (_request: Request) => {
   try {
     const userId = await getAuthenticatedUserId();
     if (!userId) return new NextResponse(null, { status: 401 });
@@ -33,9 +34,7 @@ export async function GET() {
     });
   } catch (error) {
     if (error instanceof ObjectNotFoundError) return new NextResponse(null, { status: 404 });
-    logger.error("error serving avatar", {
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("error serving avatar", { error });
     return new NextResponse(null, { status: 500 });
   }
-}
+});

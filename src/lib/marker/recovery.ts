@@ -50,6 +50,7 @@ export async function recoverMarkerDispatchJobs(limit = 50): Promise<number> {
           AND status = 'recovering'
       `;
     } catch (error) {
+      logger.error("marker dispatch enqueue failed", { markerJobId: row.callback_id, error });
       await sql`
         UPDATE app.marker_jobs
         SET status = 'enqueue_failed', error = ${errorMessage(error)}, updated_at = NOW()
@@ -95,7 +96,7 @@ export async function recoverMarkerDispatchJobs(limit = 50): Promise<number> {
     } catch (error) {
       // Preserve awaiting_result so a transient queue outage cannot turn an
       // ambiguous paid request into a fresh dispatch.
-      logger.error("marker result probe enqueue failed", { error });
+      logger.error("marker result probe enqueue failed", { markerJobId: row.callback_id, error });
     }
   }
 
@@ -150,6 +151,7 @@ export async function recoverMarkerDispatchJobs(limit = 50): Promise<number> {
         await enqueueMarkerCompletionJob(row.callback_id);
       }
     } catch (error) {
+      logger.error("marker continuation enqueue failed", { markerJobId: row.callback_id, error });
       const failedStatus =
         row.status === "failure_queued"
           ? "failure_enqueue_failed"

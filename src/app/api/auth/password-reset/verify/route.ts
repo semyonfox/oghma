@@ -5,10 +5,11 @@ import { validateAuthCredentials } from "@/lib/auth/credentials";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import logger from "@/lib/logger";
 import { ApiError, assertTrustedOrigin } from "@/lib/api-error";
+import { withRequestTrace } from "@/lib/http/request-trace";
 import { hashToken } from "@/lib/auth/tokens";
 import type { NextRequest } from "next/server";
 
-export async function POST(request: NextRequest): Promise<Response> {
+export const POST = withRequestTrace(async (request: NextRequest): Promise<Response> => {
   try {
     assertTrustedOrigin(request);
     const limited = await checkRateLimit(
@@ -76,9 +77,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (error instanceof ApiError) {
       return createErrorResponse(error.userMessage, error.statusCode);
     }
-    logger.error("password reset error", {
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("password reset error", { error });
     return createErrorResponse("Failed to reset password", 500);
   }
-}
+});

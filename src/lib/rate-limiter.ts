@@ -140,7 +140,7 @@ function logViolation(
   })().catch((err: unknown) => {
     logger.warn("rate limit audit log failed", {
       category,
-      error: (err as Error).message,
+      error: err,
     });
   });
 }

@@ -34,9 +34,7 @@ vi.mock("@/lib/rate-limiter", () => ({
 }));
 
 vi.mock("@/lib/logger", () => ({
-  default: {
-    error: vi.fn(),
-  },
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 import sql from "@/database/pgsql";

@@ -19,10 +19,6 @@ import { discoverCanvasCourses, isCanvasCourseImportable } from "@/lib/canvas/sy
 import { estimateCanvasImports } from "@/lib/canvas/import-discovery";
 import { normalizeCanvasCourseSelection } from "@/lib/canvas/id";
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * POST /api/canvas/import
  *
@@ -138,7 +134,7 @@ export const POST = withErrorHandler(async (request) => {
     // non-fatal: worker DB safety-net poll catches it
     logger.warn("queue enqueue failed (job still queued in DB)", {
       jobId,
-      error: errorMessage(queueErr),
+      error: queueErr,
     });
   }
 

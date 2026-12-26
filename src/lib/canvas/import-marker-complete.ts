@@ -4,9 +4,11 @@ import type postgres from "postgres";
 import sql from "../../database/pgsql";
 import { getMarkerCompletionAttemptLimit } from "../queue.ts";
 import { getStorageProvider } from "../storage/init.ts";
+import type { MarkerServerlessProvider } from "../marker/config";
 import { deleteChunkVectors } from "../qdrant.ts";
 import { processRagPipeline } from "./import-embedding";
 import logger from "../logger.ts";
+import { markerJobIds } from "../marker/job-state";
 import { sanitizePostgresText } from "../text-sanitize.ts";
 import { captureImportedPdfCache } from "./import-cache.ts";
 import { checkAndCompleteJob } from "./import-extraction";
@@ -26,7 +28,7 @@ export interface MarkerJobRow {
   filename: string;
   mime_type: string;
   result_key: string;
-  provider: string;
+  provider: MarkerServerlessProvider;
   status: string;
   error?: string | null;
   completion_attempts: number;
@@ -115,7 +117,8 @@ export async function processMarkerFailed(msg: MarkerContinuationMessage) {
   const message =
     markerJob.error ||
     `${markerJob.provider} Marker dispatch failed before a result was available`;
-  await finalizeMarkerFailure(markerJob, "failed", message);
+  const finalized = await finalizeMarkerFailure(markerJob, "failed", message);
+  if (finalized) logger.warn("file left without text: marker conversion failed", markerJobIds(markerJob));
 }
 
 export async function processMarkerComplete(msg: MarkerContinuationMessage) {
@@ -147,7 +150,7 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
   // continuation is already accounted for by the database state machine.
   if (!markerJob) return;
 
-  logger.info("marker completion started");
+  logger.info("marker completion started", markerJobIds(markerJob));
   let heartbeat: ReturnType<typeof setInterval> | null = null;
 
   try {
@@ -303,7 +306,7 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
       }
       await tx`
         UPDATE app.ingestion_jobs
-        SET status = 'done', chunks_stored = ${result.chunksStored ?? 0}, error = NULL, updated_at = NOW()
+        SET status = 'done', chunks_stored = ${result.chunksStored ?? 0}, error = ${result.noText ?? null}, updated_at = NOW()
         WHERE note_id = ${markerJob.note_id}::uuid
           AND user_id = ${markerJob.user_id}::uuid
         AND status NOT IN ('done', 'cancelled')
@@ -338,7 +341,7 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
   } catch (error) {
     if (error instanceof CanvasClaimLostError) return;
     const message = markerErrorMessage(error);
-    logger.error("marker completion failed", { error });
+    logger.error("marker completion failed", { ...markerJobIds(markerJob), error });
     const { MarkerResultValidationError } = await import("../marker/result.ts");
     if (error instanceof MarkerResultValidationError) {
       await finalizeMarkerFailure(markerJob, "invalid_result", message);

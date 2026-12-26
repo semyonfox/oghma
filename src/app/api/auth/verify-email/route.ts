@@ -10,6 +10,7 @@ import { hashToken } from "@/lib/auth/tokens";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import logger from "@/lib/logger";
 import { ApiError, assertTrustedOrigin } from "@/lib/api-error";
+import { withRequestTrace } from "@/lib/http/request-trace";
 import type { NextRequest } from "next/server";
 
 interface VerificationCandidate {
@@ -18,7 +19,7 @@ interface VerificationCandidate {
   session_version: number;
 }
 
-export async function POST(request: NextRequest): Promise<Response> {
+export const POST = withRequestTrace(async (request: NextRequest): Promise<Response> => {
   try {
     assertTrustedOrigin(request);
     const limited = await checkRateLimit("verify-email", getClientIp(request));
@@ -82,9 +83,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (error instanceof ApiError) {
       return createErrorResponse(error.userMessage, error.statusCode);
     }
-    logger.error("email verification error", {
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("email verification error", { error });
     return createErrorResponse("Failed to verify email", 500);
   }
-}
+});

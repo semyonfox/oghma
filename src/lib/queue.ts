@@ -5,6 +5,8 @@ import { Queue, type JobsOptions } from "bullmq";
 import IORedis from "ioredis";
 import { generateUUID } from "@/lib/utils/uuid";
 import { isRecord } from "@/lib/utils/is-record";
+import logger from "@/lib/logger";
+import { getRequestId, getTraceContext, subjectIds } from "@/lib/trace";
 
 export type QueueProvider = "bullmq" | "cloudflare";
 
@@ -194,13 +196,25 @@ async function withPublishTimeout<T>(
   }
 }
 
+/** carry the request's id in the message, so the job's log lines and errors lead back to it */
+function withRequestId(data: Record<string, unknown>): Record<string, unknown> {
+  const requestId = getRequestId();
+  return requestId ? { ...data, requestId } : data;
+}
+
+// recovery polls publish outside any trace and would repeat this every 30 seconds
+function logQueued(data: Record<string, unknown>): void {
+  if (getTraceContext()) logger.info("job queued", { ...subjectIds(data), queuedJob: data.type });
+}
+
 async function addBullMqJob(
   queue: Queue,
   name: string,
   data: Record<string, unknown>,
   opts: JobsOptions,
 ): Promise<void> {
-  await withPublishTimeout(queue.name, queue.add(name, data, opts));
+  await withPublishTimeout(queue.name, queue.add(name, withRequestId(data), opts));
+  logQueued(data);
 }
 
 /**
@@ -321,7 +335,11 @@ async function sendCloudflareQueueMessage(
   queueName: string,
   message: CloudflareQueueMessage,
 ): Promise<void> {
-  await cloudflareQueueRequest(getCloudflareQueueId(queueName), "messages", message);
+  await cloudflareQueueRequest(getCloudflareQueueId(queueName), "messages", {
+    ...message,
+    body: withRequestId(message.body),
+  });
+  logQueued(message.body);
 }
 
 function delayMillisToSeconds(delay?: number): number | undefined {

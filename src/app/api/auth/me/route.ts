@@ -7,6 +7,7 @@ import {
 import { getLinkedProviders } from "@/lib/auth/oauth";
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
+import { withRequestTrace } from "@/lib/http/request-trace";
 import { NextResponse, type NextRequest } from "next/server";
 
 interface ProfileRow {
@@ -30,7 +31,7 @@ async function fetchProfile(userId: string) {
   };
 }
 
-export async function GET(request: NextRequest): Promise<Response> {
+export const GET = withRequestTrace(async (request: NextRequest): Promise<Response> => {
   try {
     const user = await validateSession();
     if (user) {
@@ -57,12 +58,10 @@ export async function GET(request: NextRequest): Promise<Response> {
       request,
     );
   } catch (error) {
-    logger.error("auth me error", {
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("auth me error", { error });
     return Response.json(
       { error: "Unable to verify session" },
       { status: 503 },
     );
   }
-}
+});

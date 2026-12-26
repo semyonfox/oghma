@@ -96,6 +96,14 @@ describe("BullMQ queue prefixing", () => {
     );
   });
 
+  it("carries the request id in the message so the job can be traced to it", async () => {
+    const { enqueueCanvasJob } = await import("@/lib/queue");
+    const { withTrace } = await import("@/lib/trace");
+    await withTrace(() => enqueueCanvasJob("canvas-discover", { jobId: "job-1" }), "0123abcd");
+
+    expect(queueAdd.mock.lastCall?.[1]).toEqual({ type: "canvas-discover", jobId: "job-1", requestId: "0123abcd" });
+  });
+
   it("uses a fresh queue id when republishing stale chat work", async () => {
     vi.stubEnv("QUEUE_PREFIX", "oghma-dev");
 

@@ -8,6 +8,7 @@ import {
 } from "@/lib/notes/storage/s3-storage";
 import logger from "@/lib/logger";
 import { assertTrustedOrigin, ApiError } from "@/lib/api-error";
+import { withRequestTrace } from "@/lib/http/request-trace";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { BodyTooLargeError, readBoundedBody } from "@/lib/http/bounded-body";
 import { detectMimeType } from "@/lib/ingestion/detect-mime";
@@ -31,7 +32,7 @@ function avatarImageUrl(avatarKey: string): string {
   return `/api/auth/avatar/image?v=${encodeURIComponent(version)}`;
 }
 
-export async function GET() {
+export const GET = withRequestTrace(async (_request: Request) => {
   try {
     const userId = await getAuthenticatedUserId();
     if (!userId) {
@@ -62,9 +63,9 @@ export async function GET() {
       { status: 500 },
     );
   }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withRequestTrace(async (request: NextRequest) => {
   try {
     assertTrustedOrigin(request);
     const userId = await getAuthenticatedUserId();
@@ -138,4 +139,4 @@ export async function POST(request: NextRequest) {
     logger.error("error uploading avatar", { error });
     return NextResponse.json({ error: "Upload failed" }, { status: 500 });
   }
-}
+});

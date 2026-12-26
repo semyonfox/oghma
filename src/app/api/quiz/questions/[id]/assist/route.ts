@@ -63,7 +63,7 @@ export const POST = withErrorHandler(
       }
       logger.warn("quiz assist failed", {
         mode,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
       return tracedError("AI request failed", 502);
     }

@@ -8,6 +8,7 @@ import {
   markerServerlessProvider,
   type MarkerServerlessProvider,
 } from "@/lib/marker/config";
+import logger from "@/lib/logger";
 import { errorMessage } from "@/lib/marker/job-state";
 import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { enqueueMarkerDispatchJob } from "@/lib/queue";
@@ -213,6 +214,7 @@ export async function submitMarkerJob({
       await enqueueMarkerDispatchJob(marker.callbackId);
     } catch (error) {
       const message = errorMessage(error);
+      logger.warn("marker dispatch enqueue failed, recovery will retry", { noteId, jobId, markerJobId: marker.callbackId, error });
       await sql`
         UPDATE app.marker_jobs
         SET status = 'enqueue_failed', error = ${message}, updated_at = NOW()

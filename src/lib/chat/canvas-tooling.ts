@@ -36,7 +36,7 @@ export async function getOptionalCanvasTooling(args: {
   } catch (error) {
     logger.warn("Canvas MCP tooling unavailable", {
       userId: args.userId,
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
     return { client: null, tools: {}, instruction: "" };
   }

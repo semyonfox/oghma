@@ -42,7 +42,7 @@ vi.mock("@/lib/api-error", () => ({
   assertTrustedOrigin: vi.fn(),
 }));
 vi.mock("@/lib/logger", () => ({
-  default: { error: vi.fn() },
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 import sql from "@/database/pgsql";

@@ -69,7 +69,7 @@ function requestDiscoveryDispatch(jobId: string) {
       await dispatchFairCanvasFiles(2);
     } catch (error) {
       logger.warn("canvas-import-discovery-dispatch-deferred", {
-        jobId, error: errorMessage(error),
+        jobId, error,
       });
     } finally {
       if (discoveryDispatchRequested) {
@@ -114,6 +114,7 @@ function throwFirstRejected(results: PromiseSettledResult<unknown>[], context: s
       `Canvas ${context} failed: ${
         failure.reason instanceof Error ? failure.reason.message : String(failure.reason)
       }`,
+      { cause: failure.reason },
     );
   }
 }
@@ -730,7 +731,7 @@ export async function processDiscoverJob(jobId: string, _attempt = 0) {
     return await withCanvasExecution({ jobId, userId: job.user_id, token: claimToken }, async () => {
     const [creds] =
       await sql<{ canvas_token: string; canvas_domain: string }[]>`SELECT canvas_token, canvas_domain FROM app.login WHERE user_id = ${job.user_id}`;
-    if (!creds) throw new Error("Canvas credentials not found");
+    if (!creds) throw new ApiError(409, "Canvas credentials not found");
     const plainToken = decrypt(creds.canvas_token, job.user_id);
     const client = new CanvasClient(creds.canvas_domain, plainToken);
 
@@ -817,10 +818,6 @@ export async function processDiscoverJob(jobId: string, _attempt = 0) {
     if (error instanceof CanvasClaimLostError) return false;
     logger.error("canvas discovery failed", { error });
     const message = errorMessage(error);
-    logger.error("canvas-import-discovery-error", {
-      jobId,
-      error: message,
-    });
     await sql.begin(async (tx) => {
       const [owner] = await tx<{ user_id: string }[]>`SELECT user_id FROM app.canvas_import_jobs WHERE id = ${jobId}::uuid`;
       if (!owner) return;

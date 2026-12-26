@@ -1,4 +1,5 @@
 import sql from "@/database/pgsql";
+import logger from "@/lib/logger";
 import type { MarkerServerlessProvider } from "@/lib/marker/config";
 import type { RunPodJobMetrics } from "@/lib/marker/runpod";
 import type { VastRequestMetrics } from "@/lib/marker/vast";
@@ -32,6 +33,11 @@ export interface MarkerJobRow {
 export function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   return message.replace(/https?:\/\/\S+/gi, "[redacted-url]").slice(0, 1_000);
+}
+
+/** ids that lead from a conversion's log line back to its note and import */
+export function markerJobIds(job: Pick<MarkerJobRow, "callback_id" | "note_id" | "canvas_job_id" | "provider">) {
+  return { markerJobId: job.callback_id, noteId: job.note_id, jobId: job.canvas_job_id, provider: job.provider };
 }
 
 async function markResultReady(
@@ -124,12 +130,15 @@ export async function recordAmbiguousDispatchOutcome(
     RETURNING callback_id
   `;
   if (rows.length === 0) return;
+  logger.warn("marker dispatch outcome unknown, watching for a result", { ...markerJobIds(job), error });
 }
 
 export async function recordTerminalDispatchFailure(
   job: MarkerJobRow,
-  message: string,
+  stage: string,
+  cause: Error,
 ): Promise<void> {
+  const message = errorMessage(cause);
   const rows = await sql`
     UPDATE app.marker_jobs
     SET status = 'failure_queued', error = ${message}, updated_at = NOW()
@@ -139,6 +148,7 @@ export async function recordTerminalDispatchFailure(
     RETURNING callback_id
   `;
   if (rows.length === 0) return;
+  logger.error("marker conversion failed", { ...markerJobIds(job), stage, error: cause });
   try {
     await enqueueMarkerFailureJob(job.callback_id);
   } catch (error) {

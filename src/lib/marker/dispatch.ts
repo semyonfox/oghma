@@ -9,8 +9,8 @@ import {
 import { MarkerDispatchRejectedError } from "@/lib/marker/errors";
 import {
   completeWithResult,
-  errorMessage,
   markAwaitingResult,
+  markerJobIds,
   recordAmbiguousDispatchOutcome,
   recordTerminalDispatchFailure,
   type MarkerJobRow,
@@ -77,9 +77,10 @@ async function observeRunPodStatus(job: MarkerJobRow): Promise<string | null> {
       `;
     }
     return status.status ?? null;
-  } catch {
+  } catch (error) {
     // A provider status probe is advisory. The immutable result object remains
     // authoritative and a transient GET failure must never cause redispatch.
+    logger.warn("marker provider status probe failed", { ...markerJobIds(job), error });
     return null;
   }
 }
@@ -123,7 +124,7 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
     try {
       result = await storage.getObjectMeta(existing.result_key);
     } catch (error) {
-      logger.warn("marker result probe failed", { error });
+      logger.warn("marker result probe failed", { ...markerJobIds(existing), error });
       return;
     }
     if (result !== undefined) {
@@ -138,7 +139,8 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
     ) {
       await recordTerminalDispatchFailure(
         existing,
-        `RunPod job ${existing.provider_job_id ?? "unknown"} ${providerStatus.toLowerCase()}`,
+        "provider reported failure",
+        new Error(`RunPod job ${existing.provider_job_id ?? "unknown"} ${providerStatus.toLowerCase()}`),
       );
       return;
     }
@@ -153,8 +155,9 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
       await cancelAbandonedRunPodJob(existing);
       await recordTerminalDispatchFailure(
         existing,
-        existing.error ??
-          `Marker result was not observed within ${resultGraceSeconds()} seconds`,
+        "waiting for result",
+        new Error(existing.error ??
+          `Marker result was not observed within ${resultGraceSeconds()} seconds`),
       );
       return;
     }
@@ -163,8 +166,9 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
       await cancelAbandonedRunPodJob(existing);
       await recordTerminalDispatchFailure(
         existing,
-        existing.error ??
-          "Marker result was not delivered before its upload URL expired",
+        "waiting for result",
+        new Error(existing.error ??
+          "Marker result was not delivered before its upload URL expired"),
       );
     }
     return;
@@ -235,7 +239,8 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
   if (existing.dispatch_attempts >= maxAttempts) {
     await recordTerminalDispatchFailure(
       job,
-      job.error ?? `Marker dispatch exhausted ${maxAttempts} attempt(s)`,
+      "dispatch attempts exhausted",
+      new Error(job.error ?? `Marker dispatch exhausted ${maxAttempts} attempt(s)`),
     );
     return;
   }
@@ -258,7 +263,7 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
   } catch (error) {
     if (error instanceof MarkerDispatchRejectedError) {
       // fail now rather than observe for a result that cannot exist
-      await recordTerminalDispatchFailure(job, errorMessage(error));
+      await recordTerminalDispatchFailure(job, "provider rejected dispatch", error);
       return;
     }
     await recordAmbiguousDispatchOutcome(job, error);

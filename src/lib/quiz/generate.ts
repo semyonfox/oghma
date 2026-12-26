@@ -350,7 +350,7 @@ async function recordGenerationFailure(userId: string, chunkId: string, strikes:
   `.catch((err: unknown) => {
     logger.warn("quiz generation: failed to record a failure", {
       chunkId,
-      error: err instanceof Error ? err.message : String(err),
+      error: err,
     });
   });
 }
@@ -482,7 +482,7 @@ export async function generateQuestion(
   } catch (err) {
     logger.error("quiz generation: failed to check existing question", {
       chunkId,
-      error: err instanceof Error ? err.message : String(err),
+      error: err,
     });
     return null;
   }
@@ -510,7 +510,7 @@ export async function generateQuestion(
     if (err instanceof PersonalOpenRouterKeyError) throw err;
     logger.error("quiz generation LLM call failed", {
       chunkId,
-      error: err instanceof Error ? err.message : String(err),
+      error: err,
     });
     return null;
   }
@@ -547,7 +547,7 @@ export async function generateQuestion(
   } catch (err) {
     logger.error("quiz generation: failed to save question", {
       chunkId,
-      error: err instanceof Error ? err.message : String(err),
+      error: err,
     });
     return null;
   }

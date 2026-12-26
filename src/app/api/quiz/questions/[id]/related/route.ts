@@ -58,7 +58,7 @@ export const GET = withErrorHandler(
       chunkIds = hits.map((hit) => hit.chunkId).slice(0, 3);
     } catch (error) {
       logger.warn("quiz related notes unavailable", {
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
       return NextResponse.json({ related: [] });
     }

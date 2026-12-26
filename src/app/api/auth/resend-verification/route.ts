@@ -8,6 +8,7 @@ import { emailFailureMeta, sendVerificationEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import logger from "@/lib/logger";
 import { ApiError, assertTrustedOrigin } from "@/lib/api-error";
+import { withRequestTrace } from "@/lib/http/request-trace";
 import { Locale, normalizeLocale } from "@/locales";
 
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -55,7 +56,7 @@ async function sendOrRestore(
   }
 }
 
-export async function POST(request: NextRequest): Promise<Response> {
+export const POST = withRequestTrace(async (request: NextRequest): Promise<Response> => {
   try {
     assertTrustedOrigin(request);
     // the per-email rule alone lets one client mail every address on a list
@@ -106,10 +107,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (error instanceof ApiError) {
       return createErrorResponse(error.userMessage, error.statusCode);
     }
-    logger.error("resend verification error", { reason: "unexpected" });
+    logger.error("resend verification error", { error });
     return createErrorResponse(
       "Could not request a verification link. Please try again later.",
       500,
     );
   }
-}
+});
