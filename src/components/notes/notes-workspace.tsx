@@ -44,7 +44,6 @@ interface NotesWorkspaceProps {
 const routeNoteSchema = z.object({
   id: z.string(),
   title: z.string().nullish(),
-  content: z.string().nullish(),
   s3Key: z.string().nullish(),
   mimeType: z.string().nullish(),
 });
@@ -130,7 +129,8 @@ export default function NotesWorkspace({
       setHandledRoute(routeKey);
       return false;
     };
-    void fetch(`/api/notes/${fileId}`, { signal: controller.signal })
+    // enough to pick a viewer. the editor reads the text itself
+    void fetch(`/api/notes/${fileId}?fields=id,title,s3Key,mimeType`, { signal: controller.signal })
       .then(async (response) => {
         if (response.status === 404) {
           if (canApplyRoute()) router.replace("/notes");

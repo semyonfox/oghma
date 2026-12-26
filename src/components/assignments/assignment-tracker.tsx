@@ -183,6 +183,8 @@ export default function AssignmentTracker({
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const previousIncludeArchived = useRef(includeArchived);
+  // the calendar asks for the same list as it opens
+  const alreadyLoading = useRef(loading);
   const {
     settings,
     fetchSettings: fetchCourseSettings,
@@ -194,6 +196,10 @@ export default function AssignmentTracker({
     const includeArchivedChanged = previousIncludeArchived.current !== includeArchived;
     previousIncludeArchived.current = includeArchived;
     if (includeArchivedChanged) return;
+    if (alreadyLoading.current) {
+      alreadyLoading.current = false;
+      return;
+    }
     void fetchAssignments({ all: includeAll, includeArchived });
   }, [fetchAssignments, includeAll, includeArchived]);
 
