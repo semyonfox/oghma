@@ -88,7 +88,7 @@
   "chat/request-history.ts": 3,
   "chat/session.ts": 8,
   "chat/system-prompt.ts": 2,
-  "chat/tool-budget.ts": 5,
+  "chat/tool-budget.ts": 6,
   "chat/tool-display.ts": 3,
   "chat/tool-labels.ts": 5,
   "chat/types.ts": 9,

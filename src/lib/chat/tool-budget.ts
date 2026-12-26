@@ -17,6 +17,12 @@ export const TOOL_CALL_LIMIT_TOOL_RESULT_MESSAGE =
 
 const TOOL_CALL_LIMIT_RESULT_TYPE = "tool-call-limit";
 
+const MAX_RESERVED_TOOL_CALLS = 3;
+
+const TOOL_CALLS_RESERVED_MESSAGE =
+  "No reading calls are left this turn. The last calls are kept for offering a change. " +
+  "If the user asked for one, offer it now with what you already know and leave out anything unclear. Otherwise answer from what you have.";
+
 type BudgetToolResultOutput =
   { type: "text"; value: string } | { type: "json"; value: JSONValue };
 
@@ -40,13 +46,30 @@ export interface ToolBudgetControls {
   tools: ToolSet;
 }
 
+interface ToolBudget {
+  remainingToolCalls: number;
+  exhausted: boolean;
+  reserved: number;
+  reserve: number;
+  offersChange: (toolName: string) => boolean;
+}
+
+/**
+ * Once the files are listed, the last calls are kept for offering a change,
+ * until one is offered. Otherwise a vague library is read note by note until
+ * none are left.
+ */
 export function buildToolBudgetControls(
   maxToolSteps: number,
   tools: ToolSet,
+  offersChange: (toolName: string) => boolean = () => false,
 ): ToolBudgetControls {
-  const budget = {
+  const budget: ToolBudget = {
     remainingToolCalls: maxToolSteps,
     exhausted: false,
+    reserved: 0,
+    reserve: Math.min(MAX_RESERVED_TOOL_CALLS, Math.floor(maxToolSteps / 3)),
+    offersChange,
   };
   const safetyStepLimit = maxToolSteps + 3;
 
@@ -107,15 +130,20 @@ interface ToolCallLimitResult {
   type: typeof TOOL_CALL_LIMIT_RESULT_TYPE;
   message: string;
   attemptedTool: string;
-  remainingToolCalls: 0;
+  remainingToolCalls: number;
 }
 
-function makeToolCallLimitResult(toolName: string): ToolCallLimitResult {
+function makeToolCallLimitResult(
+  toolName: string,
+  remainingToolCalls = 0,
+): ToolCallLimitResult {
   return {
     type: TOOL_CALL_LIMIT_RESULT_TYPE,
-    message: TOOL_CALL_LIMIT_TOOL_RESULT_MESSAGE,
+    message: remainingToolCalls
+      ? TOOL_CALLS_RESERVED_MESSAGE
+      : TOOL_CALL_LIMIT_TOOL_RESULT_MESSAGE,
     attemptedTool: toolName,
-    remainingToolCalls: 0,
+    remainingToolCalls,
   };
 }
 
@@ -135,7 +163,7 @@ function toDefaultModelOutput(output: unknown): BudgetToolResultOutput {
 
 function wrapToolsWithBudget(
   tools: ToolSet,
-  budget: { remainingToolCalls: number; exhausted: boolean },
+  budget: ToolBudget,
 ): ToolSet {
   return Object.fromEntries(
     Object.entries(tools).map(([toolName, originalTool]) => [
@@ -148,7 +176,7 @@ function wrapToolsWithBudget(
 function wrapToolWithBudget(
   toolName: string,
   originalTool: Tool,
-  budget: { remainingToolCalls: number; exhausted: boolean },
+  budget: ToolBudget,
 ): Tool {
   const originalExecute = originalTool.execute;
   if (!originalExecute) return originalTool;
@@ -160,10 +188,22 @@ function wrapToolWithBudget(
         budget.exhausted = true;
         return makeToolCallLimitResult(toolName);
       }
+      if (
+        budget.remainingToolCalls <= budget.reserved &&
+        !budget.offersChange(toolName)
+      )
+        return makeToolCallLimitResult(toolName, budget.remainingToolCalls);
 
+      if (toolName === "listFiles") budget.reserved = budget.reserve;
       budget.remainingToolCalls -= 1;
       if (budget.remainingToolCalls === 0) budget.exhausted = true;
-      return originalExecute.call(originalTool, input, options);
+      const result = originalExecute.call(originalTool, input, options);
+      if (budget.offersChange(toolName))
+        void Promise.resolve(result).then(
+          () => (budget.reserved = 0),
+          () => {},
+        );
+      return result;
     },
     toModelOutput: async ({ toolCallId, input, output }) => {
       if (isToolCallLimitResult(output)) {
