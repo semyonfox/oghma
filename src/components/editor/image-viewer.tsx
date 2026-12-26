@@ -40,7 +40,7 @@ const ImageViewer: FC<ImageViewerProps> = ({ file }) => {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [reloadKey, setReloadKey] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { url: imageSrc, loading, error } = useSignedUrl(file.sourcePath, undefined, reloadKey);
+  const { url: imageSrc, loading, error } = useSignedUrl(file.sourcePath, file.fileId, reloadKey);
 
   const handleZoomIn = () => setZoom(zoomIn);
   const handleZoomOut = () => setZoom(zoomOut);

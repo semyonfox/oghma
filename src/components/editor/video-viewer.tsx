@@ -16,7 +16,7 @@ interface VideoViewerProps {
 const VideoViewer: FC<VideoViewerProps> = ({ file }) => {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
-  const { url: videoSrc, loading, error } = useSignedUrl(file.sourcePath, undefined, reloadKey);
+  const { url: videoSrc, loading, error } = useSignedUrl(file.sourcePath, file.fileId, reloadKey);
   // a signed url can resolve and still fail to play (expired, missing object, bad codec)
   const [failedSrc, setFailedSrc] = useState<string>();
 
