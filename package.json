@@ -122,7 +122,7 @@
     "remove-markdown": "0.8.4",
     "shiki": "^4.8.2",
     "sonner": "^2.0.8",
-    "temporal-polyfill": "1.0.6",
+    "temporal-polyfill": "1.0.9",
     "ts-fsrs": "6.0.1",
     "tsx": "4.23.16",
     "undici": "8.14.1",
