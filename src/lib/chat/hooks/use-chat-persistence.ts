@@ -5,6 +5,7 @@ import type { Message } from "@/lib/chat/types";
 import { normalizeMessageParts, decodeStoredChatJson } from "@/lib/chat/types";
 import { nextLlmThinkingMode, type LlmThinkingMode } from "@/lib/ai-config";
 import type { ChatSessionHistoryRequest, ChatSessionHistoryResponse } from "@/lib/chat/session-history";
+import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 import { isRecord } from "@/lib/utils/is-record";
 
 const THINKING_MODE_KEY = "chat-thinking-mode";
@@ -419,11 +420,11 @@ export function useChatPersistence(
 
     const load = async () => {
       const current = sessionIdRef.current === controlledSessionId ? messagesRef.current : [];
-      const snapshot = await fetchChatSessionUpdate(
-        controlledSessionId,
-        current,
-        controller.signal,
-      );
+      // shown together, so the conversation does not change height after it scrolls into place
+      const [snapshot] = await Promise.all([
+        fetchChatSessionUpdate(controlledSessionId, current, controller.signal),
+        loadMarkdownRenderer(),
+      ]);
       if (cancelled) return;
       if (
         snapshot.activeGenerationId &&

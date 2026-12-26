@@ -1,9 +1,14 @@
 "use client";
 
-import { memo } from "react";
-import MarkdownRenderer from "@/lib/markdown/renderer";
+import { memo, useEffect, useState } from "react";
+import { loadedMarkdownRenderer, loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 
 function ChatMarkdown({ children }: { children: string }) {
+  const [MarkdownRenderer, setMarkdownRenderer] = useState(loadedMarkdownRenderer);
+  useEffect(() => {
+    if (!MarkdownRenderer) void loadMarkdownRenderer().then((loaded) => setMarkdownRenderer(() => loaded));
+  }, [MarkdownRenderer]);
+  if (!MarkdownRenderer) return <div className="whitespace-pre-wrap">{children}</div>;
   return (
     <MarkdownRenderer variant="chat">
       {children}
