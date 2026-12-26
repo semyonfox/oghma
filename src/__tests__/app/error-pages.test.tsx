@@ -37,7 +37,7 @@ describe("app error boundary", () => {
     render(withI18n(<AppError error={error} reset={reset} />));
 
     expect(screen.getByRole("alert").textContent).not.toContain("note_id");
-    expect(screen.getByText("Something unexpected happened. Please try again.")).toBeTruthy();
+    expect(screen.getByText("Anything already saved is safe. Reload the page if trying again does not help.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(reset).toHaveBeenCalledOnce();
     expect(sentry.captureException).toHaveBeenCalledWith(error);

@@ -146,7 +146,7 @@ export async function requestJson(
     throw new RequestError(
       failure.success
         ? failure.data.error
-        : `The request failed (${response.status}). Try again.`,
+        : "Could not reach your study map right now. Your saved topics are safe. Check your connection and try again.",
       response.status,
     );
   }

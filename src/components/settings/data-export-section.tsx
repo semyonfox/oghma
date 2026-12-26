@@ -87,9 +87,7 @@ export default function DataExportSection() {
         xhr.onload = () =>
           xhr.status < 400
             ? resolve()
-            : reject(
-                new Error(t("Upload failed: {status}", { status: xhr.status })),
-              );
+            : reject(new Error(t("Upload failed")));
         xhr.onerror = () => reject(new Error(t("Upload failed")));
         xhr.send(file);
       });
