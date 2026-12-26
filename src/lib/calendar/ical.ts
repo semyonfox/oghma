@@ -111,9 +111,9 @@ function feedDescription(html: string | null): string | null {
   const text = stripHtmlToText(html);
   if (!text) return null;
   if (text.length <= MAX_DESCRIPTION_CHARS) return text;
-  // leave a character out if its second UTF-16 code unit would be cut off
   const last = MAX_DESCRIPTION_CHARS - 1;
-  const end = (text.codePointAt(last) ?? 0) > 0xffff ? last : MAX_DESCRIPTION_CHARS;
+  const splitsPair = (text.codePointAt(last) ?? 0) > 0xffff;
+  const end = splitsPair ? last : MAX_DESCRIPTION_CHARS;
   return `${text.slice(0, end)}…`;
 }
 
