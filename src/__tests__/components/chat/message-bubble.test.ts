@@ -3,7 +3,7 @@
 import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Root } from "react-dom/client";
 import { withI18n } from "@/__tests__/test-utils/i18n";
 import {
@@ -11,6 +11,7 @@ import {
   FullMessageBubble,
 } from "@/components/chat/message-bubble";
 import type { Message } from "@/components/chat/chat-interface";
+import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 
 const markdownRender = vi.hoisted(() => vi.fn());
 
@@ -40,6 +41,8 @@ function makeMessage(overrides: Partial<Message>): Message {
 describe("message bubble copy actions", () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   const roots: Root[] = [];
+
+  beforeAll(async () => void (await loadMarkdownRenderer()));
 
   beforeEach(() => {
     document.body.innerHTML = "";

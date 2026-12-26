@@ -24,6 +24,7 @@ import {
   useChatPersistence,
 } from "@/lib/chat/hooks/use-chat-persistence";
 import { CHAT_MESSAGE_MAX_CHARS, type Message } from "@/lib/chat/types";
+import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 import { CompactMessageBubble, FullMessageBubble } from "./message-bubble";
 import ChatSplash from "./chat-splash";
 
@@ -432,6 +433,12 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
       })}
     </p>
   );
+
+  // ready before the first message is drawn
+  const needsMarkdown = busy || input.length > 0;
+  useEffect(() => {
+    if (needsMarkdown) void loadMarkdownRenderer();
+  }, [needsMarkdown]);
 
   const handleSend = () => {
     if (!text || composerDisabled || inputTooLong) return;
