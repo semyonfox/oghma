@@ -1,13 +1,28 @@
 "use client";
 
 import { useEffect } from "react";
+import dynamic from "next/dynamic";
 import PrimaryNavigation from "@/components/navigation/primary-navigation";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
-import StudyWorkspace from "@/components/study-map/study-workspace";
 import { StudyBarFrame } from "@/components/study-map/study-bar";
 import { ChromeFrame, StudyMapSkeleton } from "@/components/study-map/study-chrome";
 import useLayoutStore from "@/lib/notes/state/layout";
 import type { StudyMapSummary } from "@/lib/study-map/types";
+
+// loading.tsx draws this page too, and links to the study map prefetch what it imports.
+// the board loads when the page opens, not on every page with a link here
+const loadWorkspace = () => import("@/components/study-map/study-workspace");
+const StudyWorkspace = dynamic(loadWorkspace, { loading: WorkspaceSkeleton });
+
+function WorkspaceSkeleton() {
+  return (
+    <StudyBarFrame>
+      <ChromeFrame>
+        <StudyMapSkeleton />
+      </ChromeFrame>
+    </StudyBarFrame>
+  );
+}
 
 export default function StudyMapPageClient(props: {
   initialMaps: StudyMapSummary[] | null;
@@ -18,6 +33,7 @@ export default function StudyMapPageClient(props: {
   const setActiveNav = useLayoutStore((state) => state.setActiveNav);
   useEffect(() => {
     setActiveNav("study-map");
+    void loadWorkspace().catch(() => {});
   }, [setActiveNav]);
   return (
     <div className="flex h-app flex-col bg-app-page text-text">
@@ -30,11 +46,7 @@ export default function StudyMapPageClient(props: {
           {initialMaps ? (
             <StudyWorkspace initialMaps={initialMaps} initialMapId={initialMapId} initialNoteId={initialNoteId} />
           ) : (
-            <StudyBarFrame>
-              <ChromeFrame>
-                <StudyMapSkeleton />
-              </ChromeFrame>
-            </StudyBarFrame>
+            <WorkspaceSkeleton />
           )}
         </div>
       </div>

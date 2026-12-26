@@ -1,9 +1,10 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { withI18n } from "@/__tests__/test-utils/i18n";
 import ChatMarkdown from "@/components/chat/chat-markdown";
 import QuizMarkdown from "@/components/quiz/quiz-markdown";
+import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 import MarkdownRenderer from "@/lib/markdown/renderer";
 
 function renderMarkdown(
@@ -16,6 +17,8 @@ function renderMarkdown(
 }
 
 describe("MarkdownRenderer variants", () => {
+  beforeAll(async () => void (await loadMarkdownRenderer()));
+
   it("keeps GFM enabled for all variants", () => {
     const markdown = "- [x] done\n\n| A | B |\n| - | - |\n| 1 | 2 |";
 
