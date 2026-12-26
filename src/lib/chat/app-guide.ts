@@ -57,7 +57,7 @@ export const APP_GUIDE_TOPICS: readonly AppGuideTopic[] = [
       "Use folders to group related lectures, readings, and imported course files.",
       "Open the Markdown syntax guide when you need formatting examples.",
     ],
-    tips: ["The chat can create, rename, and move notes when you ask it clearly and provide the destination when needed."],
+    tips: ["AI Chat can sort, rename and move your files, or move them to Trash. It shows you the changes first, and Undo puts them back."],
     limitations: ["The chat cannot safely infer which similarly named folder you mean; clarify the course or folder when ambiguous."],
   },
   {
@@ -153,7 +153,7 @@ export const APP_GUIDE_TOPICS: readonly AppGuideTopic[] = [
       "Create a time block with a start and end time, optionally linked to an assignment.",
       "Use the focus timer while studying. Finished sessions count towards the assignment, and a study block is ticked once they cover it. You can also tick it yourself.",
     ],
-    tips: ["The chat can inspect, create, and complete time blocks when you give it clear dates and times."],
+    tips: ["AI Chat can add exams and tasks, find free time and build a study timetable. You approve it first, and Undo puts your calendar back."],
     limitations: ["A calendar time block is different from a note; ask to schedule study rather than save written content."],
   },
   {

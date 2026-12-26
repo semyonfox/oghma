@@ -7,7 +7,8 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 const STUDY_PROMPTS = [
   "Summarise my notes",
   "Explain a difficult concept",
-  "Help me plan a study session",
+  "Sort my files into folders",
+  "Build me a study timetable",
 ];
 
 const ChatSplash: FC<{ onSelectPrompt?: (prompt: string) => void }> = ({

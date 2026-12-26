@@ -67,6 +67,8 @@
   "canvas/trash-conflicts.ts": 1,
   "canvas/worker-entry.ts": 17,
   "celebration.ts": 2,
+  "chat/actions.ts": 1,
+  "chat/app-actions.ts": 4,
   "chat/build-stream.ts": 3,
   "chat/canvas-mcp-client.ts": 7,
   "chat/chunk-search.ts": 1,

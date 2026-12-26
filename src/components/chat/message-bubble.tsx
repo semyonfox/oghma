@@ -38,16 +38,6 @@ const AssistantBody: FC<{
         active={active}
         hasAnswer={presentation.answerText.trim().length > 0}
       />
-      {parts
-        .filter((part) => part.type === "tool" && part.actionId)
-        .map((part, index) =>
-          part.type === "tool" && part.actionId ? (
-            <ActionConfirmation
-              key={`action-${index}`}
-              actionId={part.actionId}
-            />
-          ) : null,
-        )}
       {answer.map((part, index) => (
         <div
           key={index}
@@ -60,6 +50,12 @@ const AssistantBody: FC<{
           <ChatMarkdown>{part.text}</ChatMarkdown>
         </div>
       ))}
+      {!active &&
+        parts.map((part, index) =>
+          part.type === "tool" && part.actionId ? (
+            <ActionConfirmation key={`action-${index}`} actionId={part.actionId} />
+          ) : null,
+        )}
       {errors.map((part, index) => (
         <div
           key={`error-${index}`}
