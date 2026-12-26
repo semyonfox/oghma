@@ -1601,5 +1601,9 @@
   "Past chats": "المحادثات السابقة",
   "Carry on a chat in its own tab": "تابع محادثة في علامة تبويب خاصة بها",
   "Search your chats": "ابحث في محادثاتك",
-  "No matching chats": "لا توجد محادثات مطابقة"
+  "No matching chats": "لا توجد محادثات مطابقة",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "ملف PDF هذا تالف أو محمي بكلمة مرور، لذلك تعذرت قراءة نصه. احفظ نسخة غير مقفلة وارفعها.",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "ملف PDF هذا كبير جدًا بحيث لا يمكن قراءة نصه. لا يزال ملف PDF الأصلي متاحًا.",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "لم يُعثر على نص في ملف PDF هذا، لذلك لا يمكن للبحث والذكاء الاصطناعي استخدامه. لا يزال ملف PDF الأصلي متاحًا.",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "ملفات مستوردة بلا نص مقروء: {count}. يمكنك فتحها، لكن لا يمكن للبحث والذكاء الاصطناعي استخدامها."
 }

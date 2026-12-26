@@ -1,3 +1,5 @@
+import { importProblem } from "@/lib/ingestion/import-problem";
+
 const normalize = (value: unknown) =>
   typeof value === "string" ? value.trim() : "";
 
@@ -57,6 +59,13 @@ export const toFriendlyCanvasLogMessage = (value: unknown, courseSection = false
   if (!message) {
     return courseSection ? "This Canvas section could not be checked." : "This file could not be imported.";
   }
+
+  const problem = importProblem(value);
+  if (problem === "unreadable") {
+    return "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.";
+  }
+  if (problem === "too_large") return "This file is too large to import. Open it in Canvas instead.";
+  if (problem === "no_text") return "No text was found in this file, so search and AI can't use it. You can still open it.";
 
   if (/\b(404|410)\b|not found|unavailable/.test(message)) {
     return courseSection ? "Canvas did not make this section available to your account. Other material was still checked."

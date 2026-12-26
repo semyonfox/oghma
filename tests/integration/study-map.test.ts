@@ -40,6 +40,7 @@ import {
   loadStudySource,
 } from "@/lib/study-map/repository";
 import { searchStudyMaterials } from "@/lib/study-map/search";
+import { getRequestId, withTrace } from "@/lib/trace";
 import { setupStudyMaps } from "@/lib/study-map/setup";
 import { decisionCache } from "@/lib/study-map/cache";
 import { snapshotSchema } from "@/components/study-map/study-client";
@@ -531,6 +532,19 @@ describe("study map storage and durable jobs", () => {
       ).toBe(true);
     },
   );
+
+  it("runs a job under the id of the request that queued it", async () => {
+    const requestId = "0123abcd";
+    const seen = new Promise<string | undefined>((resolve) => {
+      vi.spyOn(classification, "classifyStudySource").mockImplementation(async () => {
+        resolve(getRequestId());
+        throw new Error("synthetic");
+      });
+    });
+    await withTrace(() => enqueueStudyJobs(userId, mapId, { kind: "classify", noteId }), requestId);
+    await processNextStudyJob();
+    expect(await seen).toBe(requestId);
+  });
 
   it("keeps manual corrections valid when the canonical extraction changes with identical field and text", async () => {
     const pair = await extractedPair();

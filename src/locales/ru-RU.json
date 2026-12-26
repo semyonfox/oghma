@@ -1601,5 +1601,9 @@
   "Past chats": "Прошлые чаты",
   "Carry on a chat in its own tab": "Продолжить чат в отдельной вкладке",
   "Search your chats": "Поиск по чатам",
-  "No matching chats": "Подходящих чатов нет"
+  "No matching chats": "Подходящих чатов нет",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "Этот PDF повреждён или защищён паролем, поэтому текст не удалось прочитать. Сохраните копию без пароля и загрузите её.",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "Этот PDF слишком большой, чтобы прочитать его текст. Исходный PDF по-прежнему доступен.",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "В этом PDF не найден текст, поэтому поиск и ИИ не могут его использовать. Исходный PDF по-прежнему доступен.",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Импортированные файлы без читаемого текста: {count}. Их можно открыть, но поиск и ИИ не могут их использовать."
 }
