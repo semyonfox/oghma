@@ -107,7 +107,7 @@ export const toFriendlyChatError = (value: unknown) => {
   const message = normalize(value).toLowerCase();
 
   if (!message) {
-    return "Something went wrong. Please try again.";
+    return "Could not get a reply from AI Chat. Your earlier messages are still saved. Try sending your message again.";
   }
 
   if (message.includes("too many requests") || message.includes("429")) {
@@ -127,5 +127,5 @@ export const toFriendlyChatError = (value: unknown) => {
     return "AI is temporarily unavailable. Please try again in a minute.";
   }
 
-  return "Something went wrong. Please try again.";
+  return "Could not get a reply from AI Chat. Your earlier messages are still saved. Try sending your message again.";
 };

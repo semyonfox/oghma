@@ -419,7 +419,7 @@ export default function MilkdownWriteEditor({
     const toastId = toast.loading(`Uploading ${file.name}…`);
     const uploaded = await uploadFileBeside(file, currentNoteId).catch(() => null);
     if (uploaded) toast.success(`Added ${file.name}`, { id: toastId });
-    else toast.error(`Couldn't upload ${file.name}`, { id: toastId });
+    else toast.error(`Could not upload ${file.name}. Your note was not changed. Check your connection and try again.`, { id: toastId });
     return uploaded;
   };
 
