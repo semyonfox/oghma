@@ -179,6 +179,13 @@ describe("ZIP worker resource boundaries", () => {
     expect(consume).not.toHaveBeenCalled();
   });
 
+  it("names the file that is over the size limit", async () => {
+    const zip = Buffer.from(zipSync({ "small.md": strToU8("ok"), "week 1/film.mp4": new Uint8Array(1000) }));
+    await expect(
+      processVaultZipStream(source(zip), vi.fn(), { maxEntryBytes: 100 }),
+    ).rejects.toThrow(/"week 1\/film\.mp4" is larger than .*Take it out of the ZIP/);
+  });
+
   it("rejects corrupted bytes before handing them to the importer", async () => {
     const zip = Buffer.from(zipSync({ "a.md": strToU8("hello") }, { level: 0 }));
     zip[30 + "a.md".length] ^= 1;

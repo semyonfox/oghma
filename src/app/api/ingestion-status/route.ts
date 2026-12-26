@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, requireValidId, withErrorHandler } from "@/lib/api-error";
 import sql from "@/database/pgsql";
 import { isFailedCanvasImport } from "@/lib/canvas/import-state";
+import { importProblem } from "@/lib/ingestion/import-problem";
 
 interface ExtractedNoteRow {
   note_id: string;
@@ -13,6 +14,7 @@ interface ExtractedNoteRow {
 
 interface IngestionJobRow {
   status: string;
+  error: string | null;
   chunks_stored: number | null;
   created_at: Date | string;
   updated_at: Date | string;
@@ -20,6 +22,7 @@ interface IngestionJobRow {
 
 interface CanvasImportRow {
   status: string;
+  error_message: string | null;
 }
 
 export const GET = withErrorHandler(async (request: NextRequest) => {
@@ -31,7 +34,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   );
 
   const [job] = await sql<IngestionJobRow[]>`
-    SELECT status, chunks_stored, created_at, updated_at
+    SELECT status, error, chunks_stored, created_at, updated_at
     FROM app.ingestion_jobs
     WHERE note_id = ${noteId}::uuid
       AND user_id = ${session.user_id}::uuid
@@ -40,9 +43,10 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   `;
 
   let status = job?.status ?? "none";
+  let reason = job?.error;
   if (!job) {
     const [canvasImport] = await sql<CanvasImportRow[]>`
-      SELECT status
+      SELECT status, error_message
       FROM app.canvas_imports
       WHERE note_id = ${noteId}::uuid
         AND user_id = ${session.user_id}::uuid
@@ -56,6 +60,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
           ? "failed"
           : "processing"
       : "none";
+    reason = canvasImport?.error_message;
   }
 
   // The current import must finish before a prior extracted note is shown as
@@ -135,6 +140,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
 
   return NextResponse.json({
     status: status === "none" && readyNote ? "done" : status,
+    problem: status === "done" || status === "failed" ? importProblem(reason) : null,
     extractedNote: readyNote
       ? { id: readyNote.note_id, title: readyNote.title }
       : null,

@@ -299,7 +299,7 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
         await tx`
           UPDATE app.canvas_imports
           SET status = 'complete', note_id = ${result.noteId}::uuid,
-              error_message = NULL, updated_at = NOW()
+              error_message = ${result.noText ?? null}, updated_at = NOW()
           WHERE note_id = ${markerJob.note_id}::uuid
             AND status = 'pending_marker'
         `;

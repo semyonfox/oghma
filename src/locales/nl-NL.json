@@ -1601,5 +1601,9 @@
   "Past chats": "Eerdere chats",
   "Carry on a chat in its own tab": "Ga verder met een chat in een eigen tabblad",
   "Search your chats": "Zoek in je chats",
-  "No matching chats": "Geen overeenkomende chats"
+  "No matching chats": "Geen overeenkomende chats",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "Deze pdf is beschadigd of beveiligd met een wachtwoord, dus de tekst kon niet worden gelezen. Sla een ontgrendelde kopie op en upload die.",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "Deze pdf is te groot om de tekst te lezen. De originele pdf is nog beschikbaar.",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "Er is geen tekst gevonden in deze pdf, dus zoeken en AI kunnen hem niet gebruiken. De originele pdf is nog beschikbaar.",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Geïmporteerde bestanden zonder leesbare tekst: {count}. Je kunt ze openen, maar zoeken en AI kunnen ze niet gebruiken."
 }

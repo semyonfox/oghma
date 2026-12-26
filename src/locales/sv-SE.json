@@ -1601,5 +1601,9 @@
   "Past chats": "Tidigare chattar",
   "Carry on a chat in its own tab": "Fortsätt en chatt i en egen flik",
   "Search your chats": "Sök bland dina chattar",
-  "No matching chats": "Inga matchande chattar"
+  "No matching chats": "Inga matchande chattar",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "Den här PDF-filen är skadad eller låst med ett lösenord, så texten kunde inte läsas. Spara en olåst kopia och ladda upp den.",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "Den här PDF-filen är för stor för att texten ska kunna läsas. Original-PDF:en finns kvar.",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "Ingen text hittades i den här PDF-filen, så sökning och AI kan inte använda den. Original-PDF:en finns kvar.",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Importerade filer utan läsbar text: {count}. Du kan öppna dem, men sökning och AI kan inte använda dem."
 }

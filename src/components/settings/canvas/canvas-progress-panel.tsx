@@ -14,6 +14,7 @@ import {
   warningTextClass,
 } from "../settings-utils";
 import { toFriendlyCanvasLogMessage } from "@/lib/friendly-errors";
+import { importProblem } from "@/lib/ingestion/import-problem";
 
 type Progress = { percent: number; completed: number; total: number; restrictedCourses?: number };
 type ImportSummary = { imported: number; forbidden: number; failed: number; skipped: number };
@@ -81,7 +82,7 @@ export default function CanvasProgressPanel({
         <span className="block truncate" title={log.filename ?? ""}>{log.filename}</span>
         <LogStatus status={log.status} t={t} />
         {log.errorMessage && (
-          <span className={`block font-sans ${errorTextClass}`} title={log.errorMessage}>
+          <span className={`block font-sans ${log.status === "complete" ? warningTextClass : errorTextClass}`} title={log.errorMessage}>
             {toFriendlyCanvasLogMessage(log.errorMessage, log.courseSection)}
           </span>
         )}
@@ -96,6 +97,7 @@ export default function CanvasProgressPanel({
   const failedLogs = recentLogs.filter(
     (l) => l.status === "error" || (!l.courseSection && (l.status === "forbidden" || l.status === "cancelled")),
   );
+  const noTextCount = successLogs.filter((log) => importProblem(log.errorMessage) === "no_text").length;
   const restrictedCourses = progress.restrictedCourses ?? 0;
   const activeLogs = recentLogs.filter(
     (l) =>
@@ -171,6 +173,12 @@ export default function CanvasProgressPanel({
       {isImporting && failedLogs.length > 0 && !isDiscovering && (
         <p className={`px-4 pb-3 text-xs ${warningTextClass}`} role="status">
           {t("One failed or restricted file does not stop the other files.")}
+        </p>
+      )}
+
+      {noTextCount > 0 && !isDiscovering && (
+        <p className={`px-4 pb-3 text-xs ${warningTextClass}`} role="status">
+          {t("Imported files with no readable text: {count}. You can open them, but search and AI can't use them.", { count: noTextCount })}
         </p>
       )}
 

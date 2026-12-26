@@ -15,6 +15,7 @@ import {
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 import { usePdfCache } from "./use-pdf-cache";
+import type { ImportProblem } from "@/lib/ingestion/import-problem";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 import "react-pdf/dist/Page/TextLayer.css";
@@ -51,7 +52,10 @@ function restorePosition(saved: ReadingPosition | undefined, scrollRoot: HTMLEle
   return true;
 }
 
+const EXTRACTION_PROBLEMS = ["unreadable", "too_large", "no_text"] as const satisfies ImportProblem[];
+
 interface PdfExtractionState {
+  problem: ImportProblem | null;
   status: "none" | "pending" | "processing" | "done" | "failed";
   extractedNote: { id: string; title: string } | null;
 }
@@ -76,7 +80,9 @@ function parsePdfExtraction(value: unknown): PdfExtractionState | null {
     typeof extracted.title === "string"
       ? { id: extracted.id, title: extracted.title }
       : null;
-  return { status, extractedNote };
+  const reported = "problem" in value ? value.problem : null;
+  const problem = EXTRACTION_PROBLEMS.find((known) => known === reported) ?? null;
+  return { status, extractedNote, problem };
 }
 
 // a 4xx other than a timeout or rate limit means there is nothing to poll;
@@ -505,7 +511,13 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
             </div>
           ) : (
             <p>
-              {extraction.status === "failed"
+              {extraction.problem === "unreadable"
+                ? t("This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.")
+                : extraction.problem === "too_large"
+                ? t("This PDF is too large for its text to be read. The original PDF is still available.")
+                : extraction.problem === "no_text"
+                ? t("No text was found in this PDF, so search and AI can't use it. The original PDF is still available.")
+                : extraction.status === "failed"
                 ? t("Text extraction failed. The original PDF is still available.")
                 : t("No editable note is available. The original PDF is still available.")}
             </p>

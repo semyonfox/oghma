@@ -13,7 +13,7 @@ import {
 } from "@/lib/monitoring/privacy";
 import logger from "@/lib/logger";
 import { monitorOperation } from "@/lib/monitoring/operations";
-import { browserEnvironment, dropNotFound, monitoringOptions, requestTracesSampler, traceSampleRate } from "@/lib/monitoring/options";
+import { browserEnvironment, monitoringOptions, requestTracesSampler, traceSampleRate } from "@/lib/monitoring/options";
 
 describe("monitoring privacy", () => {
   it("keeps route structure without note IDs, share tokens, queries or fragments", () => {
@@ -65,16 +65,6 @@ describe("monitoring privacy", () => {
     expect(sample(context("/api/healthy-notes"))).toBe(0.5);
     expect(sample(context("/api/events-log"))).toBe(0.5);
     expect(sample(context("/", "Mozilla/5.0"))).toBe(0.5);
-  });
-
-  it("drops not found transactions and keeps the rest", () => {
-    const transaction = (status: number) => ({
-      type: "transaction" as const,
-      contexts: { trace: { trace_id: "t", span_id: "s", data: { "http.response.status_code": status } } },
-    });
-    expect(dropNotFound(transaction(404))).toBeNull();
-    expect(dropNotFound(transaction(500))).not.toBeNull();
-    expect(dropNotFound(transaction(200))).not.toBeNull();
   });
 
   it("keeps stack locations and trace correlation while dropping private error context", () => {
@@ -297,6 +287,34 @@ describe("monitored worker operations", () => {
         ]),
       }),
     );
+  });
+
+  it("sends no timing for a path that is not one of our routes, and still filters the rest", async () => {
+    const envelopes: Envelope[] = [];
+    Sentry.init({
+      ...monitoringOptions("server"),
+      dsn: "https://public@example.invalid/1",
+      defaultIntegrations: false,
+      tracesSampleRate: 1,
+      transport: () => ({
+        send: async (envelope) => {
+          envelopes.push(envelope);
+          return { statusCode: 200 };
+        },
+        flush: async () => true,
+      }),
+    });
+    const visit = (target: string) =>
+      Sentry.startSpan({ name: "GET", op: "http.server", attributes: { "http.target": target, "http.request.method": "GET", "http.route": target, "private.note": "private" } }, () =>
+        Sentry.startSpan({ name: `child of ${target}`, op: "db.query" }, () => undefined));
+    for (const target of ["/wp-admin/setup.php", "/.env", "/api/.env", "/api/v1/users?x=1", "/notesy"]) visit(target);
+    for (const target of ["/", "/notes/abc?x=1", "/api/notes/private-id", "/.well-known/assetlinks.json"]) visit(target);
+    await Sentry.flush(1000);
+    const sent = JSON.stringify(envelopes);
+    const names = [...sent.matchAll(/"name":"(GET [^"]*)"/g)].map((match) => match[1]).sort();
+    expect(names).toEqual(["GET /", "GET /.well-known/assetlinks.json", "GET /api/notes/[id]", "GET /notes/[id]"]);
+    expect(sent.match(/"name":"db.query"/g)).toHaveLength(4);
+    expect(sent).not.toContain("private");
   });
 
   it("returns successful results with monitoring disabled", async () => {

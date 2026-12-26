@@ -47,7 +47,8 @@ export async function setImportStatus(
   if (extra.noteId) {
     await sql`
       UPDATE app.canvas_imports
-      SET status = ${status}, note_id = ${extra.noteId}::uuid, updated_at = NOW()
+      SET status = ${status}, note_id = ${extra.noteId}::uuid,
+          error_message = ${extra.message ?? null}, updated_at = NOW()
       WHERE id = ${importRecordId}::uuid
         AND (${expectedJobId ?? null}::uuid IS NULL OR job_id = ${expectedJobId ?? null}::uuid)
         AND status <> ALL(${TERMINAL_CANVAS_IMPORT_STATUSES}::text[])

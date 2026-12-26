@@ -72,3 +72,11 @@ it("explains inaccessible files and sections without a raw HTTP error", () => {
   expect(toFriendlyCanvasLogMessage("Canvas API rate limited")).toContain("Try this item again later");
   expect(toFriendlyCanvasLogMessage("Discovery did not finish")).toContain("stopped before this file");
 });
+
+it("says what is wrong with a file that cannot be read and what to do", () => {
+  const unreadable = "Failed to load document (PDFium: Data format error).";
+  expect(toFriendlyCanvasLogMessage(unreadable)).toContain("damaged or locked with a password");
+  expect(toFriendlyCanvasLogMessage(`Vast Marker worker failed (500): ${unreadable}`)).toContain("Save an unlocked copy");
+  expect(toFriendlyCanvasLogMessage("Canvas file exceeds CANVAS_MAX_FILE_BYTES (1 bytes): a.pdf")).toContain("too large");
+  expect(toFriendlyCanvasLogMessage("No text: extraction returned no text")).toContain("No text was found");
+});

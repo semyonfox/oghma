@@ -6,6 +6,7 @@
  * ZIP parsing and its resource limits live in ./zip-stream.
  */
 
+import { reportNoText } from "@/lib/ingestion/no-text";
 import logger from "../logger";
 import type postgres from "postgres";
 import sql from "../../database/pgsql";
@@ -403,6 +404,7 @@ export async function processRagPipeline(
     pageRange = marker.pageRange;
   }
 
+  if (mimeType) reportNoText({ text: rawText, source: isText ? "text" : "marker", mimeType, noteId, jobId: opts.claim.jobId });
   // coverage record so page-limited marker runs stay visible on the note
   const extractionCoverage = JSON.stringify({
     source: isText ? "text" : "marker",

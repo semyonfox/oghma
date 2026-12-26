@@ -1,9 +1,11 @@
-import type {
-  ClientOptions,
-  Event,
-  TracesSamplerSamplingContext,
-} from "@sentry/core";
-import { privateDataCollection, sanitizeError, sanitizeSpan } from "./privacy";
+import type { ClientOptions, TracesSamplerSamplingContext } from "@sentry/core";
+import { privateDataCollection, routeSegments, sanitizeError, sanitizeSpan } from "./privacy";
+
+// scanners probing /wp-admin and the like were most of the timings we paid for. sentry tests
+// ignoreSpans when a span starts, before there is a 404 to match, so match a path that is not
+// one of ours. ingress-nginx still logs every one
+const known = [...routeSegments, "_next"].map((segment) => segment.replaceAll(".", "\\.")).join("|");
+export const unknownPath = new RegExp(`^/(?:api/)?(?!(?:${known})(?:[/?#]|$))[^/?#]`);
 
 export function monitoringOptions(
   service: "web" | "server" | "edge" | "worker",
@@ -21,16 +23,8 @@ export function monitoringOptions(
     ],
     strictTraceContinuation: true,
     initialScope: { tags: { service } },
-    beforeSendTransaction: dropNotFound,
+    ignoreSpans: [{ attributes: { "http.target": unknownPath } }],
   } satisfies Partial<ClientOptions>;
-}
-
-// scanners probing /wp-admin and the like land on the [id] catch-all as 404s, which read as
-// an 88% failure rate on GET /[id]. ingress-nginx still logs every one
-export function dropNotFound<T extends Event>(event: T): T | null {
-  return event.contexts?.trace?.data?.["http.response.status_code"] === 404
-    ? null
-    : event;
 }
 
 // /api/events is a stream held open for up to 30 minutes, not a request worth timing

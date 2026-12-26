@@ -1601,5 +1601,9 @@
   "Past chats": "पिछली चैट",
   "Carry on a chat in its own tab": "किसी चैट को उसके अपने टैब में जारी रखें",
   "Search your chats": "अपनी चैट खोजें",
-  "No matching chats": "कोई मेल खाती चैट नहीं"
+  "No matching chats": "कोई मेल खाती चैट नहीं",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "यह PDF खराब है या पासवर्ड से लॉक है, इसलिए इसका टेक्स्ट नहीं पढ़ा जा सका। बिना लॉक वाली कॉपी सेव करके अपलोड करें।",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "यह PDF इतनी बड़ी है कि इसका टेक्स्ट नहीं पढ़ा जा सकता। मूल PDF अब भी उपलब्ध है।",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "इस PDF में कोई टेक्स्ट नहीं मिला, इसलिए खोज और AI इसका उपयोग नहीं कर सकते। मूल PDF अब भी उपलब्ध है।",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "बिना पढ़ने योग्य टेक्स्ट वाली आयातित फ़ाइलें: {count}। आप इन्हें खोल सकते हैं, लेकिन खोज और AI इनका उपयोग नहीं कर सकते।"
 }

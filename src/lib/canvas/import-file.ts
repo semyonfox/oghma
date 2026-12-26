@@ -547,7 +547,7 @@ async function _runFileImport(
         canvasCourseId, canvasModuleId, canvasAssignmentId,
       });
       if (!result || result.pendingMarker) return;
-      await setImportStatus(importRecordId, "complete", { noteId: result.noteId }, opts.jobId);
+      await setImportStatus(importRecordId, "complete", { noteId: result.noteId, message: result.noText }, opts.jobId);
     } catch (error) {
       if (!(error instanceof CanvasClaimLostError)) {
         await withCanvasPublication(() => markImportedFileCacheFailed(cache.id, errorMessage(error)));
@@ -636,7 +636,7 @@ async function _runFileImport(
   await setImportStatus(
     importRecordId,
     "complete",
-    { noteId: ragResult.noteId },
+    { noteId: ragResult.noteId, message: ragResult.noText },
     opts.jobId,
   );
   logger.info("canvas file processed");
