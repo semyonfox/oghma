@@ -1,4 +1,5 @@
-import { z } from "zod";
+// every page loads this, sign in included, so it uses zod's small build
+import * as z from "zod/mini";
 
 /**
  * What /api/events tells a tab. Each event only says what to refetch:
@@ -6,7 +7,7 @@ import { z } from "zod";
  * resync means events may have been missed, so refetch everything shown.
  */
 export const serverEventSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("tree"), parentId: z.string().nullable() }),
+  z.object({ type: z.literal("tree"), parentId: z.nullable(z.string()) }),
   z.object({ type: z.literal("study"), mapId: z.string() }),
   z.object({ type: z.literal("jobs") }),
   z.object({ type: z.literal("resync") }),

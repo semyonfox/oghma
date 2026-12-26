@@ -174,7 +174,7 @@
   "src/app/chat/chat-shell.tsx": 1,
   "src/app/error.tsx": 3,
   "src/app/globals.css": 63,
-  "src/app/layout.tsx": 6,
+  "src/app/layout.tsx": 8,
   "src/app/login/page.tsx": 3,
   "src/app/not-found-content.tsx": 2,
   "src/app/not-found.tsx": 2,
