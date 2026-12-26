@@ -47,6 +47,11 @@ keeps the tool schemas and sets `toolChoice: "none"`. Do not replace this with
 when the tool list is empty. The execution wrapper also rejects further calls
 if a provider ignores the prohibition.
 
+Once `listFiles` has run, the last three calls are kept for tools that offer a
+change. Without that, a sort request over vaguely named files could spend every
+call reading notes and end without a list. Turns that never list files keep all
+their calls for reading.
+
 On 2026-09-15, a production response from DeepSeek V3.2 contained XML for an
 unexecuted search on step 11, after 10 native tool calls. The missing outgoing
 prohibition was reproduced with the deployed SDK and adapter versions. This

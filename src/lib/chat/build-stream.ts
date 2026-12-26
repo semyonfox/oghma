@@ -1,5 +1,5 @@
 import { createUserLlm } from "@/lib/user-llm";
-import { appActionTools, confirmChatTools } from "./actions";
+import { appActionTools, confirmChatTools, requiresToolConfirmation } from "./actions";
 import { listLibraryFiles, listUpcomingDeadlines } from "./app-reads";
 import { tool } from "ai";
 import type { ToolSet } from "ai";
@@ -360,7 +360,7 @@ export async function buildLlmCall(
     getLlmReasoningEffort(),
   );
   const maxToolSteps = getLlmMaxToolSteps();
-  const toolBudget = buildToolBudgetControls(maxToolSteps, tools);
+  const toolBudget = buildToolBudgetControls(maxToolSteps, tools, requiresToolConfirmation);
   const toolInstruction = buildToolInstruction(
     scopedParentHint,
     canvasInstruction,
