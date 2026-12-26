@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import MarkdownRenderer from "@/lib/markdown/renderer";
+import ChatMarkdown from "./chat-markdown";
 
 interface Source {
   id: string;
@@ -110,7 +110,7 @@ export default function ChatSourcePanel({ sources }: { sources: Source[] }) {
         ) : !current.content.trim() ? (
           <p className="text-sm text-text-tertiary">{t("No preview available for this source.")}</p>
         ) : (
-          <MarkdownRenderer variant="chat">{current.content}</MarkdownRenderer>
+          <ChatMarkdown>{current.content}</ChatMarkdown>
         )}
       </div>
     </aside>

@@ -88,6 +88,18 @@ describe("PDF ingestion status", () => {
     expect(body.extractedNote).toBeNull();
   });
 
+  it("says why a finished or failed import has nothing to read", async () => {
+    const read = async (row: Record<string, string>) => {
+      vi.mocked(sql).mockResolvedValueOnce([row] as never).mockResolvedValueOnce([] as never);
+      return (await GET(request())).json();
+    };
+    expect(await read({ status: "failed", error: "Failed to load document (PDFium: Incorrect password error)." }))
+      .toMatchObject({ status: "failed", problem: "unreadable" });
+    expect(await read({ status: "done", error: "No text: no converter available" }))
+      .toMatchObject({ status: "done", problem: "no_text" });
+    expect(await read({ status: "pending", error: "Failed to load document" })).toMatchObject({ problem: null });
+  });
+
   it("does not read another user's note without a session", async () => {
     vi.mocked(validateSession).mockResolvedValue(null);
 

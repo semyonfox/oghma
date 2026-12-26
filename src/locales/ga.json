@@ -1601,5 +1601,9 @@
   "Past chats": "Comhráite roimhe seo",
   "Carry on a chat in its own tab": "Lean le comhrá ina chluaisín féin",
   "Search your chats": "Cuardaigh do chomhráite",
-  "No matching chats": "Níl aon chomhrá ag teacht leis"
+  "No matching chats": "Níl aon chomhrá ag teacht leis",
+  "This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.": "Tá an PDF seo damáistithe nó faoi ghlas le pasfhocal, agus mar sin níorbh fhéidir an téacs a léamh. Sábháil cóip gan ghlas agus uaslódáil í.",
+  "This PDF is too large for its text to be read. The original PDF is still available.": "Tá an PDF seo rómhór chun an téacs a léamh. Tá an PDF bunaidh ar fáil fós.",
+  "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "Níor aimsíodh téacs sa PDF seo, agus mar sin ní féidir le cuardach ná AI é a úsáid. Tá an PDF bunaidh ar fáil fós.",
+  "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Comhaid iompórtáilte gan téacs inléite: {count}. Is féidir leat iad a oscailt, ach ní féidir le cuardach ná AI iad a úsáid."
 }

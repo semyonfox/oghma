@@ -160,7 +160,7 @@ describe("NotesWorkspace note route synchronization", () => {
       });
     });
     expect(fetch).toHaveBeenCalledWith(
-      "/api/notes/550e8400-e29b-41d4-a716-446655440000",
+      "/api/notes/550e8400-e29b-41d4-a716-446655440000?fields=id,title,s3Key,mimeType",
       { signal: expect.any(AbortSignal) },
     );
   });

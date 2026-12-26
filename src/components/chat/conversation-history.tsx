@@ -259,6 +259,8 @@ export function ConversationHistory({
                       ) : (
                         <Link
                           href={`/chat/${conv.id}`}
+                          // a chat loads after the click either way, so a long list only added requests
+                          prefetch={false}
                           onClick={() => onSelectConversation(conv.id)}
                           className="flex min-h-11 w-full items-center gap-1.5 px-2.5 pr-36 text-left transition-[padding] duration-150 focus-visible:outline-none lg:min-h-7 lg:pr-[4.75rem] lg:group-hover:pr-28 lg:group-focus-within:pr-28"
                           aria-current={

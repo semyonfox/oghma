@@ -404,7 +404,7 @@ export async function processExtractionRetry(msg: ExtractionRetryMessage) {
             const [finished] = await sql`
               UPDATE app.canvas_imports
               SET status = 'complete', note_id = ${result.noteId}::uuid,
-                  error_message = NULL, updated_at = NOW()
+                  error_message = ${result.noText ?? null}, updated_at = NOW()
               WHERE id = ${importRow.id}::uuid
                 AND job_id = ${importRow.job_id}::uuid
                 AND claim_token = ${importRow.claim_token}::uuid
