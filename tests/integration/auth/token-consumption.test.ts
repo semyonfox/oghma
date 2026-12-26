@@ -63,7 +63,7 @@ vi.mock("@/lib/rate-limiter", () => ({
   getClientIp: vi.fn(() => "127.0.0.1"),
 }));
 vi.mock("@/lib/logger", () => ({
-  default: { error: vi.fn(), warn: vi.fn() },
+  default: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 vi.mock("@/lib/marketing/events", () => ({
   recordActivationMilestone: mocks.recordActivationMilestone,
