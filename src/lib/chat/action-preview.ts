@@ -6,6 +6,7 @@ export const actionPreviewSchema = z.object({
   done: z.string(),
   danger: z.boolean().optional(),
   body: z.string().optional(),
+  fingerprint: z.string().optional(),
   href: z.string().startsWith("/").optional(),
   groups: z.array(
     z.object({

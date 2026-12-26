@@ -213,7 +213,11 @@ const rows: MatrixRow[] = [
 
   { name: "generation cancel", run: () => cancelGeneration(request("/", "POST"), context(generationId)) },
   { name: "generation stream", run: () => streamGeneration(request(), context(generationId)) },
-  { name: "chat action approve", run: () => approveAction(request("/", "POST", { decision: "approve" }), context(actionId)), otherStatus: 409 },
+  { name: "chat action approve", run: async () => {
+    const preview = await getAppAction("organiseFiles")!.preview({ userId: owner, sessionId }, { files: [{ id: noteId, newTitle: "renamed fixture" }] });
+    await fixture`UPDATE app.chat_tool_actions SET preview = ${JSON.stringify(preview)}::text::jsonb WHERE id = ${actionId}::uuid`;
+    return approveAction(request("/", "POST", { decision: "approve" }), context(actionId));
+  }, otherStatus: 409 },
   { name: "quiz card", run: () => card(request(), context(cardId)) },
   { name: "quiz answer", run: () => answer(request("/", "POST", { cardId, userAnswer: "answer" }), context(quizId)) },
   { name: "trash restore", run: async () => {
@@ -350,7 +354,8 @@ it("sets the durable marker even when creation cannot publish to the queue", asy
 });
 it("makeMDNote succeeds with a durable marker when its enqueue fails", async () => {
   mocks.enqueue.mockRejectedValue(new Error("queue unavailable"));
-  await getAppAction("makeMDNote")?.run({ userId: owner, sessionId }, { title: "created action", text: "body from action" });
+  const save = getAppAction("makeMDNote")!, who = { userId: owner, sessionId }, input = { title: "created action", text: "body from action" };
+  await save.approve(who, input, JSON.parse(JSON.stringify(await save.preview(who, input))));
   const [created] = await fixture`SELECT extracted_text, reindex_requested_at FROM app.notes WHERE user_id = ${owner}::uuid AND title = 'created action'`;
   expect(created.extracted_text).toBeNull();
   expect(created.reindex_requested_at).not.toBeNull();

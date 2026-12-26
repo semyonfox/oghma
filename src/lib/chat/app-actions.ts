@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type postgres from "postgres";
 import { z } from "zod";
-import sql from "@/database/pgsql";
+import sql, { afterDatabaseCommit, afterDatabaseRollback, withDatabaseTransaction } from "@/database/pgsql";
 import logger from "@/lib/logger";
 import { evaluateAchievements } from "@/lib/achievements/engine";
 import { assertValidTimeBlockSpan, pomodoroCountForRange } from "@/lib/calendar/time-blocks";
@@ -24,7 +26,10 @@ interface Context {
 /**
  * Everything the assistant can change in the app. `preview` is what the user
  * approves, `run` returns what `undo` needs, and `undo` leaves alone anything
- * the user has changed since, returning how many it left.
+ * the user has changed since, returning how many it left. Approving builds the
+ * preview again in the same locked transaction and changes nothing if it
+ * differs. Its fingerprint covers what the list leaves out, like the files
+ * inside a folder.
  */
 interface AppAction<Input, Undo> {
   description: string;
@@ -35,13 +40,24 @@ interface AppAction<Input, Undo> {
   undo(context: Context, data: Undo): Promise<number>;
 }
 
+const locked = <Result>(userId: string, work: () => Promise<Result>) =>
+  withDatabaseTransaction(async (tx) => {
+    await lockUserTree(tx, userId);
+    return work();
+  });
+
 const action = <Input, Undo>(definition: AppAction<Input, Undo>) => ({
   description: definition.description,
   input: definition.input,
   preview: async (context: Context, input: unknown) =>
-    definition.preview(context, definition.input.parse(input)),
-  run: async (context: Context, input: unknown) =>
-    definition.run(context, definition.input.parse(input)),
+    locked(context.userId, () => definition.preview(context, definition.input.parse(input))),
+  approve: async (context: Context, input: unknown, shown: unknown) =>
+    locked(context.userId, async () => {
+      const wanted = definition.input.parse(input);
+      const now: unknown = JSON.parse(JSON.stringify(await definition.preview(context, wanted)));
+      if (!isDeepStrictEqual(now, shown)) throw new Error("The list changed since it was shown");
+      return definition.run(context, wanted);
+    }),
   undo: async (context: Context, data: unknown) =>
     definition.undo(context, definition.undoData.parse(data)),
 });
@@ -57,27 +73,39 @@ interface FileRow {
   parentId: string | null;
   parentTitle: string | null;
   inside: number;
+  contents: string | null;
 }
 
 async function loadFiles(userId: string, ids: string[]) {
   const rows = await sql<FileRow[]>`
+    WITH RECURSIVE inside AS (
+      SELECT parent_id AS root, note_id FROM app.tree_items WHERE user_id = ${userId}::uuid AND parent_id = ANY(${ids}::uuid[])
+      UNION
+      SELECT inside.root, c.note_id FROM app.tree_items c JOIN inside ON c.parent_id = inside.note_id WHERE c.user_id = ${userId}::uuid
+    ), held AS (
+      SELECT root, COUNT(*) FILTER (WHERE NOT i.is_folder)::int AS inside, md5(string_agg(i.note_id::text, ',' ORDER BY i.note_id)) AS contents
+      FROM inside JOIN app.notes i USING (note_id)
+      WHERE i.user_id = ${userId}::uuid AND i.deleted_at IS NULL
+      GROUP BY root
+    )
     SELECT n.note_id AS id, n.title, n.is_folder AS "isFolder", ti.parent_id AS "parentId", p.title AS "parentTitle",
-      (WITH RECURSIVE inside AS (
-        SELECT note_id FROM app.tree_items WHERE user_id = n.user_id AND parent_id = n.note_id
-        UNION
-        SELECT c.note_id FROM app.tree_items c JOIN inside ON c.parent_id = inside.note_id WHERE c.user_id = n.user_id
-      ) SELECT COUNT(*)::int FROM inside JOIN app.notes i USING (note_id)
-        WHERE i.deleted_at IS NULL AND NOT i.is_folder) AS inside
+      COALESCE(held.inside, 0) AS inside, held.contents
     FROM app.notes n
     LEFT JOIN app.tree_items ti ON ti.note_id = n.note_id AND ti.user_id = n.user_id
     LEFT JOIN app.notes p ON p.note_id = ti.parent_id AND p.user_id = n.user_id
+    LEFT JOIN held ON held.root = n.note_id
     WHERE n.user_id = ${userId}::uuid AND n.note_id = ANY(${ids}::uuid[]) AND n.deleted_at IS NULL
+    ORDER BY n.note_id
+    FOR UPDATE OF n
   `;
   const files = new Map(rows.map((row) => [row.id, row]));
   const missing = ids.filter((value) => !files.has(value));
   if (missing.length) throw new Error(`No such file or folder: ${missing.slice(0, 5).join(", ")}. Use listFiles for current IDs.`);
   return files;
 }
+
+const fingerprint = (files: FileRow[]) =>
+  createHash("sha256").update(JSON.stringify(files.map((file) => [file.id, file.title, file.parentId, file.contents]))).digest("hex");
 
 const extension = (name: string) => name.match(/\.(?:pdf|md|docx?|pptx?|xlsx?|png|jpe?g)$/i)?.[0] ?? "";
 const keepExtension = (from: string, to: string) => {
@@ -149,6 +177,7 @@ const organiseFiles = action({
       confirm: moved && renamed ? "Move and rename" : moved ? "Move" : "Rename",
       done: parts("Moved", moved ? "renamed" : "Renamed"),
       groups: [...groups.values()],
+      fingerprint: fingerprint(files.map((file) => known.get(file.id)!)),
     };
   },
   async run({ userId }, { files, newFoldersInside }) {
@@ -261,6 +290,7 @@ const trashFiles = action({
       done: `Moved ${count(items.length, noun)} to Trash`,
       danger: true,
       groups: [{ items }],
+      fingerprint: fingerprint([...files.values()]),
     };
   },
   async run({ userId }, { ids }) {
@@ -315,7 +345,8 @@ const changeTimetable = action({
       WHERE tb.user_id = ${userId}::uuid AND (tb.id = ANY(${ids}::uuid[]) OR (${visibleBlocks()}
         AND EXISTS (SELECT 1 FROM unnest(${add.map((block) => block.startsAt)}::timestamptz[], ${add.map((block) => block.endsAt)}::timestamptz[]) AS n(s, e)
           WHERE tb.starts_at < n.e AND tb.ends_at > n.s)))
-      ORDER BY tb.starts_at
+      ORDER BY tb.starts_at, tb.id
+      FOR UPDATE OF tb
     `;
     const byId = new Map(existing.map((block) => [block.id, block]));
     if (ids.some((value) => !byId.has(value))) throw new Error("No such study block. Use getTimeBlocks for current IDs.");
@@ -381,7 +412,7 @@ const changeTimetable = action({
       `;
       return { added: rows.map((row) => row.id), removed: z.array(blockRow).parse(removed), done: ticked.map((row) => row.id) };
     });
-    if (add.length) await evaluateAchievements(userId, "planning");
+    if (add.length) await afterDatabaseCommit(() => evaluateAchievements(userId, "planning"));
     return { undo };
   },
   async undo({ userId }, { added, removed, done }) {
@@ -513,23 +544,21 @@ const makeMDNote = action({
     const s3Key = `notes/${noteId}/${fileName}`;
     const storage = getStorageProvider();
     await storage.putObject(s3Key, bytes, { contentType: "text/markdown" });
-    try {
-      await sql.begin(async (tx) => {
-        await insertNoteWithTree(tx, { noteId, userId, title: noteTitle, content: markdown, isFolder: false, parentId: parentID ?? null, s3Key });
-        await tx`
-          INSERT INTO app.attachments (id, note_id, user_id, filename, s3_key, mime_type, file_size)
-          VALUES (${generateUUID()}::uuid, ${noteId}::uuid, ${userId}::uuid, ${fileName}, ${s3Key}, 'text/markdown', ${bytes.length})
-        `;
-      });
-    } catch (error) {
-      await storage.deleteObject(s3Key).catch(() => {});
-      throw error;
-    }
-    try {
-      await enqueueNoteReindexJob(noteId, userId);
-    } catch (error) {
-      logger.error("note reindex enqueue failed", { noteId, error });
-    }
+    afterDatabaseRollback(() => storage.deleteObject(s3Key));
+    await sql.begin(async (tx) => {
+      await insertNoteWithTree(tx, { noteId, userId, title: noteTitle, content: markdown, isFolder: false, parentId: parentID ?? null, s3Key });
+      await tx`
+        INSERT INTO app.attachments (id, note_id, user_id, filename, s3_key, mime_type, file_size)
+        VALUES (${generateUUID()}::uuid, ${noteId}::uuid, ${userId}::uuid, ${fileName}, ${s3Key}, 'text/markdown', ${bytes.length})
+      `;
+    });
+    await afterDatabaseCommit(async () => {
+      try {
+        await enqueueNoteReindexJob(noteId, userId);
+      } catch (error) {
+        logger.error("note reindex enqueue failed", { noteId, error });
+      }
+    });
     await recordSessionCreatedNote(sessionId, { id: noteId, title: noteTitle }, folder ? { id: folder.id, title: folder.title } : null);
     return { undo: { noteId }, href: `/notes/${noteId}` };
   },
