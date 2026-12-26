@@ -36,6 +36,11 @@ function act(name: string) {
   return action;
 }
 
+const shown = async (name: string, input: unknown, who = context): Promise<unknown> =>
+  JSON.parse(JSON.stringify(await act(name).preview(who, input)));
+const approve = async (name: string, input: unknown, who = context) =>
+  act(name).approve(who, input, await shown(name, input, who));
+
 describe("undoing what the assistant changed", () => {
   beforeAll(async () => {
     if (!process.env.DATABASE_URL?.includes("e2e")) throw new Error("Disposable e2e database required");
@@ -57,12 +62,12 @@ describe("undoing what the assistant changed", () => {
         { id: pdf, newFolder: "Networks", newTitle: "Lecture 1" },
       ],
     };
-    const { undo } = await act("organiseFiles").run(context, input);
+    const { undo } = await approve("organiseFiles", input);
     expect(await library()).toEqual(["/Databases", "/Inbox", "/Networks", "Databases/Lab 1: joins", "Networks/Lecture 1.pdf", "Networks/Notes"]);
     expect(await act("organiseFiles").undo(context, undo)).toBe(0);
     expect(await library()).toEqual(before);
 
-    const again = await act("organiseFiles").run(context, { files: [{ id: lab, folderId: databases }, { id: notes, folderId: databases }] });
+    const again = await approve("organiseFiles", { files: [{ id: lab, folderId: databases }, { id: notes, folderId: databases }] });
     await sql`UPDATE app.tree_items SET parent_id = NULL WHERE note_id = ${lab}::uuid`;
     expect(await act("organiseFiles").undo(context, again.undo)).toBe(1);
     expect(await library()).toEqual(["/Databases", "/Inbox", "/Lab 1", "/scan.pdf", "Inbox/Notes"]);
@@ -72,15 +77,33 @@ describe("undoing what the assistant changed", () => {
     const [outer, file] = [await add("Outer", true), await add("Loose", false)];
     const inner = await add("Inner", true, outer);
     const before = await library();
-    await expect(act("organiseFiles").run(context, { files: [{ id: file, folderId: outer }, { id: outer, folderId: inner }] })).rejects.toThrow();
+    await expect(approve("organiseFiles", { files: [{ id: file, folderId: outer }, { id: outer, folderId: inner }] })).rejects.toThrow();
     expect(await library()).toEqual(before);
+  });
+
+  it("changes nothing once the files differ from the list", async () => {
+    const [old, target] = [await add("Old labs", true), await add("Labs", true)];
+    const [a, b] = [await add("lab a", false), await add("lab b", false)];
+    const sort = { files: [{ id: a, folderId: target }, { id: b, folderId: target, newTitle: "Lab B" }] };
+    const [trash, organise] = [await shown("trashFiles", { ids: [old] }), await shown("organiseFiles", sort)];
+
+    await add("Added later", false, old);
+    await sql`UPDATE app.notes SET title = 'My name' WHERE note_id = ${b}::uuid`;
+    const before = await library();
+    await expect(act("trashFiles").approve(context, { ids: [old] }, trash)).rejects.toThrow("changed");
+    await expect(act("organiseFiles").approve(context, sort, organise)).rejects.toThrow("changed");
+    expect(await library()).toEqual(before);
+
+    const again = await shown("organiseFiles", sort);
+    const both = await Promise.allSettled([1, 2].map(() => act("organiseFiles").approve(context, sort, again)));
+    expect(both.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
   });
 
   it("brings back a trashed folder and a file trashed out of it", async () => {
     const folder = await add("Old", true);
     const [file] = [await add("Draft", false, folder), await add("Other", false, folder)];
     const before = await library();
-    const { undo } = await act("trashFiles").run(context, { ids: [file, folder] });
+    const { undo } = await approve("trashFiles", { ids: [file, folder] });
     expect(await library()).not.toContain("Old/Other");
     expect(await act("trashFiles").undo(context, undo)).toBe(0);
     expect(await library()).toEqual(before);
@@ -99,12 +122,12 @@ describe("undoing what the assistant changed", () => {
       ],
       remove: [old],
     };
-    const first = await act("changeTimetable").run(context, change);
+    const first = await approve("changeTimetable", change);
     expect((await blocks()).map((block) => block.title)).toEqual(["Joins", "Indexes"]);
     expect(await act("changeTimetable").undo(context, first.undo)).toBe(0);
     expect(await blocks()).toEqual(before);
 
-    const second = await act("changeTimetable").run(context, change);
+    const second = await approve("changeTimetable", change);
     await sql`UPDATE app.time_blocks SET completed = true WHERE user_id = ${userId}::uuid AND title = 'Joins'`;
     expect(await act("changeTimetable").undo(context, second.undo)).toBe(1);
     expect((await blocks()).map((block) => block.title)).toEqual(["Old", "Joins"]);
@@ -116,10 +139,10 @@ describe("undoing what the assistant changed", () => {
     const [{ id: block }] = await sql<{ id: string }[]>`SELECT id FROM app.time_blocks WHERE user_id = ${userId}::uuid LIMIT 1`;
     const before = [await library(), await blocks()];
     await expect(act("organiseFiles").preview(stranger, { files: [{ id: file, newTitle: "Mine" }] })).rejects.toThrow("No such file");
-    await expect(act("organiseFiles").run(stranger, { files: [{ id: file, newTitle: "Mine" }] })).rejects.toThrow();
-    await act("trashFiles").run(stranger, { ids: [file] });
-    await expect(act("changeTimetable").run(stranger, { remove: [block] })).rejects.toThrow();
-    await act("changeTimetable").run(stranger, { done: [block] });
+    await expect(approve("organiseFiles", { files: [{ id: file, newTitle: "Mine" }] }, stranger)).rejects.toThrow();
+    await expect(approve("trashFiles", { ids: [file] }, stranger)).rejects.toThrow();
+    await expect(approve("changeTimetable", { remove: [block] }, stranger)).rejects.toThrow();
+    await expect(approve("changeTimetable", { done: [block] }, stranger)).rejects.toThrow();
     expect([await library(), await blocks()]).toEqual(before);
   });
 });

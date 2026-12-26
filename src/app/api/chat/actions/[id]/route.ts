@@ -32,6 +32,7 @@ interface ActionRow {
   session_id: string | null;
   target_origin: string | null;
   target_fingerprint: string | null;
+  preview: unknown;
 }
 interface ShownActionRow extends Omit<ActionRow, "target_fingerprint" | "session_id"> {
   preview: unknown;
@@ -95,7 +96,7 @@ export const POST = withErrorHandler(async (request, context: Context) => {
       AND a.expires_at > NOW() AND a.session_version = ${user.session_version}
       AND l.user_id = a.user_id AND l.session_version = a.session_version
       AND l.is_active = true AND l.deleted_at IS NULL AND l.email_verified = true
-    RETURNING a.id, a.tool_name, a.input, a.status, a.session_id, a.target_origin, a.target_fingerprint
+    RETURNING a.id, a.tool_name, a.input, a.status, a.session_id, a.target_origin, a.target_fingerprint, a.preview
   `;
   if (!action) throw new ApiError(409, "Action is already handled or expired");
   if (body.decision === "reject")
@@ -104,9 +105,10 @@ export const POST = withErrorHandler(async (request, context: Context) => {
   if (appAction) {
     if (!action.session_id) throw new ApiError(409, "This chat is gone. Nothing was changed.");
     try {
-      const { undo, href } = await appAction.run(
+      const { undo, href } = await appAction.approve(
         { userId: user.user_id, sessionId: action.session_id },
         action.input,
+        action.preview,
       );
       await sql`
         UPDATE app.chat_tool_actions SET status = 'completed', undo = ${JSON.stringify(undo)}::text::jsonb,

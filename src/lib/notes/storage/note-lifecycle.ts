@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import sql from "@/database/pgsql";
+import sql, { afterDatabaseCommit } from "@/database/pgsql";
 import { isSharedImportedFileKey } from "@/lib/canvas/import-cache";
 import logger from "@/lib/logger";
 import { markerAssetPrefix } from "@/lib/marker/output";
@@ -266,7 +266,8 @@ export async function moveSubtreesToTrash(
   });
 
   if (results.length)
-    await updateVectorVisibility(userId, results.flatMap(({ noteIds }) => noteIds), false);
+    await afterDatabaseCommit(() =>
+      updateVectorVisibility(userId, results.flatMap(({ noteIds }) => noteIds), false));
 
   return results;
 }
