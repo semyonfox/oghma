@@ -80,6 +80,24 @@ describe("iCal feed assembly", () => {
     expect(event).toContain("STATUS:CONFIRMED");
   });
 
+  it("keeps whole characters at the description limit after UTF-8 encoding", () => {
+    for (const length of [1998, 1999, 2000]) {
+      const prefix = "x".repeat(length);
+      const event = assignmentToIcalEvent({
+        id: "a1",
+        title: "Essay",
+        description: `<p>${prefix}𝄞more</p>`,
+        course_name: null,
+        due_at: "2026-10-10T22:59:00Z",
+        status: "upcoming",
+      });
+
+      const wire = new TextDecoder().decode(encoder.encode(event));
+      const expected = length === 1998 ? `${prefix}𝄞` : prefix;
+      expect(unfold(wire)).toContain(`DESCRIPTION:${expected}…\r\n`);
+    }
+  });
+
   it("puts a deadline at its due time without running into the next day", () => {
     const event = unfold(assignmentToIcalEvent({
       id: "a2",
