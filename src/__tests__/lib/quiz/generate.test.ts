@@ -225,6 +225,16 @@ describe("generated question parsing", () => {
     ).toBeNull();
   });
 
+  it.each(["{3}----", "{3}----\nIt overlaps stages"])(
+    "rejects a blank or duplicate choice after cleaning %s",
+    (text) => {
+      const options = question.options.map((option, index) =>
+        index === 1 ? { ...option, text } : option,
+      );
+      expect(parseGeneratedQuestion(JSON.stringify({ ...question, options }), "mcq")).toBeNull();
+    },
+  );
+
   it("keys a true/false item by the statement it shows", () => {
     const pair = JSON.stringify({
       true_statement: "A stack is last-in, first-out.",
