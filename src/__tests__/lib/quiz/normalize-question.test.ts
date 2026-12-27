@@ -26,6 +26,16 @@ describe("normalizeQuizOptions", () => {
     expect(normalizeQuizOptions([])).toBeNull();
   });
 
+  it.each(["{3}----", "Queue\n{3}----"])(
+    "falls back to typing when cleaning %s leaves a blank or repeated choice",
+    (text) => {
+      expect(normalizeQuizOptions([
+        { text: "Queue", is_correct: true },
+        { text, is_correct: false },
+      ])).toBeNull();
+    },
+  );
+
   it("passes through a valid option array", () => {
     const input = [
       { text: "True", is_correct: true },
