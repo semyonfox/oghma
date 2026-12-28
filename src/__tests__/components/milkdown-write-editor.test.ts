@@ -5,7 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import DOMPurify from "dompurify";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Crepe } from "@milkdown/crepe";
+import type { CrepeBuilder } from "@milkdown/crepe/builder";
 import { editorViewCtx } from "@milkdown/kit/core";
 import MilkdownWriteEditor, {
   collectMermaidPortals,
@@ -15,13 +15,13 @@ import MilkdownWriteEditor, {
   shouldApplyExternalMarkdown,
 } from "@/components/editor/milkdown-write-editor";
 
-const opened = vi.hoisted(() => ({ crepe: undefined as Crepe | undefined }));
-vi.mock("@milkdown/crepe", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@milkdown/crepe")>();
+const opened = vi.hoisted(() => ({ crepe: undefined as CrepeBuilder | undefined }));
+vi.mock("@milkdown/crepe/builder", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@milkdown/crepe/builder")>();
   return {
     ...original,
-    Crepe: class extends original.Crepe {
-      constructor(...options: ConstructorParameters<typeof Crepe>) {
+    CrepeBuilder: class extends original.CrepeBuilder {
+      constructor(...options: ConstructorParameters<typeof CrepeBuilder>) {
         super(...options);
         opened.crepe = this;
       }

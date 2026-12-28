@@ -1,4 +1,6 @@
-import { CrepeFeature, type CrepeConfig, type CrepeLocale } from "@milkdown/crepe";
+import type { CrepeLocale } from "@milkdown/crepe";
+import type { BlockEditFeatureConfig } from "@milkdown/crepe/feature/block-edit";
+import type { TopBarFeatureConfig } from "@milkdown/crepe/feature/top-bar";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { redo, redoDepth, undo, undoDepth } from "@milkdown/kit/prose/history";
 import type { Translate } from "@/lib/i18n/translate";
@@ -50,9 +52,9 @@ export function milkdownLocale(t: Translate): Partial<CrepeLocale> {
 export function milkdownMenus(
   t: Translate,
   onReference: (from: number, to: number) => void,
-): CrepeConfig["featureConfigs"] {
+): { blockEdit: BlockEditFeatureConfig; topBar: TopBarFeatureConfig } {
   return {
-    [CrepeFeature.BlockEdit]: {
+    blockEdit: {
       buildMenu: (builder) => {
         // Enter can arrive before Crepe updates the highlighted slash command
         const items = builder.build().flatMap((group) => group.items);
@@ -77,7 +79,7 @@ export function milkdownMenus(
         });
       },
     },
-    [CrepeFeature.TopBar]: {
+    topBar: {
       buildTopBar: (builder) => {
         builder.getGroup("insert").addItem("note-reference", {
           icon: NOTE_LINK_ICON,
