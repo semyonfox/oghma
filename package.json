@@ -13,7 +13,7 @@
     "mock:down": "node --experimental-strip-types scripts/e2e/run-with-env.ts docker compose -f docker-compose.e2e.yml down -v",
     "mock:seed": "node --experimental-strip-types scripts/dev/run-mock.ts node --experimental-strip-types scripts/e2e/reset-db.ts && node --experimental-strip-types scripts/dev/run-mock.ts node --experimental-strip-types scripts/e2e/create-storage-bucket.ts && node --experimental-strip-types scripts/dev/run-mock.ts tsx scripts/dev/seed-sample-paper.ts",
     "worker": "node --import tsx --import ./src/lib/monitoring/worker.ts src/lib/canvas/worker-entry.ts",
-    "build": "next build",
+    "build": "next typegen && npm run typecheck && next build",
     "migrate": "node --experimental-strip-types scripts/prebuild-migrate.ts",
     "cf:setup": "node --experimental-strip-types scripts/cloudflare/setup-r2-queues.ts",
     "cf:migrate-storage": "node --experimental-strip-types scripts/cloudflare/migrate-storage-to-r2.ts",
