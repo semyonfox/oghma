@@ -16,6 +16,15 @@ export function runCommandFromArgv(script: string): void {
     shell: process.platform === "win32",
   });
 
+  child.once("error", (error: NodeJS.ErrnoException) => {
+    const message =
+      error.code === "ENOENT"
+        ? `${command}: command not found on PATH`
+        : error.message;
+    console.error(`[${script}] ${message}`);
+    process.exit(1);
+  });
+
   child.on("exit", (code, signal) => {
     if (signal) {
       process.kill(process.pid, signal);
