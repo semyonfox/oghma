@@ -32,8 +32,11 @@ async function signLiveExport(
 }
 
 async function importPreview(jobId: string, status: string) {
-  const [row] = await sql<{ plan: unknown; can_undo: boolean }[]>`
+  const over = ["complete", "failed", "cancelled"].includes(status);
+  const [row] = await sql<{ plan: unknown; too_large: unknown; can_undo: boolean }[]>`
     SELECT CASE WHEN ${status}::text = 'ready' THEN plan.plan END AS plan,
+           CASE WHEN ${over || status === "ready"}::boolean AND plan.undone_at IS NULL
+                THEN plan.plan->'tooLarge' END AS too_large,
            (plan.undone_at IS NULL AND EXISTS (
              SELECT 1 FROM app.vault_import_items item
              JOIN app.notes n ON n.note_id = item.note_id AND n.user_id = item.user_id
@@ -45,7 +48,8 @@ async function importPreview(jobId: string, status: string) {
   if (!row) return {};
   const plan = row.plan ? importPlanSchema.parse(row.plan).files : null;
   return {
-    canUndo: row.can_undo && ["complete", "failed", "cancelled"].includes(status),
+    canUndo: row.can_undo && over,
+    tooLarge: importPlanSchema.shape.tooLarge.parse(row.too_large ?? undefined),
     preview: plan?.map(({ title, action, changed, folders }) => ({ title, action, changed, folders })),
   };
 }
