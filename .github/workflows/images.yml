@@ -58,6 +58,26 @@ jobs:
           # the runner is thrown away, and the deploy waits for this job to end
           cleanup: false
 
+      # turbopack's files only, the keys next makes for one image sit beside them
+      - name: Cache compiled modules
+        id: compiled
+        if: matrix.image == 'oghma'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/next-cache
+          key: image-next-${{ hashFiles('package-lock.json', 'next.config.mjs', 'Dockerfile') }}
+
+      - name: Fill the build's cache mount
+        if: steps.compiled.outputs.cache-hit == 'true'
+        run: |
+          base=$(sed -n 's/^FROM \(.*\) AS builder$/\1/p' Dockerfile)
+          docker buildx build -f - "$RUNNER_TEMP/next-cache" <<EOF
+          FROM $base
+          RUN --mount=type=bind,target=/saved \
+              --mount=type=cache,target=/cache,id=oghma-next-cache \
+              cp -a /saved/. /cache/
+          EOF
+
       - name: Build, check and publish
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -98,3 +118,15 @@ jobs:
           fi
           # last, so an app image always has its source maps next to it
           build --push -t "$IMAGE:$TAG" "$@"
+
+      - name: Collect the compiled modules
+        if: matrix.image == 'oghma' && steps.compiled.outputs.cache-hit != 'true'
+        run: |
+          base=$(sed -n 's/^FROM \(.*\) AS builder$/\1/p' Dockerfile)
+          docker buildx build --output "$RUNNER_TEMP/next-cache" - <<EOF
+          FROM $base AS collect
+          RUN --mount=type=cache,target=/cache,id=oghma-next-cache \
+              mkdir /saved && cp -a /cache/turbopack /saved/
+          FROM scratch
+          COPY --from=collect /saved /
+          EOF
