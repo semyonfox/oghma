@@ -485,6 +485,21 @@ describe("flow items", () => {
     expect(item2?.textVersionId).toBe(note2.noteId);
   });
 
+  it("keeps a note on the map when the PDF of the same name is already paired", () => {
+    const pdf = material(1, "Slides.pdf", [], {
+      isFile: true,
+      mimeType: "application/pdf",
+      folder: "Week 1",
+    });
+    const first = material(2, "Slides", [], { folder: "Week 2" });
+    const second = material(3, "Slides.md", [], { folder: "Week 1" });
+    const items = moduleItems(snapshot([], [pdf, first, second]), emptyBoard());
+    expect(items.map((item) => [item.id, item.textVersionId])).toEqual([
+      [pdf.noteId, first.noteId],
+      [second.noteId, null],
+    ]);
+  });
+
   it("preserves links and manual placements from merged text notes", () => {
     const pdf = material(1, "Week 2 - Memory.pdf", [], {
       isFile: true,
