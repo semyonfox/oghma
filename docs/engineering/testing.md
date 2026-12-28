@@ -109,8 +109,10 @@ CI is light on `dev` and full on release PRs into `main`. Updated 2026-11-12.
 | PR into `main` | yes  | yes   | yes       |
 | push to `main` | yes  | yes   | no        |
 
-The [test workflow](../../.github/workflows/test.yml) runs `npm run test:ci`,
-which executes the root and Canvas MCP Vitest suites. The build workflow runs
+The [test workflow](../../.github/workflows/test.yml) splits the root
+Vitest suite over two runners, and the first also runs `npm run test:packages`
+for the Canvas MCP and exam paper suites. `npm run test:ci` runs all of it on one
+machine. The build workflow runs
 ESLint, the i18n audit and `npm run build`. That script generates the route
 types, runs `npm run typecheck` and then builds, so the images GitHub builds from
 each push are type checked too. Dev pushes skip the build workflow because the

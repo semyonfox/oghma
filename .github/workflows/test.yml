@@ -12,9 +12,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  shard:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # a failure in one half should not hide failures in the other
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +43,20 @@ jobs:
         if: contains(fromJSON(steps.changes.outputs.checks), 'web')
         run: npm ci
 
-      - name: Run tests
+      - name: Run half of the web tests
         if: contains(fromJSON(steps.changes.outputs.checks), 'web')
-        run: npm run test:ci
-        continue-on-error: false
+        run: npx vitest run --shard=${{ matrix.shard }}/2
+
+      - name: Run Canvas MCP and exam paper tests
+        if: matrix.shard == 1 && contains(fromJSON(steps.changes.outputs.checks), 'web')
+        run: npm run test:packages
+
+  # Jenkins waits for a check called test and rejects a skipped one
+  test:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require both halves to pass
+        run: test '${{ needs.shard.result }}' = success
