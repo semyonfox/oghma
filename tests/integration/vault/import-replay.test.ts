@@ -41,12 +41,22 @@ const fixture = postgres(requireE2EDatabaseUrl(), { max: 2 });
 const FILES = ["Week 1/a.md", "Week 1/b.md", "Week 1/slides.pdf", "Week 2/a.md", "Week 2/a.md", "photo.png"];
 let userId: string;
 
-function buildArchive(): Buffer {
+const OVER_LIMIT = 250 * 1024 * 1024 + 1;
+
+function buildArchive(withFilm = false): Buffer {
   const chunks: Uint8Array[] = [];
   const zip = new Zip((error, data) => {
     if (error) throw error;
     chunks.push(data);
   });
+  if (withFilm) {
+    const film = new ZipDeflate("Week 1/film.mp4", { level: 1 });
+    zip.add(film);
+    const block = new Uint8Array(1024 * 1024);
+    for (let left = OVER_LIMIT; left > 0; left -= block.length) {
+      film.push(left > block.length ? block : block.subarray(0, left), left <= block.length);
+    }
+  }
   FILES.forEach((name, index) => {
     const entry = new ZipDeflate(name);
     zip.add(entry);
@@ -63,16 +73,16 @@ async function confirmPreview({ jobId }: Message) {
   await fixture`UPDATE app.canvas_import_jobs SET status = 'queued' WHERE id = ${jobId}::uuid AND status = 'ready'`;
 }
 
-async function uploadAndConfirm(): Promise<Message> {
-  const message = await upload();
+async function uploadAndConfirm(withFilm = false): Promise<Message> {
+  const message = await upload(withFilm);
   await processVaultImport(message);
   await confirmPreview(message);
   return message;
 }
 
-async function upload() {
+async function upload(withFilm = false) {
   const s3Key = `vault-uploads/${userId}/${randomUUID()}/vault.zip`;
-  mocks.objects.set(s3Key, buildArchive());
+  mocks.objects.set(s3Key, buildArchive(withFilm));
   const [job] = await fixture<{ id: string }[]>`
     INSERT INTO app.canvas_import_jobs (user_id, type, input_s3_key, status)
     VALUES (${userId}::uuid, 'vault-import', ${s3Key}, 'queued') RETURNING id
@@ -194,6 +204,33 @@ describe("interrupted vault import", () => {
     `;
     expect(folders).toEqual([{ title: "Week 1" }]);
   });
+
+  it("lists a file over the size limit in the preview and the report, and a retry finishes the rest", async () => {
+    const film = [{ name: "Week 1/film.mp4", size: OVER_LIMIT }];
+    const report = async (jobId: string) => {
+      const [row] = await fixture<{ status: string; total: number | null; files: number; tooLarge: unknown }[]>`
+        SELECT job.status, job.expected_total AS total, jsonb_array_length(plan.plan->'files') AS files,
+               plan.plan->'tooLarge' AS "tooLarge"
+        FROM app.canvas_import_jobs job JOIN app.vault_import_plans plan ON plan.job_id = job.id
+        WHERE job.id = ${jobId}::uuid
+      `;
+      return row;
+    };
+    const first = await upload(true);
+    await processVaultImport(first);
+    expect(await report(first.jobId)).toEqual({ status: "ready", total: null, files: FILES.length, tooLarge: film });
+    expect(await liveNotes()).toEqual([]);
+
+    await confirmPreview(first);
+    mocks.extract.mockRejectedValueOnce(new Error("OCR down"));
+    await expect(processVaultImport(first)).rejects.toThrow("Could not import 1 file");
+    expect(await report(first.jobId)).toMatchObject({ status: "failed", tooLarge: film });
+
+    const retry = await uploadAndConfirm(true);
+    await processVaultImport(retry);
+    expect(await report(retry.jobId)).toMatchObject({ status: "complete", total: FILES.length, tooLarge: film });
+    await expectOneCopyOfEverything();
+  }, 90_000);
 
   it("leaves a job alone when the worker that started it recorded no entries", async () => {
     const message = await upload();

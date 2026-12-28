@@ -19,7 +19,11 @@ const plannedFileSchema = z.object({
   course: z.object({ id: z.string(), year: z.string().nullable() }).nullable(),
 });
 export type PlannedFile = z.infer<typeof plannedFileSchema>;
-export const importPlanSchema = z.object({ files: plannedFileSchema.array() });
+export const importPlanSchema = z.object({
+  files: plannedFileSchema.array(),
+  /** left out for being over the size limit. plans saved before this was listed don't have it */
+  tooLarge: z.object({ name: z.string(), size: z.number() }).array().default([]),
+});
 
 export interface ScannedFile {
   index: number;
