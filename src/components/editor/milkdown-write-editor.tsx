@@ -11,7 +11,21 @@ import { milkdownLocale, milkdownMenus } from "./milkdown-menus";
 import { codeBlockWithMeta, escapedBrackets, keepObsidianSyntax } from "./milkdown-obsidian";
 import { obsidianView, openAtHeading, showRequestedHeading } from "./milkdown-obsidian-view";
 import { createPortal } from "react-dom";
-import { Crepe, CrepeFeature } from "@milkdown/crepe";
+import { languages } from "@codemirror/language-data";
+import { oneDark } from "@codemirror/theme-one-dark";
+// "@milkdown/crepe" itself also brings its AI and MDX features, which notes don't use
+import { CrepeBuilder } from "@milkdown/crepe/builder";
+import { blockEdit } from "@milkdown/crepe/feature/block-edit";
+import { codeMirror } from "@milkdown/crepe/feature/code-mirror";
+import { cursor } from "@milkdown/crepe/feature/cursor";
+import { imageBlock } from "@milkdown/crepe/feature/image-block";
+import { latex } from "@milkdown/crepe/feature/latex";
+import { linkTooltip } from "@milkdown/crepe/feature/link-tooltip";
+import { listItem } from "@milkdown/crepe/feature/list-item";
+import { placeholder as placeholderFeature } from "@milkdown/crepe/feature/placeholder";
+import { table } from "@milkdown/crepe/feature/table";
+import { toolbar } from "@milkdown/crepe/feature/toolbar";
+import { topBar } from "@milkdown/crepe/feature/top-bar";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { uploadConfig } from "@milkdown/kit/plugin/upload";
 import { linkSchema } from "@milkdown/kit/preset/commonmark";
@@ -66,7 +80,7 @@ export function collectMermaidPortals(
 }
 
 // the caller reads the result straight back, so this can't wait for an IME
-function replaceExternalMarkdown(crepe: Crepe, markdown: string) {
+function replaceExternalMarkdown(crepe: CrepeBuilder, markdown: string) {
   crepe.setMarkdown(markdown, { addToHistory: false, deferWhileComposing: false });
 }
 
@@ -342,7 +356,7 @@ export function enhanceMilkdownCodeBlocks(root: HTMLElement) {
 }
 
 function insertUploadedLink(
-  crepe: Crepe,
+  crepe: CrepeBuilder,
   uploaded: { noteId: string; title: string },
   dropPos: number | null,
   docAtDrop: ProseMirrorNode,
@@ -392,7 +406,7 @@ export default function MilkdownWriteEditor({
     setCardDraft({ noteId: currentNoteId, quote });
   };
   const rootRef = useRef<HTMLDivElement>(null);
-  const crepeRef = useRef<Crepe | null>(null);
+  const crepeRef = useRef<CrepeBuilder | null>(null);
   const latestValueRef = useRef(value);
   // Milkdown would turn frontmatter into a rule and a paragraph, so it only
   // ever sees the body and every emitted value gets the frontmatter back
@@ -470,45 +484,50 @@ export default function MilkdownWriteEditor({
     };
 
     const { defaultValue, placeholderText, makeCardLabel, noteId, translate } = readMountOptions();
-    const crepe = new Crepe({
+    const menus = milkdownMenus(translate, (from, to) => openPicker(from, to));
+    const crepe = new CrepeBuilder({
       root,
       ariaLabel: translate("Note editor"),
       locale: milkdownLocale(translate),
       defaultValue,
       // blocks nobody edited are saved exactly as they were written
       preserveSource: true,
-      features: {
-        [CrepeFeature.AI]: false,
-        [CrepeFeature.TopBar]: true,
-      },
-      featureConfigs: {
-        ...milkdownMenus(translate, (from, to) => openPicker(from, to)),
-        [CrepeFeature.Toolbar]: {
-          buildToolbar: (builder) => {
-            builder.addGroup("cards", makeCardLabel).addItem("make-card", {
-              icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8M12 8v8"/></svg>',
-              label: makeCardLabel,
-              active: () => false,
-              onRun: () => openSelectedCard(),
-            });
-          },
-        },
-        // the default is a blob: URL, which stops working on reload
-        [CrepeFeature.ImageBlock]: { onUpload: (file) => uploadImage(file) },
-        [CrepeFeature.Placeholder]: { text: placeholderText },
-        [CrepeFeature.CodeMirror]: {
-          copyIcon: COPY_ICON,
-          copyText: "",
-          previewOnlyByDefault: true,
-          renderPreview: (language, content) => {
-            if (language.toLowerCase() !== "mermaid" || !content.trim()) return null;
-            const previewId = nextMermaidPreviewId();
-            mermaidSources.set(previewId, content);
-            return createMermaidPreviewHost(previewId);
-          },
-        },
-      },
     });
+    // the order Crepe adds them in, which decides which plugin sees a key first
+    crepe
+      .addFeature(cursor)
+      .addFeature(listItem)
+      .addFeature(linkTooltip)
+      // the default is a blob: URL, which stops working on reload
+      .addFeature(imageBlock, { onUpload: (file) => uploadImage(file) })
+      .addFeature(blockEdit, menus.blockEdit)
+      .addFeature(placeholderFeature, { text: placeholderText })
+      .addFeature(toolbar, {
+        buildToolbar: (builder) => {
+          builder.addGroup("cards", makeCardLabel).addItem("make-card", {
+            icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8M12 8v8"/></svg>',
+            label: makeCardLabel,
+            active: () => false,
+            onRun: () => openSelectedCard(),
+          });
+        },
+      })
+      .addFeature(codeMirror, {
+        theme: oneDark,
+        languages: [...languages],
+        copyIcon: COPY_ICON,
+        copyText: "",
+        previewOnlyByDefault: true,
+        renderPreview: (language, content) => {
+          if (language.toLowerCase() !== "mermaid" || !content.trim()) return null;
+          const previewId = nextMermaidPreviewId();
+          mermaidSources.set(previewId, content);
+          return createMermaidPreviewHost(previewId);
+        },
+      })
+      .addFeature(table)
+      .addFeature(latex)
+      .addFeature(topBar, menus.topBar);
     // a failed upload has no URL, and Crepe would insert an empty image for it
     crepe.editor.config((ctx) => {
       ctx.update(uploadConfig.key, (config) => ({
