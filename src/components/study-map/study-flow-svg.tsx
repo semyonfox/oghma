@@ -59,6 +59,10 @@ export function buildFlowSvg({
       ...module.layout.relations.map((relation) => relation.weight),
     );
     for (const relation of module.layout.relations) {
+      const lit = [focus?.topicId, hoverTopic, activeTopic].some(
+        (topicId) => topicId === relation.a || topicId === relation.b,
+      );
+      if (!lit) continue;
       const a = module.layout.clusters.find(
         (cluster) => cluster.key === relation.a,
       );
@@ -83,10 +87,6 @@ export function buildFlowSvg({
       const d = blocked
         ? `M${ax},${ra.y} C${ax},${ra.y - lift} ${bx},${rb.y - lift} ${bx},${rb.y}`
         : connector(ra, rb).d;
-      const lit = [focus?.topicId, hoverTopic, activeTopic].some(
-        (topicId) => topicId === relation.a || topicId === relation.b,
-      );
-      if (!lit) continue;
       edges.push(
         <path
           key={`relation-${relation.a}-${relation.b}`}
@@ -153,17 +153,17 @@ export function buildFlowSvg({
   }
   if (showLinks) {
     for (const link of model.links) {
-      const a = positionOf(link.source);
-      const b = positionOf(link.target);
-      if (!a || !b) continue;
-      const geometry = connector(rectOf(a), rectOf(b));
-      const cross = a.item.mapId !== b.item.mapId;
       const strong =
         activeRef === link.source ||
         activeRef === link.target ||
         (focus !== null && stops.has(link.source) && stops.has(link.target));
       // links stay out of the way until a card that has them is picked
       if (!strong) continue;
+      const a = positionOf(link.source);
+      const b = positionOf(link.target);
+      if (!a || !b) continue;
+      const geometry = connector(rectOf(a), rectOf(b));
+      const cross = a.item.mapId !== b.item.mapId;
       const path = (
         <path
           key={link.id}
@@ -221,6 +221,10 @@ export function buildFlowSvg({
   }
   // topics linked across modules curve out through the left margin
   for (const bridge of model.bridges) {
+    const on =
+      [bridge.a, bridge.b].includes(focus?.topicId ?? "") ||
+      [bridge.a, bridge.b].includes(hoverTopic ?? "");
+    if (!on) continue;
     const ca = model.clusters.get(bridge.a);
     const cb = model.clusters.get(bridge.b);
     if (!ca || !cb) continue;
@@ -230,10 +234,6 @@ export function buildFlowSvg({
     const yb = rb.y + CLUSTER_HEADER / 2;
     const bend = -120 - Math.abs(yb - ya) * 0.05;
     const d = `M${ra.x},${ya} C${bend},${ya} ${bend},${yb} ${rb.x},${yb}`;
-    const on =
-      [bridge.a, bridge.b].includes(focus?.topicId ?? "") ||
-      [bridge.a, bridge.b].includes(hoverTopic ?? "");
-    if (!on) continue;
     over.push(
       <path
         key={`bridge-${bridge.a}-${bridge.b}-${bridge.reason}`}
