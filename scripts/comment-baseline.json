@@ -65,6 +65,7 @@
   "scripts/e2e/reset-db.ts": 7,
   "scripts/exam-papers/archive.ts": 1,
   "scripts/exam-papers/catalogue.ts": 8,
+  "scripts/exam-papers/cli.ts": 1,
   "scripts/exam-papers/extraction.ts": 5,
   "scripts/exam-papers/files.ts": 1,
   "scripts/exam-papers/filter.ts": 1,
