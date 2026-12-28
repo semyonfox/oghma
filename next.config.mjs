@@ -21,11 +21,11 @@ const nextConfig = {
     // (.then/.catch/.finally) or a plain function outside the component
     reactCompiler: true,
 
-    // next 16 defaults to the tsc-cli type checker, which needs typescript/bin/tsc;
-    // our `typescript` alias (@typescript/typescript6) only ships bin/tsc6,
-    // so keep the in-process TypeScript API path
-    experimental: {
-        useTypeScriptCli: false,
+    // `npm run build` runs the typecheck script first. next can only run the
+    // TypeScript 6 behind our `typescript` alias, which repeats that check and
+    // takes about 30 seconds on a CI runner
+    typescript: {
+        ignoreBuildErrors: true,
     },
 
     images: {

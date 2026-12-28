@@ -111,8 +111,10 @@ CI is light on `dev` and full on release PRs into `main`. Updated 2026-11-12.
 
 The [test workflow](../../.github/workflows/test.yml) runs `npm run test:ci`,
 which executes the root and Canvas MCP Vitest suites. The build workflow runs
-ESLint, `npm run typecheck`, the i18n audit and a Next.js build. Dev pushes
-skip it because the Jenkins image build compiles the same tree before deploy.
+ESLint, the i18n audit and `npm run build`. That script generates the route
+types, runs `npm run typecheck` and then builds, so the images GitHub builds from
+each push are type checked too. Dev pushes skip the build workflow because the
+image build compiles the same tree before deploy.
 The path-filtered mobile workflow installs the mobile lockfile and runs its
 type check and Node contract tests. The path-filtered Marker workflow installs
 only pinned Pydantic and Pillow dependencies, syntax-checks the active

@@ -1,10 +1,10 @@
 {
   ".github/dependabot.yml": 3,
-  ".github/workflows/build.yml": 5,
+  ".github/workflows/build.yml": 4,
   ".github/workflows/e2e.yml": 14,
   ".github/workflows/images.yml": 9,
   ".husky/pre-commit": 4,
-  "Dockerfile": 19,
+  "Dockerfile": 18,
   "Dockerfile.marker": 8,
   "apps/mobile/App.tsx": 6,
   "apps/mobile/app.config.ts": 1,
