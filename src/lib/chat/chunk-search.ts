@@ -114,30 +114,36 @@ export async function searchChatChunks({
     const exactSearchStartedAt = Date.now();
     const pattern = likeContains(query);
 
-    const chunkRows = (scoped
-      ? await sql`
-          SELECT n.note_id, n.title, c.id AS chunk_id, c.text AS chunk_text
-          FROM app.chunks c
-          JOIN app.notes n ON n.note_id = c.document_id
-          WHERE c.user_id = ${userId}::uuid
-            AND n.note_id = ANY(${scopedNoteIds}::uuid[])
-            AND n.user_id = ${userId}::uuid
-            AND n.is_folder = false
-            AND n.deleted_at IS NULL
-            AND c.text ILIKE ${pattern}
-          LIMIT ${QUERY_LIMIT}
-        `
-      : await sql`
-          SELECT n.note_id, n.title, c.id AS chunk_id, c.text AS chunk_text
-          FROM app.chunks c
-          JOIN app.notes n ON n.note_id = c.document_id
-          WHERE c.user_id = ${userId}::uuid
-            AND n.user_id = ${userId}::uuid
-            AND n.is_folder = false
-            AND n.deleted_at IS NULL
-            AND c.text ILIKE ${pattern}
-          LIMIT ${QUERY_LIMIT}
-        `) as ChunkSearchRow[];
+    // stemming and stop words let a question find its important words in any order
+    // pg_trgm is already installed; near-word matches cover small spelling mistakes
+    // phrase matches keep priority, including literal punctuation such as 100%_done
+    const chunkRows = await sql<ChunkSearchRow[]>`
+      WITH terms AS (
+        SELECT tsvector_to_array(to_tsvector('english', ${query})) AS words
+      ), candidates AS (
+        SELECT n.note_id, n.title, c.id AS chunk_id, c.text AS chunk_text,
+          to_tsvector('english', c.text) AS words,
+          c.text ILIKE ${pattern} AS phrase_match
+        FROM app.chunks c
+        JOIN app.notes n ON n.note_id = c.document_id
+        WHERE c.user_id = ${userId}::uuid
+          AND n.user_id = ${userId}::uuid
+          AND (${scopedNoteIds ?? null}::uuid[] IS NULL OR n.note_id = ANY(${scopedNoteIds ?? null}::uuid[]))
+          AND n.is_folder = false AND n.deleted_at IS NULL
+      )
+      SELECT note_id, title, chunk_id, chunk_text
+      FROM candidates CROSS JOIN terms
+      WHERE phrase_match OR tsvector_to_array(candidates.words) && terms.words
+        OR EXISTS (SELECT 1 FROM unnest(terms.words) AS term(word)
+          WHERE word_similarity(term.word, chunk_text) > 0.6)
+      ORDER BY phrase_match DESC,
+        (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
+          WHERE term.word = ANY(tsvector_to_array(candidates.words))) DESC,
+        (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
+          WHERE word_similarity(term.word, chunk_text) > 0.6) DESC,
+        chunk_id
+      LIMIT ${QUERY_LIMIT}
+    `;
 
     for (const row of chunkRows) {
       add(
@@ -149,54 +155,40 @@ export async function searchChatChunks({
       );
     }
 
-    const noteRows = (scoped
-      ? await sql`
-          WITH matches AS (
-            SELECT
-              note_id,
-              title,
-              COALESCE(NULLIF(TRIM(extracted_text), ''), NULLIF(TRIM(content), ''), '') AS search_text
-            FROM app.notes
-            WHERE user_id = ${userId}::uuid
-              AND note_id = ANY(${scopedNoteIds}::uuid[])
-              AND is_folder = false
-              AND deleted_at IS NULL
-          )
-          SELECT
-            note_id,
-            title,
-            SUBSTRING(
-              search_text
-              FROM GREATEST(POSITION(LOWER(${query}) IN LOWER(search_text)) - 80, 1)
-              FOR 400
-            ) AS snippet
-          FROM matches
-          WHERE search_text ILIKE ${pattern}
-          LIMIT ${QUERY_LIMIT}
-        `
-      : await sql`
-          WITH matches AS (
-            SELECT
-              note_id,
-              title,
-              COALESCE(NULLIF(TRIM(extracted_text), ''), NULLIF(TRIM(content), ''), '') AS search_text
-            FROM app.notes
-            WHERE user_id = ${userId}::uuid
-              AND is_folder = false
-              AND deleted_at IS NULL
-          )
-          SELECT
-            note_id,
-            title,
-            SUBSTRING(
-              search_text
-              FROM GREATEST(POSITION(LOWER(${query}) IN LOWER(search_text)) - 80, 1)
-              FOR 400
-            ) AS snippet
-          FROM matches
-          WHERE search_text ILIKE ${pattern}
-          LIMIT ${QUERY_LIMIT}
-        `) as NoteSearchRow[];
+    const noteRows = await sql<NoteSearchRow[]>`
+      WITH terms AS (
+        SELECT tsvector_to_array(to_tsvector('english', ${query})) AS words
+      ), notes AS (
+        SELECT note_id, title,
+          COALESCE(NULLIF(TRIM(extracted_text), ''), NULLIF(TRIM(content), ''), '') AS search_text
+        FROM app.notes
+        WHERE user_id = ${userId}::uuid
+          AND (${scopedNoteIds ?? null}::uuid[] IS NULL OR note_id = ANY(${scopedNoteIds ?? null}::uuid[]))
+          AND is_folder = false AND deleted_at IS NULL
+      ), candidates AS (
+        SELECT *, to_tsvector('english', search_text) AS words,
+          search_text ILIKE ${pattern} AS phrase_match
+        FROM notes
+      )
+      SELECT note_id, title,
+        CASE WHEN phrase_match THEN SUBSTRING(search_text
+          FROM GREATEST(POSITION(LOWER(${query}) IN LOWER(search_text)) - 80, 1)
+          FOR ${getRagChunkSize() * MAX_CHUNK_SIZE_MULTIPLIER})
+        ELSE ts_headline('english', search_text,
+          websearch_to_tsquery('english', array_to_string(terms.words, ' OR ')),
+          'StartSel=, StopSel=, MaxWords=100, MinWords=60') END AS snippet
+      FROM candidates CROSS JOIN terms
+      WHERE phrase_match OR tsvector_to_array(candidates.words) && terms.words
+        OR EXISTS (SELECT 1 FROM unnest(terms.words) AS term(word)
+          WHERE word_similarity(term.word, search_text) > 0.6)
+      ORDER BY phrase_match DESC,
+        (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
+          WHERE term.word = ANY(tsvector_to_array(candidates.words))) DESC,
+        (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
+          WHERE word_similarity(term.word, search_text) > 0.6) DESC,
+        note_id
+      LIMIT ${QUERY_LIMIT}
+    `;
 
     const noteIdsWithChunkHits = new Set(
       results.map((result) => result.noteId),

@@ -364,6 +364,31 @@ describe("searchChatChunks", () => {
     ]);
   });
 
+  it("keeps all ten semantic passages before adding keyword matches", async () => {
+    const semantic = Array.from({ length: 10 }, (_, i) => ({
+      chunkId: `semantic-${i}`, documentId: `note-${i}`, userId: "user-1",
+      score: 0.9 - i / 100, distance: 0.1 + i / 100,
+    }));
+    const rows = semantic.map((hit) => ({
+      chunk_id: hit.chunkId, note_id: hit.documentId, title: "Lecture",
+      chunk_text: "A useful passage", canvas_course_id: null,
+    }));
+    vi.mocked(searchChunkVectors).mockResolvedValue(semantic);
+    vi.mocked(sql)
+      .mockResolvedValueOnce(rows)
+      .mockResolvedValueOnce(Array.from({ length: 10 }, (_, i) => ({
+        chunk_id: `keyword-${i}`, note_id: "other-note", title: "Other lecture",
+        chunk_text: "A keyword match",
+      })))
+      .mockResolvedValueOnce([]);
+
+    const results = await searchChatChunks({ userId: "user-1", query: "passage", mode: "both" });
+
+    expect(results.map((hit) => hit.chunkId)).toEqual([
+      ...semantic.map((hit) => hit.chunkId), "keyword-0", "keyword-1",
+    ]);
+  });
+
   it("keeps one hit when semantic and exact search find the same chunk", async () => {
     vi.mocked(searchChunkVectors).mockResolvedValue([
       {
