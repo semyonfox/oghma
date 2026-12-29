@@ -63,7 +63,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
   };
 
   const inputClassName =
-    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 dark:[color-scheme:dark] lg:text-sm";
+    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:text-sm";
   const labelClassName = "mb-1 block text-sm font-medium text-text-secondary";
 
   return (

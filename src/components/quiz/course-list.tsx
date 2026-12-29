@@ -166,6 +166,7 @@ export default function CourseList({
   );
 
   const hasArchived = archivedCourses.length > 0;
+  const visibleArchived = showArchived ? filteredArchived : [];
 
   return (
     <div className="overflow-hidden rounded-radius-xl border border-border bg-surface">
@@ -244,14 +245,14 @@ export default function CourseList({
           />
         ))}
 
-        {showArchived && filteredArchived.length > 0 && (
+        {visibleArchived.length > 0 && (
           <>
             <div className="border-b border-border-subtle px-4 pb-2 pt-4 sm:px-5">
               <span className="text-xs uppercase tracking-wider text-text-tertiary">
                 {t("quiz.courses.archived")}
               </span>
             </div>
-            {filteredArchived.map((course) => (
+            {visibleArchived.map((course) => (
               <CourseButton
                 key={course.courseId}
                 courseId={course.courseId}
@@ -269,7 +270,7 @@ export default function CourseList({
         )}
 
         {filteredActive.length === 0 &&
-          filteredArchived.length === 0 &&
+          visibleArchived.length === 0 &&
           !allNotesStats && (
             <div className="text-text-tertiary text-sm text-center py-8">
               {courses.length === 0
@@ -278,7 +279,7 @@ export default function CourseList({
             </div>
           )}
         {filteredActive.length === 0 &&
-          filteredArchived.length === 0 &&
+          visibleArchived.length === 0 &&
           allNotesStats &&
           searchQuery && (
             <div className="text-text-tertiary text-sm text-center py-4">

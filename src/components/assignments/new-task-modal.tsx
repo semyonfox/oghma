@@ -205,7 +205,7 @@ export default function NewTaskModal({
               type="datetime-local"
               value={dueAt}
               onChange={(event) => setDueAt(event.target.value)}
-              className={`${inputClassName} dark:[color-scheme:dark]`}
+              className={inputClassName}
             />
           </div>
           <div className="min-w-0">

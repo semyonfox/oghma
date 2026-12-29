@@ -500,13 +500,13 @@ blockquote {
   hanging-punctuation: first last;
 }
 
-/* Keep native select menus, tick boxes and radios legible in both browser colour schemes. */
+/* Keep the parts of form fields the browser draws legible in both colour schemes. */
 select,
-input:is([type="checkbox"], [type="radio"]) {
+input {
   color-scheme: dark;
 }
 
-html.light :is(select, input:is([type="checkbox"], [type="radio"])) {
+html.light :is(select, input) {
   color-scheme: light;
 }
 
