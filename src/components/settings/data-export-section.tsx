@@ -16,9 +16,9 @@ import {
   successNoticeClass,
   warningNoticeClass,
 } from "./settings-utils";
-import VaultImportPreview from "./vault-import-preview";
+import VaultImportPreview, { TooLargeFiles } from "./vault-import-preview";
 import { SettingsCard, SettingsCardBody } from "./settings-card";
-import { type PollingJobData, type PreviewFile, usePollingJob } from "@/lib/hooks/use-polling-job";
+import { type PollingJobData, type PreviewFile, type TooLargeFile, usePollingJob } from "@/lib/hooks/use-polling-job";
 
 type ExportStatus = "uploading" | "processing" | "complete" | "failed" | "cancelled";
 type ImportStatus = ExportStatus | "checking" | "ready";
@@ -29,6 +29,7 @@ export default function DataExportSection() {
 
   const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
   const [importPreview, setImportPreview] = useState<PreviewFile[]>([]);
+  const [importTooLarge, setImportTooLarge] = useState<TooLargeFile[]>([]);
   const [importCanUndo, setImportCanUndo] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [importProgress, setImportProgress] = useState<Progress | null>(null);
@@ -57,6 +58,7 @@ export default function DataExportSection() {
 
     const run = async () => {
       setImportStatus("uploading");
+      setImportTooLarge([]);
       setImportCanUndo(false);
       setImportProgress(null);
       setUploadProgress(0);
@@ -289,6 +291,7 @@ export default function DataExportSection() {
       return true;
     }
     setImportCanUndo(Boolean(data.canUndo));
+    setImportTooLarge(data.tooLarge ?? []);
     if (job.status === "ready") {
       setImportStatus("ready");
       setImportPreview(data.preview ?? []);
@@ -393,9 +396,10 @@ export default function DataExportSection() {
         if (cancelled) return;
         if (!importRes.ok || !exportRes.ok) setJobsUnavailable(true);
         if (importRes.ok) {
-          const { job, progress, preview, canUndo } = await importRes.json();
+          const { job, progress, preview, tooLarge, canUndo } = await importRes.json();
           if (job) setImportJobId(job.jobId);
           setImportCanUndo(Boolean(canUndo));
+          setImportTooLarge(tooLarge ?? []);
           if (job?.status === "ready") {
             setImportStatus("ready");
             setImportPreview(preview ?? []);
@@ -405,7 +409,7 @@ export default function DataExportSection() {
             setImportProgress(progress ?? null);
             setImportCancelRequested(Boolean(job.cancelRequested));
             // an old successful import isn't news, so only a failure or files left out are restored
-          } else if (job?.status === "failed" || (job?.status === "complete" && job.error)) {
+          } else if (job?.status === "failed" || (job?.status === "complete" && (job.error || tooLarge?.length))) {
             setImportStatus(job.status);
             setImportError(job.error || null);
             setImportProgress(progress ?? null);
@@ -497,6 +501,7 @@ export default function DataExportSection() {
             {importStatus === "ready" && (
               <VaultImportPreview
                 files={importPreview}
+                tooLarge={importTooLarge}
                 busy={importBusy}
                 onImport={() => void handleConfirmImport()}
                 onCancel={() => void handleDismissPreview()}
@@ -553,6 +558,10 @@ export default function DataExportSection() {
               <div role="alert" className={`mb-4 ${errorNoticeClass}`}>
                 {importError || t("Import failed. Please try again.")}
               </div>
+            )}
+
+            {(importStatus === "complete" || importStatus === "failed" || importStatus === "cancelled") && (
+              <TooLargeFiles files={importTooLarge} />
             )}
 
             <div className="flex items-center gap-3">

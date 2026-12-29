@@ -111,21 +111,33 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d oghma_e2e"
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 50
       redis:
         image: redis:7-alpine
         ports:
           - 56380:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 50
 
     steps:
       - uses: actions/checkout@v7
+
+      # downloads during npm ci. the wait steps below catch a failed start
+      - name: Start storage and Qdrant
+        run: |
+          docker run -d --name oghma-e2e-rustfs \
+            -p 9000:9000 -p 9001:9001 \
+            -e RUSTFS_ACCESS_KEY="${STORAGE_ACCESS_KEY}" \
+            -e RUSTFS_SECRET_KEY="${STORAGE_SECRET_KEY}" \
+            -e RUSTFS_CORS_ALLOWED_ORIGINS="${E2E_BASE_URL}" \
+            "${STORAGE_IMAGE}" /data >> services.log 2>&1 &
+          docker run -d --name oghma-e2e-qdrant \
+            -p 6333:6333 "${QDRANT_IMAGE}" >> services.log 2>&1 &
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -153,15 +165,8 @@ jobs:
       - name: Install Playwright browser
         run: npm exec -- playwright install --with-deps chromium
 
-      - name: Start S3-compatible storage
+      - name: Wait for storage and create the bucket
         run: |
-          docker run -d --name oghma-e2e-rustfs \
-            -p 9000:9000 -p 9001:9001 \
-            -e RUSTFS_ACCESS_KEY="${STORAGE_ACCESS_KEY}" \
-            -e RUSTFS_SECRET_KEY="${STORAGE_SECRET_KEY}" \
-            -e RUSTFS_CORS_ALLOWED_ORIGINS="${E2E_BASE_URL}" \
-            "${STORAGE_IMAGE}" /data
-
           for attempt in {1..30}; do
             if curl -fsS "${STORAGE_ENDPOINT}/health/ready" >/dev/null; then
               break
@@ -169,13 +174,11 @@ jobs:
             sleep 2
           done
 
-          curl -fsS "${STORAGE_ENDPOINT}/health/ready" >/dev/null
+          curl -fsS "${STORAGE_ENDPOINT}/health/ready" >/dev/null || { cat services.log; exit 1; }
           node --experimental-strip-types scripts/e2e/create-storage-bucket.ts
 
-      - name: Start Qdrant
+      - name: Wait for Qdrant
         run: |
-          docker run -d --name oghma-e2e-qdrant -p 6333:6333 "${QDRANT_IMAGE}"
-
           for attempt in {1..30}; do
             if curl -fsS "${QDRANT_URL}/healthz" >/dev/null; then
               exit 0
@@ -183,6 +186,7 @@ jobs:
             sleep 2
           done
 
+          cat services.log
           docker logs oghma-e2e-qdrant
           exit 1
 
@@ -267,21 +271,33 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d oghma_e2e"
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 50
       redis:
         image: redis:7-alpine
         ports:
           - 56380:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 50
 
     steps:
       - uses: actions/checkout@v7
+
+      # downloads during npm ci. the wait steps below catch a failed start
+      - name: Start storage and Qdrant
+        run: |
+          docker run -d --name oghma-e2e-rustfs \
+            -p 9000:9000 -p 9001:9001 \
+            -e RUSTFS_ACCESS_KEY="${STORAGE_ACCESS_KEY}" \
+            -e RUSTFS_SECRET_KEY="${STORAGE_SECRET_KEY}" \
+            -e RUSTFS_CORS_ALLOWED_ORIGINS="${E2E_BASE_URL}" \
+            "${STORAGE_IMAGE}" /data >> services.log 2>&1 &
+          docker run -d --name oghma-e2e-qdrant \
+            -p 6333:6333 "${QDRANT_IMAGE}" >> services.log 2>&1 &
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -310,15 +326,8 @@ jobs:
       - name: Install Playwright browsers
         run: npm exec -- playwright install --with-deps chromium
 
-      - name: Start S3-compatible storage
+      - name: Wait for storage and create the bucket
         run: |
-          docker run -d --name oghma-e2e-rustfs \
-            -p 9000:9000 -p 9001:9001 \
-            -e RUSTFS_ACCESS_KEY="${STORAGE_ACCESS_KEY}" \
-            -e RUSTFS_SECRET_KEY="${STORAGE_SECRET_KEY}" \
-            -e RUSTFS_CORS_ALLOWED_ORIGINS="${E2E_BASE_URL}" \
-            "${STORAGE_IMAGE}" /data
-
           for attempt in {1..30}; do
             if curl -fsS "${STORAGE_ENDPOINT}/health/ready" >/dev/null; then
               break
@@ -326,13 +335,11 @@ jobs:
             sleep 2
           done
 
-          curl -fsS "${STORAGE_ENDPOINT}/health/ready" >/dev/null
+          curl -fsS "${STORAGE_ENDPOINT}/health/ready" >/dev/null || { cat services.log; exit 1; }
           node --experimental-strip-types scripts/e2e/create-storage-bucket.ts
 
-      - name: Start Qdrant
+      - name: Wait for Qdrant
         run: |
-          docker run -d --name oghma-e2e-qdrant -p 6333:6333 "${QDRANT_IMAGE}"
-
           for attempt in {1..30}; do
             if curl -fsS "${QDRANT_URL}/healthz" >/dev/null; then
               exit 0
@@ -340,6 +347,7 @@ jobs:
             sleep 2
           done
 
+          cat services.log
           docker logs oghma-e2e-qdrant
           exit 1
 

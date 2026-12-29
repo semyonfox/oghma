@@ -8,7 +8,7 @@ Use `npm` for every package and script command.
 
 ## Requirements
 
-- Node.js 24.15 or newer, or 26 (see `engines` in `package.json`)
+- Node.js `^24.15.0` or `>=26.0.0` (see `engines` in `package.json`)
 - npm
 - Docker with Compose support
 
@@ -30,10 +30,13 @@ queued job:
 
 ```bash
 node --experimental-strip-types scripts/dev/run-mock.ts npm run worker
+
+# Third terminal, while the worker is running
 node --experimental-strip-types scripts/dev/run-mock.ts npm run worker:healthcheck
 ```
 
-Open `http://127.0.0.1:3311/login` and sign in with:
+Open `http://127.0.0.1:3311/login`. In a linked Git worktree, replace 3311
+with the port printed by Next.js. Sign in with:
 
 - Email: `student.e2e@example.com`
 - Password: `E2ePassword123!`
@@ -88,7 +91,7 @@ npm run worker
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Start the normal development server |
-| `npm run dev:mock` | Start the app against `.env.mock` on port 3311 |
+| `npm run dev:mock` | Start the app against `.env.mock` on the port shown by Next.js |
 | `npm run worker` | Start the background worker |
 | `npm run build` | Create a production build |
 | `npm run start` | Run the production build |
@@ -101,7 +104,7 @@ npm run worker
 
 ## Troubleshooting
 
-- **Mock services are unhealthy:** run `docker compose -f docker-compose.e2e.yml ps` and inspect the failing service logs.
+- **Mock services are unhealthy:** run `node --experimental-strip-types scripts/e2e/run-with-env.ts docker compose -f docker-compose.e2e.yml ps` and inspect the failing service logs.
 - **Imports never advance:** make sure `npm run worker` uses the same database, queue prefix, Redis, storage, and Qdrant configuration as the app.
 - **Chat accepts a message but never answers:** verify that the worker is running with the same database, Redis, and `QUEUE_PREFIX` as the app, then run `npm run worker:healthcheck` in that environment.
 - **Uploads fail:** verify that the bucket exists and that endpoint/path-style settings match the storage provider.

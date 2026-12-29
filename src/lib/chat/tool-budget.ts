@@ -62,7 +62,7 @@ interface ToolBudget {
 export function buildToolBudgetControls(
   maxToolSteps: number,
   tools: ToolSet,
-  offersChange: (toolName: string) => boolean = () => false,
+  offersChange: (toolName: string) => boolean,
 ): ToolBudgetControls {
   const budget: ToolBudget = {
     remainingToolCalls: maxToolSteps,

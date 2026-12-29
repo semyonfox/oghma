@@ -140,6 +140,26 @@ test("a failed storage write is not reported as a saved note", async () => {
   assert.deepEqual(library.notes, []);
 });
 
+test("a failed clear keeps downloaded notes available for another attempt", async () => {
+  const storage = memoryStorage();
+  let fail = false;
+  const library = new OfflineLibrary({
+    read: storage.read,
+    write: async (value) => {
+      if (fail) throw new Error("Write failed");
+      await storage.write(value);
+    },
+  });
+  await library.setAccount(ownerId);
+  await library.save({ ownerId, note });
+  fail = true;
+  await assert.rejects(library.clear(), /Write failed/);
+  assert.deepEqual(await library.read(), [note]);
+  fail = false;
+  await library.clear();
+  assert.deepEqual(await new OfflineLibrary(storage).read(), []);
+});
+
 test("removing a copy persists without needing the online note", async () => {
   const storage = memoryStorage();
   const library = new OfflineLibrary(storage);

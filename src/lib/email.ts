@@ -334,7 +334,7 @@ export async function sendVaultImportCompleteEmail(
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2>Vault Import Complete</h2>
-        <p>${skippedFiles > 0 ? "Your vault has been imported, but some files were left out because of their names. The import section in Settings lists them." : "Your vault has been imported successfully."}</p>
+        <p>${skippedFiles > 0 ? "Your vault has been imported, but some files were left out. The import section in Settings lists them and says why." : "Your vault has been imported successfully."}</p>
         <ul style="line-height: 1.8;">
           <li><strong>${totalFolders}</strong> folders created</li>
           <li><strong>${totalFiles}</strong> files processed</li>
@@ -347,7 +347,7 @@ export async function sendVaultImportCompleteEmail(
         </a>
       </div>
     `,
-    text: `Vault Import Complete\n\n${totalFolders} folders created, ${totalFiles} files processed${skippedFiles > 0 ? `, ${skippedFiles} not imported because of their names (listed in the import section in Settings)` : ""}.\n\nOpen OghmaNote: ${baseUrl}`,
+    text: `Vault Import Complete\n\n${totalFolders} folders created, ${totalFiles} files processed${skippedFiles > 0 ? `, ${skippedFiles} not imported (the import section in Settings lists them and says why)` : ""}.\n\nOpen OghmaNote: ${baseUrl}`,
   };
 
   try {

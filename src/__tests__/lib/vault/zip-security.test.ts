@@ -179,11 +179,34 @@ describe("ZIP worker resource boundaries", () => {
     expect(consume).not.toHaveBeenCalled();
   });
 
-  it("names the file that is over the size limit", async () => {
-    const zip = Buffer.from(zipSync({ "small.md": strToU8("ok"), "week 1/film.mp4": new Uint8Array(1000) }));
+  it("leaves out only the files over the size limit, with their sizes", async () => {
+    const zip = Buffer.from(zipSync({
+      "a.md": new Uint8Array(100),
+      "week 1/film.mp4": new Uint8Array(101),
+      "__MACOSX/week 1/._film.mp4": new Uint8Array(101),
+      "../talk.mov": new Uint8Array(300),
+      "b.md": strToU8("ok"),
+    }));
+    const kept = vi.fn();
+    const result = await processVaultZipStream(source(zip), kept, { maxEntryBytes: 100 });
+    expect(result).toEqual({
+      files: 2,
+      refused: { count: 0, examples: [] },
+      tooLarge: [{ name: "week 1/film.mp4", size: 101 }, { name: "../talk.mov", size: 300 }],
+    });
+    // the index is the file's place in the whole ZIP, which is what a resumed import goes by
+    expect(kept.mock.calls.map(([name, , entry]) => [name, entry.index])).toEqual([["a.md", 0], ["b.md", 4]]);
+  });
+
+  it("still checks a file it leaves out and counts it towards the whole ZIP", async () => {
+    const zip = Buffer.from(zipSync({ "film.mp4": new Uint8Array(1000) }, { level: 0 }));
+    await expect(
+      processVaultZipStream(source(zip), vi.fn(), { maxEntryBytes: 100, maxDecompressedBytes: 999 }),
+    ).rejects.toThrow("The ZIP expands to more than");
+    zip[30 + "film.mp4".length + 500] ^= 1;
     await expect(
       processVaultZipStream(source(zip), vi.fn(), { maxEntryBytes: 100 }),
-    ).rejects.toThrow(/"week 1\/film\.mp4" is larger than .*Take it out of the ZIP/);
+    ).rejects.toThrow("ZIP is damaged");
   });
 
   it("rejects corrupted bytes before handing them to the importer", async () => {

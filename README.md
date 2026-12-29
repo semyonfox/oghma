@@ -49,7 +49,8 @@ npm run mock:seed
 npm run dev:mock
 ```
 
-Open http://127.0.0.1:3311/login and sign in with:
+Open `http://127.0.0.1:3311/login`. In a linked Git worktree, replace 3311
+with the port printed by Next.js. Sign in with:
 
 ```text
 student.e2e@example.com
@@ -64,7 +65,7 @@ work:
 # Second terminal
 node --experimental-strip-types scripts/dev/run-mock.ts npm run worker
 
-# Verify its database and queue dependencies, including chat generation
+# Third terminal, while the worker is running
 node --experimental-strip-types scripts/dev/run-mock.ts npm run worker:healthcheck
 ```
 
@@ -96,29 +97,45 @@ App and worker must use matching database, Redis/queue, Qdrant, storage and prov
 
 ## Validate
 
+The web app and the [Android app](./apps/mobile/README.md) have separate npm
+lockfiles, so Expo can use its own React version. The Android app loads the
+website in a WebView. To check it from the repository root, run
+`npm ci --prefix apps/mobile`, then `npm run mobile:check`.
+
+For the web app, run these from the root after `npm ci`:
+
 ```bash
 npm run lint:all
 npm run build
 ```
 
-For isolated integration services, use a disposable database only—`e2e:reset` intentionally resets it:
+For isolated integration services, use a disposable database only. `e2e:reset` intentionally resets it. The mock environment uses the same services, so this also clears its data:
 
 ```bash
 cp .env.e2e.example .env.e2e
 npm run e2e:services:up
 npm run e2e:reset
 npm run test:integration
-npm run e2e:services:down
 ```
 
-Install Chromium without OS packages when they are already available:
+For the optional browser smoke tests, keep those services running. Playwright
+resets the test database and prepares storage. The chat generation test also
+needs a worker. Start it in a second terminal and leave it running:
+
+```bash
+npm run e2e:worker
+```
+
+Back in the first terminal, install Chromium if needed, then run the suite. The
+install command assumes the OS dependencies are already present.
 
 ```bash
 npm exec playwright install chromium
 npm run e2e:smoke -- --workers=1
 ```
 
-The smoke suite is available for local verification; check its current result rather than assuming every browser/platform combination is green.
+When finished, stop the worker with Ctrl+C if you started it. Run
+`npm run e2e:services:down` to remove the services and their volumes.
 
 ## Container images
 

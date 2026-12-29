@@ -595,53 +595,57 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     requestedSessionId,
     message,
     requestHistory,
+    { persistUserMessage: false },
   );
+  const userMessageId = await persistMessage(scope.sessionId, "user", message);
 
-  const {
-    systemPrompt,
-    sessionMemoryPrompt,
-    uniqueSources,
-    retrieval,
-    initialParts,
-    fallbackReply,
-  } = await prepareChatGeneration({
-    useRag,
-    scopedNoteIds: scope.scopedNoteIds,
-    sessionContext: scope.sessionContext,
-  });
-
-  const { model, llmCallOptions, canvasMcpClient, maxToolSteps } =
-    await buildLlmCall({
-      userId,
-      sessionId: scope.sessionId,
-      sessionContext: scope.sessionContext,
-      scopedNoteIds: scope.scopedNoteIds,
-      scopedInputNoteIds: scope.scopedInputNoteIds,
-      history: scope.history,
-      message,
+  let modelCallStarted = false;
+  try {
+    const {
       systemPrompt,
       sessionMemoryPrompt,
-      thinkingMode,
-      retrievalEnabled: useRag,
-      clientDateTime,
-    });
-
-  if (!model) {
-    await canvasMcpClient?.close().catch(() => {});
-    await persistMessage(scope.sessionId, "assistant", fallbackReply, {
-      parts: [...initialParts, { type: "text", text: fallbackReply }],
-      sources: uniqueSources,
-    });
-    return NextResponse.json({
-      reply: fallbackReply,
-      sources: uniqueSources,
+      uniqueSources,
       retrieval,
-      llmAvailable: false,
-      sessionId: scope.sessionId,
+      initialParts,
+      fallbackReply,
+    } = await prepareChatGeneration({
+      useRag,
+      scopedNoteIds: scope.scopedNoteIds,
+      sessionContext: scope.sessionContext,
     });
-  }
 
-  try {
+    const { model, llmCallOptions, canvasMcpClient, maxToolSteps } =
+      await buildLlmCall({
+        userId,
+        sessionId: scope.sessionId,
+        sessionContext: scope.sessionContext,
+        scopedNoteIds: scope.scopedNoteIds,
+        scopedInputNoteIds: scope.scopedInputNoteIds,
+        history: scope.history,
+        message,
+        systemPrompt,
+        sessionMemoryPrompt,
+        thinkingMode,
+        retrievalEnabled: useRag,
+        clientDateTime,
+      });
+
+    if (!model) {
+      await canvasMcpClient?.close().catch(() => {});
+      await persistMessage(scope.sessionId, "assistant", fallbackReply, {
+        parts: [...initialParts, { type: "text", text: fallbackReply }],
+        sources: uniqueSources,
+      });
+      return NextResponse.json({
+        reply: fallbackReply,
+        sources: uniqueSources,
+        retrieval,
+        llmAvailable: false,
+        sessionId: scope.sessionId,
+      });
+    }
+
+    modelCallStarted = true;
     const t0 = Date.now();
     const result = await (async () => {
       try {
@@ -726,17 +730,20 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       sessionId: scope.sessionId,
     });
   } catch (error) {
+    await markChatGenerationFailed(scope.sessionId, userMessageId).catch(
+      (statusError) =>
+        logger.error("Failed to mark chat generation as failed", {
+          error: statusError,
+        }),
+    );
+    if (!modelCallStarted) throw error;
+
     void Metrics.llmError();
     logger.error("LLM call failed", {
       error,
       model: getLlmModel(),
       thinkingMode,
     });
-    await markChatGenerationFailed(scope.sessionId).catch((statusError) =>
-      logger.error("Failed to mark chat generation as failed", {
-        error: statusError,
-      }),
-    );
     const keyFailure = PersonalOpenRouterKeyError.from(error);
     return keyFailure
       ? tracedError(keyFailure.userMessage, keyFailure.statusCode)

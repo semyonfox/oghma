@@ -106,6 +106,8 @@ export function normalizeQuizOptions(value: unknown, { shuffle = true } = {}): Q
     .filter((option): option is QuizOption => option !== null);
 
   if (options.length === 0) return null;
+  const labels = new Set(options.map((option) => option.text));
+  if (labels.has("") || labels.size !== options.length) return null;
   return shuffle ? shuffleOptions(options) : options;
 }
 
