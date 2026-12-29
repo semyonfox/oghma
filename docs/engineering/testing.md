@@ -14,7 +14,7 @@ that a branch requires the check.
 Run the smallest relevant test file while iterating:
 
 ```bash
-npm run test -- --run src/__tests__/lib/validation.test.ts
+npm run test -- --run src/__tests__/lib/uuid-validation.test.ts
 ```
 
 For the fast web and Canvas MCP quality gate, run:
@@ -23,8 +23,8 @@ For the fast web and Canvas MCP quality gate, run:
 npm run lint:all
 ```
 
-`lint:all` runs ESLint, the repository layout test, the i18n audit,
-TypeScript 7 checks for the app, Canvas MCP and exam-paper scripts, the root
+`lint:all` runs the comment check, ESLint, the repository layout test, the i18n
+audit, TypeScript 7 checks for the app, Canvas MCP and exam-paper scripts, the root
 Vitest suite (including TSX tests), the Canvas MCP Vitest suite and the
 exam-paper script tests. All first-party web-app tests under `src/` are TypeScript/TSX.
 ESLint rejects explicit `any`; parse untrusted data as `unknown` and narrow it
@@ -75,11 +75,19 @@ cp .env.e2e.example .env.e2e
 npm run e2e:services:up
 npm run e2e:reset
 npm run test:integration
-# In a second terminal:
-npm run e2e:worker
-npm run e2e:smoke -- --workers=1
-npm run e2e:services:down
 ```
+
+For browser tests, keep the services up and run `npm run e2e:worker` in a
+second terminal. Leave it running while you run the smoke suite in the first:
+
+```bash
+npm run e2e:smoke -- --workers=1
+```
+
+Stop the worker with Ctrl+C when finished. Run `npm run e2e:services:down` to
+remove the services and their volumes, even if you skipped the browser tests.
+The mock environment uses the same services, so resetting or removing them also
+clears its data.
 
 A linked git worktree gets its own ports, containers and data for these services
 and the app, so several can run at once. The example env files keep the default
