@@ -95,7 +95,7 @@ export default function PersonalAiSection({ platformModel }: { platformModel: st
         <input
           type="radio"
           name="ai-service"
-          className="size-4 shrink-0 accent-accent"
+          className="size-4 shrink-0 accent-accent dark:[color-scheme:dark]"
           checked={state?.active === id}
           disabled={!usable || pending}
           onChange={() => void act("PATCH", { active: id }, id === PLATFORM_AI ? null : id)}
