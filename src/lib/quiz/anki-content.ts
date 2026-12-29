@@ -96,8 +96,8 @@ function parseOghmaFields(fields: string[]): AnkiQuizFields | null {
 }
 
 function clozeFields(template: string, target: number): [string, string] | null {
-  const tokens = /\{\{c(\d{1,5})::|::|\}\}/gi;
-  const stack: { number: number; answer: string[]; hint: string[]; inHint: boolean }[] = [];
+  const tokens = /\{\{c(,*\d[\d,]*)::|::|\}\}/gi;
+  const stack: { active: boolean; answer: string[]; hint: string[]; inHint: boolean }[] = [];
   const front: string[] = [];
   const answers: string[] = [];
   const append = (part: string) => {
@@ -111,12 +111,13 @@ function clozeFields(template: string, target: number): [string, string] | null 
     offset = token.index + token[0].length;
     if (token[1]) {
       if (stack.length === 16) return null;
-      stack.push({ number: Number(token[1]), answer: [], hint: [], inHint: false });
+      const cards = token[1].split(",").map(Number);
+      stack.push({ active: cards.includes(target), answer: [], hint: [], inHint: false });
     } else if (token[0] === "}}" && stack.length) {
       const current = stack.pop();
       if (!current) return null;
       const answer = current.answer.join("");
-      if (current.number === target) {
+      if (current.active) {
         answers.push(answer);
         append(`[${current.hint.join("") || "…"}]`);
       } else {
