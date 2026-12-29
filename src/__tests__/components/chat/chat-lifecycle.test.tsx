@@ -17,6 +17,9 @@ vi.mock("@/lib/notes/hooks/use-i18n", () => ({
 vi.mock("@/components/chat/chat-markdown", () => ({
   default: ({ children }: { children: string }) => <p>{children}</p>,
 }));
+vi.mock("@/lib/markdown/lazy-renderer", () => ({
+  loadMarkdownRenderer: async () => undefined,
+}));
 vi.mock("@/components/chat/chat-splash", () => ({
   default: () => <p>New chat suggestions</p>,
 }));
