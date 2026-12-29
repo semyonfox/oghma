@@ -1,4 +1,4 @@
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { streamText, type ModelMessage } from "ai";
 import { getActiveSpan, SPAN_STATUS_ERROR } from "@sentry/core";
 import { createParagraphSseWriter } from "@/lib/chat/paragraph-stream";
@@ -476,7 +476,7 @@ export async function processChatGeneration(
       code: SPAN_STATUS_ERROR,
       message: "internal_error",
     });
-    const keyFailure = PersonalOpenRouterKeyError.from(error)?.userMessage;
+    const keyFailure = PersonalAiError.from(error)?.userMessage;
     const detail = error instanceof Error ? error.message : String(error);
     logger.error("Background chat generation failed", {
       generationId,

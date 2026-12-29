@@ -100,12 +100,39 @@ artifact cleanup.
 - The private `server-stacks` runbook remains the sole recovery source.
 - Retired credentials are revoked, not merely unused.
 
-## Personal OpenRouter keys
+## Personal AI keys
 
-Implemented in migration `095_personal_openrouter_key.sql`. AI Settings verifies a key before saving it, and can test or remove a saved key. Verification calls [OpenRouter's key info endpoint](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key). It checks authentication and any reported key limit without generating a response. It cannot confirm account-wide credit or access to the configured model.
+In AI Settings a person can save a key for OpenRouter, Anthropic or OpenAI and switch between the saved keys and OghmaNotes AI. The services live in one table, `src/lib/personal-ai.ts`, with a fixed address, model, key header and error rules for each. There are no custom addresses, because the server would then call any URL a person typed.
 
-Personal keys use the same per-user encryption as Canvas credentials. The app and worker use the authenticated user or claimed job owner to select the encrypted value. The generation request decrypts it just before calling OpenRouter. The settings route exposes only configuration and verification metadata. Removing the key or deactivating the account clears the encrypted value and its metadata. Already-started generations may finish with the key they selected.
+| Service | Model | What it keeps |
+| --- | --- | --- |
+| OpenRouter | The server's configured model | Every request asks for zero data retention |
+| Anthropic | `claude-sonnet-5-6` | [Normally deleted within 30 days, flagged content up to 2 years](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) |
+| OpenAI | `gpt-6-luna` with `store: false` | [Abuse logs normally up to 30 days](https://developers.openai.com/api/docs/guides/your-data) |
 
-A configured personal key pays for chat, including answers over retrieved notes, quiz generation and assistance, section summaries and cards, and study-map topic and exam-paper generation. The optional generative study classifier also uses it. Personal study-map requests bypass shared generation caches. The configured model and OpenRouter zero-data-retention requirements apply to personal requests. Embeddings, any reranking, the dedicated Jev decision API and Marker use platform credentials.
+Zero data retention applies to OpenRouter only. A normal Anthropic or OpenAI key doesn't have it.
 
-A rejected or unfunded personal key fails that generation. The platform key becomes eligible again when the personal key is removed. After adding credits or adjusting an exhausted key limit, test the saved key in AI Settings before retrying quiz generation.
+Saving or testing a key sends one tiny real request to the chosen model, billed to that key. A key with no credit or no access to the model fails there. A balance that is nearly empty can still pass the test and run out later.
+
+Personal keys use the same per-user encryption as Canvas credentials. The app and worker decrypt the key just before each request and check that it hasn't been removed or replaced, so a running generation stops at its next request. Switching service applies to the next generation. The settings route returns only which service is in use, when a key last worked and why it last failed. Removing a key or deleting the account clears the encrypted value and its metadata.
+
+The service in use pays for chat, including answers over retrieved notes, quiz generation and assistance, section summaries and cards, assignment explanations, and study-map topic and exam-paper generation. The optional generative study classifier also uses it. Personal study-map requests bypass shared generation caches. Embeddings, any reranking, the dedicated Jev decision API and Marker use platform credentials.
+
+A rejected or unfunded key fails that generation, says why and offers the switch to OghmaNotes AI. It never switches by itself.
+
+### Thinking and limits
+
+Callers describe reasoning in OpenRouter's terms and `src/lib/user-llm.ts` translates it. Claude Sonnet 5.6 can't turn thinking off, so off becomes its lowest effort. Thinking counts towards the output limit on both services, so the limit is raised to 25,000 tokens.
+
+### Migration and rollback
+
+Migration `112_personal_ai_services.sql` only adds columns to `app.login`. OpenRouter keys stay in the columns from migration 095, and an empty `ai_service` means a saved OpenRouter key is used, as before.
+
+To roll back, deploy the previous version and leave the columns in place. That version ignores the choice and the new keys, so anyone with a saved OpenRouter key goes back to using it. It also won't clear Anthropic or OpenAI keys when an account is deleted, so if the rollback lasts, clear them:
+
+```sql
+UPDATE app.login
+SET anthropic_key = NULL, anthropic_key_verified_at = NULL, anthropic_key_error = NULL,
+    openai_key = NULL, openai_key_verified_at = NULL, openai_key_error = NULL
+WHERE anthropic_key IS NOT NULL OR openai_key IS NOT NULL;
+```

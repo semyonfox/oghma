@@ -1,5 +1,6 @@
 "use client";
 
+import { AiError } from "@/components/ai/ai-error";
 import { userMessage } from "@/lib/user-message";
 import { useState } from "react";
 import type { z } from "zod";
@@ -119,7 +120,7 @@ export default function StudyExams({
       </p>
     ) : jobError && !queued.has(noteId) ? (
       <p role="alert" className="mt-2 text-sm text-error-700 dark:text-error-300">
-        Analysis failed: {jobError}
+        Analysis failed: <AiError message={jobError} />
       </p>
     ) : null;
   }

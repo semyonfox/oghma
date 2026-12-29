@@ -1,4 +1,4 @@
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import sql from "@/database/pgsql";
 import { generateQuestion } from "./generate";
 import { nextBloomLevel, pickQuestionType } from "./bloom";
@@ -153,7 +153,7 @@ export async function generateBatch(
     for (const r of results) {
       if (r.status === "fulfilled") {
         generated += r.value;
-      } else if (r.reason instanceof PersonalOpenRouterKeyError) {
+      } else if (r.reason instanceof PersonalAiError) {
         keyRejected = true;
       } else {
         logger.error("background quiz generation failed for chunk", {

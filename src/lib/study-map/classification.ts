@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { generateText } from "ai";
 import { z } from "zod";
 import { OPENROUTER_PRIVACY } from "@/lib/ai-config";
-import { isStudyMock, jevApiKey, studyClassifier } from "./config";
+import { isStudyMock, jevApiKey, parseModelJson, studyClassifier } from "./config";
 import { splitSourcePassages } from "./evidence";
 import {
   classificationSchema,
@@ -483,7 +483,7 @@ async function generativeBatch(
   });
   let json: unknown;
   try {
-    json = JSON.parse(result.text);
+    json = parseModelJson(result.text);
   } catch {
     throw new Error("Study classifier returned invalid JSON.");
   }

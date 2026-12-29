@@ -1,4 +1,4 @@
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   parseJsonObject,
@@ -56,7 +56,7 @@ export const POST = withErrorHandler(
       if (!text) return tracedError("No useful reply", 502);
       return NextResponse.json({ text });
     } catch (error) {
-      const keyFailure = PersonalOpenRouterKeyError.from(error);
+      const keyFailure = PersonalAiError.from(error);
       if (keyFailure) throw keyFailure;
       if (error instanceof QuizAssistUnavailableError) {
         return tracedError("AI is not configured", 503);

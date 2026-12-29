@@ -8,7 +8,7 @@ import { generateSectionQuestion } from "@/lib/quiz/generate";
 import { evaluateAchievements } from "@/lib/achievements/engine";
 import { generateText } from "ai";
 import { createUserLlm } from "@/lib/user-llm";
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import type { BloomLevel } from "@/lib/quiz/types";
 
 interface SectionSource {
@@ -70,7 +70,7 @@ export async function runSectionAction(userId: string, noteId: string, key: stri
       prompt: section.text,
       maxOutputTokens: 4096,
     }).catch((error: unknown) => {
-      throw PersonalOpenRouterKeyError.from(error) ?? error;
+      throw PersonalAiError.from(error) ?? error;
     });
     if (reply.finishReason === "length" || !reply.text.trim()) throw new ApiError(502, "Could not generate a complete summary");
     summary = `# ${title}\n\n${reply.text.trim()}\n\n[Source](/notes/${source.text_note_id})\n`;

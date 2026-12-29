@@ -54,8 +54,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: "ai", label: "AI Settings", icon: SparklesIcon, subtitle: "Model and Canvas access controls", keywords: "provider chat permission assistant",
     rows: [
-      { id: "ai-model", label: "Model", keywords: "ai gpt claude which version" },
-      { id: "openrouter-key", label: "OpenRouter API key", keywords: "own credits token billing" },
+      { id: "ai-model", label: "AI service", keywords: "ai model gpt claude which version switch" },
+      { id: "ai-keys", label: "Your own AI keys", keywords: "byok api key openrouter anthropic claude openai gpt own credits token billing" },
       { id: "canvas-in-chat", label: "Canvas In Chat", keywords: "ai access permission grades courses allow" },
     ],
   },
