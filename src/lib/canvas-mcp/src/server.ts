@@ -1,13 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import {
-    CallToolRequestSchema,
-    ListToolsRequestSchema,
-    type CallToolResult,
-    type Tool,
-} from "@modelcontextprotocol/sdk/types.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
+import { isSpecType, Server, type CallToolResult, type Tool } from "@modelcontextprotocol/server";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { toJSONSchema } from "zod";
 import { CanvasClient, type FetchLike } from "./canvas/client.ts";
@@ -21,15 +14,9 @@ export function createCanvasMcpServer(canvas: CanvasClient, tools: ToolDef[] = a
         { capabilities: { tools: {} } },
     );
 
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({
-        tools: tools.map((t) => ({
-            name: t.name,
-            description: t.description,
-            inputSchema: toMcpInputSchema(t.inputSchema),
-        })),
-    }));
+    server.setRequestHandler("tools/list", async () => ({ tools: tools.map(toMcpTool) }));
 
-    server.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
+    server.setRequestHandler("tools/call", async (req): Promise<CallToolResult> => {
         const tool = tools.find((t) => t.name === req.params.name);
         if (!tool) return errorResult(`Unknown tool: ${req.params.name}`);
 
@@ -54,35 +41,14 @@ function errorResult(text: string): CallToolResult {
     return { content: [{ type: "text", text }], isError: true };
 }
 
-function toMcpInputSchema(schema: ToolDef["inputSchema"]): Tool["inputSchema"] {
-    const jsonSchema = toJSONSchema(schema, { io: "input" });
-    if (jsonSchema.type !== "object") {
-        throw new TypeError("Canvas MCP tool input schemas must be objects");
-    }
-
-    const { properties, required, ...metadata } = jsonSchema;
-    const inputSchema: Tool["inputSchema"] = { ...metadata, type: "object" };
-
-    if (properties !== undefined) {
-        const entries: Array<[string, unknown]> = Object.entries(properties);
-        if (!entries.every((entry): entry is [string, object] => isObject(entry[1]))) {
-            throw new TypeError("Canvas MCP tool properties must be JSON Schema objects");
-        }
-        inputSchema.properties = Object.fromEntries(entries);
-    }
-
-    if (required !== undefined) {
-        if (!Array.isArray(required) || !required.every((value) => typeof value === "string")) {
-            throw new TypeError("Canvas MCP required properties must be strings");
-        }
-        inputSchema.required = required;
-    }
-
-    return inputSchema;
-}
-
-function isObject(value: unknown): value is object {
-    return typeof value === "object" && value !== null;
+function toMcpTool(tool: ToolDef): Tool {
+    const definition: unknown = {
+        name: tool.name,
+        description: tool.description,
+        inputSchema: toJSONSchema(tool.inputSchema, { io: "input" }),
+    };
+    if (!isSpecType.Tool(definition)) throw new TypeError(`${tool.name} has a schema MCP cannot list`);
+    return definition;
 }
 
 export type CredentialResult =
@@ -166,15 +132,14 @@ export function createRequestHandler(cfg: Config, fetch?: FetchLike) {
         // request gets its own server and transport. leaving out
         // sessionIdGenerator is what makes it stateless
         const server = createCanvasMcpServer(canvas);
-        const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
+        const transport = new NodeStreamableHTTPServerTransport({ enableJsonResponse: true });
         res.on("close", () => {
             void transport.close().catch(() => {});
             void server.close().catch(() => {});
         });
 
         try {
-            // the SDK's optional callbacks are not typed for exactOptionalPropertyTypes
-            await server.connect(transport as Transport);
+            await server.connect(transport);
             await transport.handleRequest(req, res);
         } catch (err) {
             console.error(JSON.stringify({ msg: "mcp request failed", error: err instanceof Error ? err.message : String(err) }));
