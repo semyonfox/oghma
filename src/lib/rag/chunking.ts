@@ -4,7 +4,7 @@
 
 import { getRagChunkSize } from "@/lib/ai-config";
 
-const HARD_LIMIT_MULTIPLIER = 2;
+export const MAX_CHUNK_SIZE_MULTIPLIER = 2;
 const CLAUSE_BOUNDARY_CHARACTERS = [".", ",", ";", ":"];
 
 function splitAtBestBoundary(segment: string, chunkLimit: number): number {
@@ -18,7 +18,7 @@ function splitAtBestBoundary(segment: string, chunkLimit: number): number {
 }
 
 function splitOversizedSegment(segment: string, chunkSize: number): string[] {
-  const hardLimit = chunkSize * HARD_LIMIT_MULTIPLIER;
+  const hardLimit = chunkSize * MAX_CHUNK_SIZE_MULTIPLIER;
   const chunks: string[] = [];
   let remaining = segment.trim();
 

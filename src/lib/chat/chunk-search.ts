@@ -2,7 +2,8 @@ import logger from "@/lib/logger";
 import sql from "@/database/pgsql";
 import { embedText } from "@/lib/rag/embeddings";
 import { searchChunkVectors } from "@/lib/qdrant";
-import { getChatMaxDistance } from "@/lib/ai-config";
+import { getChatMaxDistance, getRagChunkSize } from "@/lib/ai-config";
+import { MAX_CHUNK_SIZE_MULTIPLIER } from "@/lib/rag/chunking";
 import { Metrics } from "@/lib/metrics";
 import { hydrateOwnedNoteChunks } from "@/lib/rag/owned-note-chunks";
 import { likeContains } from "@/lib/utils/like";
@@ -40,8 +41,11 @@ interface NoteSearchRow {
   snippet: string;
 }
 
-function normalizeSnippet(text: string): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, 400);
+function normalizePassage(text: string): string {
+  return text
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, getRagChunkSize() * MAX_CHUNK_SIZE_MULTIPLIER);
 }
 
 export async function searchChatChunks({
@@ -68,7 +72,7 @@ export async function searchChatChunks({
       noteId,
       title,
       chunkId,
-      text: normalizeSnippet(text),
+      text: normalizePassage(text),
       source,
     });
   };
