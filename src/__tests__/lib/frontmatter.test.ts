@@ -62,7 +62,7 @@ describe("quoted tags", () => {
   });
 
   it("unescapes the YAML quoting Obsidian writes", () => {
-    expect(readTags(["---", "tags:", '  - "a\\"b"', "  - 'it''s'", "---", ""].join("\n"))).toEqual(['a"b', "it's"]);
+    expect(readTags(["---", "tags:", '  - "a\\"b"', "  - 'rock ''n'' roll'", "---", ""].join("\n"))).toEqual(['a"b', "rock 'n' roll"]);
   });
 });
 

@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   objects: new Map<string, Buffer>(),
   replaceNoteEmbeddings: vi.fn(),
   extract: vi.fn(),
+  afterReading: vi.fn(),
+  generateQuestion: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -19,6 +21,18 @@ vi.mock("@/lib/rag/indexing", async (original) => ({
   ...await original<typeof import("@/lib/rag/indexing")>(),
   replaceNoteEmbeddings: mocks.replaceNoteEmbeddings,
 }));
+vi.mock("@/lib/quiz/generate", () => ({ generateQuestion: mocks.generateQuestion }));
+vi.mock("@/lib/vault/zip-stream", async (original) => {
+  const actual = await original<typeof import("@/lib/vault/zip-stream")>();
+  return {
+    ...actual,
+    processVaultZipStream: async (...args: Parameters<typeof actual.processVaultZipStream>) => {
+      const result = await actual.processVaultZipStream(...args);
+      await mocks.afterReading();
+      return result;
+    },
+  };
+});
 vi.mock("@/lib/marker/serverless", () => ({ markerQueueEnabled: () => false, submitMarkerJob: vi.fn() }));
 vi.mock("@/lib/marker/ocr", () => ({ extractWithMarker: mocks.extract }));
 vi.mock("@/lib/storage/init", () => ({
@@ -121,6 +135,8 @@ beforeEach(async () => {
   userId = randomUUID();
   mocks.objects.clear();
   mocks.replaceNoteEmbeddings.mockReset().mockResolvedValue(1);
+  mocks.afterReading.mockReset();
+  mocks.generateQuestion.mockReset().mockResolvedValue({});
   mocks.extract.mockReset().mockResolvedValue({
     text: "# Extracted", chunks: ["Extracted"], images: {}, metadata: null, pageRange: null,
   });
@@ -231,6 +247,41 @@ describe("interrupted vault import", () => {
     expect(await report(retry.jobId)).toMatchObject({ status: "complete", total: FILES.length, tooLarge: film });
     await expectOneCopyOfEverything();
   }, 90_000);
+
+  it.each(["preview", "import"])("stops when a cancel lands after the last file of the %s", async (stage) => {
+    const message = stage === "preview" ? await upload() : await uploadAndConfirm();
+    mocks.afterReading.mockImplementationOnce(() => fixture`
+      UPDATE app.canvas_import_jobs SET cancel_requested_at = NOW() WHERE id = ${message.jobId}::uuid
+    `);
+
+    await processVaultImport(message);
+
+    expect(await jobStatus(message.jobId)).toBe("cancelled");
+  });
+
+  it("asks for the quiz questions again when the worker dies while they are written", async () => {
+    const message = await uploadAndConfirm();
+    mocks.replaceNoteEmbeddings.mockImplementationOnce((noteId: string) => fixture`
+      INSERT INTO app.chunks (id, document_id, user_id, text)
+      VALUES (${randomUUID()}::uuid, ${noteId}::uuid, ${userId}::uuid, 'text')
+    `);
+    const dying = new Promise<void>((asked) => {
+      mocks.generateQuestion.mockImplementation(() => { asked(); return new Promise(() => {}); });
+    });
+    void processVaultImport(message);
+    await dying;
+
+    mocks.generateQuestion.mockReset().mockResolvedValue({});
+    vi.resetModules();
+    const next = await import("@/lib/vault/import-worker");
+    const { default: nextSql } = await import("@/database/pgsql");
+    await next.processVaultImport(message);
+    await nextSql.end();
+    vi.resetModules();
+
+    expect(mocks.generateQuestion).toHaveBeenCalled();
+    expect(await jobStatus(message.jobId)).toBe("complete");
+  });
 
   it("leaves a job alone when the worker that started it recorded no entries", async () => {
     const message = await upload();
