@@ -29,12 +29,18 @@ domains/tokens they may use.
 
 The server itself does **not** provide:
 
-- application-layer caller authentication;
+- per-caller authentication;
 - OAuth or user identity;
 - per-tool authorization or feature flags;
 - human-confirmation prompts;
 - audit logging;
 - tenant isolation beyond selecting credentials for one request.
+
+`CANVAS_MCP_AUTH_TOKEN` is one token shared by all callers. When it is set, every
+`POST` must send it, but it does not show who the caller is. Canvas access is
+separate and comes from the Canvas token used for the request. Callers who send
+no `X-Canvas-Token` get the server's `CANVAS_API_TOKEN` for its configured
+domain, if one is set, so they all have the same Canvas access.
 
 Do not expose the server directly to the public Internet. Do not treat a
 student token as proof that an arbitrary caller is the student. Instructor and
@@ -80,26 +86,30 @@ or expose them unnecessarily.
 
 ## Requirements
 
-- Node.js 22 or newer
+- Node.js 22 or newer to run the server. Building it from this repository needs
+  `^24.15.0` or `>=26.0.0`, the range in the root `package.json`
 - npm
 - a Canvas user API token and Canvas host for local single-user use, or a
   trusted proxy that supplies them per request
 
 ## Local Trusted Use
 
-The native server calls `listen(port)` without a host argument, so it can bind
-on every available interface. The HTTP client URL below does **not** restrict
-the server to loopback. Prefer the loopback-published Docker example in the
-next section; use the native development server only on an isolated host with
+The native server listens on `127.0.0.1` by default, so other machines can't
+connect to it directly. Any local process still can, and the server accepts any
+caller unless `CANVAS_MCP_AUTH_TOKEN` is set. It refuses to start on a
+non-loopback `CANVAS_MCP_HOST` without that token. If you do use one, add
 firewall rules that prevent untrusted access.
 
-From this directory, for an isolated native run:
+The build and type check use the compiler installed at the repository root, which
+also has the server's dependencies. For an isolated native run, start from the
+repository root:
 
 ```bash
+npm ci
+cd src/lib/canvas-mcp
 cp .env.example .env
 # Fill CANVAS_API_TOKEN and CANVAS_DOMAIN in the ignored .env file.
 chmod 600 .env
-npm install
 npm run build
 node --env-file=.env dist/index.js
 ```
@@ -143,8 +153,9 @@ has been added.
 | `PORT` | No | `3001` | HTTP listen port |
 | `LOG_LEVEL` | No | `info` | Parsed log level: `debug`, `info`, `warn`, or `error` |
 
-If neither the request nor environment supplies both token and domain, the
-server returns `401` before making a Canvas request.
+If neither the request nor the environment supplies a domain, the server returns
+`400`. If there is a domain but no token to use with it, the server returns
+`401`. Both happen before any Canvas request.
 
 ## Credential Modes
 
@@ -169,7 +180,8 @@ without its own `X-Canvas-Token` gets `401`, so the server's token is never
 sent to a caller-chosen host.
 
 This is a credential-passthrough mechanism, **not multi-tenant
-authentication**. On loopback the server does not authenticate the caller, and a caller
+authentication**. On loopback the server accepts any caller
+unless `CANVAS_MCP_AUTH_TOKEN` is set, and a caller
 with their own token can still point it at any public host name. A non-loopback
 bind requires `Authorization: Bearer` matching `CANVAS_MCP_AUTH_TOKEN`. Use it only when a trusted upstream service has already authenticated
 the user, authorized the Canvas account, constrained the destination, and

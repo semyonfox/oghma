@@ -193,16 +193,19 @@ parameters and the exact zero-scale conditions in
 [Serverless parameters](https://docs.vast.ai/guides/serverless/serverless-parameters)
 and [managing scale](https://docs.vast.ai/guides/serverless/managing-scale).
 
-`MARKER_DISPATCH_CONCURRENCY=1` means one Oghma request is offered to Vast at a
-time when exactly one dispatch consumer is running. Remaining work stays
-visible in Oghma's queue and database. Keep one consumer replica at launch. If
-the general Node worker is later scaled horizontally, run a designated
-singleton worker deployment with
-`MARKER_DISPATCH_CONSUMER_ENABLED=true` and set it to `false` on the other
-replicas; otherwise concurrency is multiplied per process. Increase Vast
-`max_workers` and repeat the failure/cost gate before increasing the
-singleton's dispatch limit, or the extra requests only create a second hidden
-backlog.
+Keep one worker replica at launch. `MARKER_DISPATCH_CONCURRENCY=1` allows one
+request at a time per dispatch consumer, so more replicas multiply that limit.
+Remaining work stays visible in Oghma's queue and database.
+
+You can't turn off the consumer alone on extra replicas. With
+`MARKER_DISPATCH_CONSUMER_ENABLED=false`, the
+[health check](../../scripts/worker-healthcheck.ts) only
+[passes](../../src/lib/marker/worker-config.ts) if
+`MARKER_SERVERLESS_DISPATCH_ENABLED` and `MARKER_OCR_ENABLED` are also `false`.
+That replica then never sends the files it imports to serverless OCR.
+
+Increase Vast `max_workers` and repeat the failure/cost gate before raising the
+dispatch limit, or the extra requests only create a second hidden backlog.
 
 ## Worker capacity profiles
 
