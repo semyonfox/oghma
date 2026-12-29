@@ -3,6 +3,7 @@
 import { userMessage } from "@/lib/user-message";
 import { useEffect, useId, useState } from "react";
 import { z } from "zod";
+import { AiError } from "@/components/ai/ai-error";
 import { explanationSchema, type Explanation } from "@/lib/canvas/assignment-file-explanation";
 import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-conflict";
 import { CanvasLink, DownloadLink, type AssignmentFile } from "./assignment-file";
@@ -56,7 +57,7 @@ function FileExplanation({ assignmentId, noteId }: { assignmentId: string; noteI
         {loading && <p role="status">{t("Loading...")}</p>}
         {error && (
           <div role="alert" className="text-error-700 dark:text-error-300">
-            <p>{t(error)}</p>
+            <p><AiError message={error} /></p>
             <button type="button" onClick={showExplanation} className="min-h-11 text-accent underline">{t("Try again")}</button>
           </div>
         )}

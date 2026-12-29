@@ -59,7 +59,7 @@ vi.mock("@/lib/marketing/events", () => ({
 }));
 
 import { processChatGeneration } from "@/lib/chat/generate-background";
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 
 describe("background chat durability", () => {
   const spans: StreamedSpanJSON[] = [];
@@ -410,7 +410,7 @@ describe("background chat durability", () => {
   });
 
   it("publishes a personal-key credit failure without requeuing generation", async () => {
-    const failure = new PersonalOpenRouterKeyError(402);
+    const failure = new PersonalAiError("openrouter", 402);
     mocks.buildLlmCall.mockRejectedValueOnce(Object.assign(
       new Error("The AI SDK retried before OpenRouter rejected the key"),
       { lastError: failure },

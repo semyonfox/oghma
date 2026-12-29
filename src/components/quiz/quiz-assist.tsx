@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { LightBulbIcon, SparklesIcon } from "@heroicons/react/20/solid";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { openRouterKeyErrors } from "@/lib/openrouter-key-status";
+import { AiError } from "@/components/ai/ai-error";
+import { parsePersonalAiMessage } from "@/lib/personal-ai";
 import type { QuizAssistMode } from "@/lib/quiz/assist";
 import QuizMarkdown from "./quiz-markdown";
 
@@ -11,7 +12,7 @@ type AssistState =
   | { status: "idle" }
   | { status: "loading"; mode: QuizAssistMode }
   | { status: "done"; mode: QuizAssistMode; text: string }
-  | { status: "failed"; mode: QuizAssistMode; keyError?: 401 | 402 };
+  | { status: "failed"; mode: QuizAssistMode; message: string };
 
 const LABEL_KEYS: Record<QuizAssistMode, string> = {
   hint: "quiz.assist.hint",
@@ -45,16 +46,17 @@ export default function QuizAssist({ questionId, modes }: QuizAssistProps) {
         body: JSON.stringify({ mode }),
         signal: controller.signal,
       });
-      const data: unknown = response.ok ? await response.json() : null;
+      const data: unknown = await response.json();
       const text = data && typeof data === "object" ? Reflect.get(data, "text") : null;
+      const error = data && typeof data === "object" ? Reflect.get(data, "error") : null;
       if (controller.signal.aborted) return;
       setState(
         typeof text === "string" && text.trim()
           ? { status: "done", mode, text }
-          : { status: "failed", mode, keyError: response.status === 422 ? 401 : response.status === 402 ? 402 : undefined },
+          : { status: "failed", mode, message: parsePersonalAiMessage(error) ? String(error) : "quiz.assist.failed" },
       );
     } catch {
-      if (!controller.signal.aborted) setState({ status: "failed", mode });
+      if (!controller.signal.aborted) setState({ status: "failed", mode, message: "quiz.assist.failed" });
     }
   };
 
@@ -84,7 +86,7 @@ export default function QuizAssist({ questionId, modes }: QuizAssistProps) {
           <p className="text-sm text-text-tertiary">{t("quiz.assist.loading")}</p>
         )}
         {state.status === "failed" && (
-          <p className="text-sm text-text-secondary">{t(state.keyError ? openRouterKeyErrors[state.keyError] : "quiz.assist.failed")}</p>
+          <p className="text-sm text-text-secondary"><AiError message={state.message} /></p>
         )}
         {state.status === "done" && (
           <div className="rounded-radius-lg bg-surface-elevated px-4 py-3 text-base leading-relaxed text-text-secondary">

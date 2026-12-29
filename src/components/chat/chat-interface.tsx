@@ -14,6 +14,7 @@ import {
   PointerEvent,
 } from "react";
 import { PaperAirplaneIcon, StopCircleIcon, DocumentTextIcon, FolderIcon } from "@heroicons/react/24/outline";
+import { AiError } from "@/components/ai/ai-error";
 import useNoteStore from "@/lib/notes/state/note";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useChatStream } from "@/lib/chat/hooks/use-chat-stream";
@@ -528,7 +529,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
           )}
           {error && (
             <p role="alert" className="text-xs text-error-700 dark:text-error-300 px-1">
-              {error}
+              <AiError key={error} message={error} />
             </p>
           )}
           <div ref={bottomRef} />
@@ -639,7 +640,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
             {error && (
               <div className="flex justify-center">
                 <p role="alert" className="text-xs text-error-700 dark:text-error-300 bg-error-500/10 border border-error-500/20 px-3 py-2 rounded-radius-lg">
-                  {error}
+                  <AiError key={error} message={error} />
                 </p>
               </div>
             )}

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { isOpenRouterKeyErrorMessage } from "@/lib/openrouter-key-status";
+import { AiError } from "@/components/ai/ai-error";
+import { parsePersonalAiMessage } from "@/lib/personal-ai";
 import { encodeSectionKey } from "@/lib/notes/sections";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -41,7 +42,7 @@ export default function NoteSections({ noteId, revision }: { noteId: string; rev
       if (!response.ok) {
         const data = z.object({ error: z.string() }).safeParse(await response.json());
         const message = data.success ? data.data.error : null;
-        setError(isOpenRouterKeyErrorMessage(message) ? message : "sections.error");
+        setError(message && parsePersonalAiMessage(message) ? message : "sections.error");
         return;
       }
       const result = resultSchema.parse(await response.json());
@@ -54,7 +55,7 @@ export default function NoteSections({ noteId, revision }: { noteId: string; rev
   return (
     <section className="space-y-2">
       <h4 className="text-xs font-medium text-text-tertiary">{t("sections.title")}</h4>
-      {error && <p role="alert" className="text-xs text-error-700 dark:text-error-400">{t(error)}</p>}
+      {error && <p role="alert" className="text-xs text-error-700 dark:text-error-400"><AiError message={error} /></p>}
       <ul className="space-y-2">
         {sections.map((section, index) => (
           <li key={section.key} className="rounded-radius-md border border-border-subtle p-2 text-sm text-text-secondary">

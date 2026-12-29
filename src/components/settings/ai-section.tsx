@@ -6,10 +6,8 @@ import { toast } from "sonner";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useSettingsStore } from "@/lib/notes/state/ui/settings";
 import * as Headless from "@headlessui/react";
-import OpenRouterKeySection from "./openrouter-key-section";
+import PersonalAiSection from "./personal-ai-section";
 import {
-  cn,
-  inputClass,
   neutralChipClass,
   saveBtnClass,
   unsavedChipClass,
@@ -84,30 +82,7 @@ export default function AISection() {
       }
     >
       <SettingsCardBody className="space-y-5">
-        <div {...settingRow("ai-model")}>
-          <label
-            htmlFor="ai-model"
-            className="block text-sm/6 font-medium text-text"
-          >
-            {t("Model")}
-          </label>
-          <p className="text-xs text-text-tertiary">
-            {t("Powers chat, search, and study features.")}
-          </p>
-          <div className="mt-2">
-            <input
-              id="ai-model"
-              className={cn(inputClass, "font-mono")}
-              value={activeModel}
-              readOnly
-            />
-          </div>
-          <p className="mt-1.5 text-xs text-text-tertiary">
-            {t("Server-managed during beta.")}
-          </p>
-        </div>
-
-        <OpenRouterKeySection />
+        <PersonalAiSection platformModel={activeModel} />
       </SettingsCardBody>
 
       <form onSubmit={handleSave}>

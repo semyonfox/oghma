@@ -1,5 +1,5 @@
 import { createUserLlm } from "@/lib/user-llm";
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { BLOOM_NAMES, BLOOM_DESCRIPTIONS, QUIZ_GENERATION_MAX_FAILURES } from "./types";
 import type {
   BloomLevel,
@@ -329,7 +329,7 @@ async function callLLM(userId: string, prompt: string, chunkId: string): Promise
     maxRetries: 3,
     providerOptions: { openrouter: { reasoning } },
   }).catch((error: unknown) => {
-    throw PersonalOpenRouterKeyError.from(error) ?? error;
+    throw PersonalAiError.from(error) ?? error;
   });
   logger.info("quiz generation usage", {
     chunkId,
@@ -508,7 +508,7 @@ export async function generateQuestion(
     });
     reply = await callLLM(userId, prompt, chunkId);
   } catch (err) {
-    if (err instanceof PersonalOpenRouterKeyError) throw err;
+    if (err instanceof PersonalAiError) throw err;
     logger.error("quiz generation LLM call failed", {
       chunkId,
       error: err,

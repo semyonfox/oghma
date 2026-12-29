@@ -1,4 +1,5 @@
 
+import { AiError } from "@/components/ai/ai-error";
 import {
   useEffect,
   useRef,
@@ -552,7 +553,7 @@ export function ModuleWorkspace({
                 {job.noteId
                   ? ` · ${snapshot.materials.find((material) => material.noteId === job.noteId)?.title || "Material"}`
                   : ""}
-                : {job.error || "Processing failed. Try again."}
+                : <AiError message={job.error || "Processing failed. Try again."} />
               </li>
             ))}
           </ul>

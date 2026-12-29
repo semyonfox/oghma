@@ -8,6 +8,7 @@ import {
   SparklesIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
+import { translateAiError } from "@/components/ai/ai-error";
 import type { Message } from "./chat-interface";
 import ActionConfirmation from "./action-confirmation";
 import ChatMarkdown from "./chat-markdown";
@@ -30,6 +31,7 @@ const AssistantBody: FC<{
   const presentation = partitionMessageParts(parts);
   const answer = presentation.answer.filter((part) => part.type === "text");
   const errors = parts.filter((part) => part.type === "error");
+  const { t } = useI18n();
   return (
     <>
       <WorkLog
@@ -61,7 +63,7 @@ const AssistantBody: FC<{
           key={`error-${index}`}
           className="my-1 rounded-radius-md border border-error-500/25 bg-error-500/10 px-2.5 py-2 text-xs text-error-700 dark:text-error-300"
         >
-          {part.text}
+          {translateAiError(t, part.text)}
         </div>
       ))}
     </>

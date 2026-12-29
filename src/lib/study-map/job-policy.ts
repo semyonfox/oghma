@@ -1,4 +1,4 @@
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { z } from "zod";
 import { ApiError } from "@/lib/api-errors";
 import { isCurrentAnchor } from "./evidence";
@@ -60,7 +60,7 @@ export interface JobInput {
 /** the message stored on a failed job; provider bodies and stack traces never reach it */
 export function failureMessage(error: unknown, aborted: boolean): string {
   if (aborted) return messages.lease;
-  const keyFailure = PersonalOpenRouterKeyError.from(error);
+  const keyFailure = PersonalAiError.from(error);
   if (keyFailure) return keyFailure.userMessage;
   if (error instanceof StudyJobError) return error.message;
   if (error instanceof ApiError) {

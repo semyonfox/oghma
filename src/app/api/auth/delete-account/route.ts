@@ -49,7 +49,14 @@ export const DELETE = withErrorHandler(async (request) => {
         canvas_domain = NULL,
         openrouter_key = NULL,
         openrouter_key_verified_at = NULL,
-        openrouter_key_error = NULL
+        openrouter_key_error = NULL,
+        anthropic_key = NULL,
+        anthropic_key_verified_at = NULL,
+        anthropic_key_error = NULL,
+        openai_key = NULL,
+        openai_key_verified_at = NULL,
+        openai_key_error = NULL,
+        ai_service = NULL
       WHERE user_id = ${user.user_id}::uuid
         AND deleted_at IS NULL
     `;

@@ -1,4 +1,5 @@
-import { personalOpenRouterKeyError, readOpenRouterKeyStatus } from "@/lib/openrouter-key";
+import { PLATFORM_AI } from "@/lib/personal-ai";
+import { PersonalAiError, readPersonalAiState } from "@/lib/personal-ai-keys";
 import { requireExam, examScopeNotes, loadExamPlans } from "@/lib/quiz/exams";
 import { resolveTimeZone, dateKeyInTimeZone } from "@/lib/quiz/time-zone";
 import { NextRequest, NextResponse, after } from "next/server";
@@ -166,10 +167,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   );
   const batchKey = `${userId}:${JSON.stringify(filter)}`;
   const canGenerate = uncoveredChunkIds.length + levelUpChunkIds.length > 0;
-  const keyStatus = canGenerate ? await readOpenRouterKeyStatus(userId) : null;
-  const keyFailure = personalOpenRouterKeyError(
-    keyStatus?.status === "invalid" ? 401 : keyStatus?.status === "insufficient-credits" ? 402 : null,
-  );
+  const ai = canGenerate ? await readPersonalAiState(userId) : null;
+  const service = ai && ai.active !== PLATFORM_AI ? ai.active : null;
+  const failure = service && ai?.keys[service]?.failure;
+  const keyFailure = service && failure ? new PersonalAiError(service, failure) : null;
   if (canGenerate && !keyFailure && !inFlightBatches.has(batchKey)) {
     inFlightBatches.add(batchKey);
     try {

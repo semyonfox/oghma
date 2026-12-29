@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { LlmThinkingMode } from "@/lib/ai-config";
 import { CHAT_RATE_LIMITED_MESSAGE, toFriendlyChatError } from "@/lib/friendly-errors";
-import { isOpenRouterKeyErrorMessage } from "@/lib/openrouter-key-status";
+import { parsePersonalAiMessage } from "@/lib/personal-ai";
 import {
   normalizeMessageParts,
   type Message,
@@ -532,8 +532,9 @@ export function useChatStream(
       });
       const reconciled = await reconcileDurableSession(operation);
       if (!isCurrent(operation)) return;
-      if (isOpenRouterKeyErrorMessage(errMsg)) {
-        setError(t(errMsg));
+      if (parsePersonalAiMessage(errMsg)) {
+        // kept in its original wording, which is how the screen knows to offer the switch
+        setError(errMsg);
       } else {
         const friendlyMessage = toFriendlyChatError(errMsg);
         setError(
@@ -616,7 +617,7 @@ export function useChatStream(
         const reconciled = await reconcileDurableSession(operation);
         if (!isCurrent(operation)) return;
         const message = error instanceof Error ? error.message : null;
-        setError(t(isOpenRouterKeyErrorMessage(message) ? message : "error.something_went_wrong"));
+        setError(message && parsePersonalAiMessage(message) ? message : t("error.something_went_wrong"));
         if (reconciled) {
           onStreamComplete?.(sessionIdRef.current, generationId);
         } else if (sessionIdRef.current) {
