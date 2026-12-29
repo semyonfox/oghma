@@ -2,6 +2,9 @@
 
 // preview modal - shows note preview on hover/click
 // ported from Notea (MIT License) - MUI Popover replaced with Tailwind floating panel
+import SheetHandle from "@/components/navigation/sheet-handle";
+import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+
 import { FC, useEffect, useState } from "react";
 import usePortalStore from "@/lib/notes/state/portal";
 import Link from "next/link";
@@ -31,6 +34,7 @@ function parsePreview(id: string, value: unknown): ReadyPreview | null {
 const PreviewModal: FC = () => {
   const { t } = useI18n();
   const { preview } = usePortalStore();
+  const { ref: attachSwipe, style: swipeStyle } = useSwipeDismiss({ open: preview.visible, onClose: () => preview.close() });
   const previewId = preview.data?.id;
   const [previewNote, setPreviewNote] = useState<PreviewNote | null>(null);
 
@@ -70,11 +74,13 @@ const PreviewModal: FC = () => {
 
   return (
     <div
+      ref={attachSwipe}
       className="fixed z-50 w-72 max-h-48 bg-surface-overlay rounded-radius-lg shadow-float ring-1 ring-border overflow-hidden"
-      style={{ top, left }}
+      style={{ top, left, ...swipeStyle }}
       onMouseEnter={() => preview.cancelClose()}
       onMouseLeave={() => preview.close()}
     >
+      <SheetHandle />
       {current?.status === "error" ? (
         <div className="p-3">
           <p role="alert" className="text-sm text-error-700 dark:text-error-300">

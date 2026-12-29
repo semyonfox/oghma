@@ -1,10 +1,11 @@
 "use client";
 
-import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { Dialog, DialogBackdrop, DialogTitle } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import useSwipeDismiss from "./use-swipe-dismiss";
+import SheetPanel from "./sheet-panel";
+import SheetHandle from "./sheet-handle";
 import useMediaQuery from "@/lib/hooks/use-media-query";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
@@ -34,12 +35,7 @@ export default function MobileDrawer({
 }: MobileDrawerProps) {
   const { t } = useI18n();
   const wide = useMediaQuery("(min-width: 640px)") === true;
-  const swipe = useSwipeDismiss({
-    open,
-    onClose,
-    direction: wide ? side : "down",
-    breakpoint: 1024,
-  });
+
 
   return (
     <Dialog
@@ -59,8 +55,8 @@ export default function MobileDrawer({
             side === "left" ? "sm:left-0" : "sm:right-0",
           )}
         >
-          <DialogPanel
-            {...swipe}
+          <SheetPanel
+            open={open} onClose={onClose} direction={wide ? side : "down"} breakpoint={1024}
             transition
             className={clsx(
               "flex h-[88dvh] w-full flex-col overscroll-contain rounded-t-radius-2xl bg-sidebar pb-[var(--safe-bottom)] shadow-float ring-1 ring-border transition-[transform,translate,opacity] duration-200 ease-out data-leave:duration-160 data-closed:translate-y-full data-closed:opacity-0 motion-reduce:transition-none",
@@ -71,11 +67,8 @@ export default function MobileDrawer({
               panelClassName,
             )}
           >
-            <div
-              aria-hidden="true"
-              className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border-strong sm:hidden"
-            />
-            <div className="flex min-h-14 shrink-0 items-center gap-3 border-b border-border-subtle px-4 py-1">
+            <SheetHandle />
+            <div data-sheet-drag className="touch-none select-none flex min-h-14 shrink-0 items-center gap-3 border-b border-border-subtle px-4 py-1">
               <DialogTitle className="min-w-0 flex-1 truncate text-lg font-semibold text-text">
                 {title}
               </DialogTitle>
@@ -89,7 +82,7 @@ export default function MobileDrawer({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-hidden overscroll-contain">{children}</div>
-          </DialogPanel>
+          </SheetPanel>
         </div>
       </div>
     </Dialog>

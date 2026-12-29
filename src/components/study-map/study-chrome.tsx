@@ -1,15 +1,9 @@
 "use client";
 
+import { Menu, MenuItems } from "@/components/navigation/swipe-popups";
+
 import { useEffect, useRef, type ReactNode } from "react";
-import {
-  Menu,
-  MenuButton,
-  MenuHeading,
-  MenuItem,
-  MenuItems,
-  MenuSection,
-  MenuSeparator,
-} from "@headlessui/react";
+import { MenuButton, MenuHeading, MenuItem, MenuSection, MenuSeparator } from "@headlessui/react";
 import {
   CheckIcon,
   ChevronDownIcon,

@@ -1,3 +1,5 @@
+import SheetHandle from "@/components/navigation/sheet-handle";
+import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import type { CSSProperties } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
@@ -37,11 +39,14 @@ export function FlowConnectDialog({
   model,
   saveLink,
 }: FlowConnectDialogProps) {
+  const swipe = useSwipeDismiss({ open: true, onClose: () => setConnect(null) });
   return (
     <div
+      {...swipe}
       data-flow-overlay
       className="absolute left-1/2 top-16 z-40 w-[min(440px,calc(100%-1.5rem))] -translate-x-1/2 rounded-radius-xl border border-border-subtle bg-surface-overlay p-3 text-sm shadow-float"
     >
+      <SheetHandle />
       {!connect.to ? (
         <div className="flex items-center gap-2">
           <p className="text-text-secondary">
@@ -171,17 +176,20 @@ export function FlowPreview({
   weekOptions,
   splitOut,
 }: FlowPreviewProps) {
+  const { ref: attachSwipe, style: swipeStyle } = useSwipeDismiss({ open: true, onClose: closePreview });
   return (
     <div
       data-flow-overlay
       role="dialog"
       aria-label={`Preview of ${previewPlaced.item.title}`}
       className="study-glass study-glass-blur absolute z-40 overflow-y-auto rounded-[18px] p-4"
-      style={previewStyle}
+      ref={attachSwipe}
+      style={{ ...previewStyle, ...swipeStyle }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <div className="flex items-start gap-2">
+      <SheetHandle />
+      <div data-sheet-drag className="min-h-11 touch-none select-none flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <ItemHeader placed={previewPlaced} />
         </div>

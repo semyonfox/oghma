@@ -1,16 +1,9 @@
 "use client";
 
+import { Menu, MenuItems } from "@/components/navigation/swipe-popups";
+
 import { useState } from "react";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-} from "@headlessui/react";
+import { Dialog, DialogBackdrop, DialogPanel, DialogTitle, MenuButton, MenuItem } from "@headlessui/react";
 import {
   CalendarDaysIcon,
   EllipsisHorizontalIcon,

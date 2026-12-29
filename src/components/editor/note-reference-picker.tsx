@@ -1,5 +1,8 @@
 "use client";
 
+import SheetHandle from "@/components/navigation/sheet-handle";
+import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { z } from "zod";
@@ -25,6 +28,7 @@ export default function NoteReferencePicker({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const swipe = useSwipeDismiss({ open: true, onClose });
   const id = useId();
   const [query, setQuery] = useState("");
   const [notes, setNotes] = useState<NoteOption[] | null>(null);
@@ -88,6 +92,7 @@ export default function NoteReferencePicker({
 
   return (
     <div
+      {...swipe}
       className="rounded-radius-lg border border-border bg-surface-elevated p-2"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -97,7 +102,8 @@ export default function NoteReferencePicker({
         }
       }}
     >
-      <div className="flex items-center gap-1">
+      <SheetHandle />
+      <div data-sheet-drag className="min-h-11 touch-none select-none flex items-center gap-1">
         <input
           autoFocus
           role="combobox"

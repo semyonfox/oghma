@@ -1,6 +1,8 @@
 "use client";
 
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
+
+import { PopoverButton } from "@headlessui/react";
 import { ArrowUpTrayIcon, DocumentPlusIcon, FolderPlusIcon, PlusIcon } from "@heroicons/react/24/outline";
 import type { ComponentType, SVGProps } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";

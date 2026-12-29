@@ -1,9 +1,11 @@
 "use client";
 
+import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
+
 import { userMessage } from "@/lib/user-message";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { PopoverButton } from "@headlessui/react";
 import {
   CheckIcon,
   ChevronDownIcon,

@@ -39,7 +39,6 @@ vi.mock("@/lib/notes/state/assignments", () => ({
     selector({ createAssignment: mocks.create, updateAssignment: mocks.update }),
 }));
 vi.mock("sonner", () => ({ toast: { success: mocks.success } }));
-vi.mock("@/components/navigation/use-swipe-dismiss", () => ({ default: () => ({}) }));
 
 beforeEach(() => {
   vi.clearAllMocks();

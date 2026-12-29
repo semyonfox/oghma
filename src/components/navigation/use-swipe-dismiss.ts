@@ -1,8 +1,23 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import useMediaQuery from "@/lib/hooks/use-media-query";
 
-/** Only claims an outward, single-finger drag that no child scroller needs. */
+interface DragEvent {
+  target: EventTarget | null;
+  touches: ArrayLike<{ identifier: number; clientX: number; clientY: number }>;
+  timeStamp: number;
+  cancelable: boolean;
+  preventDefault: () => void;
+}
+
+/** only the handle and title bar can start a dismissal */
 export default function useSwipeDismiss({
   open,
   onClose,
@@ -14,6 +29,8 @@ export default function useSwipeDismiss({
   direction?: "down" | "left" | "right";
   breakpoint?: number;
 }) {
+  const reducedMotion =
+    useMediaQuery("(prefers-reduced-motion: reduce)") === true;
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const [offset, setOffset] = useState(0);
   // a dismissed panel stays where the finger let go and fades from there.
@@ -23,7 +40,9 @@ export default function useSwipeDismiss({
   const [leaving, setLeaving] = useState(false);
   // Parent updates, including streamed replies, must not reset an active drag.
   const closeRef = useRef(onClose);
-  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   // a reopened panel starts at rest before it paints
   useLayoutEffect(() => {
@@ -34,11 +53,20 @@ export default function useSwipeDismiss({
 
   useEffect(() => {
     if (!panel || !open) return;
-    // new listeners lose any drag in progress
+    // a newly mounted popup may reuse this hook after its last dismissal
     setOffset(0);
+    setLeaving(false);
     const horizontal = direction !== "down";
     const sign = direction === "left" ? -1 : 1;
-    let gesture: { id: number; x: number; y: number; target: HTMLElement; claimed: boolean } | null = null;
+    let gesture: {
+      id: number;
+      x: number;
+      y: number;
+      lastTime: number;
+      lastDistance: number;
+      velocity: number;
+      claimed: boolean;
+    } | null = null;
     let distance = 0;
     const reset = () => {
       gesture = null;
@@ -46,65 +74,136 @@ export default function useSwipeDismiss({
       setOffset(0);
       setLeaving(false);
     };
-    const start = (event: TouchEvent) => {
+    const start = (event: DragEvent) => {
       reset();
       const target = event.target;
       if (
-        window.innerWidth >= breakpoint || event.touches.length !== 1 ||
-        !(target instanceof HTMLElement) ||
-        target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="slider"], [data-swipe-ignore]') ||
+        window.innerWidth >= breakpoint ||
+        event.touches.length !== 1 ||
+        !(target instanceof Element) ||
+        !target.closest("[data-sheet-drag]") ||
+        panel.closest('[role="alertdialog"]') ||
+        target.closest(
+          'button, a, input, textarea, select, [contenteditable="true"], [role="slider"], [data-swipe-ignore]',
+        ) ||
         window.getSelection()?.isCollapsed === false
-      ) return;
+      )
+        return;
       const touch = event.touches[0];
-      gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, target, claimed: false };
+      gesture = {
+        id: touch.identifier,
+        x: touch.clientX,
+        y: touch.clientY,
+        lastTime: event.timeStamp,
+        lastDistance: 0,
+        velocity: 0,
+        claimed: false,
+      };
     };
-    const move = (event: TouchEvent) => {
+    const move = (event: DragEvent) => {
       if (!gesture) return;
-      if (event.touches.length !== 1 || window.getSelection()?.isCollapsed === false) {
+      if (
+        event.touches.length !== 1 ||
+        window.getSelection()?.isCollapsed === false
+      ) {
         reset();
         return;
       }
       const touch = event.touches[0];
-      if (touch.identifier !== gesture.id) { reset(); return; }
+      if (touch.identifier !== gesture.id) {
+        reset();
+        return;
+      }
       const dx = touch.clientX - gesture.x;
       const dy = touch.clientY - gesture.y;
       const outward = (horizontal ? dx : dy) * sign;
       const across = horizontal ? dy : dx;
       if (!gesture.claimed) {
         if (Math.max(Math.abs(outward), Math.abs(across)) < 8) return;
-        if (outward <= 0 || outward < Math.abs(across) * 1.25) { reset(); return; }
-        // Let text/code carousels scroll horizontally. A sheet can be pulled
-        // down from its content only when every enclosing scroller is at top.
-        for (let node: HTMLElement | null = gesture.target; node; node = node.parentElement) {
-          const style = getComputedStyle(node);
-          if (horizontal
-            ? /auto|scroll/.test(style.overflowX) && node.scrollWidth > node.clientWidth
-            : /auto|scroll/.test(style.overflowY) && node.scrollTop > 0) {
-            reset();
-            return;
-          }
-          if (node === panel) break;
+        if (outward <= 0 || outward < Math.abs(across) * 1.25) {
+          reset();
+          return;
         }
-        if (!event.cancelable) { reset(); return; }
+        if (!event.cancelable) {
+          reset();
+          return;
+        }
         gesture.claimed = true;
       }
-      if (!event.cancelable) { reset(); return; }
+      if (!event.cancelable) {
+        reset();
+        return;
+      }
       event.preventDefault();
       distance = Math.max(0, outward);
+      const elapsed = event.timeStamp - gesture.lastTime;
+      if (elapsed > 0)
+        gesture.velocity = (distance - gesture.lastDistance) / elapsed;
+      gesture.lastTime = event.timeStamp;
+      gesture.lastDistance = distance;
       setOffset(distance * sign);
     };
-    const end = (event: TouchEvent) => {
+    const end = (event: DragEvent) => {
       if (!gesture) return;
-      const dismiss = gesture.claimed && distance >= 64;
+      const flick =
+        distance >= 24 &&
+        gesture.velocity >= 0.5 &&
+        event.timeStamp - gesture.lastTime < 100;
+      const dismiss = gesture.claimed && (distance >= 64 || flick);
       // Avoid a synthetic click on an action underneath the departing panel.
       if (gesture.claimed && event.cancelable) event.preventDefault();
-      if (!dismiss) { reset(); return; }
+      if (!dismiss) {
+        reset();
+        return;
+      }
       window.getSelection()?.removeAllRanges();
       gesture = null;
       distance = 0;
       setLeaving(true);
       closeRef.current();
     };
+    // mouse and pen use the same boundary as touch, including in browser tests
+    const pointerTouch = (event: PointerEvent, ending = false) => ({
+      target: event.target,
+      touches: ending
+        ? []
+        : [
+            {
+              identifier: event.pointerId,
+              clientX: event.clientX,
+              clientY: event.clientY,
+            },
+          ],
+      timeStamp: event.timeStamp,
+      cancelable: event.cancelable,
+      preventDefault: () => event.preventDefault(),
+    });
+    const pointerStart = (event: PointerEvent) => {
+      if (
+        event.pointerType === "touch" ||
+        event.button !== 0 ||
+        !event.isPrimary
+      )
+        return;
+      start(pointerTouch(event));
+      if (gesture && event.target instanceof Element)
+        event.target.setPointerCapture(event.pointerId);
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") move(pointerTouch(event));
+    };
+    const pointerEnd = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") end(pointerTouch(event, true));
+    };
+    panel.addEventListener("pointerdown", pointerStart);
+    panel.addEventListener("pointermove", pointerMove);
+    panel.addEventListener("pointerup", pointerEnd);
+    panel.addEventListener("pointercancel", reset);
+    // touch releases capture before touchend, which owns touch dismissal
+    const lostCapture = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" && gesture) reset();
+    };
+    panel.addEventListener("lostpointercapture", lostCapture);
     panel.addEventListener("touchstart", start, { passive: true });
     // React's delegated touch handlers are passive in Android WebView.
     // This local listener cancels only a drag we have positively identified.
@@ -112,6 +211,11 @@ export default function useSwipeDismiss({
     panel.addEventListener("touchend", end, { passive: false });
     panel.addEventListener("touchcancel", reset);
     return () => {
+      panel.removeEventListener("pointerdown", pointerStart);
+      panel.removeEventListener("pointermove", pointerMove);
+      panel.removeEventListener("pointerup", pointerEnd);
+      panel.removeEventListener("pointercancel", reset);
+      panel.removeEventListener("lostpointercapture", lostCapture);
       panel.removeEventListener("touchstart", start);
       panel.removeEventListener("touchmove", move);
       panel.removeEventListener("touchend", end);
@@ -120,10 +224,20 @@ export default function useSwipeDismiss({
   }, [panel, open, direction, breakpoint]);
 
   // a parent that refuses the close (say mid-save) gets its panel back at rest
-  const style: CSSProperties | undefined = offset && !(leaving && open) ? {
-    transform: direction === "down" ? `translateY(${offset}px)` : `translateX(${offset}px)`,
-    // only a live drag skips the transition, a closing panel still fades
-    ...(open && !leaving ? { transitionDuration: "0ms" } : {}),
-  } : undefined;
+  const style: CSSProperties | undefined =
+    offset && !(leaving && open)
+      ? {
+          transform:
+            direction === "down"
+              ? `translateY(${offset}px)`
+              : `translateX(${offset}px)`,
+          // only a live drag skips the transition, a closing panel still fades
+          ...(open && !leaving ? { transitionDuration: "0ms" } : {}),
+        }
+      : {
+          transition: reducedMotion
+            ? "none"
+            : "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1.1), opacity 150ms ease-out",
+        };
   return { ref: setPanel, style };
 }

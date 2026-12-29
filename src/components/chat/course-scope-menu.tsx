@@ -1,8 +1,10 @@
 "use client";
 
+import { Menu, MenuItems } from "@/components/navigation/swipe-popups";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { MenuButton, MenuItem } from "@headlessui/react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { treeAPI } from "@/lib/notes/api/tree";

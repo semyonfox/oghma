@@ -1,6 +1,8 @@
 "use client";
 
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
+
+import { PopoverButton } from "@headlessui/react";
 import {
   ArrowDownTrayIcon,
   CheckIcon,

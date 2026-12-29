@@ -1,5 +1,8 @@
 "use client";
 
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
+
 import { reportTelemetry } from "@/lib/marketing/client";
 
 import {
@@ -376,11 +379,12 @@ export default function GlobalSearchModal() {
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-[800px] overflow-hidden rounded-radius-xl border border-border bg-surface-overlay shadow-float">
+              <SheetPanel open={visible} onClose={handleClose} className="w-full max-w-[800px] overflow-hidden rounded-radius-xl border border-border bg-surface-overlay shadow-float">
+                <SheetHandle />
                 <Dialog.Title className="sr-only">
                   {t("Search OghmaNotes")}
                 </Dialog.Title>
-                <div className="flex items-center border-b border-border px-4 py-3">
+                <div data-sheet-drag className="min-h-11 touch-none select-none flex items-center border-b border-border px-4 py-3">
                   <MagnifyingGlassIcon
                     className={`h-5 w-5 shrink-0 ${loading ? "animate-pulse text-accent" : "text-text-tertiary"}`}
                   />
@@ -658,7 +662,7 @@ export default function GlobalSearchModal() {
                   <span>↵ {t("open")}</span>
                   <span className="ml-auto">esc {t("close")}</span>
                 </div>
-              </Dialog.Panel>
+              </SheetPanel>
             </Transition.Child>
           </div>
         </div>

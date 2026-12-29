@@ -232,7 +232,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   }
 
   return (
-    <CalendarDialog open onClose={close} title={t("Plan study time")} closeDisabled={busy}>
+    <CalendarDialog open onClose={close} title={t("Plan study time")} closeDisabled={busy} dirty={status === "edited"}>
       <div
         className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4 max-lg:[&_button]:min-h-11"
         style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}

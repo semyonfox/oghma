@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
+import { Dialog, DialogTitle } from "@headlessui/react";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
-import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { CourseSetting } from "@/lib/notes/state/courses";
 
@@ -302,15 +303,15 @@ export function CourseVisibilityDialog({
   onClose,
   ...props
 }: CourseVisibilityDialogProps) {
-  const swipe = useSwipeDismiss({ open, onClose });
   const { t } = useI18n();
 
   return (
     <Dialog open={open} onClose={onClose} className="relative z-[70]">
       <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" aria-hidden="true" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel {...swipe} className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-2xl border border-border bg-surface-overlay shadow-float sm:max-w-2xl sm:rounded-radius-2xl">
-          <div className="flex items-start justify-between border-b border-border-subtle px-5 py-4">
+        <SheetPanel open={open} onClose={onClose} className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-2xl border border-border bg-surface-overlay shadow-float sm:max-w-2xl sm:rounded-radius-2xl">
+          <SheetHandle />
+          <div data-sheet-drag className="touch-none select-none min-h-11 flex items-start justify-between border-b border-border-subtle px-5 py-4">
             <div>
               <DialogTitle className="font-serif text-lg font-semibold tracking-tight text-text">
                 {t("Manage course visibility")}
@@ -334,7 +335,7 @@ export function CourseVisibilityDialog({
           >
             <CourseVisibilityManager {...props} />
           </div>
-        </DialogPanel>
+        </SheetPanel>
       </div>
     </Dialog>
   );

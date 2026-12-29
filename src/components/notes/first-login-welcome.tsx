@@ -2,7 +2,9 @@
 
 import { useEffect, useId, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { Dialog, DialogBackdrop, DialogTitle } from "@headlessui/react";
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useWorkspaceSession } from "@/components/providers/workspace-lifecycle-provider";
 import { isValidUUID } from "@/lib/utils/uuid";
@@ -81,11 +83,12 @@ export default function FirstLoginWelcome() {
     >
       <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel
+        <SheetPanel open={noteId !== null && !saving} onClose={() => void choose()}
           aria-describedby={descriptionId}
           className="w-full max-w-md rounded-t-radius-lg border border-border bg-surface-overlay p-6 shadow-float sm:rounded-radius-lg"
         >
-          <DialogTitle className="font-serif text-2xl font-semibold tracking-tight text-text">
+          <SheetHandle />
+          <DialogTitle data-sheet-drag className="min-h-11 touch-none select-none font-serif text-2xl font-semibold tracking-tight text-text">
             {t("Welcome to OghmaNotes")}
           </DialogTitle>
           <p id={descriptionId} className="mt-3 text-sm leading-6 text-text-secondary">
@@ -123,7 +126,7 @@ export default function FirstLoginWelcome() {
               {t("Skip")}
             </button>
           </div>
-        </DialogPanel>
+        </SheetPanel>
       </div>
     </Dialog>
   );
