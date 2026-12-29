@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
@@ -40,6 +41,7 @@ export default function CalendarDialog({
           data-testid="calendar-dialog-panel"
           className={`flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:rounded-radius-lg ${className}`}
         >
+          <SheetHandle />
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
             <DialogTitle className="truncate text-sm font-medium text-text-secondary">
               {title}

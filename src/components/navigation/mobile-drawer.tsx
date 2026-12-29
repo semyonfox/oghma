@@ -4,6 +4,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/re
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
 import type { ReactNode } from "react";
+import SheetHandle from "./sheet-handle";
 import useSwipeDismiss from "./use-swipe-dismiss";
 import useMediaQuery from "@/lib/hooks/use-media-query";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -71,10 +72,7 @@ export default function MobileDrawer({
               panelClassName,
             )}
           >
-            <div
-              aria-hidden="true"
-              className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-border-strong sm:hidden"
-            />
+            <SheetHandle />
             <div className="flex min-h-14 shrink-0 items-center gap-3 border-b border-border-subtle px-4 py-1">
               <DialogTitle className="min-w-0 flex-1 truncate text-lg font-semibold text-text">
                 {title}

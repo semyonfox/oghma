@@ -2,11 +2,13 @@
 
 import { userMessage } from "@/lib/user-message";
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import SheetHandle from "@/components/navigation/sheet-handle";
+import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useMediaQuery from "@/lib/hooks/use-media-query";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useSaveIndicatorStore, { saveIndicatorKey } from "@/lib/notes/state/save-indicator";
@@ -356,6 +358,11 @@ function TagEditorPanel({
   const { t } = useI18n();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const panelRef = useRef<HTMLDivElement>(null);
+  const { ref: swipeRef, style: swipeStyle } = useSwipeDismiss({ open: !isDesktop, onClose, breakpoint: 768 });
+  const setPanel = useCallback((node: HTMLDivElement | null) => {
+    panelRef.current = node;
+    swipeRef(node);
+  }, [swipeRef]);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(anchor);
   const single = targets.length === 1;
   const oneCourse = single || targets.every((target) => target.courseId !== null && target.courseId === targets[0].courseId);
@@ -487,7 +494,7 @@ function TagEditorPanel({
 
   const panel = (
     <div
-      ref={panelRef}
+      ref={setPanel}
       role="dialog"
       aria-modal="false"
       aria-label={t("Edit tags")}
@@ -497,8 +504,9 @@ function TagEditorPanel({
           ? "max-h-[70dvh] w-80 rounded-radius-lg"
           : "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-radius-xl pb-[var(--safe-bottom)]"
       }`}
-      style={isDesktop && position ? { left: position.x, top: position.y } : undefined}
+      style={isDesktop && position ? { left: position.x, top: position.y } : swipeStyle}
     >
+      <SheetHandle className="md:hidden" />
       <div className="flex items-start gap-2 border-b border-border-subtle px-3 py-2">
         <div className="min-w-0 flex-1">
           <h2 className="break-words text-sm font-semibold">{title}</h2>

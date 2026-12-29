@@ -41,6 +41,13 @@ export default function useSwipeDismiss({
     let gesture: { id: number; x: number; y: number; target: HTMLElement; claimed: boolean } | null = null;
     let distance = 0;
     const reset = () => {
+      if (distance > 0 && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        const axis = horizontal ? "X" : "Y";
+        panel.animate?.(
+          [{ transform: `translate${axis}(${distance * sign}px)` }, { transform: "none" }],
+          { duration: 160, easing: "ease-out" },
+        );
+      }
       gesture = null;
       distance = 0;
       setOffset(0);

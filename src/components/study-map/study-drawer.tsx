@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 
 const closeClass =
@@ -113,6 +114,7 @@ export default function StudyDrawer({
           {...swipe}
           className={`flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-radius-xl border border-border-subtle bg-surface text-text sm:rounded-radius-xl ${wide ? "max-w-2xl" : "max-w-lg"}`}
         >
+          <SheetHandle />
           {header ? (
             <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle py-2 pl-4 pr-2">
               <DialogTitle

@@ -5,6 +5,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/re
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore, { type CalendarExam } from "@/lib/notes/state/calendar";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
@@ -74,6 +75,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
           {...swipe}
           className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:max-w-sm sm:rounded-radius-lg"
         >
+          <SheetHandle />
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
             <DialogTitle className="text-sm font-medium text-text-secondary">
               {exam ? t("Exam") : t("exam.add")}

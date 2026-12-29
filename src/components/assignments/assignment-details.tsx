@@ -12,6 +12,7 @@ import { submissionDetails, type SubmissionDetails, type SubmissionReceipt } fro
 import type { StudentAssignment } from "@/lib/canvas-mcp/src/tools/coursework";
 import { syncNativeReminders } from "@/lib/native-app";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { isRtlLocale } from "@/locales";
@@ -226,6 +227,7 @@ export default function AssignmentDetails({
           className="relative flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-radius-xl border border-border bg-surface-overlay text-text shadow-float sm:h-[min(44rem,calc(100dvh-2rem))] sm:max-w-2xl sm:rounded-radius-xl"
         >
           <div inert={!!file} className="flex min-h-0 flex-1 flex-col">
+            <SheetHandle />
             <div className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-x-3 whitespace-nowrap">

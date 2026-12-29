@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useWorkspaceSession } from "@/components/providers/workspace-lifecycle-provider";
+import SheetHandle from "@/components/navigation/sheet-handle";
+import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import { isValidUUID } from "@/lib/utils/uuid";
 
 export default function FirstLoginWelcome() {
@@ -73,6 +75,8 @@ export default function FirstLoginWelcome() {
       });
   };
 
+  const swipe = useSwipeDismiss({ open: noteId !== null, onClose: () => void choose() });
+
   return (
     <Dialog
       open={noteId !== null}
@@ -82,9 +86,13 @@ export default function FirstLoginWelcome() {
       <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
         <DialogPanel
+          {...swipe}
           aria-describedby={descriptionId}
           className="w-full max-w-md rounded-t-radius-lg border border-border bg-surface-overlay p-6 shadow-float sm:rounded-radius-lg"
         >
+          <div className="-mt-6 mb-4 sm:hidden">
+            <SheetHandle />
+          </div>
           <DialogTitle className="font-serif text-2xl font-semibold tracking-tight text-text">
             {t("Welcome to OghmaNotes")}
           </DialogTitle>

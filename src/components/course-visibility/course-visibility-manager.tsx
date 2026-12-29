@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { CourseSetting } from "@/lib/notes/state/courses";
@@ -310,6 +311,7 @@ export function CourseVisibilityDialog({
       <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" aria-hidden="true" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
         <DialogPanel {...swipe} className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-2xl border border-border bg-surface-overlay shadow-float sm:max-w-2xl sm:rounded-radius-2xl">
+          <SheetHandle />
           <div className="flex items-start justify-between border-b border-border-subtle px-5 py-4">
             <div>
               <DialogTitle className="font-serif text-lg font-semibold tracking-tight text-text">
