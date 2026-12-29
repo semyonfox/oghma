@@ -115,7 +115,7 @@
   "ingestion/extraction-core.ts": 9,
   "ingestion/import-problem.ts": 2,
   "ingestion/no-text.ts": 2,
-  "logger.ts": 16,
+  "logger.ts": 14,
   "markdown/components/code-block.tsx": 4,
   "markdown/components/mermaid-inline-viewer.tsx": 3,
   "markdown/lazy-renderer.ts": 2,

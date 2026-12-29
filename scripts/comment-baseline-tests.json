@@ -88,7 +88,6 @@
   "lib/global-search-destinations.test.ts": 1,
   "lib/import-cache.test.ts": 1,
   "lib/internal-mcp-auth.test.ts": 1,
-  "lib/logger.test.ts": 3,
   "lib/login-lockout-security-fixture.test.ts": 1,
   "lib/marker-serverless-dispatch.test.ts": 3,
   "lib/mermaid.test.ts": 1,
