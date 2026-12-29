@@ -21,10 +21,20 @@ import MobileDrawer from "@/components/navigation/mobile-drawer";
 import MobileBottomNavigation from "@/components/navigation/mobile-bottom-navigation";
 import CanvasTokenBanner from "@/components/canvas/canvas-token-banner";
 import MobileLibrary from "@/components/notes/mobile-library";
+import StudyHome from "@/components/notes/study-home";
 import FirstLoginWelcome from "@/components/notes/first-login-welcome";
 
 import { resolveNoteRoute } from "@/lib/notes/utils/note-route";
 import { buildFileSpec } from "@/lib/notes/utils/file-spec";
+
+function LibraryLoading() {
+  const { t } = useI18n();
+  return (
+    <div role="status" className="flex h-full items-center justify-center text-sm text-text-secondary">
+      {t("Loading...")}
+    </div>
+  );
+}
 
 const NoteTreePanel = dynamic(
   () => import("@/components/notes/note-tree-panel"),
@@ -91,7 +101,12 @@ export default function NotesWorkspace({
       setRightPanelOpen(false);
     }
   }, [isDesktop, setRightPanelOpen]);
-  const showMobileLibrary = !isTrashView && pathname === "/notes";
+  const atLibrary = !isTrashView && pathname === "/notes";
+  const library = useNoteTreeStore((s) => {
+    if (!s.initLoaded) return s.error ? "error" : "loading";
+    return s.tree.items[s.tree.rootId].children.length > 0 ? "ready" : "empty";
+  });
+  const showStudyHome = atLibrary && !paneAFileId && library === "ready";
 
   const routeKey = `${treeGeneration}:${pathname ?? ""}`;
   const route = resolveNoteRoute(pathname);
@@ -271,15 +286,15 @@ export default function NotesWorkspace({
             <Panel id="note-editor" inert={fillsWindow} minSize="320px" className="flex min-w-0 flex-col">
               <CanvasTokenBanner />
               <main
-                aria-label={isTrashView ? t("Trash") : t("Note editor")}
+                aria-label={isTrashView ? t("Trash") : showStudyHome ? t("Notes") : t("Note editor")}
                 className="min-h-0 w-full flex-1 overflow-hidden bg-background"
               >
-                {!noteDependenciesReady ? (
-                  <div role="status" className="flex h-full items-center justify-center text-sm text-text-tertiary">
-                    {t("Loading...")}
-                  </div>
+                {!noteDependenciesReady || (atLibrary && !paneAFileId && library === "loading") ? (
+                  <LibraryLoading />
                 ) : isTrashView ? (
                   <TrashPage />
+                ) : showStudyHome ? (
+                  <StudyHome />
                 ) : (
                   <MainEditorPane primaryLoading={primaryLoading} />
                 )}
@@ -319,19 +334,17 @@ export default function NotesWorkspace({
             aria-label={
               isTrashView
                 ? t("Trash")
-                : showMobileLibrary
+                : atLibrary
                   ? t("Notes")
                   : t("Note editor")
             }
             className="h-full min-h-0 w-full overflow-hidden bg-background"
           >
             {isDesktop === null || !noteDependenciesReady ? (
-              <div role="status" className="flex h-full items-center justify-center text-sm text-text-tertiary">
-                {t("Loading...")}
-              </div>
+              <LibraryLoading />
             ) : isTrashView ? (
               <TrashPage />
-            ) : showMobileLibrary ? (
+            ) : atLibrary ? (
               <MobileLibrary />
             ) : (
               <MainEditorPane primaryLoading={primaryLoading} />
@@ -339,7 +352,7 @@ export default function NotesWorkspace({
           </main>
         )}
       </div>
-      {(showMobileLibrary || isTrashView) && <MobileBottomNavigation />}
+      {(atLibrary || isTrashView) && <MobileBottomNavigation />}
     </div>
   );
 }
