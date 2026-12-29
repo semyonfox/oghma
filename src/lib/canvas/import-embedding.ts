@@ -306,7 +306,6 @@ export async function processRagPipeline(
         elapsedSecs: (embeddingElapsedMs / 1000).toFixed(2),
       });
 
-      logger.info("note indexing completed");
       return finish({ noteId, chunksStored: count });
     }
 
@@ -396,7 +395,6 @@ export async function processRagPipeline(
       elapsedSecs: (embeddingElapsedMs / 1000).toFixed(2),
     });
 
-    logger.info("note indexing completed");
     return finish({ noteId: mdNoteId, chunksStored: count });
     });
   } catch (error) {
