@@ -219,6 +219,9 @@ export default function PersonalAiSection({ platformModel }: { platformModel: st
       <p className="text-xs text-text-tertiary">
         {t("Used for chat, quizzes, summaries and study maps. With your own key, that service bills you directly.")}
       </p>
+      <p className="mt-1 text-xs text-text-tertiary">
+        {t("Searching your notes, reading imported PDFs and sorting files into study map topics always run on OghmaNotes AI, even with your own key. Anthropic has nothing that can do the search part, and changing it would mean indexing all your notes again.")}
+      </p>
       {state && (
         <ul {...settingRow("ai-keys")} className="mt-3 divide-y divide-border-subtle rounded-radius-md border border-border">
           <li className="px-3">{choice(PLATFORM_AI, "OghmaNotes AI", platformModel, true)}</li>

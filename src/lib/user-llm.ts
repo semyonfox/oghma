@@ -9,7 +9,7 @@ import logger from "@/lib/logger";
 import {
   personalAiMessage,
   personalAiServices,
-  personalKeyFailure,
+  personalAiFailure,
   type PersonalAiServiceId,
 } from "@/lib/personal-ai";
 import {
@@ -117,7 +117,10 @@ function keyedFetch(service: PersonalAiServiceId, getKey: () => string | Promise
   };
 }
 
-/** SDK errors can include the provider's raw response body and request details, so only the reason survives */
+/**
+ * SDK errors can include the provider's raw response body and request details, so only the reason survives.
+ * one worth retrying stays an SDK error, which is how the SDK knows to try again
+ */
 function cleanError(service: PersonalAiServiceId, error: unknown): Error {
   if (error instanceof ApiError) return error;
   const { name, endpoint } = personalAiServices[service];
@@ -125,14 +128,15 @@ function cleanError(service: PersonalAiServiceId, error: unknown): Error {
     return new DOMException(`${name} request aborted`, "AbortError");
   }
   const apiError = APICallError.isInstance(error) ? error : null;
-  const failure = personalKeyFailure(service, apiError?.statusCode, apiError ? apiError.data : error);
-  if (failure) return new PersonalAiError(service, failure);
+  const failure = new PersonalAiError(service, personalAiFailure(service, apiError?.statusCode, apiError ? apiError.data : error));
+  if (!apiError?.isRetryable || (failure.reason !== "limited" && failure.reason !== "failed")) return failure;
   return new APICallError({
-    message: `${name} could not generate a response with your key.`,
+    message: failure.message,
     url: endpoint,
     requestBodyValues: undefined,
-    statusCode: apiError?.statusCode,
-    isRetryable: apiError?.isRetryable ?? false,
+    statusCode: apiError.statusCode,
+    isRetryable: true,
+    cause: failure,
   });
 }
 
@@ -144,7 +148,7 @@ export async function createUserLlm(userId: string) {
 
   const handleError = async (error: unknown) => {
     const cleaned = cleanError(service, error);
-    if (cleaned instanceof PersonalAiError && cleaned.reason !== "declined") {
+    if (cleaned instanceof PersonalAiError && typeof cleaned.reason === "number") {
       await recordKeyResult(saved, cleaned.reason).catch(() => {
         logger.warn("Could not record a personal AI key failure", { service });
       });
@@ -227,8 +231,9 @@ async function testKey(service: PersonalAiServiceId, key: string): Promise<Perso
     return null;
   } catch (error) {
     const cleaned = cleanError(service, error);
-    if (cleaned instanceof PersonalAiError) return cleaned;
-    const answered = APICallError.isInstance(cleaned) && cleaned.statusCode !== undefined && !cleaned.isRetryable;
+    const failure = PersonalAiError.from(cleaned);
+    if (failure && failure.reason !== "failed") return failure;
+    const answered = APICallError.isInstance(error) && error.statusCode !== undefined && !error.isRetryable;
     throw new ApiError(502, personalAiMessage(service, answered ? "refused" : "busy"));
   }
 }
@@ -242,6 +247,7 @@ export async function savePersonalKey(userId: string, service: PersonalAiService
 export async function testSavedKey(userId: string, service: PersonalAiServiceId) {
   const saved = await loadSavedKey(userId, service);
   const failure = await testKey(service, readKey(saved));
-  if (failure && failure.reason !== "declined") await recordKeyResult(saved, failure.reason);
+  if (failure?.reason === "limited") throw failure;
+  if (typeof failure?.reason === "number") await recordKeyResult(saved, failure.reason);
   else await markKeyVerified(saved);
 }

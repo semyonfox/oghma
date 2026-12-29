@@ -18,8 +18,6 @@ import {
   SettingsCardFooter,
 } from "./settings-card";
 
-const FALLBACK_ACTIVE_MODEL = "deepseek/deepseek-v4-flash";
-
 export default function AISection() {
   const { t } = useI18n();
   const settings = useSettingsStore((state) => state.settings);
@@ -28,10 +26,7 @@ export default function AISection() {
   const [savedCanvasAccessEnabled, setSavedCanvasAccessEnabled] =
     useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
-  const activeModel =
-    typeof settings?.ai_model === "string" && settings.ai_model.trim()
-      ? settings.ai_model.trim()
-      : FALLBACK_ACTIVE_MODEL;
+  const activeModel = typeof settings?.ai_model === "string" ? settings.ai_model : "";
 
   useEffect(() => {
     if (typeof settings?.ai_canvas_access !== "boolean") return;

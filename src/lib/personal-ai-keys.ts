@@ -7,6 +7,7 @@ import {
   PLATFORM_AI,
   type ActiveAi,
   type KeyFailureStatus,
+  type PersonalAiFailure,
   type PersonalAiServiceId,
   type PersonalAiState,
 } from "@/lib/personal-ai";
@@ -15,18 +16,17 @@ import {
 export class PersonalAiError extends ApiError {
   constructor(
     public readonly service: PersonalAiServiceId,
-    public readonly reason: KeyFailureStatus | "declined",
+    public readonly reason: PersonalAiFailure,
   ) {
-    super(reason === 402 ? 402 : 422, personalAiMessage(service, reason));
+    // "failed" can be our own bad request, so it stays a server error that gets reported
+    super(reason === 402 ? 402 : reason === "failed" ? 502 : 422, personalAiMessage(service, reason));
   }
 
   static from(error: unknown): PersonalAiError | null {
     if (error instanceof PersonalAiError) return error;
-    // the AI SDK wraps a final non-retryable failure if an earlier attempt retried
-    if (error instanceof Error && "lastError" in error && error.lastError instanceof PersonalAiError) {
-      return error.lastError;
-    }
-    return null;
+    if (!(error instanceof Error)) return null;
+    // the AI SDK wraps the last failure if an earlier attempt retried, and a failure it may retry carries the reason as its cause
+    return PersonalAiError.from("lastError" in error ? error.lastError : error.cause);
   }
 }
 

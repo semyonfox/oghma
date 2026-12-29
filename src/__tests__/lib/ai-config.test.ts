@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateText, streamText, tool } from "ai";
 import { z } from "zod";
 import { encrypt } from "@/lib/crypto";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { createUserLlm } from "@/lib/user-llm";
 import { personalAiMessage, type PersonalAiServiceId } from "@/lib/personal-ai";
 import { buildToolBudgetControls } from "@/lib/chat/tool-budget";
@@ -419,6 +420,11 @@ describe("personal key generation", () => {
     ["anthropic", 401, { type: "authentication_error", message: "invalid x-api-key" }, 401],
     ["openai", 429, { type: "insufficient_quota", code: "insufficient_quota", message: "You exceeded your current quota" }, 402],
     ["openai", 404, { type: "invalid_request_error", code: "model_not_found", message: "no access" }, 403],
+    ["openrouter", 404, { code: 404, message: "No endpoints found that support this model." }, 403],
+    ["openrouter", 403, { code: 403, message: "Key limit exceeded (total limit)." }, 402],
+    ["openrouter", 403, { code: 403, message: "flagged", metadata: { reasons: ["violence"], flagged_input: "x" } }, "declined"],
+    ["openrouter", 402, { code: 402, message: "budget", metadata: { limit_source: "openrouter_in_flight_budget" } }, "limited"],
+    ["anthropic", 400, { type: "invalid_request_error", message: "prompt is too long" }, "failed"],
   ] as const)("explains a failing %s key (HTTP %s)", async (service, status, error, reason) => {
     credentials(service);
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ type: "error", error }, { status }));
@@ -427,5 +433,21 @@ describe("personal key generation", () => {
     if (!model) throw new Error("expected a model");
     await expect(generateText({ model, prompt: "hello" })).rejects.toMatchObject({ message: personalAiMessage(service, reason) });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["openrouter", 429, { code: 429, message: "Provider returned error" }, "limited"],
+    ["anthropic", 429, { type: "rate_limit_error", message: "slow down" }, "limited"],
+    ["openai", 429, { type: "rate_limit_error", code: "rate_limit_exceeded", message: "slow down" }, "limited"],
+    ["anthropic", 529, { type: "overloaded_error", message: "Overloaded" }, "failed"],
+  ] as const)("retries a passing %s problem (HTTP %s), then says what it was", async (service, status, error, reason) => {
+    credentials(service);
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ type: "error", error }, { status, headers: { "retry-after-ms": "1" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    const thrown = await generateText({ model, prompt: "hello", maxRetries: 1 }).catch((caught: unknown) => caught);
+    expect(PersonalAiError.from(thrown)?.message).toBe(personalAiMessage(service, reason));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
