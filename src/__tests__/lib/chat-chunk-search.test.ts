@@ -62,6 +62,7 @@ describe("searchChatChunks", () => {
         chunkId: "note:11111111-1111-1111-1111-111111111111",
         text: "The OSI model has seven layers.",
         source: "exact-note",
+        link: "/notes/11111111-1111-1111-1111-111111111111",
       },
     ]);
   });
@@ -159,6 +160,7 @@ describe("searchChatChunks", () => {
         chunkId: "88888888-8888-8888-8888-888888888888",
         text: "Routers operate at layer 3.",
         source: "exact",
+        link: "/notes/77777777-7777-7777-7777-777777777777",
       },
     ]);
   });
@@ -224,6 +226,7 @@ describe("searchChatChunks", () => {
         chunkId: "chunk-a-best",
         text: "Best note chunk",
         source: "semantic",
+        link: "/notes/note-a",
       },
       {
         noteId: "note-a",
@@ -231,6 +234,7 @@ describe("searchChatChunks", () => {
         chunkId: "chunk-a-second",
         text: "Lower-ranked duplicate",
         source: "semantic",
+        link: "/notes/note-a",
       },
       {
         noteId: "note-b",
@@ -238,6 +242,7 @@ describe("searchChatChunks", () => {
         chunkId: "chunk-b",
         text: "Second note",
         source: "semantic",
+        link: "/notes/note-b",
       },
     ]);
   });
@@ -296,6 +301,7 @@ describe("searchChatChunks", () => {
         chunkId: "22222222-2222-2222-2222-222222222222",
         text: "Graphs and trees",
         source: "exact",
+        link: "/notes/11111111-1111-1111-1111-111111111111",
       },
     ]);
   });
@@ -401,7 +407,38 @@ describe("searchChatChunks", () => {
         chunkId: "chunk-1",
         text: "Alpha",
         source: "semantic",
+        link: "/notes/note-1",
       },
     ]);
+  });
+
+  it("links a passage to its PDF and marks where each page starts", async () => {
+    vi.mocked(sql)
+      .mockResolvedValueOnce([
+        {
+          note_id: "text-note",
+          title: "Slides.md",
+          chunk_id: "chunk-1",
+          chunk_text: "end of one. Page two",
+        },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          note_id: "text-note",
+          pdf_id: "pdf-note",
+          content: "The end\nof one.\n\nPage two",
+          page_starts: [0, 12],
+        },
+      ]);
+
+    const [hit] = await searchChatChunks({
+      userId: "user-1",
+      query: "page",
+      mode: "exact",
+    });
+
+    expect(hit.link).toBe("/notes/pdf-note");
+    expect(hit.text).toBe("[page 1] end of one. \n[page 2] Page two");
   });
 });

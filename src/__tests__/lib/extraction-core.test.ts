@@ -25,7 +25,7 @@ describe("Marker OCR environment toggle", () => {
       metadata: null,
       pageRange: null,
     });
-    getPdfText.mockResolvedValue({ text: "CPU text layer" });
+    getPdfText.mockResolvedValue({ text: "CPU text layer", pages: [{ num: 1, text: "CPU text layer" }] });
     destroyPdf.mockResolvedValue(undefined);
   });
 

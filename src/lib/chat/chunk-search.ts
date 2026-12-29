@@ -5,7 +5,9 @@ import { searchChunkVectors } from "@/lib/qdrant";
 import { getChatMaxDistance, getRagChunkSize } from "@/lib/ai-config";
 import { MAX_CHUNK_SIZE_MULTIPLIER } from "@/lib/rag/chunking";
 import { Metrics } from "@/lib/metrics";
+import { buildInternalNoteHref } from "@/lib/notes/internal-links";
 import { hydrateOwnedNoteChunks } from "@/lib/rag/owned-note-chunks";
+import { markPdfPages } from "@/lib/rag/pdf-pages";
 import { likeContains } from "@/lib/utils/like";
 
 const MAX_RESULTS = 12;
@@ -19,6 +21,8 @@ export interface ChatChunkHit {
   chunkId: string;
   text: string;
   source: string;
+  /** opens the file the passage came from, not the text extracted from it */
+  link: string;
 }
 
 interface SearchChatChunksParams {
@@ -57,7 +61,7 @@ export async function searchChatChunks({
   if (scopedNoteIds?.length === 0) return [];
   const scoped = !!(scopedNoteIds && scopedNoteIds.length > 0);
   const seenChunkIds = new Set<string>();
-  const results: ChatChunkHit[] = [];
+  const results: FoundPassage[] = [];
 
   const add = (
     noteId: string,
@@ -210,5 +214,46 @@ export async function searchChatChunks({
     void Metrics.searchLatency("exact", Date.now() - exactSearchStartedAt);
   }
 
-  return results.slice(0, MAX_RESULTS);
+  return addSourceLinks(userId, results.slice(0, MAX_RESULTS));
+}
+
+interface PdfSourceRow {
+  note_id: string;
+  pdf_id: string;
+  content: string;
+  page_starts: number[] | null;
+}
+
+type FoundPassage = Omit<ChatChunkHit, "link">;
+
+/** Point each passage at its original PDF, with the pages marked in its text. */
+async function addSourceLinks(
+  userId: string,
+  passages: FoundPassage[],
+): Promise<ChatChunkHit[]> {
+  const noteIds = [...new Set(passages.map((passage) => passage.noteId))];
+  // an edited extraction no longer lines up with the pages it came from
+  const rows = noteIds.length === 0 ? [] : await sql<PdfSourceRow[]>`
+    SELECT text_note.note_id, pdf.note_id AS pdf_id, text_note.content,
+      CASE WHEN text_note.edited_at IS NULL
+        THEN text_note.extraction_coverage->'page_starts' END AS page_starts
+    FROM app.notes text_note
+    JOIN app.notes pdf ON pdf.note_id = text_note.extracted_from_note_id
+    WHERE text_note.note_id = ANY(${noteIds}::uuid[])
+      AND text_note.user_id = ${userId}::uuid
+      AND pdf.user_id = ${userId}::uuid
+      AND pdf.deleted_at IS NULL
+      AND (pdf.title ILIKE '%.pdf' OR text_note.extraction_coverage ? 'page_starts')
+  `;
+  const pdfs = new Map(rows.map((row) => [row.note_id, row]));
+  return passages.map((passage) => {
+    const pdf = pdfs.get(passage.noteId);
+    return {
+      ...passage,
+      text: pdf?.page_starts
+        ? markPdfPages(passage.text, pdf.content, pdf.page_starts)
+        : passage.text,
+      link: buildInternalNoteHref(pdf?.pdf_id ?? passage.noteId),
+    };
+  });
 }

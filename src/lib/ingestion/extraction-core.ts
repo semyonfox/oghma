@@ -3,7 +3,8 @@ import type { PDFParse } from "pdf-parse";
 
 import { processExtractedText } from "@/lib/canvas/text-processing";
 import { chunkText } from "@/lib/rag/chunking";
-import { decodeTextFile } from "@/lib/text-sanitize";
+import { pdfPageStarts } from "@/lib/rag/pdf-pages";
+import { decodeTextFile, sanitizePostgresText } from "@/lib/text-sanitize";
 import { markerOcrEnabled } from "@/lib/marker/config";
 import { extractWithMarker } from "@/lib/marker/ocr";
 import type { MarkerImages } from "@/lib/marker/output";
@@ -18,6 +19,8 @@ export interface ExtractionResult {
   markerMetadata?: unknown;
   // page range marker was asked to extract; null/absent means full document
   pageRange?: string | null;
+  // set for a PDF read from its text layer, so an answer can cite the page
+  pageStarts?: number[];
 }
 
 interface ExtractContentParams {
@@ -34,7 +37,7 @@ function isTextLikeFile(filename: string, mimeType?: string): boolean {
 
 async function extractPdfTextLayer(
   buffer: Buffer,
-): Promise<{ rawText: string; chunks: string[] } | null> {
+): Promise<{ rawText: string; chunks: string[]; pageStarts: number[] } | null> {
   let parser: PDFParse | null = null;
   try {
     const pdfParse = await import("pdf-parse");
@@ -43,7 +46,13 @@ async function extractPdfTextLayer(
     const result = await parser.getText({ pageJoiner: "" });
     const rawText = processExtractedText(result.text);
     if (!rawText) return null;
-    return { rawText, chunks: chunkText(rawText) };
+    return {
+      rawText,
+      chunks: chunkText(rawText),
+      pageStarts: pdfPageStarts(
+        result.pages.map((page) => ({ text: sanitizePostgresText(page.text) })),
+      ),
+    };
   } catch (error) {
     // the converter gets the file next, so this is only worth a warning
     logger.warn("pdf text layer unreadable", { error });
@@ -74,6 +83,7 @@ export async function extractContentFromBuffer({
         rawText: textLayer.rawText,
         chunks: textLayer.chunks,
         source: "pdf-parse",
+        pageStarts: textLayer.pageStarts,
       };
     }
   }

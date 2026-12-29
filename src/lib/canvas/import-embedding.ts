@@ -223,6 +223,7 @@ export async function processRagPipeline(
       markerImages = {},
       markerMetadata = null,
       pageRange = null,
+      pageStarts,
     } = extraction;
     if (source === "skipped" && canQueueMarker) {
       return await queueMarker();
@@ -233,6 +234,7 @@ export async function processRagPipeline(
       source,
       page_range: pageRange,
       partial: Boolean(pageRange),
+      ...(pageStarts && { page_starts: pageStarts }),
       extracted_at: new Date().toISOString(),
     });
     const rawText = sanitizePostgresText(extractedRawText ?? "");
