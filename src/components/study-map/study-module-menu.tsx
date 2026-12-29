@@ -1,13 +1,6 @@
+import { Menu, MenuItems } from "@/components/navigation/swipe-popups";
 
-import {
-  Menu,
-  MenuButton,
-  MenuHeading,
-  MenuItem,
-  MenuItems,
-  MenuSection,
-  MenuSeparator,
-} from "@headlessui/react";
+import { MenuButton, MenuHeading, MenuItem, MenuSection, MenuSeparator } from "@headlessui/react";
 import {
   AcademicCapIcon,
   ArrowPathIcon,

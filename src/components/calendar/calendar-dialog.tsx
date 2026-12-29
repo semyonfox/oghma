@@ -4,11 +4,12 @@ import type { ReactNode } from "react";
 import {
   Dialog,
   DialogBackdrop,
-  DialogPanel,
   DialogTitle,
 } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
-import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+import useSheetClose from "@/components/navigation/use-sheet-close";
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 interface CalendarDialogProps {
@@ -16,6 +17,7 @@ interface CalendarDialogProps {
   onClose: () => void;
   title: string;
   closeDisabled?: boolean;
+  dirty?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -25,28 +27,30 @@ export default function CalendarDialog({
   onClose,
   title,
   closeDisabled = false,
+  dirty = false,
   className = "sm:max-w-lg",
   children,
 }: CalendarDialogProps) {
   const { t } = useI18n();
-  const swipe = useSwipeDismiss({ open, onClose });
+  const close = useSheetClose({ onClose, dirty, disabled: closeDisabled });
 
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-[70]">
+    <Dialog open={open} onClose={close} className="relative z-[70]">
       <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel
-          {...swipe}
+        <SheetPanel
+          open={open} onClose={close}
           data-testid="calendar-dialog-panel"
           className={`flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:rounded-radius-lg ${className}`}
         >
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
+          <SheetHandle />
+          <div data-sheet-drag className="touch-none select-none flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
             <DialogTitle className="truncate text-sm font-medium text-text-secondary">
               {title}
             </DialogTitle>
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               disabled={closeDisabled}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-text-secondary disabled:opacity-50"
               aria-label={t("Close")}
@@ -55,7 +59,7 @@ export default function CalendarDialog({
             </button>
           </div>
           {children}
-        </DialogPanel>
+        </SheetPanel>
       </div>
     </Dialog>
   );

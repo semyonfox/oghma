@@ -21,6 +21,7 @@ import {
 import OpenFromLink from "@/components/navigation/open-from-link";
 import type { OpenName } from "@/lib/global-search/open-links";
 import MobileAppHeader from "@/components/navigation/mobile-app-header";
+import useSheetClose from "@/components/navigation/use-sheet-close";
 import MobileSheet from "@/components/navigation/mobile-sheet";
 import MobileNoteActions, { mobileActionClass } from "./mobile-note-actions";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -99,6 +100,7 @@ export default function MobileLibrary() {
   const [create, setCreate] = useState<{ kind: "note" | "folder"; parentId: string } | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const closeCreate = useSheetClose({ onClose: () => setCreate(null), disabled: busy, dirty: name.length > 0 });
   const [error, setError] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -763,9 +765,8 @@ export default function MobileLibrary() {
       />
       <MobileSheet
         open={create !== null}
-        onClose={() => {
-          if (!busy) setCreate(null);
-        }}
+        closeDisabled={busy}
+        onClose={closeCreate}
         title={t(create?.kind === "folder" ? "New folder" : "New note")}
       >
         <form
@@ -802,7 +803,7 @@ export default function MobileLibrary() {
               type="button"
               className="min-h-11 rounded-radius-xl px-4 hover:bg-subtle"
               disabled={busy}
-              onClick={() => setCreate(null)}
+              onClick={closeCreate}
             >
               {t("Cancel")}
             </button>
@@ -818,6 +819,7 @@ export default function MobileLibrary() {
       </MobileSheet>
       <MobileSheet
         open={deleteConfirmTarget !== null}
+        swipeDisabled
         onClose={() => setDeleteConfirmTarget(null)}
         title={t("Move to Trash")}
       >

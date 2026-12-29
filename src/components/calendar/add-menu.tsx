@@ -1,7 +1,9 @@
 "use client";
 
+import { Menu, MenuItems } from "@/components/navigation/swipe-popups";
+
 import type { ComponentType, SVGProps } from "react";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { MenuButton, MenuItem } from "@headlessui/react";
 import {
   AcademicCapIcon,
   CalendarDaysIcon,

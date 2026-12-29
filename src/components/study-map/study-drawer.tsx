@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Dialog,
   DialogBackdrop,
-  DialogPanel,
   DialogTitle,
 } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
-import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
 
 const closeClass =
   "grid h-8 w-8 shrink-0 place-items-center rounded-radius-md text-text-tertiary hover:bg-subtle-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent";
@@ -42,7 +42,6 @@ export default function StudyDrawer({
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
-  const swipe = useSwipeDismiss({ open: open && !docked, onClose });
 
   // a docked sheet is not modal, so it moves focus itself and hands it back on close
   useEffect(() => {
@@ -92,7 +91,7 @@ export default function StudyDrawer({
         className={`absolute bottom-16 right-3 top-3 z-50 flex flex-col overflow-hidden rounded-radius-xl border border-border-subtle bg-surface-overlay text-text shadow-float ${wide ? "w-[min(640px,calc(100%-1.5rem))]" : "w-[min(440px,calc(100%-1.5rem))]"}`}
       >
         {header && (
-          <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle py-2 pl-4 pr-2">
+          <div data-sheet-drag className="touch-none select-none min-h-11 flex shrink-0 items-center gap-2 border-b border-border-subtle py-2 pl-4 pr-2">
             <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
               {title}
             </h2>
@@ -109,12 +108,13 @@ export default function StudyDrawer({
     <Dialog open={open} onClose={onClose} className="fixed inset-0 z-[70]">
       <DialogBackdrop className="fixed inset-0 bg-black/40" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel
-          {...swipe}
+        <SheetPanel
+          open={open && !docked} onClose={onClose} breakpoint={1024}
           className={`flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-radius-xl border border-border-subtle bg-surface text-text sm:rounded-radius-xl ${wide ? "max-w-2xl" : "max-w-lg"}`}
         >
+          <SheetHandle className="lg:hidden" />
           {header ? (
-            <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle py-2 pl-4 pr-2">
+            <div data-sheet-drag className="touch-none select-none min-h-11 flex shrink-0 items-center gap-2 border-b border-border-subtle py-2 pl-4 pr-2">
               <DialogTitle
                 as="h2"
                 className="min-w-0 flex-1 truncate text-sm font-semibold"
@@ -129,7 +129,7 @@ export default function StudyDrawer({
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,var(--safe-bottom))]">
             {children}
           </div>
-        </DialogPanel>
+        </SheetPanel>
       </div>
     </Dialog>
   );

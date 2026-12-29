@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import Link from "next/link";
-import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { Dialog, DialogBackdrop, DialogTitle } from "@headlessui/react";
 import { CheckCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import CanvasProse from "./canvas-prose";
 import { readCanvasAssignmentInstanceConflict } from "@/lib/canvas/assignment-conflict";
@@ -12,7 +12,9 @@ import { submissionDetails, type SubmissionDetails, type SubmissionReceipt } fro
 import type { StudentAssignment } from "@/lib/canvas-mcp/src/tools/coursework";
 import { syncNativeReminders } from "@/lib/native-app";
 import useAssignmentStore, { type Assignment } from "@/lib/notes/state/assignments";
-import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+import useSheetClose from "@/components/navigation/use-sheet-close";
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { isRtlLocale } from "@/locales";
 import AssignmentMaterials from "./assignment-materials";
@@ -101,6 +103,7 @@ export default function AssignmentDetails({
   const [errorStatus, setErrorStatus] = useState(0);
   const [reload, setReload] = useState(0);
   const [section, setSection] = useState<Section>(initialSection);
+  const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState<SubmissionReceipt | null>(null);
   const [now, setNow] = useState(Date.now);
@@ -108,8 +111,9 @@ export default function AssignmentDetails({
   const opener = useRef<Element | null>(null);
   const loading = !!endpoint && !details && !error;
 
-  function close() {
-    if (saving) return;
+  const close = useSheetClose({ onClose: finishClose, dirty: edited && !sent, disabled: saving });
+
+  function finishClose() {
     onClose();
     if (sent) {
       // a submitted row can leave the tracker and unmount its dialog
@@ -125,7 +129,6 @@ export default function AssignmentDetails({
   useEffect(() => {
     if (!file && opener.current instanceof HTMLElement) opener.current.focus();
   }, [file]);
-  const swipe = useSwipeDismiss({ open: !saving && !file, onClose: close });
   function recheck() {
     setSection("history");
     setDetails(null);
@@ -221,12 +224,13 @@ export default function AssignmentDetails({
     <Dialog open onClose={file ? () => setFile(null) : close} dir={isRtlLocale(activeLocale) ? "rtl" : "ltr"} className="relative z-[70]">
       <DialogBackdrop className="fixed inset-0 bg-black/45" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel
-          {...swipe}
+        <SheetPanel
+          open={!saving && !file} onClose={close}
           className="relative flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-radius-xl border border-border bg-surface-overlay text-text shadow-float sm:h-[min(44rem,calc(100dvh-2rem))] sm:max-w-2xl sm:rounded-radius-xl"
         >
+          <SheetHandle />
           <div inert={!!file} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+            <div data-sheet-drag className="touch-none select-none min-h-11 flex shrink-0 items-start gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-x-3 whitespace-nowrap">
                   <p className="min-w-0 truncate text-xs text-text-secondary">
@@ -285,6 +289,7 @@ export default function AssignmentDetails({
             {showForm && (
               <div
                 hidden={section !== "submit"}
+                onChangeCapture={() => setEdited(true)}
                 className={section === "submit" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
               >
                 <SubmissionForm
@@ -423,7 +428,7 @@ export default function AssignmentDetails({
           {file && details && (
             <AssignmentFileView file={file} query={query} canvasUrl={details.url} onBack={() => setFile(null)} />
           )}
-        </DialogPanel>
+        </SheetPanel>
       </div>
     </Dialog>
   );

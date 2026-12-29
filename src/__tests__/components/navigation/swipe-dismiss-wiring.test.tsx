@@ -105,3 +105,29 @@ describe("swipe-to-dismiss wiring", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+it("keeps an edited form when swipe and Close are declined", () => {
+  const close = vi.fn();
+  const decision = vi.spyOn(window, "confirm").mockReturnValue(false);
+  render(<MobileSheet open onClose={close} dirty title="Draft"><textarea defaultValue="Made-up draft" /></MobileSheet>);
+  const dialog = screen.getByRole("dialog", { name: "Draft" });
+  swipe(within(dialog).getByRole("heading"), 0, 90);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(decision).toHaveBeenCalledTimes(2);
+  expect(close).not.toHaveBeenCalled();
+  expect(within(dialog).getByRole("textbox")).toHaveProperty("value", "Made-up draft");
+  decision.mockReturnValue(true);
+  swipe(within(dialog).getByRole("heading"), 0, 90);
+  expect(close).toHaveBeenCalledOnce();
+  decision.mockRestore();
+});
+
+it("does not dismiss a form while it is saving or a sheet that needs an answer", () => {
+  const close = vi.fn();
+  const view = render(<MobileSheet open onClose={close} closeDisabled title="Saving"><p>Body</p></MobileSheet>);
+  swipe(screen.getByRole("heading"), 0, 90);
+  expect(close).not.toHaveBeenCalled();
+  view.rerender(<MobileSheet open onClose={close} swipeDisabled title="Choose"><p>Body</p></MobileSheet>);
+  swipe(screen.getByRole("heading"), 0, 90);
+  expect(close).not.toHaveBeenCalled();
+});

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogBackdrop,
-  DialogPanel,
   DialogTitle,
 } from "@headlessui/react";
 import {
@@ -13,6 +12,9 @@ import {
   PlusIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
+
 import { renderMermaidElement } from "../mermaid";
 
 const MIN_ZOOM = 75;
@@ -105,7 +107,7 @@ export default function MermaidViewerDialog({
     <Dialog open={open} onClose={onClose} className="relative z-[80]">
       <DialogBackdrop className="fixed inset-0 bg-black/80 backdrop-blur-sm" />
       <div className="fixed inset-0 flex items-center justify-center p-2 sm:p-4">
-        <DialogPanel
+        <SheetPanel open={open} onClose={onClose}
           className="flex h-[calc(100dvh-1rem)] w-full max-w-[100rem] flex-col overflow-hidden rounded-radius-lg border border-border-subtle bg-app-page shadow-2xl sm:h-[92dvh]"
           onKeyDown={(event) => {
             if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -121,7 +123,8 @@ export default function MermaidViewerDialog({
             }
           }}
         >
-          <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border-subtle px-3 sm:px-4">
+          <SheetHandle />
+          <div data-sheet-drag className="touch-none select-none flex h-12 shrink-0 items-center gap-3 border-b border-border-subtle px-3 sm:px-4">
             <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium text-text-secondary">
               {title}
             </DialogTitle>
@@ -217,7 +220,7 @@ export default function MermaidViewerDialog({
               </p>
             )}
           </div>
-        </DialogPanel>
+        </SheetPanel>
       </div>
     </Dialog>
   );

@@ -1,5 +1,8 @@
 "use client";
 
+import MobileSheet from "@/components/navigation/mobile-sheet";
+import useMediaQuery from "@/lib/hooks/use-media-query";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -88,6 +91,7 @@ export default function NoteContextMenuPortal({
   onToggleFinished,
 }: NoteContextMenuPortalProps) {
   const { t } = useI18n();
+  const desktop = useMediaQuery("(min-width: 640px)") === true;
   const {
     openMenuId,
     position,
@@ -125,7 +129,7 @@ export default function NoteContextMenuPortal({
     return () => cancelAnimationFrame(frame);
   }, [openMenuId, position]);
   useEffect(() => {
-    if (!openMenuId) return;
+    if (!openMenuId || !desktop) return;
     const handleClose = () => closeMenu();
     document.addEventListener("click", handleClose);
     document.addEventListener("scroll", handleClose, true);
@@ -133,7 +137,7 @@ export default function NoteContextMenuPortal({
       document.removeEventListener("click", handleClose);
       document.removeEventListener("scroll", handleClose, true);
     };
-  }, [openMenuId, closeMenu]);
+  }, [openMenuId, closeMenu, desktop]);
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -182,16 +186,7 @@ export default function NoteContextMenuPortal({
   const taggable = selectionIds.filter(canEditTags);
   const courseAction = isMultiSelectMenu ? null : courseToggle(openMenuId);
 
-  return createPortal(
-    <div
-      ref={menuRef}
-      className="fixed z-[9999] min-w-[180px] rounded-radius-md bg-surface-overlay py-1 shadow-float ring-1 ring-border"
-      style={{
-        top: `${(adjusted ?? position).y}px`,
-        left: `${(adjusted ?? position).x}px`,
-      }}
-      onClick={(e) => e.stopPropagation()}
-    >
+  const contents = <>
       {isMultiSelectMenu ? (
         <>
           {taggable.length > 0 && (
@@ -307,6 +302,20 @@ export default function NoteContextMenuPortal({
           />
         </>
       )}
+  </>;
+  if (!desktop) return <MobileSheet open onClose={closeMenu} title={t("Note options")}>{contents}</MobileSheet>;
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      className="fixed z-[9999] min-w-[180px] rounded-radius-md bg-surface-overlay py-1 shadow-float ring-1 ring-border"
+      style={{
+        top: `${(adjusted ?? position).y}px`,
+        left: `${(adjusted ?? position).x}px`,
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {contents}
     </div>,
     document.body,
   );

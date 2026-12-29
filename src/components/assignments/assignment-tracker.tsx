@@ -1,5 +1,7 @@
 "use client";
 
+import { Popover, PopoverPanel, ListboxOptions } from "@/components/navigation/swipe-popups";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -11,20 +13,7 @@ import {
   CheckIcon,
 } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
-import {
-  Listbox,
-  ListboxButton,
-  ListboxOption,
-  ListboxOptions,
-  Popover,
-  PopoverButton,
-  PopoverPanel,
-  Tab,
-  TabGroup,
-  TabList,
-  TabPanel,
-  TabPanels,
-} from "@headlessui/react";
+import { Listbox, ListboxButton, ListboxOption, PopoverButton, Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { ChevronUpDownIcon } from "@heroicons/react/20/solid";
 import { toast } from "sonner";
 import useAssignmentStore, {
