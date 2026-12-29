@@ -28,11 +28,11 @@ async function exportGrouping(userId: string, scope: ExportScope) {
         AND deleted_at IS NULL AND NOT is_folder
     `;
     if (!note) throw new ApiError(404, "Note not found");
-    const courses = note.canvas_course_id === null ? [] : await getQuizDashboardCourses(userId, { includeArchived: true });
+    const courses = note.canvas_course_id === null ? [] : await getQuizDashboardCourses(userId);
     const course = courses.find((item) => item.courseId === String(note.canvas_course_id));
     return { name: note.title?.replace(/\.md$/i, "").trim() || "OghmaNotes", courseName: course?.courseName };
   }
-  const courses = await getQuizDashboardCourses(userId, { includeArchived: true });
+  const courses = await getQuizDashboardCourses(userId);
   const course = courses.find((item) => item.courseId === String(scope.courseId));
   if (!course) throw new ApiError(404, "Course not found");
   return { name: course.courseName, courseName: course.courseName };
