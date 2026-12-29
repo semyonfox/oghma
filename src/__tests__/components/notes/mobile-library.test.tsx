@@ -143,6 +143,7 @@ const treeitem = (name: string) => screen.getByRole("treeitem", { name });
 describe("MobileLibrary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.loadChildren.mockReset();
     mocks.search = "";
     // a new session each test, so open branches remembered by the last one don't carry over
     mocks.generation += 1;
@@ -156,6 +157,49 @@ describe("MobileLibrary", () => {
       content: "\n",
       isFolder: false,
     });
+  });
+
+  it("resumes a real edit across closed folders and keeps the way back", async () => {
+    const editedAt = "2026-10-04T15:00:00Z";
+    const course = folder("course", "Networks", null, [], { editedAt });
+    mocks.tree = treeOf([
+      { ...course, childrenLoaded: false },
+      note("sync", "Reindexed slides", null, { updatedAt: "2026-10-05T15:00:00Z" }),
+      folder("past", "Last year", null, ["old"], {
+        course: { canvasStatus: "past", isCanvasCourse: true, override: null },
+      }),
+      note("old", "Archived", "past", { editedAt: "2026-10-06T15:00:00Z" }),
+    ]);
+    mocks.loadChildren.mockImplementation(async (id: string | null) => {
+      if (id !== "course") return;
+      mocks.tree = treeOf([
+        folder("course", "Networks", null, ["week"]),
+        folder("week", "Week 2", "course", ["a", "b"]),
+        note("a", "Routing", "week", { editedAt: "2026-09-01T10:00:00Z" }),
+        note("b", "Transport", "week", { editedAt }),
+      ]);
+    });
+    render(<MobileLibrary />);
+    const home = screen.getByRole("region", { name: "Continue studying" });
+    expect(within(home).getByRole("heading").textContent).toBe("Networks");
+    fireEvent.click(within(home).getByRole("button", { name: "Open latest edit" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/notes/b?folder=course%2Fweek"));
+  });
+
+  it("does not substitute an older file when the last edit has disappeared", async () => {
+    const course = folder("course", "Networks", null, [], { editedAt: "2026-10-04T15:00:00Z" });
+    mocks.tree = treeOf([{ ...course, childrenLoaded: false }]);
+    mocks.loadChildren.mockImplementation(async (id: string | null) => {
+      if (id !== "course") return;
+      mocks.tree = treeOf([
+        folder("course", "Networks", null, ["other"]),
+        note("other", "Other file", "course", { editedAt: "2026-09-01T15:00:00Z" }),
+      ]);
+    });
+    render(<MobileLibrary />);
+    fireEvent.click(screen.getByRole("button", { name: "Open latest edit" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Networks");
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 
   it("creates a named note in the current folder and opens it", async () => {
