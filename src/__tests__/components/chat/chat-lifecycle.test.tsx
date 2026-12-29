@@ -17,7 +17,6 @@ vi.mock("@/lib/notes/hooks/use-i18n", () => ({
 vi.mock("@/components/chat/chat-markdown", () => ({
   default: ({ children }: { children: string }) => <p>{children}</p>,
 }));
-// chat text is mocked above, so do not make history wait for the real renderer to load
 vi.mock("@/lib/markdown/lazy-renderer", () => ({
   loadMarkdownRenderer: async () => undefined,
 }));
