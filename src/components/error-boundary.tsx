@@ -27,13 +27,17 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error("ErrorBoundary caught:", error, info.componentStack);
   }
 
+  retry = () => {
+    // React keeps a failed lazy import for good, so only a new page can load it
+    if (this.state.error?.name === "ChunkLoadError") window.location.reload();
+    else this.setState({ hasError: false, error: undefined });
+  };
+
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
       return (
-        <ErrorBoundaryFallback
-          onRetry={() => this.setState({ hasError: false, error: undefined })}
-        />
+        <ErrorBoundaryFallback onRetry={this.retry} />
       );
     }
 
