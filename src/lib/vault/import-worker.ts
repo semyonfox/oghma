@@ -629,9 +629,6 @@ async function seedQuizFromImport(userId: string, jobId: string): Promise<void> 
   logger.info("vault import quiz seed completed");
 }
 
-/**
- * Main entry point — called from worker-entry.js
- */
 export async function processVaultImport(msg: Record<string, unknown>): Promise<void> {
   const { jobId, userId, s3Key } = requireVaultImportMessage(msg);
   logger.info("vault import started");
@@ -783,6 +780,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       checkingIn(() => cancelled, stopIfNoLongerActive),
     );
 
+    await stopIfNoLongerActive();
     if (cancelled) {
       logger.info("vault import cancelled: skipping completion");
       return;
@@ -803,6 +801,13 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       throw new VaultUserError(
         `Could not import ${failedFiles} file${failedFiles === 1 ? "" : "s"}. Files processed before the error remain in your vault. Import the same ZIP again to finish the rest.${refusedMessage ? ` ${refusedMessage}` : ""}`,
       );
+    }
+
+    // seeded while the job can still be redelivered, so a worker dying here gets another go
+    try {
+      await seedQuizFromImport(userId, jobId);
+    } catch (seedErr) {
+      logger.warn("vault import quiz seed failed", { error: seedErr });
     }
 
     const completed = await sql.begin(async (tx: postgres.TransactionSql) => {
@@ -827,12 +832,6 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       await markVaultJobCancelled(jobId, totalFiles, claim.token);
       logger.info("vault import stopped before completion");
       return;
-    }
-
-    try {
-      await seedQuizFromImport(userId, jobId);
-    } catch (seedErr) {
-      logger.warn("vault import quiz seed failed", { error: seedErr });
     }
 
     try {
