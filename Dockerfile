@@ -58,7 +58,7 @@ RUN groupadd --system --gid 1001 nodejs \
     && useradd --system --uid 1001 --gid nodejs --create-home nextjs
 
 # --chown on each copy instead of a recursive chown afterwards, which duplicated
-# every copied file into another layer. /app itself stays writable for logs/
+# every copied file into another layer. /app itself stays writable
 RUN chown nextjs:nodejs /app
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
