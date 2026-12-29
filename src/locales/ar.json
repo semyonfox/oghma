@@ -1629,5 +1629,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "ملف PDF هذا كبير جدًا بحيث لا يمكن قراءة نصه. لا يزال ملف PDF الأصلي متاحًا.",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "لم يُعثر على نص في ملف PDF هذا، لذلك لا يمكن للبحث والذكاء الاصطناعي استخدامه. لا يزال ملف PDF الأصلي متاحًا.",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "ملفات مستوردة بلا نص مقروء: {count}. يمكنك فتحها، لكن لا يمكن للبحث والذكاء الاصطناعي استخدامها.",
-  "Discard unsaved changes?": "هل تريد تجاهل التغييرات غير المحفوظة؟"
+  "Discard unsaved changes?": "هل تريد تجاهل التغييرات غير المحفوظة؟",
+  "No readable text was found, so search and AI can't use this file.": "لم يُعثر على نص قابل للقراءة، لذلك لا يمكن للبحث والذكاء الاصطناعي استخدام هذا الملف.",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "إذا كان الملف ممسوحًا ضوئيًا، فاستخدم التعرف الضوئي على الحروف (OCR) لإنشاء ملف PDF قابل للبحث، ثم ارفعه مجددًا. لا يزال بإمكانك قراءة النسخة الأصلية هنا.",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "احفظه كملف PDF بنص قابل للتحديد وارفعه، أو انسخ نصه إلى ملاحظة. لا يزال بإمكانك تنزيل النسخة الأصلية."
 }

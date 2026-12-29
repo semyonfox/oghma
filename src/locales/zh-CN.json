@@ -1629,5 +1629,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "此 PDF 太大,无法读取其中的文字。原始 PDF 仍可使用。",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "此 PDF 中未找到文字,因此搜索和 AI 无法使用它。原始 PDF 仍可使用。",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "没有可读文字的已导入文件:{count}。你可以打开它们,但搜索和 AI 无法使用。",
-  "Discard unsaved changes?": "放弃未保存的更改？"
+  "Discard unsaved changes?": "放弃未保存的更改？",
+  "No readable text was found, so search and AI can't use this file.": "未找到可读文本，因此搜索和 AI 无法使用此文件。",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "如果这是扫描件，请使用 OCR 创建可搜索的 PDF，然后重新上传。你仍然可以在这里阅读原文件。",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "请将其保存为包含可选择文本的 PDF 并上传，或将文本复制到笔记中。你仍然可以下载原文件。"
 }

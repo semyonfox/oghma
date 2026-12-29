@@ -10,6 +10,7 @@ interface ExtractedNoteRow {
   note_id: string;
   title: string;
   folder_id: string | null;
+  readable: boolean;
 }
 
 interface IngestionJobRow {
@@ -67,9 +68,11 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   // ready. Companions record their source PDF, so prefer that link: it still
   // holds after the user renames or moves the Markdown note. Historical pairs
   // have no source ID, so for those only accept a unique same-folder sibling.
+  const imageLink = "!\\[[^]]*\\]\\([^)]*\\)";
   const [extractedNote] = await sql<ExtractedNoteRow[]>`
     (
-      SELECT extracted.note_id, extracted.title, extracted_tree.parent_id AS folder_id
+      SELECT extracted.note_id, extracted.title, extracted_tree.parent_id AS folder_id,
+        regexp_replace(COALESCE(extracted.content, extracted.extracted_text, ''), ${imageLink}, '', 'g') ~ '[[:alnum:]]' AS readable
       FROM app.notes AS source
       JOIN app.notes AS extracted
         ON extracted.user_id = source.user_id
@@ -88,7 +91,8 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     )
     UNION ALL
     (
-      SELECT extracted.note_id, extracted.title, source_tree.parent_id AS folder_id
+      SELECT extracted.note_id, extracted.title, source_tree.parent_id AS folder_id,
+        regexp_replace(COALESCE(extracted.content, extracted.extracted_text, ''), ${imageLink}, '', 'g') ~ '[[:alnum:]]' AS readable
       FROM app.notes AS source
       JOIN app.tree_items AS source_tree
         ON source_tree.note_id = source.note_id
@@ -136,11 +140,41 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     )
     LIMIT 1
   `;
-  const readyNote = status === "done" || status === "none" ? extractedNote : null;
+  const readyNote = (status === "done" || status === "none") && extractedNote?.readable
+    ? extractedNote : null;
+  let problem = readyNote ? null : status === "done" || status === "failed" ? importProblem(reason) : null;
+
+  // older imports did not save a no-text reason; derive it without changing their rows
+  if (!readyNote && !problem && (status === "done" || status === "none")) {
+    const [source] = await sql<{ no_text: boolean }[]>`
+      SELECT (
+        regexp_replace(COALESCE(NULLIF(n.extracted_text, ''), n.content, ''), ${imageLink}, '', 'g') !~ '[[:alnum:]]'
+        AND NOT EXISTS (
+          SELECT 1 FROM app.chunks c
+          JOIN app.notes owner ON owner.note_id = c.document_id AND owner.user_id = c.user_id
+          WHERE c.user_id = n.user_id AND owner.deleted_at IS NULL
+            AND (owner.note_id = n.note_id OR owner.extracted_from_note_id = n.note_id)
+            AND regexp_replace(c.text, ${imageLink}, '', 'g') ~ '[[:alnum:]]'
+        )
+      ) AS no_text
+      FROM app.notes n
+      WHERE n.note_id = ${noteId}::uuid AND n.user_id = ${session.user_id}::uuid
+        AND n.deleted_at IS NULL AND n.is_folder = false AND n.s3_key IS NOT NULL
+        AND (n.title ~* '\\.(pdf|docx?|pptx?)$' OR EXISTS (
+          SELECT 1 FROM app.attachments a
+          WHERE a.note_id = n.note_id AND a.user_id = n.user_id
+            AND a.mime_type IN ('application/pdf', 'application/msword',
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              'application/vnd.ms-powerpoint',
+              'application/vnd.openxmlformats-officedocument.presentationml.presentation')
+        ))
+    `;
+    if (source?.no_text) problem = "no_text";
+  }
 
   return NextResponse.json({
-    status: status === "none" && readyNote ? "done" : status,
-    problem: status === "done" || status === "failed" ? importProblem(reason) : null,
+    status: status === "none" && (readyNote || problem === "no_text") ? "done" : status,
+    problem,
     extractedNote: readyNote
       ? { id: readyNote.note_id, title: readyNote.title }
       : null,

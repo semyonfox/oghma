@@ -29,6 +29,7 @@ describe("imported attachment rendering", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
+    fetchMock.mockResolvedValue(Response.json({ status: "none", problem: null }));
     fetchMock.mockResolvedValueOnce(Response.json({ url: "/api/upload?stream=1" }));
   });
   afterEach(() => {
@@ -60,11 +61,26 @@ describe("imported attachment rendering", () => {
   });
 
   it("offers a download for unsupported files without fetching binary content", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (input) => String(input).startsWith("/api/ingestion-status")
+      ? Response.json({ status: "none", problem: null })
+      : Response.json({ url: "/api/upload?stream=1" }));
     renderFile(buildFileSpec({ id: "zip", title: "code.zip", s3Key: "canvas/code.zip" }));
     await screen.findByText("Preview is not available for this file. Download it to open it.");
     expect(screen.getByRole("link", { name: "Download file" })).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it.each(["lecture.pptx", "handout.docx", "Renamed lecture"])("explains how to make %s searchable", async (title) => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (input) => String(input).startsWith("/api/ingestion-status")
+      ? Response.json({ status: "done", problem: "no_text" })
+      : Response.json({ url: "/synthetic/office" }));
+    renderFile(buildFileSpec({ id: "office", title, s3Key: "synthetic/office" }));
+    await screen.findByText("No readable text was found, so search and AI can't use this file.");
+    expect(screen.getByText(/Save it as a PDF with selectable text/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Download file" })).toBeTruthy();
   });
 
   it.each(["resolve", "stream"])("shows an error when the %s request fails", async (stage) => {

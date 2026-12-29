@@ -1629,5 +1629,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "Этот PDF слишком большой, чтобы прочитать его текст. Исходный PDF по-прежнему доступен.",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "В этом PDF не найден текст, поэтому поиск и ИИ не могут его использовать. Исходный PDF по-прежнему доступен.",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Импортированные файлы без читаемого текста: {count}. Их можно открыть, но поиск и ИИ не могут их использовать.",
-  "Discard unsaved changes?": "Отменить несохранённые изменения?"
+  "Discard unsaved changes?": "Отменить несохранённые изменения?",
+  "No readable text was found, so search and AI can't use this file.": "Читаемый текст не найден, поэтому поиск и ИИ не могут использовать этот файл.",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "Если это скан, создайте PDF с возможностью поиска с помощью OCR и загрузите его снова. Оригинал по-прежнему можно читать здесь.",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "Сохраните файл как PDF с выделяемым текстом и загрузите его или скопируйте текст в заметку. Оригинал по-прежнему можно скачать."
 }
