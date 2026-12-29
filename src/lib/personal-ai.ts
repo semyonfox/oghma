@@ -11,12 +11,15 @@ export type ActiveAi = typeof PLATFORM_AI | PersonalAiServiceId;
 
 /** why a saved key can't be used, as stored in the *_key_error columns */
 export type KeyFailureStatus = 401 | 402 | 403;
+/** why a request with the user's own key got no answer. only the numbers say something about the key itself */
+export type PersonalAiFailure = KeyFailureStatus | "declined" | "limited" | "failed";
 
 interface ProviderError {
   code: string;
   type: string;
   message: string;
   detail: string;
+  flagged: boolean;
 }
 
 interface PersonalAiService {
@@ -32,7 +35,7 @@ interface PersonalAiService {
   /** thinking counts towards the output limit, so small limits would end before an answer */
   minOutputTokens: number;
   authHeader: (key: string) => [name: string, value: string];
-  keyFailure: (status: number | undefined, error: ProviderError) => KeyFailureStatus | null;
+  keyFailure: (status: number | undefined, error: ProviderError) => PersonalAiFailure | null;
 }
 
 const OPENAI_CREDIT_CODES = new Set([
@@ -55,10 +58,14 @@ export const personalAiServices: Record<PersonalAiServiceId, PersonalAiService> 
     retentionUrl: "https://openrouter.ai/docs/guides/features/zdr",
     minOutputTokens: 0,
     authHeader: (key) => ["Authorization", `Bearer ${key}`],
-    keyFailure: (status, { code }) =>
-      status === 401 || code === "401" ? 401
-        : status === 402 || code === "402" ? 402
-          : null,
+    keyFailure: (status, { code, message, detail, flagged }) => {
+      if (status === 401 || code === "401") return 401;
+      // money held for requests still running, which frees up when they finish
+      if (detail === "openrouter_in_flight_budget") return "limited";
+      if (status === 402 || code === "402" || /^Key limit exceeded/i.test(message)) return 402;
+      if (flagged) return "declined";
+      return status === 403 || status === 404 || code === "403" || code === "404" ? 403 : null;
+    },
   },
   anthropic: {
     name: "Anthropic",
@@ -106,16 +113,24 @@ const providerErrorSchema = z.object({
   type: text,
   message: text,
   details: z.object({ error_code: text }).nullish().catch(null),
+  metadata: z.object({ limit_source: text, flagged_input: z.unknown().optional() }).nullish().catch(null),
 });
+const LIMIT_CODES = new Set(["429", "rate_limit_exceeded", "slow_down"]);
 
 /** reads the reason out of a provider's error body, whether or not it is wrapped in `error` */
-export function personalKeyFailure(service: PersonalAiServiceId, status: number | undefined, body: unknown) {
+export function personalAiFailure(service: PersonalAiServiceId, status: number | undefined, body: unknown): PersonalAiFailure {
   const inner = z.object({ error: z.record(z.string(), z.unknown()) }).safeParse(body);
   const parsed = providerErrorSchema.safeParse(inner.success ? inner.data.error : body);
-  const { details, ...error } = parsed.success
+  const { details, metadata, ...error } = parsed.success
     ? parsed.data
-    : { code: "", type: "", message: "", details: null };
-  return personalAiServices[service].keyFailure(status, { ...error, detail: details?.error_code ?? "" });
+    : { code: "", type: "", message: "", details: null, metadata: null };
+  const failure = personalAiServices[service].keyFailure(status, {
+    ...error,
+    detail: details?.error_code || metadata?.limit_source || "",
+    flagged: metadata?.flagged_input !== undefined,
+  });
+  if (failure) return failure;
+  return status === 429 || error.type === "rate_limit_error" || LIMIT_CODES.has(error.code) ? "limited" : "failed";
 }
 
 const PASTED_PREFIXES: [string, PersonalAiServiceId][] = [["sk-or-", "openrouter"], ["sk-ant-", "anthropic"]];
@@ -131,6 +146,8 @@ export const personalAiMessages = {
   402: "Your {service} key is out of credit or has reached its spending limit. Top it up, or switch back to OghmaNotes AI.",
   403: "Your {service} key can't use this model. Check what the key is allowed to use, or switch back to OghmaNotes AI.",
   declined: "{service} declined to answer this one. Ask it another way, or switch back to OghmaNotes AI.",
+  limited: "{service} is limiting how much your key can do right now. Wait a minute and try again, or switch back to OghmaNotes AI.",
+  failed: "{service} couldn't answer this with your key. Try again in a minute, or switch back to OghmaNotes AI.",
   busy: "{service} didn't answer the test. Try again in a minute.",
   refused: "{service} refused the test request. Check the key's settings with {service}, then try again.",
   misplaced: "That looks like a key for a different service, so it wasn't sent to {service}.",

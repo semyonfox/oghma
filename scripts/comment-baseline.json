@@ -148,7 +148,7 @@
   "src/app/api/quiz/review-dates/route.ts": 5,
   "src/app/api/quiz/sessions/[id]/answer/route.ts": 6,
   "src/app/api/quiz/sessions/[id]/route.ts": 2,
-  "src/app/api/quiz/sessions/route.ts": 13,
+  "src/app/api/quiz/sessions/route.ts": 15,
   "src/app/api/quiz/streak/route.ts": 2,
   "src/app/api/search/route.ts": 11,
   "src/app/api/settings/ai-keys/route.ts": 1,

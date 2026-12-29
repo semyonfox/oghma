@@ -314,7 +314,7 @@ interface LlmReply {
 }
 
 async function callLLM(userId: string, prompt: string, chunkId: string): Promise<LlmReply> {
-  const { model } = await createUserLlm(userId);
+  const { model, personal } = await createUserLlm(userId);
   if (!model) throw new Error("LLM not configured");
 
   const thinkingMode = getLlmThinkingMode();
@@ -326,7 +326,8 @@ async function callLLM(userId: string, prompt: string, chunkId: string): Promise
     prompt,
     maxOutputTokens: QUIZ_MAX_OUTPUT_TOKENS,
     ...(thinkingMode !== "off" && { temperature: 1 }),
-    maxRetries: 3,
+    // someone may be waiting to hear that their own key is being limited
+    maxRetries: personal ? 2 : 3,
     providerOptions: { openrouter: { reasoning } },
   }).catch((error: unknown) => {
     throw PersonalAiError.from(error) ?? error;

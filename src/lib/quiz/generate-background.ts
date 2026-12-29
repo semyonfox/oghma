@@ -80,6 +80,7 @@ function releaseChunk(userId: string, chunkId: string): void {
 export async function generateBatch(
   userId: string,
   requestedChunkIds: string[],
+  onPersonalAiFailure?: (failure: PersonalAiError) => void,
 ): Promise<number> {
   const chunkIds = claimChunks(userId, requestedChunkIds);
   let generated = 0;
@@ -149,19 +150,20 @@ export async function generateBatch(
         generateForChunk(id).finally(() => releaseChunk(userId, id)),
       ),
     );
-    let keyRejected = false;
+    let failure: PersonalAiError | null = null;
     for (const r of results) {
       if (r.status === "fulfilled") {
         generated += r.value;
       } else if (r.reason instanceof PersonalAiError) {
-        keyRejected = true;
+        failure = r.reason;
       } else {
         logger.error("background quiz generation failed for chunk", {
           error: r.reason instanceof Error ? r.reason.message : String(r.reason),
         });
       }
     }
-    if (keyRejected) {
+    if (failure) {
+      onPersonalAiFailure?.(failure);
       chunkIds.slice(i + PARALLEL).forEach((id) => releaseChunk(userId, id));
       break;
     }

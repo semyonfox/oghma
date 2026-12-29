@@ -18,6 +18,7 @@ vi.mock("@/lib/quiz/generate-background", () => ({ generateBatch: mocks.generate
 import { loadExamPlans } from "@/lib/quiz/exams";
 import { POST } from "@/app/api/quiz/sessions/route";
 import { personalAiMessage } from "@/lib/personal-ai";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 const start = (maxQuestions = 10) => POST(new NextRequest("http://localhost/api/quiz/sessions", {
   method: "POST", headers: { "content-type": "application/json" },
   body: JSON.stringify({ filterType: "all", maxQuestions }),
@@ -43,7 +44,7 @@ it("schedules only missing cards and ignores retries while its batch is pending"
   expect(mocks.after).toHaveBeenCalledOnce();
   const [callback] = mocks.after.mock.calls[0];
   await callback();
-  expect(mocks.generate).toHaveBeenCalledWith(expect.any(String), Array.from({ length: 7 }, (_, i) => `chunk-${i}`));
+  expect(mocks.generate.mock.calls.map(([, ids]) => ids)).toEqual([Array.from({ length: 7 }, (_, i) => `chunk-${i}`)]);
   expect(mocks.limited).toHaveBeenCalledWith("quiz-session", expect.any(String));
 });
 it("still tops up a small batch when the session is already full", async () => {
@@ -95,6 +96,27 @@ it("reports an exhausted personal key while keeping existing cards playable", as
     generationWarning: personalAiMessage("openrouter", 402),
   });
   expect(mocks.after).not.toHaveBeenCalled();
+});
+
+it("tells the next poll why a background pass made nothing, unless the service was switched since", async () => {
+  mocks.auth.mockResolvedValue({ user_id: crypto.randomUUID() });
+  let service = "openai";
+  const query = mocks.sql.getMockImplementation();
+  mocks.sql.mockImplementation(async (parts: TemplateStringsArray) => parts.join("").includes("SELECT ai_service")
+    ? [{ ai_service: service, openai_key: "fixture", anthropic_key: "fixture" }] : query?.(parts));
+  mocks.generate.mockImplementation(async (_user, _ids, onFailure) => {
+    onFailure(new PersonalAiError("openai", "limited"));
+    return 0;
+  });
+  const failPass = async () => {
+    expect((await start()).status).toBe(202);
+    await mocks.after.mock.lastCall?.[0]();
+  };
+  await failPass();
+  expect(await (await start()).json()).toMatchObject({ error: personalAiMessage("openai", "limited") });
+  await failPass();
+  service = "anthropic";
+  expect((await start()).status).toBe(202);
 });
 
 it("passes today's exam work to selection in the requested time zone", async () => {

@@ -116,9 +116,9 @@ Saving or testing a key sends one tiny real request to the chosen model, billed 
 
 Personal keys use the same per-user encryption as Canvas credentials. The app and worker decrypt the key just before each request and check that it hasn't been removed or replaced, so a running generation stops at its next request. Switching service applies to the next generation. The settings route returns only which service is in use, when a key last worked and why it last failed. Removing a key or deleting the account clears the encrypted value and its metadata.
 
-The service in use pays for chat, including answers over retrieved notes, quiz generation and assistance, section summaries and cards, assignment explanations, and study-map topic and exam-paper generation. The optional generative study classifier also uses it. Personal study-map requests bypass shared generation caches. Embeddings, any reranking, the dedicated Jev decision API and Marker use platform credentials.
+The service in use pays for chat, including answers over retrieved notes, quiz generation and assistance, section summaries and cards, assignment explanations, and study-map topic and exam-paper generation. The optional generative study classifier also uses it. Personal study-map requests bypass shared generation caches. Embeddings (search and indexing), Marker (reading PDFs) and Jev (sorting files into study map topics) always use platform credentials, and AI Settings says so. Chat titles come from the first message and there is no reranking, so neither calls a model.
 
-A rejected or unfunded key fails that generation, says why and offers the switch to OghmaNotes AI. It never switches by itself.
+Any failure with a personal key fails that generation, says why and offers the switch to OghmaNotes AI. It never switches by itself. A wrong key, no credit and no access to the model are saved with the key. A rate limit, an outage and a refused answer are only shown, after the SDK has retried the ones worth retrying.
 
 ### Thinking and limits
 
