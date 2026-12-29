@@ -45,7 +45,7 @@ jobs:
 
       - name: Lint
         if: contains(fromJSON(steps.changes.outputs.checks), 'lint')
-        run: npm run lint
+        run: npm run lint -- --concurrency 4
         continue-on-error: false
 
       - name: i18n audit
