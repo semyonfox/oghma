@@ -30,7 +30,7 @@ import useNoteStore from "@/lib/notes/state/note";
 import useLayoutStore from "@/lib/notes/state/layout";
 import { buildFileSpec, inferFileType } from "@/lib/notes/utils/file-spec";
 import { NOTE_PINNED } from "@/lib/notes/types/meta";
-import { ROOT_ID, type TreeItemModel } from "@/lib/notes/types/tree";
+import { ROOT_ID, type TreeItemModel, type TreeModel } from "@/lib/notes/types/tree";
 import { foldFinishedCourses } from "@/lib/notes/tree-topics";
 import { tagsViewPrimaryFile, tagsViewSchema, type TagsViewCourse, type TagsViewFile } from "@/lib/notes/tags-view";
 import {
@@ -42,8 +42,6 @@ import {
 } from "@/lib/notes/mobile-outline";
 import { topicColour } from "@/lib/study-map/topic-colours";
 import NotesTreeSkeleton from "./notes-tree-skeleton";
-import StudyHome from "./study-home";
-import { ancestorPath, displayTitle, useOpenLibraryItem } from "./library-item";
 import { useTreeViewSettings } from "./sidebar/use-tree-view-settings";
 import {
   useSidebarActions,
@@ -55,6 +53,23 @@ const noop = () => {};
 // opening a note unmounts the library, so the open branches wait here for the way back
 let remembered: { generation: number; ids: Set<string> } | null = null;
 
+/** ids from the top level down to the item's parent, from the loaded parent links */
+function ancestorPath(tree: TreeModel, id: string): string[] {
+  const path: string[] = [];
+  let parent = tree.items[id]?.data?.pid;
+  for (let depth = 0; parent && parent !== ROOT_ID && depth < 100; depth += 1) {
+    path.unshift(parent);
+    parent = tree.items[parent]?.data?.pid;
+  }
+  return path;
+}
+
+// notes read without ".md" the way the desktop tree shows them, other files keep their extension
+function displayTitle(item: TreeItemModel, fallback: string): string {
+  const title = item.data?.title || fallback;
+  return !item.isFolder && /\.md$/i.test(title) && title.length > 3 ? title.slice(0, -3) : title;
+}
+
 const rowClass =
   "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-radius-lg px-2 text-left text-[15px] text-text";
 const groupClass = "ml-[17px] border-l border-border-subtle pl-2.5";
@@ -62,7 +77,6 @@ const groupClass = "ml-[17px] border-l border-border-subtle pl-2.5";
 type TopicsState = { status: "loading" } | { status: "error" } | { status: "ready"; course: TagsViewCourse | null };
 
 export default function MobileLibrary() {
-  const openItem = useOpenLibraryItem("mobile");
   const { t, activeLocale } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -278,6 +292,24 @@ export default function MobileLibrary() {
       .finally(() => {
         setBusy(false);
       });
+  };
+  const openItem = (item: TreeItemModel) => {
+    const data = item.data;
+    if (!data) return;
+    const parents = ancestorPath(tree, item.id);
+    if (data.bundle) {
+      // a PDF and the note extracted from it open as one document, the note first
+      const { bundle } = data;
+      useLayoutStore.getState().setPaneA(
+        bundle.noteId
+          ? { fileId: bundle.noteId, fileType: "note", title: data.title ? `${data.title}.md` : undefined }
+          : { fileId: bundle.pdfId, fileType: "pdf", title: data.title ? `${data.title}.pdf` : undefined },
+      );
+      openNote(bundle.noteId ?? bundle.pdfId, [...parents, item.id]);
+      return;
+    }
+    useLayoutStore.getState().setPaneA(buildFileSpec(data));
+    openNote(item.id, parents);
   };
   // a pinned folder can sit deep in a course, so the shortcut opens the outline down to it
   const reveal = (item: TreeItemModel) => {
@@ -512,7 +544,6 @@ export default function MobileLibrary() {
           )
         }
       />
-      {initLoaded && !selecting && !folderPath && rootChildren.length > 0 && <StudyHome compact />}
       <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-1 pt-3">
         {selecting ? (
           <>

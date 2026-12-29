@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   isDesktop: true,
   schedulePrefetch: vi.fn(),
-  treeState: { initLoaded: false, generation: 0, tree: { rootId: "root", items: { root: { children: [] } } } },
+  treeState: { initLoaded: false, generation: 0 },
 }));
 
 vi.mock("react-resizable-panels", () => ({
@@ -96,14 +96,14 @@ describe("NotesWorkspace note route synchronization", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
-  it("opens the library at the mobile Notes root even with a remembered note", async () => {
+  it("opens the library at the mobile Notes root even with a remembered note", () => {
     mocks.isDesktop = false;
     mocks.pathname = "/notes";
     useLayoutStore.getState().setPaneA({ fileId: oldId, fileType: "note" });
     render(React.createElement(NotesWorkspace));
 
     expect(screen.getByRole("main", { name: "Notes" })).toBeTruthy();
-    expect(await screen.findByText("Mobile library content")).toBeTruthy();
+    expect(screen.getByText("Mobile library content")).toBeTruthy();
     expect(screen.queryByText("Editor content")).toBeNull();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeTruthy();
     expect(screen.queryByRole("main", { name: "Note editor" })).toBeNull();
