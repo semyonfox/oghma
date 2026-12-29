@@ -16,6 +16,7 @@ vi.mock("@/lib/qdrant", () => ({
 
 vi.mock("@/lib/ai-config", () => ({
   getChatMaxDistance: vi.fn(() => 0.55),
+  getRagChunkSize: vi.fn(() => 500),
 }));
 
 vi.mock("@/lib/metrics", () => ({
@@ -297,6 +298,19 @@ describe("searchChatChunks", () => {
         source: "exact",
       },
     ]);
+  });
+
+  it("returns the end of a full-length passage, not only its start", async () => {
+    const passage = `${"- slide bullet ".repeat(64)}the answer`;
+    vi.mocked(sql)
+      .mockResolvedValueOnce([
+        { note_id: "note-1", title: "Slides", chunk_id: "chunk-1", chunk_text: passage },
+      ])
+      .mockResolvedValueOnce([]);
+
+    const [hit] = await searchChatChunks({ userId: "user-1", query: "answer", mode: "exact" });
+
+    expect(hit.text).toBe(passage);
   });
 
   it("treats percent and underscore in the query as literal text", async () => {
