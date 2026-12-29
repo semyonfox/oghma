@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ChatInterface from "@/components/chat/chat-interface";
+import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 
 vi.mock("@/lib/notes/hooks/use-i18n", () => ({
   default: () => ({ t: (key: string, params?: { count?: number }) => key.replace("{count}", String(params?.count ?? "")) }),
@@ -18,7 +19,7 @@ vi.mock("@/components/chat/chat-markdown", () => ({
   default: ({ children }: { children: string }) => <p>{children}</p>,
 }));
 vi.mock("@/lib/markdown/lazy-renderer", () => ({
-  loadMarkdownRenderer: async () => undefined,
+  loadMarkdownRenderer: vi.fn(async () => undefined),
 }));
 vi.mock("@/components/chat/chat-splash", () => ({
   default: () => <p>New chat suggestions</p>,
@@ -432,6 +433,13 @@ describe("chat session lifecycle", () => {
     await act(async () => resolve(snapshot(oldMessages)));
     expect(screen.getByText("Old answer")).toBeTruthy();
     expect(screen.getByPlaceholderText("chat.ask_placeholder").hasAttribute("disabled")).toBe(false);
+  });
+
+  it("shows saved messages when the text code is stuck loading", async () => {
+    setupNetwork();
+    vi.mocked(loadMarkdownRenderer).mockReturnValueOnce(new Promise(() => {}));
+    render(<ChatInterface sessionId="session-1" />);
+    expect(await screen.findByText("Old answer")).toBeTruthy();
   });
 
   it("resumes a background reply and enables the composer immediately on completion", async () => {

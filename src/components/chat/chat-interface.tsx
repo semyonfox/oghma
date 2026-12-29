@@ -323,6 +323,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   const pinnedToBottomRef = useRef(true);
   const earlierRequestRef = useRef<AbortController | null>(null);
   const scrollAnchorRef = useRef<{ element: Element; top: number } | null>(null);
+  const [textReady, setTextReady] = useState(false);
   const [earlierStatus, setEarlierStatus] = useState<"idle" | "loading" | "error">("idle");
 
   useLayoutEffect(() => () => {
@@ -330,6 +331,18 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     earlierRequestRef.current = null;
     scrollAnchorRef.current = null;
   }, [controlledSessionId]);
+
+  const holdScrollPosition = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const onScreen = [...el.querySelectorAll("[data-chat-message]")]
+      .map((element) => ({ element, top: element.getBoundingClientRect().top, bottom: element.getBoundingClientRect().bottom }))
+      .filter((m) => m.bottom > box.top && m.top < box.bottom);
+    const startsOnScreen = onScreen.find((m) => m.top >= box.top);
+    const held = startsOnScreen ?? onScreen[0];
+    if (held) scrollAnchorRef.current = { element: held.element, top: held.top };
+  };
 
   const loadEarlierMessages = async () => {
     if (!sessionId || !nextCursor || earlierRequestRef.current) return;
@@ -345,8 +358,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
       return;
     }
 
-    const anchor = scrollRef.current?.querySelector("[data-chat-message]");
-    if (anchor) scrollAnchorRef.current = { element: anchor, top: anchor.getBoundingClientRect().top };
+    holdScrollPosition();
     setTranscript((current) => {
       if (current.nextCursor !== nextCursor) return current;
       return { messages: [...page.messages, ...current.messages], nextCursor: page.nextCursor };
@@ -365,7 +377,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     if (!messages.length || scrollAnchorRef.current || !pinnedToBottomRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, busy]);
+  }, [messages, busy, textReady]);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -434,10 +446,14 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     </p>
   );
 
-  // ready before the first message is drawn
-  const needsMarkdown = busy || input.length > 0;
+  // ready before the first message is drawn, or it swaps in later without moving the page
+  const needsMarkdown = busy || input.length > 0 || messages.length > 0;
+  const holdPlaceForText = useEffectEvent(() => {
+    if (!pinnedToBottomRef.current) holdScrollPosition();
+    setTextReady(true);
+  });
   useEffect(() => {
-    if (needsMarkdown) void loadMarkdownRenderer();
+    if (needsMarkdown) void loadMarkdownRenderer().then(() => holdPlaceForText());
   }, [needsMarkdown]);
 
   const handleSend = () => {
