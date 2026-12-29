@@ -8,6 +8,12 @@ export interface PreviewFile {
   folders: string[];
 }
 
+/** A file left out of an import for being over the size limit. */
+export interface TooLargeFile {
+  name: string;
+  size: number;
+}
+
 export interface PollingJobData {
   job?: {
     status?: string;
@@ -21,6 +27,7 @@ export interface PollingJobData {
   };
   downloadUrl?: string;
   preview?: PreviewFile[];
+  tooLarge?: TooLargeFile[];
   canUndo?: boolean;
 }
 
@@ -45,6 +52,10 @@ function isPreviewFile(value: unknown): value is PreviewFile {
     (value.action === "add" || value.action === "skip") &&
     typeof value.changed === "boolean" &&
     Array.isArray(value.folders) && value.folders.every((folder) => typeof folder === "string");
+}
+
+function isTooLargeFile(value: unknown): value is TooLargeFile {
+  return isRecord(value) && typeof value.name === "string" && typeof value.size === "number";
 }
 
 /**
@@ -86,6 +97,10 @@ export function parsePollingJobData(value: unknown): PollingJobData | null {
   if (value.preview !== undefined && value.preview !== null) {
     if (!Array.isArray(value.preview) || !value.preview.every(isPreviewFile)) return null;
     data.preview = value.preview;
+  }
+  if (value.tooLarge !== undefined && value.tooLarge !== null) {
+    if (!Array.isArray(value.tooLarge) || !value.tooLarge.every(isTooLargeFile)) return null;
+    data.tooLarge = value.tooLarge;
   }
   if (typeof value.canUndo === "boolean") data.canUndo = value.canUndo;
   return data;

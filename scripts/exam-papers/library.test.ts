@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -119,6 +120,35 @@ describe("local paper library", () => {
         /not found/,
       );
       await readFile(path.join(root, "catalogue.json"));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it("takes the writer lock before reading the catalogue and releases it on failure", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "exam-lock-"));
+    try {
+      const lock = path.join(root, ".lock");
+      const importInto = () =>
+        spawnSync(
+          process.execPath,
+          [
+            "--experimental-strip-types",
+            path.join(import.meta.dirname, "cli.ts"),
+            "import",
+            root,
+            "--library",
+            root,
+          ],
+          { encoding: "utf8" },
+        );
+      const invalidJson = "{";
+      await writeFile(path.join(root, "catalogue.json"), invalidJson);
+      await writeFile(lock, "1");
+      assert.match(importInto().stderr, /Library is locked/);
+      assert.equal(await readFile(lock, "utf8"), "1");
+      await rm(lock);
+      assert.match(importInto().stderr, /not valid JSON/);
+      await assert.rejects(readFile(lock), { code: "ENOENT" });
     } finally {
       await rm(root, { recursive: true, force: true });
     }

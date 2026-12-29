@@ -36,7 +36,7 @@ describe("tool budget controls", () => {
     const execute = vi.fn(async () => ({ ok: true }));
     const controls = buildToolBudgetControls(1, {
       lookup: tool({ inputSchema: z.object({}), execute }),
-    });
+    }, () => false);
     const results = await Promise.all([executeLookup(controls), executeLookup(controls), executeLookup(controls)]);
     expect(execute).toHaveBeenCalledTimes(1);
     expect(results[0]).toEqual({ ok: true });
@@ -140,7 +140,7 @@ describe("tool budget through the real OpenRouter adapter", () => {
         return Response.json({ ...envelope, choices: [{ index: 0, message, finish_reason: finishReason }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
       },
     });
-    const controls = buildToolBudgetControls(1, { lookup: tool({ inputSchema: z.object({}), execute }) });
+    const controls = buildToolBudgetControls(1, { lookup: tool({ inputSchema: z.object({}), execute }) }, () => false);
     const options = { model: provider("deepseek/deepseek-v3.2"), instructions: "Search notes then answer.", prompt: "What is the project worth?", ...controls };
     const result = streaming ? streamText(options) : await generateText(options);
     expect(await result.text).toBe(neverAnswers ? "" : "The project is worth 40%.");

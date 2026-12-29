@@ -1,0 +1,34 @@
+name: Canvas MCP image
+
+on:
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - src/lib/canvas-mcp/**
+      - "!src/lib/canvas-mcp/**/*.md"
+      - .github/workflows/canvas-mcp-image.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canvas-mcp-image-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: canvas-mcp image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: docker build -t canvas-mcp src/lib/canvas-mcp
+
+      - name: Start and check health
+        run: |
+          docker run -d --name canvas-mcp -p 127.0.0.1:3001:3001 \
+            -e CANVAS_MCP_HOST=0.0.0.0 -e CANVAS_MCP_AUTH_TOKEN=ci canvas-mcp
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:3001/health ||
+            { docker logs canvas-mcp; exit 1; }

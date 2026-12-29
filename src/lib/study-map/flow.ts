@@ -337,33 +337,32 @@ export function moduleItems(
   }
 
   // pair the remaining textual notes with PDF files of the same name
-  const pairedPdfs = new Set(textVersions.keys());
   const pairedNotes = new Set(textVersions.values());
-
-  const unpairedPdfs = materials.filter(
-    (m) => !pairedPdfs.has(m.noteId) && isPdfMaterial(m),
-  );
 
   const unpairedNotes = materials.filter(
     (m) => !pairedNotes.has(m.noteId) && isTextual(m),
   );
 
+  const pdfsByTitle = new Map<string, StudyMaterial[]>();
+  for (const pdf of unpairedNotes.length ? materials : []) {
+    if (textVersions.has(pdf.noteId) || !isPdfMaterial(pdf)) continue;
+    const norm = normalizeMaterialTitle(pdf.title);
+    const group = pdfsByTitle.get(norm);
+    if (group) group.push(pdf);
+    else pdfsByTitle.set(norm, [pdf]);
+  }
+
   for (const note of unpairedNotes) {
     const norm = normalizeMaterialTitle(note.title);
     if (!norm || norm === "untitled" || norm === "file") continue;
 
-    const candidates = unpairedPdfs.filter(
-      (pdf) =>
-        !textVersions.has(pdf.noteId) &&
-        normalizeMaterialTitle(pdf.title) === norm,
+    const candidates = pdfsByTitle.get(norm);
+    if (!candidates?.length) continue;
+
+    const sameFolder = candidates.findIndex(
+      (pdf) => pdf.folder !== null && pdf.folder === note.folder,
     );
-    if (!candidates.length) continue;
-
-    const match =
-      candidates.find(
-        (pdf) => pdf.folder !== null && pdf.folder === note.folder,
-      ) ?? candidates[0];
-
+    const [match] = candidates.splice(Math.max(sameFolder, 0), 1);
     textVersions.set(match.noteId, note.noteId);
   }
 

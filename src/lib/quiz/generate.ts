@@ -166,7 +166,8 @@ Ask about a DIFFERENT concept or aspect of the material, or test the same idea a
 
 const nonBlankString = z
   .string()
-  .refine((value) => value.trim().length > 0, "must not be blank");
+  .transform(stripQuizArtifacts)
+  .refine((value) => value.length > 0, "must not be blank");
 
 const generatedQuestionSchema = z.object({
   question_text: nonBlankString,

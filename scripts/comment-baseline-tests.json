@@ -136,6 +136,7 @@
   "lib/vault/export-worker.test.ts": 7,
   "lib/vault/import-worker.test.ts": 4,
   "lib/vault/tree-builder-paths.test.ts": 7,
+  "lib/vault/zip-security.test.ts": 1,
   "lib/worker/consumers.test.ts": 4,
   "scripts/check-deploy-commit.test.ts": 1,
   "scripts/migration-catalog.test.ts": 6,

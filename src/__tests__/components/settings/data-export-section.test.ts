@@ -318,6 +318,37 @@ describe("DataExportSection", () => {
     await waitFor(() => expect(confirmed()).toBe(true));
   });
 
+  it("names the files that are too large before the import and in its report", async () => {
+    let status = "ready";
+    let importable = [{ title: "Folding.md", action: "add", changed: false, folders: [] }];
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
+      requestUrl(input) === "/api/vault/status?type=vault-import"
+        ? jsonResponse({
+          job: { jobId: "job-1", status },
+          ...(status === "ready" ? { preview: importable } : { progress: { completed: 1, total: 1 } }),
+          tooLarge: [{ name: "Week 2/film.mp4", size: 300 * 1024 ** 2 }],
+        })
+        : jsonResponse({}));
+
+    const preview = render(React.createElement(DataExportSection));
+    expect(await screen.findByText("Week 2/film.mp4")).toBeTruthy();
+    expect(screen.getByText("300 MB")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Import the rest ({count})" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    preview.unmount();
+
+    importable = [];
+    const nothingLeft = render(React.createElement(DataExportSection));
+    expect(await screen.findByText("Nothing new to add.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Import/ })).toBeNull();
+    nothingLeft.unmount();
+
+    status = "complete";
+    render(React.createElement(DataExportSection));
+    expect(await screen.findByText(/Import complete!/)).toBeTruthy();
+    expect(screen.getByText("Week 2/film.mp4")).toBeTruthy();
+  });
+
   it("restores an outstanding cancel request after returning to settings", async () => {
     replyWithImportStatus({ cancelRequested: true });
 

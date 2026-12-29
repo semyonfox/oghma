@@ -181,6 +181,25 @@ describe("inline chat delivery for API clients", () => {
     mocks.markFailed.mockResolvedValue(undefined);
   });
 
+  it.each(["setup", "fallback write"])(
+    "clears a non-streaming generation when %s fails",
+    async (stage) => {
+      const questionId = "44444444-4444-4444-8444-444444444444";
+      mocks.persistMessage.mockResolvedValueOnce(questionId);
+      if (stage === "setup") {
+        mocks.buildLlmCall.mockRejectedValueOnce(new Error("setup failed"));
+      } else {
+        mocks.buildLlmCall.mockResolvedValueOnce({ model: null });
+        mocks.persistMessage.mockRejectedValueOnce(new Error("write failed"));
+      }
+
+      const response = await POST(chatRequest(JSON.stringify({ message: "hello" })));
+
+      expect(response.status).toBe(500);
+      expect(mocks.markFailed).toHaveBeenCalledWith(inlineSessionId, questionId);
+    },
+  );
+
   it("does not leave the session generating when the provider fails before output", async () => {
     useModel(
       failingModel([

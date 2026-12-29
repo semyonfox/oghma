@@ -91,8 +91,7 @@ async function main(): Promise<void> {
   if (positionals.length > (command === "import" ? 2 : 1))
     throw new Error("Unexpected positional argument");
   const root = path.resolve(values.library ?? "exam-library");
-  const catalogue = await readCatalogue(root),
-    rules = await readRules(values.rules);
+  const rules = await readRules(values.rules);
   const filters: Filters = {};
   for (const key of [
     "module",
@@ -104,19 +103,23 @@ async function main(): Promise<void> {
     "sort",
   ] as const)
     if (values[key] !== undefined) filters[key] = values[key];
-  let papers = filterPapers(catalogue.papers, filters, rules);
-  if (command === "extract" || command === "export") {
-    papers = papers.filter((paper) => paper.localPath !== undefined);
-  }
-  if (values.limit !== undefined) {
-    if (
-      !/^[1-9]\d*$/.test(values.limit) ||
-      !Number.isSafeInteger(Number(values.limit))
-    )
-      throw new Error("Limit must be a positive integer");
-    if (command !== "questions") papers = papers.slice(0, Number(values.limit));
-  }
+  if (
+    values.limit !== undefined &&
+    (!/^[1-9]\d*$/.test(values.limit) ||
+      !Number.isSafeInteger(Number(values.limit)))
+  )
+    throw new Error("Limit must be a positive integer");
+  const loadPapers = async () => {
+    const catalogue = await readCatalogue(root);
+    let papers = filterPapers(catalogue.papers, filters, rules);
+    if (command === "extract" || command === "export")
+      papers = papers.filter((paper) => paper.localPath !== undefined);
+    if (values.limit !== undefined && command !== "questions")
+      papers = papers.slice(0, Number(values.limit));
+    return { catalogue, papers };
+  };
   if (command === "questions") {
+    const { papers } = await loadPapers();
     let questions = await readQuestions(
       root,
       papers,
@@ -139,6 +142,7 @@ async function main(): Promise<void> {
   if (values.text || values.topic)
     throw new Error("--text and --topic apply to the questions command");
   if (command === "list") {
+    const { papers } = await loadPapers();
     if (values.jsonl)
       for (const paper of papers) console.log(JSON.stringify(paper));
     else if (values.json) console.log(JSON.stringify(papers, null, 2));
@@ -161,8 +165,10 @@ async function main(): Promise<void> {
       `Library is locked: ${lockFile}. If a previous run crashed, check its process before removing the lock.`,
     );
   }
-  await lock.writeFile(String(process.pid));
   try {
+    await lock.writeFile(String(process.pid));
+    // read under the lock, saving an older copy would drop another run's papers
+    const { catalogue, papers } = await loadPapers();
     if (command === "scan") {
       if (
         values.year ||
@@ -232,8 +238,11 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(result, null, 2));
     }
   } finally {
-    await lock.close();
-    await unlink(lockFile);
+    try {
+      await lock.close();
+    } finally {
+      await unlink(lockFile);
+    }
   }
 }
 main().catch((error) => {

@@ -514,6 +514,23 @@ function requireVaultImportMessage(msg: Record<string, unknown>): VaultImportMes
   return { jobId, userId, s3Key };
 }
 
+const CANCEL_CHECK_MS = 10_000;
+
+/**
+ * A file that is left out can be gigabytes and still has to be read past, so
+ * the job reports in and looks for a cancel by the clock as well as per file.
+ */
+function checkingIn(isCancelled: () => boolean, checkIn: () => Promise<void>): () => boolean {
+  let next = Date.now() + CANCEL_CHECK_MS;
+  return () => {
+    if (Date.now() >= next) {
+      next = Date.now() + CANCEL_CHECK_MS;
+      checkIn().catch((error: unknown) => logger.warn("vault import heartbeat failed", { error }));
+    }
+    return isCancelled();
+  };
+}
+
 async function streamAndProcessZip(
   s3Key: string,
   processEntry: (entryPath: string, buffer: Buffer, entry: VaultArchiveEntry) => Promise<void>,
@@ -543,26 +560,30 @@ async function previewImport(userId: string, s3Key: string, claim: VaultImportCl
   const scanned: ScannedFile[] = [];
   let archive = "";
   let stopped = false;
-  const { refused } = await streamAndProcessZip(
+  const checkIn = async () => {
+    const state = await heartbeatVaultJob(claim.jobId, userId, scanned.length, claim.token);
+    if (state === "cancel-requested") await markVaultJobCancelled(claim.jobId, 0, claim.token);
+    if (state !== "active") stopped = true;
+  };
+  const result = await streamAndProcessZip(
     s3Key,
     async (entryPath, buffer, entry) => {
       archive = entry.archive;
       const text = getMimeType(entryPath)?.startsWith("text/") ? decodeTextFile(buffer) : null;
       scanned.push(scanFile(entry.index, entryPath, buffer, text));
-      const state = await heartbeatVaultJob(claim.jobId, userId, scanned.length, claim.token);
-      if (state === "cancel-requested") await markVaultJobCancelled(claim.jobId, 0, claim.token);
-      if (state !== "active") stopped = true;
+      await checkIn();
     },
-    () => stopped,
+    checkingIn(() => stopped, checkIn),
   ).catch((error: unknown) => {
-    if (stopped) return { refused: { count: 0, examples: [] } };
+    if (stopped) return null;
     throw error;
   });
-  if (stopped) return;
+  if (stopped || !result) return;
+  const { refused, tooLarge } = result;
 
   scanned.sort((a, b) => a.index - b.index);
   const files = planImport(scanned, await loadVaultContents(userId, archive, scanned));
-  await sql.begin(async (tx: postgres.TransactionSql) => {
+  const ready = await sql.begin(async (tx: postgres.TransactionSql) => {
     const [job] = await tx`
       UPDATE app.canvas_import_jobs
       SET status = 'ready', claim_token = NULL, processed_files = 0,
@@ -571,17 +592,22 @@ async function previewImport(userId: string, s3Key: string, claim: VaultImportCl
         AND cancel_requested_at IS NULL
       RETURNING id
     `;
-    if (!job) return;
+    if (!job) return false;
     await tx`
       INSERT INTO app.vault_import_plans (job_id, plan)
-      VALUES (${claim.jobId}::uuid, ${JSON.stringify({ files })}::text::jsonb)
+      VALUES (${claim.jobId}::uuid, ${JSON.stringify({ files, tooLarge })}::text::jsonb)
       ON CONFLICT (job_id) DO UPDATE SET plan = EXCLUDED.plan
     `;
     await tx`
       UPDATE app.vault_artifacts SET expires_at = NOW() + INTERVAL '24 hours'
       WHERE job_id = ${claim.jobId}::uuid AND kind = 'upload'
     `;
+    return true;
   });
+  if (!ready) {
+    await markVaultJobCancelled(claim.jobId, 0, claim.token);
+    return;
+  }
   logger.info("vault import preview ready");
 }
 
@@ -603,9 +629,6 @@ async function seedQuizFromImport(userId: string, jobId: string): Promise<void> 
   logger.info("vault import quiz seed completed");
 }
 
-/**
- * Main entry point — called from worker-entry.js
- */
 export async function processVaultImport(msg: Record<string, unknown>): Promise<void> {
   const { jobId, userId, s3Key } = requireVaultImportMessage(msg);
   logger.info("vault import started");
@@ -656,7 +679,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
 
     logger.info("vault import streaming archive");
 
-    const { files: totalEntries, refused } = await streamAndProcessZip(
+    const { files: totalEntries, refused, tooLarge } = await streamAndProcessZip(
       s3Key,
       async (entryPath, buffer, entry) => {
         archive = entry.archive;
@@ -754,13 +777,21 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         // the heartbeat doubles as the cancel poll, so small imports stay cancellable
         await stopIfNoLongerActive();
       },
-      () => cancelled,
+      checkingIn(() => cancelled, stopIfNoLongerActive),
     );
 
+    await stopIfNoLongerActive();
     if (cancelled) {
       logger.info("vault import cancelled: skipping completion");
       return;
     }
+
+    // the upload can be replaced after the preview, so the report lists what this run left out
+    await sql`
+      UPDATE app.vault_import_plans
+      SET plan = jsonb_set(plan, '{tooLarge}', ${JSON.stringify(tooLarge)}::text::jsonb)
+      WHERE job_id = ${jobId}::uuid
+    `;
 
     const refusedMessage = refused.count > 0 ? refusedEntriesMessage(refused) : null;
 
@@ -772,6 +803,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       );
     }
 
+    // seeded while the job can still be redelivered, so a worker dying here gets another go
     try {
       await seedQuizFromImport(userId, jobId);
     } catch (seedErr) {
@@ -784,6 +816,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         SET status = 'complete', processed_files = ${totalFiles}, expected_total = ${totalEntries},
             error_message = ${refusedMessage}, completed_at = NOW(), updated_at = NOW()
         WHERE id = ${jobId}::uuid AND status = 'processing' AND claim_token = ${claim.token}::uuid
+          AND cancel_requested_at IS NULL
         RETURNING id
       `;
       // these only help an unfinished import; vault_import_items recognises the files later
@@ -796,7 +829,8 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       return Boolean(job);
     });
     if (!completed) {
-      logger.info("vault import finished after terminal state: skipping email");
+      await markVaultJobCancelled(jobId, totalFiles, claim.token);
+      logger.info("vault import stopped before completion");
       return;
     }
 
@@ -807,7 +841,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         await sendVaultImportCompleteEmail(user.email, {
           totalFiles: addedFiles,
           totalFolders: folderCache.size,
-          skippedFiles: refused.count,
+          skippedFiles: refused.count + tooLarge.length,
         });
       }
     } catch (emailErr) {
