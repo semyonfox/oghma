@@ -583,7 +583,7 @@ async function previewImport(userId: string, s3Key: string, claim: VaultImportCl
 
   scanned.sort((a, b) => a.index - b.index);
   const files = planImport(scanned, await loadVaultContents(userId, archive, scanned));
-  await sql.begin(async (tx: postgres.TransactionSql) => {
+  const ready = await sql.begin(async (tx: postgres.TransactionSql) => {
     const [job] = await tx`
       UPDATE app.canvas_import_jobs
       SET status = 'ready', claim_token = NULL, processed_files = 0,
@@ -592,7 +592,7 @@ async function previewImport(userId: string, s3Key: string, claim: VaultImportCl
         AND cancel_requested_at IS NULL
       RETURNING id
     `;
-    if (!job) return;
+    if (!job) return false;
     await tx`
       INSERT INTO app.vault_import_plans (job_id, plan)
       VALUES (${claim.jobId}::uuid, ${JSON.stringify({ files, tooLarge })}::text::jsonb)
@@ -602,7 +602,12 @@ async function previewImport(userId: string, s3Key: string, claim: VaultImportCl
       UPDATE app.vault_artifacts SET expires_at = NOW() + INTERVAL '24 hours'
       WHERE job_id = ${claim.jobId}::uuid AND kind = 'upload'
     `;
+    return true;
   });
+  if (!ready) {
+    await markVaultJobCancelled(claim.jobId, 0, claim.token);
+    return;
+  }
   logger.info("vault import preview ready");
 }
 
@@ -624,9 +629,6 @@ async function seedQuizFromImport(userId: string, jobId: string): Promise<void> 
   logger.info("vault import quiz seed completed");
 }
 
-/**
- * Main entry point — called from worker-entry.js
- */
 export async function processVaultImport(msg: Record<string, unknown>): Promise<void> {
   const { jobId, userId, s3Key } = requireVaultImportMessage(msg);
   logger.info("vault import started");
@@ -778,6 +780,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       checkingIn(() => cancelled, stopIfNoLongerActive),
     );
 
+    await stopIfNoLongerActive();
     if (cancelled) {
       logger.info("vault import cancelled: skipping completion");
       return;
@@ -800,6 +803,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       );
     }
 
+    // seeded while the job can still be redelivered, so a worker dying here gets another go
     try {
       await seedQuizFromImport(userId, jobId);
     } catch (seedErr) {
@@ -812,6 +816,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
         SET status = 'complete', processed_files = ${totalFiles}, expected_total = ${totalEntries},
             error_message = ${refusedMessage}, completed_at = NOW(), updated_at = NOW()
         WHERE id = ${jobId}::uuid AND status = 'processing' AND claim_token = ${claim.token}::uuid
+          AND cancel_requested_at IS NULL
         RETURNING id
       `;
       // these only help an unfinished import; vault_import_items recognises the files later
@@ -824,7 +829,8 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
       return Boolean(job);
     });
     if (!completed) {
-      logger.info("vault import finished after terminal state: skipping email");
+      await markVaultJobCancelled(jobId, totalFiles, claim.token);
+      logger.info("vault import stopped before completion");
       return;
     }
 

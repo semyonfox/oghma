@@ -24,8 +24,9 @@ Treat every `DELETE` endpoint and bulk-removal tool as potentially irreversible;
 require explicit confirmation immediately before the call.
 
 Canvas permission checks constrain the supplied token, but the server has no
-caller authentication, per-tool authorization, or confirmation layer. See
-`README.md` before deployment.
+per-caller authentication, per-tool authorization, or confirmation layer.
+`CANVAS_MCP_AUTH_TOKEN` is one token shared by all callers and does not show who
+the caller is. See `README.md` before deployment.
 
 OghmaNotes does not run this server. It imports the tool arrays and serves a
 filtered student profile from `/api/mcp/canvas`, where

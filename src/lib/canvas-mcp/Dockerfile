@@ -6,7 +6,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build && npm prune --omit=dev
+# npm run build uses the repo root's compiler, which isn't in this image
+RUN node node_modules/typescript/bin/tsc && npm prune --omit=dev
 
 FROM gcr.io/distroless/nodejs22-debian12:nonroot
 WORKDIR /app
