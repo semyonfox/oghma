@@ -35,6 +35,7 @@ Status means:
 | Document | Status | Owns |
 |---|---|---|
 | [Principles](principles.md) | Current | Ranked rules for product, interface, data and architecture decisions |
+| [Goals](goals.md) | Current | What the project is trying to improve, how it is measured and what is parked |
 | [Architecture](engineering/architecture.md) | Current | App, data, queue, worker and deployment boundaries; route conventions |
 | [Contributor architecture](ARCHITECTURE.md) | Current | New-contributor walkthrough. Running boundaries stay in Architecture |
 | [Domains](engineering/domains.md) | Current | Per-domain entry points, flows, data, external services and folders |
