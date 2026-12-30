@@ -115,32 +115,31 @@ export async function searchChatChunks({
     const pattern = likeContains(query);
 
     // stemming and stop words let a question find its important words in any order
-    // pg_trgm is already installed; near-word matches cover small spelling mistakes
     // phrase matches keep priority, including literal punctuation such as 100%_done
     const chunkRows = await sql<ChunkSearchRow[]>`
       WITH terms AS (
         SELECT tsvector_to_array(to_tsvector('english', ${query})) AS words
-      ), candidates AS (
+      ), candidates AS MATERIALIZED (
         SELECT n.note_id, n.title, c.id AS chunk_id, c.text AS chunk_text,
-          to_tsvector('english', c.text) AS words,
+          tsvector_to_array(to_tsvector('english', c.text)) AS words,
           c.text ILIKE ${pattern} AS phrase_match
         FROM app.chunks c
         JOIN app.notes n ON n.note_id = c.document_id
-        WHERE c.user_id = ${userId}::uuid
+        CROSS JOIN terms
+        WHERE (c.text ILIKE ${pattern} OR to_tsvector('english', c.text) @@
+          websearch_to_tsquery('english', array_to_string(terms.words, ' OR ')))
+          AND c.user_id = ${userId}::uuid
           AND n.user_id = ${userId}::uuid
           AND (${scopedNoteIds ?? null}::uuid[] IS NULL OR n.note_id = ANY(${scopedNoteIds ?? null}::uuid[]))
           AND n.is_folder = false AND n.deleted_at IS NULL
       )
       SELECT note_id, title, chunk_id, chunk_text
       FROM candidates CROSS JOIN terms
-      WHERE phrase_match OR tsvector_to_array(candidates.words) && terms.words
-        OR EXISTS (SELECT 1 FROM unnest(terms.words) AS term(word)
-          WHERE word_similarity(term.word, chunk_text) > 0.6)
+      WHERE phrase_match OR (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
+        WHERE term.word = ANY(candidates.words)) >= GREATEST(1, CEIL(cardinality(terms.words) * 0.6))
       ORDER BY phrase_match DESC,
         (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
-          WHERE term.word = ANY(tsvector_to_array(candidates.words))) DESC,
-        (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
-          WHERE word_similarity(term.word, chunk_text) > 0.6) DESC,
+          WHERE term.word = ANY(candidates.words)) DESC,
         chunk_id
       LIMIT ${QUERY_LIMIT}
     `;
@@ -155,7 +154,10 @@ export async function searchChatChunks({
       );
     }
 
-    const noteRows = await sql<NoteSearchRow[]>`
+    const noteIdsWithChunkHits = new Set(
+      results.map((result) => result.noteId),
+    );
+    const noteRows = results.length >= MAX_RESULTS ? [] : await sql<NoteSearchRow[]>`
       WITH terms AS (
         SELECT tsvector_to_array(to_tsvector('english', ${query})) AS words
       ), notes AS (
@@ -165,10 +167,17 @@ export async function searchChatChunks({
         WHERE user_id = ${userId}::uuid
           AND (${scopedNoteIds ?? null}::uuid[] IS NULL OR note_id = ANY(${scopedNoteIds ?? null}::uuid[]))
           AND is_folder = false AND deleted_at IS NULL
-      ), candidates AS (
-        SELECT *, to_tsvector('english', search_text) AS words,
+          AND note_id <> ALL(${[...noteIdsWithChunkHits]}::uuid[])
+          AND (COALESCE(NULLIF(TRIM(extracted_text), ''), NULLIF(TRIM(content), ''), '') ILIKE ${pattern} OR NOT EXISTS (
+            SELECT 1 FROM app.chunks indexed
+            WHERE indexed.document_id = app.notes.note_id AND indexed.user_id = ${userId}::uuid
+          ))
+      ), candidates AS MATERIALIZED (
+        SELECT notes.*, tsvector_to_array(to_tsvector('english', search_text)) AS words,
           search_text ILIKE ${pattern} AS phrase_match
-        FROM notes
+        FROM notes CROSS JOIN terms
+        WHERE search_text ILIKE ${pattern} OR to_tsvector('english', search_text) @@
+          websearch_to_tsquery('english', array_to_string(terms.words, ' OR '))
       )
       SELECT note_id, title,
         CASE WHEN phrase_match THEN SUBSTRING(search_text
@@ -178,21 +187,15 @@ export async function searchChatChunks({
           websearch_to_tsquery('english', array_to_string(terms.words, ' OR ')),
           'StartSel=, StopSel=, MaxWords=100, MinWords=60') END AS snippet
       FROM candidates CROSS JOIN terms
-      WHERE phrase_match OR tsvector_to_array(candidates.words) && terms.words
-        OR EXISTS (SELECT 1 FROM unnest(terms.words) AS term(word)
-          WHERE word_similarity(term.word, search_text) > 0.6)
+      WHERE phrase_match OR (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
+        WHERE term.word = ANY(candidates.words)) >= GREATEST(1, CEIL(cardinality(terms.words) * 0.6))
       ORDER BY phrase_match DESC,
         (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
-          WHERE term.word = ANY(tsvector_to_array(candidates.words))) DESC,
-        (SELECT COUNT(*) FROM unnest(terms.words) AS term(word)
-          WHERE word_similarity(term.word, search_text) > 0.6) DESC,
+          WHERE term.word = ANY(candidates.words)) DESC,
         note_id
       LIMIT ${QUERY_LIMIT}
     `;
 
-    const noteIdsWithChunkHits = new Set(
-      results.map((result) => result.noteId),
-    );
     for (const row of noteRows) {
       if (noteIdsWithChunkHits.has(row.note_id)) continue;
       add(

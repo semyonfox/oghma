@@ -31,6 +31,7 @@ import { searchChatChunks } from "@/lib/chat/chunk-search";
 describe("searchChatChunks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(sql).mockReset();
     vi.mocked(sql).mockResolvedValue([]);
     vi.mocked(embedText).mockResolvedValue([0.1, 0.2, 0.3]);
     vi.mocked(searchChunkVectors).mockResolvedValue([]);
