@@ -406,15 +406,12 @@ function shownPath(name: string): string {
   return characters.length > MAX_SHOWN_PATH ? `…${characters.slice(1 - MAX_SHOWN_PATH).join("")}` : shown;
 }
 
-function shownName(name: string): string {
-  const shown = name.replace(/[\x00-\x1f\x7f]/g, "_");
-  return shown.length > 80 ? `${shown.slice(0, 79)}…` : shown;
-}
-
 function refuseEntry(refused: RefusedVaultEntries, name: string): void {
   refused.count++;
   if (refused.examples.length === MAX_REFUSED_EXAMPLES) return;
-  refused.examples.push(shownName(name));
+  const shown = name.replace(/[\x00-\x1f\x7f]/g, "_");
+  const characters = Array.from(shown);
+  refused.examples.push(characters.length > 80 ? `${characters.slice(0, 79).join("")}…` : shown);
 }
 
 export async function processVaultZipStream(

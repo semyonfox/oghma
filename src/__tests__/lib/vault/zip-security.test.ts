@@ -205,6 +205,13 @@ describe("ZIP worker resource boundaries", () => {
     expect(result.tooLarge).toEqual([{ name: `…𝔸${tail}`, size: 101 }]);
   });
 
+  it("keeps whole characters in refused file names", async () => {
+    const prefix = "a".repeat(78);
+    const zip = zipSync({ [`${prefix}𝔸${"b".repeat(180)}.md`]: strToU8("notes") });
+    const result = await processVaultZipStream(source(zip), vi.fn());
+    expect(result.refused.examples).toEqual([`${prefix}𝔸…`]);
+  });
+
   it("still checks a file it leaves out and counts it towards the whole ZIP", async () => {
     const zip = Buffer.from(zipSync({ "film.mp4": new Uint8Array(1000) }, { level: 0 }));
     await expect(
