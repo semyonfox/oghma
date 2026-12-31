@@ -4,11 +4,11 @@ import { withErrorHandler, requireAuth } from "@/lib/api-error";
 import { reserveVaultExport, lockVaultExport } from "@/lib/vault/artifacts";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import sql from "@/database/pgsql";
+import { isUniqueViolation } from "@/database/errors";
 import { enqueueCanvasJob } from "@/lib/queue";
 import {
   expireStaleVaultJobs,
   findActiveVaultJob,
-  isUniqueViolation,
 } from "@/lib/vault/jobs";
 
 interface VaultJobIdRow {

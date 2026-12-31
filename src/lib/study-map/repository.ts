@@ -175,8 +175,10 @@ function summary(row: MapRow): StudyMapSummary {
 async function readNotes(
   userId: string,
   noteIds: string[],
+  by: "note_id" | "extracted_from_note_id" = "note_id",
 ): Promise<NoteRow[]> {
   if (!noteIds.length) return [];
+  const derived = by === "extracted_from_note_id";
   return sql<NoteRow[]>`
     SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key,
       n.extracted_from_note_id, n.updated_at, n.created_at,
@@ -191,37 +193,12 @@ async function readNotes(
        WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
        ORDER BY a.id LIMIT 1) AS mime_type
     FROM app.notes n
-    WHERE n.user_id = ${userId}::uuid AND n.note_id = ANY(${noteIds}::uuid[])
+    WHERE n.user_id = ${userId}::uuid
+      AND ${derived ? sql`n.extracted_from_note_id` : sql`n.note_id`} = ANY(${noteIds}::uuid[])
       AND n.deleted_at IS NULL AND n.is_folder = FALSE AND n.is_import_cache_source = FALSE
       AND EXISTS (SELECT 1 FROM app.tree_items tree
         WHERE tree.note_id = n.note_id AND tree.user_id = n.user_id)
-  `;
-}
-
-async function readDerivedNotes(
-  userId: string,
-  noteIds: string[],
-): Promise<NoteRow[]> {
-  if (!noteIds.length) return [];
-  return sql<NoteRow[]>`
-    SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key,
-      n.extracted_from_note_id, n.updated_at, n.created_at,
-      (n.canvas_course_id IS NOT NULL OR n.canvas_import_id IS NOT NULL) AS imported,
-      (SELECT cache.sha256 FROM app.imported_file_cache cache
-       WHERE cache.id = n.imported_file_cache_id) AS content_hash,
-      (SELECT parent.title FROM app.tree_items tree
-       JOIN app.notes parent ON parent.note_id = tree.parent_id AND parent.user_id = tree.user_id
-       WHERE tree.note_id = n.note_id AND tree.user_id = n.user_id AND parent.deleted_at IS NULL
-       LIMIT 1) AS folder_title,
-      (SELECT a.mime_type FROM app.attachments a
-       WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
-       ORDER BY a.id LIMIT 1) AS mime_type
-    FROM app.notes n
-    WHERE n.user_id = ${userId}::uuid AND n.extracted_from_note_id = ANY(${noteIds}::uuid[])
-      AND n.deleted_at IS NULL AND n.is_folder = FALSE AND n.is_import_cache_source = FALSE
-      AND EXISTS (SELECT 1 FROM app.tree_items tree
-        WHERE tree.note_id = n.note_id AND tree.user_id = n.user_id)
-    ORDER BY n.updated_at DESC, n.note_id
+    ${derived ? sql`ORDER BY n.updated_at DESC, n.note_id` : sql``}
   `;
 }
 
@@ -393,7 +370,7 @@ export async function loadStudySource(
   const [note] = await readNotes(userId, [noteId]);
   if (!note) throw new ApiError(404, "Study material not found");
   const derived = isStudyBinary({ ...note, title: note.title ?? "" })
-    ? await readDerivedNotes(userId, [noteId])
+    ? await readNotes(userId, [noteId], "extracted_from_note_id")
     : [];
   return documentFor(note, derived);
 }
@@ -592,7 +569,7 @@ async function loadMaterials(
   const [notes, derivedNotes, references, accessibleEvidence] =
     await Promise.all([
       readNotes(userId, noteIds),
-      readDerivedNotes(userId, noteIds),
+      readNotes(userId, noteIds, "extracted_from_note_id"),
       readReferences(userId, noteIds),
       readNotes(userId, evidenceIds),
     ]);
@@ -845,7 +822,7 @@ export async function getNoteStudyMaps(
   if (!note) return [];
   const binary = isStudyBinary({ ...note, title: note.title ?? "" });
   const related = binary
-    ? (await readDerivedNotes(userId, [noteId])).filter(
+    ? (await readNotes(userId, [noteId], "extracted_from_note_id")).filter(
         (candidate) =>
           !isStudyBinary({ ...candidate, title: candidate.title ?? "" }),
       )

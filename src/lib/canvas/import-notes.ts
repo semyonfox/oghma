@@ -1,6 +1,7 @@
 // note rows for imported files, created under the per-user tree lock
 import { withCanvasPublication } from "./execution";
 import sql from "../../database/pgsql";
+import { isUniqueViolation } from "@/database/errors";
 import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
 
@@ -16,10 +17,6 @@ export interface NoteOptions {
   canvasModuleId?: string | number | null;
   canvasAssignmentId?: string | number | null;
   canvasAcademicYear?: string | null;
-}
-
-function isUniqueViolation(error: unknown) {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
 }
 
 async function createNote(
@@ -87,9 +84,9 @@ export async function findOrCreateNote(
   opts: NoteOptions = {},
 ): Promise<{ noteId: string; created: boolean }> {
   return withCanvasPublication(async () => {
-  // SQL `= NULL` is always unknown -- split query for null vs non-null parent
-  const existing = parentId
-    ? await sql<{ note_id: string }[]>`
+    // root notes have a null parent, so compare parents like import ids
+    const findExisting = () =>
+      sql<{ note_id: string }[]>`
         SELECT n.note_id FROM app.notes n
         JOIN app.tree_items t ON t.note_id = n.note_id
         WHERE n.user_id = ${userId}::uuid
@@ -100,77 +97,36 @@ export async function findOrCreateNote(
           AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
             OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
           AND n.deleted_at IS NULL
-          AND t.parent_id = ${parentId}::uuid
-        LIMIT 1
-      `
-    : await sql<{ note_id: string }[]>`
-        SELECT n.note_id FROM app.notes n
-        JOIN app.tree_items t ON t.note_id = n.note_id
-        WHERE n.user_id = ${userId}::uuid
-          AND t.user_id = ${userId}::uuid
-          AND n.title = ${title}
-          AND n.is_folder = false
-          AND n.canvas_import_id IS NOT DISTINCT FROM ${opts.canvasImportId ?? null}::uuid
-          AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
-            OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
-          AND n.deleted_at IS NULL
-          AND t.parent_id IS NULL
+          AND t.parent_id IS NOT DISTINCT FROM ${parentId || null}::uuid
         LIMIT 1
       `;
-  if (existing.length > 0) {
-    const noteId = existing[0].note_id;
-    // backfill canvas metadata on re-import if not already set
-    if (opts.canvasCourseId != null) {
-      await sql`
-        UPDATE app.notes
-        SET canvas_course_id    = COALESCE(canvas_course_id,    ${opts.canvasCourseId}),
-            canvas_module_id    = COALESCE(canvas_module_id,    ${opts.canvasModuleId ?? null}),
-            canvas_assignment_id = COALESCE(canvas_assignment_id, ${opts.canvasAssignmentId ?? null}),
-            updated_at          = NOW()
-        WHERE note_id = ${noteId}::uuid AND canvas_course_id IS NULL
-      `;
-    }
-    return { noteId, created: false };
-  }
-  try {
-    const noteId = await createNote(userId, title, parentId, opts);
-    return { noteId, created: true };
-  } catch (err) {
-    // concurrent insert won the race -- re-fetch the winner
-    if (isUniqueViolation(err)) {
-      const [row] = parentId
-        ? await sql<{ note_id: string }[]>`
-            SELECT n.note_id FROM app.notes n
-            JOIN app.tree_items t ON t.note_id = n.note_id
-            WHERE n.user_id = ${userId}::uuid
-              AND t.user_id = ${userId}::uuid
-              AND n.title = ${title}
-              AND n.is_folder = false
-              AND n.canvas_import_id IS NOT DISTINCT FROM ${opts.canvasImportId ?? null}::uuid
-              AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
-                OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
-              AND n.deleted_at IS NULL
-              AND t.parent_id = ${parentId}::uuid
-            LIMIT 1
-          `
-        : await sql<{ note_id: string }[]>`
-            SELECT n.note_id FROM app.notes n
-            JOIN app.tree_items t ON t.note_id = n.note_id
-            WHERE n.user_id = ${userId}::uuid
-              AND t.user_id = ${userId}::uuid
-              AND n.title = ${title}
-              AND n.is_folder = false
-              AND n.canvas_import_id IS NOT DISTINCT FROM ${opts.canvasImportId ?? null}::uuid
-              AND (${opts.extractedFromNoteId ?? null}::uuid IS NULL
-                OR n.extracted_from_note_id = ${opts.extractedFromNoteId ?? null}::uuid)
-              AND n.deleted_at IS NULL
-              AND t.parent_id IS NULL
-            LIMIT 1
-          `;
-      if (row) return { noteId: row.note_id, created: false };
-    }
-    throw err;
-  }
 
+    const [existing] = await findExisting();
+    if (existing) {
+      const noteId = existing.note_id;
+      // backfill canvas metadata on re-import if not already set
+      if (opts.canvasCourseId != null) {
+        await sql`
+          UPDATE app.notes
+          SET canvas_course_id    = COALESCE(canvas_course_id,    ${opts.canvasCourseId}),
+              canvas_module_id    = COALESCE(canvas_module_id,    ${opts.canvasModuleId ?? null}),
+              canvas_assignment_id = COALESCE(canvas_assignment_id, ${opts.canvasAssignmentId ?? null}),
+              updated_at          = NOW()
+          WHERE note_id = ${noteId}::uuid AND canvas_course_id IS NULL
+        `;
+      }
+      return { noteId, created: false };
+    }
+    try {
+      const noteId = await createNote(userId, title, parentId, opts);
+      return { noteId, created: true };
+    } catch (err) {
+      // concurrent insert won the race -- re-fetch the winner
+      if (isUniqueViolation(err)) {
+        const [row] = await findExisting();
+        if (row) return { noteId: row.note_id, created: false };
+      }
+      throw err;
+    }
   });
 }

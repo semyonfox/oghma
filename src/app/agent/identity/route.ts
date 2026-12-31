@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import sql from "@/database/pgsql";
+import { isUniqueViolation } from "@/database/errors";
 import { createErrorResponse, parseJsonBody } from "@/lib/auth/session";
 import { createAgentRegistrationClaim, findOpenAgentRegistrationByEmail } from "@/lib/auth/agent-registration";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
@@ -7,10 +8,6 @@ import { agentRegistrationSchema, validateBody } from "@/lib/validations/schemas
 import { getBaseUrl } from "@/lib/public/agent-content";
 
 const PENDING_CLAIM_MESSAGE = "A registration claim is already pending for this email";
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
-}
 
 export async function POST(request: NextRequest) {
   const limited = await checkRateLimit("agent-registration", getClientIp(request));
