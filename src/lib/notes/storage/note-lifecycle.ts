@@ -572,25 +572,27 @@ export async function permanentlyDeleteNotes(
   return result;
 }
 
-/** Permanently delete exactly one Trash bundle, addressed by its root note. */
 export async function permanentlyDeleteTrashRoot(
   userId: string,
   rootNoteId: string,
+  reason: "manual" | "expiry" = "manual",
 ): Promise<PermanentDeleteResult | null> {
   const result = await sql.begin(async (tx: TransactionSql) => {
     await lockUserTree(tx, userId);
-    const rows = (await tx`
-      SELECT note_id
+    const rows = await tx<Array<{ note_id: string; expired: boolean | null }>>`
+      SELECT note_id, trash_expires_at <= NOW() AS expired
       FROM app.notes
       WHERE user_id = ${userId}::uuid
         AND deleted_at IS NOT NULL
         AND trash_root_id = ${rootNoteId}::uuid
       FOR UPDATE
-    `) as Array<{ note_id: string }>;
-    const noteIds = rows.map((row) => String(row.note_id));
-    if (!noteIds.some((noteId) => noteId.toLowerCase() === rootNoteId.toLowerCase())) {
-      return null;
-    }
+    `;
+    const root = rows.find(
+      (row) => row.note_id.toLowerCase() === rootNoteId.toLowerCase(),
+    );
+    // a restore and a second move to Trash can renew the deadline after the worker's scan
+    if (!root || (reason === "expiry" && !root.expired)) return null;
+    const noteIds = rows.map((row) => row.note_id);
     const removal = await removeNoteRowsPermanently(tx, userId, noteIds);
     return {
       noteIds,
@@ -710,6 +712,7 @@ export async function purgeExpiredTrash(): Promise<number> {
       const result = await permanentlyDeleteTrashRoot(
         String(row.user_id),
         String(row.note_id),
+        "expiry",
       );
       if (result) purged += 1;
     } catch (error) {
