@@ -7,7 +7,8 @@ const DEFAULT_MARKER_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const DEFAULT_MARKER_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const DEFAULT_MARKER_MAX_IMAGE_TOTAL_BYTES = 96 * 1024 * 1024;
 const DEFAULT_MARKER_MAX_METADATA_BYTES = 2 * 1024 * 1024;
-const DEFAULT_MARKER_MAX_IMAGES = 256;
+// going over drops the text too, so a long scan has to fit. the byte limits bound memory
+const DEFAULT_MARKER_MAX_IMAGES = 4096;
 
 export type MarkerMetadata =
   | null

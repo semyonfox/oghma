@@ -15,7 +15,7 @@ import {
 import {
   currentKeyState,
   loadActiveKey,
-  loadSavedKey,
+  type SavedKey,
   markKeyVerified,
   PersonalAiError,
   readKey,
@@ -244,10 +244,10 @@ export async function savePersonalKey(userId: string, service: PersonalAiService
   await saveVerifiedKey(userId, service, key);
 }
 
-export async function testSavedKey(userId: string, service: PersonalAiServiceId) {
-  const saved = await loadSavedKey(userId, service);
+export async function testSavedKey(saved: SavedKey) {
+  const { service } = saved;
   const failure = await testKey(service, readKey(saved));
-  if (failure?.reason === "limited") throw failure;
-  if (typeof failure?.reason === "number") await recordKeyResult(saved, failure.reason);
-  else await markKeyVerified(saved);
+  if (!failure) return markKeyVerified(saved);
+  if (typeof failure.reason !== "number") throw failure;
+  await recordKeyResult(saved, failure.reason);
 }

@@ -17,6 +17,70 @@ async function drag(
   if (release) await page.mouse.up();
 }
 
+// step through the browser's own transition, headless WebKit can stall for longer than it lasts
+async function slidePositions(page: Page, action: () => Promise<void>) {
+  const slide = page.evaluate(() => new Promise<number[]>((resolve) => {
+    const findPanel = () => document.querySelector('[id^="headlessui-dialog-panel-"]');
+    const opening = !findPanel();
+    let stopped = false;
+    const onRun = (event: TransitionEvent) => {
+      const panel = findPanel();
+      if (event.target !== panel || event.propertyName !== "translate") return;
+      const transition = panel?.getAnimations().find(animation =>
+        animation instanceof CSSTransition && animation.transitionProperty === "translate");
+      const duration = Number(transition?.effect?.getComputedTiming().duration);
+      if (!panel || !transition || !duration) return;
+      transition.pause();
+      const positions = [0, 0.25, 0.5, 0.75].map((progress) => {
+        transition.currentTime = duration * progress;
+        return panel.getBoundingClientRect().top;
+      });
+      transition.play();
+      finish(positions);
+    };
+    const finish = (positions: number[]) => {
+      stopped = true;
+      document.removeEventListener("transitionrun", onRun);
+      resolve(positions);
+    };
+    const checkSettled = () => {
+      if (stopped) return;
+      const panel = findPanel();
+      if (opening ? panel && !panel.hasAttribute("data-transition") : !panel) finish([]);
+      else requestAnimationFrame(checkSettled);
+    };
+    document.addEventListener("transitionrun", onRun);
+    requestAnimationFrame(checkSettled);
+  }));
+  const [positions] = await Promise.all([slide, action()]);
+  return positions;
+}
+
+function expectSteadySlide(positions: number[], direction: "up" | "down") {
+  expect(positions).toHaveLength(4);
+  for (let index = 1; index < positions.length; index++) {
+    const moved = positions[index] - positions[index - 1];
+    expect(direction === "up" ? -moved : moved).toBeGreaterThan(0);
+  }
+}
+
+for (const name of ["Note options", "Drawer"]) {
+  test(`${name} slides open and closed, with reduced motion respected`, async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const opener = page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog", { name, exact: true });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+    expectSteadySlide(await slidePositions(page, () => opener.click()), "up");
+    expectSteadySlide(await slidePositions(page, () => close.click()), "down");
+    await expect(dialog).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await slidePositions(page, () => opener.click())).toEqual([]);
+    expect(await slidePositions(page, () => close.click())).toEqual([]);
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
 for (const name of ["Note options", "Calendar", "Drawer", "Study panel"]) {
   test(`${name} follows the drag and returns focus`, async ({ page }) => {
     await page.goto("/");

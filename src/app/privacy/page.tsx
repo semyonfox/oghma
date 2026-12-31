@@ -56,6 +56,20 @@ export default function PrivacyPage() {
           not use student notes, Canvas files, or uploaded files to train its own
           general-purpose AI model.
         </p>
+        <p>
+          If you use your own API key, what you ask and the content needed to
+          respond go to the service you chose (OpenRouter, Anthropic or OpenAI),
+          under your own account and that service&apos;s terms, including how
+          long it keeps them. This can include parts of your notes and files,
+          earlier chat messages, file names, deadlines, your timetable and, if
+          you turn on Canvas access in chat, your Canvas data such as grades and
+          feedback. Quizzes, summaries and study maps send note and file text
+          too, and study maps can do this in the background.
+        </p>
+        <p>
+          Searching your notes, reading imported PDFs and sorting files into
+          study map topics still use OghmaNotes&apos; own AI providers.
+        </p>
       </InfoSection>
 
       <InfoSection title="Your Rights">
@@ -71,7 +85,7 @@ export default function PrivacyPage() {
       </InfoSection>
 
       <InfoSection title="Last Updated">
-        <p>October 4, 2026.</p>
+        <p>December 30, 2026.</p>
       </InfoSection>
     </PublicInfoPage>
   );
