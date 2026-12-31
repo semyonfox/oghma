@@ -1,6 +1,6 @@
 # Vast Serverless Marker Runbook
 
-> Status: Ready-to-provision target; not live
+> Status: Live. Both sites send Marker work to Vast (checked 2026-12-31)
 >
 > Audience: OghmaNotes operators and import-pipeline maintainers
 >
@@ -9,10 +9,9 @@
 > documentation. Failure classification rechecked against code on 2026-10-16,
 > after the domain audit's Marker fixes landed on `dev` (#634).
 
-No Vast endpoint, workergroup, worker, registry push, or paid resource was
-created while preparing this runbook. The account was unfunded. Commands in
-the funding-time section are intentionally inert until an operator supplies a
-template hash and runs them.
+The endpoint, its worker and the account credit cost real money. Commands in
+the funding-time section are inert until an operator supplies a template hash
+and runs them.
 
 The application also supports RunPod through the same durable result-object
 contract. This document owns the Vast profile only; select exactly one provider

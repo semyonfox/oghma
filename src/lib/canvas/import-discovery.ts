@@ -244,8 +244,10 @@ async function insertPendingFile(
         updated_at       = NOW()
       -- Only a terminal record may begin a new import generation. In-flight
       -- rows belong to the existing job and must never be reassigned by a
-      -- duplicate discovery or stale page response.
+      -- duplicate discovery or stale page response. A file Marker found no text
+      -- in stays put, or every sync would pay to convert it again.
       WHERE app.canvas_imports.status IN ('error', 'forbidden', 'cancelled')
+        AND COALESCE(app.canvas_imports.error_message, '') NOT LIKE 'No text:%'
         AND app.canvas_imports.job_id IS DISTINCT FROM EXCLUDED.job_id
       RETURNING id, status
     `;

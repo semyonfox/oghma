@@ -619,11 +619,14 @@ describe("processMarkerComplete", () => {
     );
   });
 
-  it("rejects a mismatched result before any RAG write", async () => {
+  it.each([
+    ["a mismatched result", { request_id: "other" }],
+    ["a scan that came back as pictures only", { output: "![](_page_0_Picture_0.jpeg)\n\n![](_page_1_Picture_0.jpeg)" }],
+  ])("rejects %s before any RAG write", async (_name, overrides) => {
     vi.mocked(sql).mockResolvedValueOnce([markerJob] as never);
     vi.mocked(getStorageProvider).mockReturnValue({
       getObjectMeta: vi.fn().mockResolvedValue({ contentLength: 256 }),
-      getObject: vi.fn().mockResolvedValue(markerResult({ request_id: "other" })),
+      getObject: vi.fn().mockResolvedValue(markerResult(overrides)),
     } as never);
 
     await processMarkerComplete({ markerJobId: markerJob.callback_id });
