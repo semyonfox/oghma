@@ -128,11 +128,71 @@ Callers describe reasoning in OpenRouter's terms and `src/lib/user-llm.ts` trans
 
 Migration `112_personal_ai_services.sql` only adds columns to `app.login`. OpenRouter keys stay in the columns from migration 095, and an empty `ai_service` means a saved OpenRouter key is used, as before.
 
-To roll back, deploy the previous version and leave the columns in place. That version ignores the choice and the new keys, so anyone with a saved OpenRouter key goes back to using it. It also won't clear Anthropic or OpenAI keys when an account is deleted, so if the rollback lasts, clear them:
+Leave the columns in place. The previous version uses any saved OpenRouter key, even if the person chose another service. That could send their notes to OpenRouter and charge them for the request.
+
+**1. Before rolling back, check who would switch to OpenRouter.**
+
+```sql
+SELECT count(*) FROM app.login
+WHERE deleted_at IS NULL AND openrouter_key IS NOT NULL
+  AND ai_service IN ('oghmanotes', 'anthropic', 'openai');
+```
+
+Get approval before each step that writes to the database. If the count is zero, deploy the previous version and go to step 3.
+
+**2. If the count is positive, set those OpenRouter keys aside before rolling back.** The previous version will use OghmaNotes AI for these accounts. This includes people who chose Anthropic or OpenAI.
+
+```sql
+BEGIN;
+CREATE TABLE app.rollback_openrouter_keys (
+  user_id UUID PRIMARY KEY REFERENCES app.login (user_id) ON DELETE CASCADE,
+  openrouter_key TEXT NOT NULL,
+  openrouter_key_verified_at TIMESTAMPTZ,
+  openrouter_key_error SMALLINT
+);
+WITH chosen AS (
+  SELECT user_id, openrouter_key, openrouter_key_verified_at, openrouter_key_error
+  FROM app.login
+  WHERE deleted_at IS NULL AND openrouter_key IS NOT NULL
+    AND ai_service IN ('oghmanotes', 'anthropic', 'openai')
+  FOR UPDATE
+)
+INSERT INTO app.rollback_openrouter_keys SELECT * FROM chosen;
+UPDATE app.login l
+SET openrouter_key = NULL, openrouter_key_verified_at = NULL, openrouter_key_error = NULL
+FROM app.rollback_openrouter_keys k WHERE k.user_id = l.user_id;
+COMMIT;
+```
+
+Now deploy the previous version.
+
+**3. Clear keys for deleted accounts only.** The previous version leaves Anthropic and OpenAI keys behind when someone deletes their account. Run this daily during the rollback and once more after deploying the newer version again.
 
 ```sql
 UPDATE app.login
 SET anthropic_key = NULL, anthropic_key_verified_at = NULL, anthropic_key_error = NULL,
-    openai_key = NULL, openai_key_verified_at = NULL, openai_key_error = NULL
-WHERE anthropic_key IS NOT NULL OR openai_key IS NOT NULL;
+    openai_key = NULL, openai_key_verified_at = NULL, openai_key_error = NULL,
+    ai_service = NULL
+WHERE deleted_at IS NOT NULL
+  AND (anthropic_key IS NOT NULL OR openai_key IS NOT NULL OR ai_service IS NOT NULL);
+```
+
+If you used step 2, also remove the saved copies for deleted accounts each time.
+
+```sql
+DELETE FROM app.rollback_openrouter_keys k USING app.login l
+WHERE l.user_id = k.user_id AND l.deleted_at IS NOT NULL;
+```
+
+**4. Restore the keys if you used step 2.** Once the newer version is running and you have repeated step 3, restore the saved keys. Keep any replacement key the person saved in the meantime.
+
+```sql
+BEGIN;
+UPDATE app.login l
+SET openrouter_key = k.openrouter_key, openrouter_key_verified_at = k.openrouter_key_verified_at,
+    openrouter_key_error = k.openrouter_key_error
+FROM app.rollback_openrouter_keys k
+WHERE k.user_id = l.user_id AND l.deleted_at IS NULL AND l.openrouter_key IS NULL;
+DROP TABLE app.rollback_openrouter_keys;
+COMMIT;
 ```
