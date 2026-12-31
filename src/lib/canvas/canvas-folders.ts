@@ -96,7 +96,7 @@ async function ensureActiveParent(
   if (parent.deleted_at) throw new CanvasFolderTrashedError(parentId);
 }
 
-async function reuseExisting(
+async function attachFolder(
   db: postgres.TransactionSql,
   noteId: string,
   userId: string,
@@ -134,69 +134,56 @@ export async function findOrCreateFolder(
   parentId: string | null,
   canvas: CanvasFolderIdentity = {},
 ): Promise<string | null> {
-  return withCanvasPublication(async () => {
   const { canvasCourseId, canvasAcademicYear } = canvas;
 
-  try {
-    const folderId = await sql.begin(async (tx) => {
-      // Trash takes this exact lock before marking a subtree deleted. Holding
-      // it across the active-parent check and tree insert prevents a late
-      // Canvas worker from creating children below a deleted course.
-      await lockUserTree(tx, userId);
-      await ensureActiveParent(tx, userId, parentId);
+  async function reuseFolder(tx: postgres.TransactionSql) {
+    // Trash takes this exact lock before marking a subtree deleted. Holding
+    // it across the active-parent check and tree insert prevents a late
+    // Canvas worker from creating children below a deleted course.
+    await lockUserTree(tx, userId);
+    await ensureActiveParent(tx, userId, parentId);
+    if (canvasCourseId == null) return null;
 
-      if (canvasCourseId != null) {
-        const existing = await findCanvasFolder(tx, userId, canvas);
-        if (existing.length > 0) {
-          if (existing[0].deleted_at) {
-            throw new CanvasFolderTrashedError(existing[0].note_id);
-          }
-          await syncModulePosition(tx, existing[0].note_id, userId, canvas.canvasModulePosition);
-          return reuseExisting(tx, existing[0].note_id, userId, parentId);
-        }
-      }
-
-      const noteId = uuidv4();
-      await tx`
-        INSERT INTO app.notes (
-          note_id, user_id, title, content, is_folder,
-          canvas_course_id, canvas_module_id, canvas_assignment_id, canvas_academic_year,
-          canvas_module_position, created_at, updated_at
-        ) VALUES (
-          ${noteId}::uuid, ${userId}::uuid, ${title}, '', true,
-          ${canvasCourseId ?? null}, ${canvas.canvasModuleId ?? null},
-          ${canvas.canvasAssignmentId ?? null}, ${canvasAcademicYear ?? null},
-          ${canvas.canvasModulePosition ?? null}::int, NOW(), NOW()
-        )
-      `;
-      await reuseExisting(tx, noteId, userId, parentId);
-      return noteId;
-    });
-    return folderId;
-  } catch (error) {
-    if (error instanceof CanvasFolderTrashedError || error instanceof CanvasFolderMissingError) throw error;
-    // Unique index conflict: a concurrent worker won the creation race.
-    if (isUniqueViolation(error) && canvasCourseId != null) {
-      const folderId = await sql.begin(async (tx) => {
-        await lockUserTree(tx, userId);
-        await ensureActiveParent(tx, userId, parentId);
-        const winner = await findCanvasFolder(tx, userId, canvas);
-        if (winner.length > 0) {
-          if (winner[0].deleted_at) {
-            throw new CanvasFolderTrashedError(winner[0].note_id);
-          }
-          await syncModulePosition(tx, winner[0].note_id, userId, canvas.canvasModulePosition);
-          return reuseExisting(tx, winner[0].note_id, userId, parentId);
-        }
-        throw error;
-      });
-      return folderId;
-    }
-    // Falling back to the parent used to misplace a module's files, or drop a
-    // course's files entirely because their pending rows need a live parent.
-    // Let discovery fail and retry instead.
-    throw error;
+    const [existing] = await findCanvasFolder(tx, userId, canvas);
+    if (!existing) return null;
+    if (existing.deleted_at) throw new CanvasFolderTrashedError(existing.note_id);
+    await syncModulePosition(tx, existing.note_id, userId, canvas.canvasModulePosition);
+    return attachFolder(tx, existing.note_id, userId, parentId);
   }
 
+  return withCanvasPublication(async () => {
+    try {
+      return await sql.begin(async (tx) => {
+        const existing = await reuseFolder(tx);
+        if (existing !== null) return existing;
+
+        const noteId = uuidv4();
+        await tx`
+          INSERT INTO app.notes (
+            note_id, user_id, title, content, is_folder,
+            canvas_course_id, canvas_module_id, canvas_assignment_id, canvas_academic_year,
+            canvas_module_position, created_at, updated_at
+          ) VALUES (
+            ${noteId}::uuid, ${userId}::uuid, ${title}, '', true,
+            ${canvasCourseId ?? null}, ${canvas.canvasModuleId ?? null},
+            ${canvas.canvasAssignmentId ?? null}, ${canvasAcademicYear ?? null},
+            ${canvas.canvasModulePosition ?? null}::int, NOW(), NOW()
+          )
+        `;
+        return attachFolder(tx, noteId, userId, parentId);
+      });
+    } catch (error) {
+      // Falling back to the parent used to misplace a module's files, or drop a
+      // course's files entirely because their pending rows need a live parent.
+      // Let discovery fail and retry instead.
+      if (!isUniqueViolation(error) || canvasCourseId == null) throw error;
+
+      // a concurrent worker won the creation race, so look again in a fresh transaction
+      return sql.begin(async (tx) => {
+        const winner = await reuseFolder(tx);
+        if (winner === null) throw error;
+        return winner;
+      });
+    }
   });
 }
