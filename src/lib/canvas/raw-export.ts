@@ -226,6 +226,7 @@ async function writeArchive(
   };
 
   const flushingClient: RawExportClient = {
+    baseUrl: client.baseUrl,
     getPath: async (path) => {
       await flush();
       return client.getPath(path);
