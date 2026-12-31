@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { DELETE, GET, PATCH, POST, PUT } from "@/app/api/settings/ai-keys/route";
-import { decrypt } from "@/lib/crypto";
+import { decrypt, encrypt } from "@/lib/crypto";
 import { personalAiMessage, personalAiStateSchema } from "@/lib/personal-ai";
 
 const mocks = vi.hoisted(() => ({
@@ -122,6 +122,17 @@ describe("AI key settings", () => {
 
     fetchMock.mockImplementation(async () => Response.json({ type: "error", error: { type: "overloaded_error", message: "Overloaded" } }, { status: 529 }));
     expect(await (await POST(request("POST", { service: "anthropic" }))).json()).toMatchObject({ error: personalAiMessage("anthropic", "busy") });
+  });
+
+  it("does not mark a saved key as working when the service declines the test", async () => {
+    row.openrouter_key = encrypt("fixture", userId);
+    row.openrouter_key_error = 402;
+    fetchMock.mockResolvedValueOnce(Response.json({
+      error: { code: 403, message: "flagged", metadata: { flagged_input: "fixture" } },
+    }, { status: 403 }));
+    const result = await POST(request("POST", { service: "openrouter" }));
+    expect(result.status).toBe(422);
+    expect((await state(await GET(request("GET")))).keys.openrouter).toEqual({ failure: 402, lastVerifiedAt: null });
   });
 
   it("never sends a key to another company or before sign-in, CSRF and rate limits", async () => {
