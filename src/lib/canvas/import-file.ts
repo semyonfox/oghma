@@ -2,7 +2,6 @@ import { CanvasClaimLostError, withCanvasPublication } from "./execution";
 
 import { PROCESSABLE_TYPES, resolveMimeType } from "./file-types";
 
-import type postgres from "postgres";
 import sql from "../../database/pgsql";
 import { v4 as uuidv4 } from "uuid";
 import { enqueueCanvasJob } from "../queue.ts";
@@ -16,7 +15,6 @@ import {
   type CanvasId,
 } from "./client";
 import { canvasIdForBigintColumn, canvasModuleIdForBigintColumn } from "./id";
-import { isFailedCanvasImport } from "./import-state";
 
 import { findOrCreateNote } from "./import-notes";
 
@@ -47,8 +45,6 @@ import {
   runRagPipeline,
 } from "./import-status";
 
-// downloads one Canvas file, reuses a cached conversion when it can, and hands it to extraction
-
 interface ImportableCanvasFile extends CanvasFile {
   display_name: string;
   filename: string;
@@ -67,7 +63,6 @@ interface FileImportOptions {
   storage: FileStorage;
   s3Prefix: string;
   jobId?: string | null;
-  alreadyClaimed?: boolean;
   claimToken?: string;
 }
 
@@ -264,9 +259,7 @@ async function _runFileImport(
   );
 
   if (!resolvedMimeType || !PROCESSABLE_TYPES.has(resolvedMimeType)) {
-    if (opts.alreadyClaimed) throw new Error("Unsupported Canvas file type after discovery");
-    logger.info("canvas file skipped: not processable");
-    return { skipped: true };
+    throw new Error("Unsupported Canvas file type after discovery");
   }
 
   const declaredSize = Number(file.size);
@@ -276,82 +269,10 @@ async function _runFileImport(
     );
   }
 
-  // Atomically check dedup + claim the import slot. The two-phase worker
-  // arrives here with a `pending` row already compare-and-swapped to
-  // `downloading`; legacy messages claim only a terminal/pending-for-this-job
-  // row below. In neither path can a duplicate delivery take over an active
-  // or cancelled row.
-  const canvasCourseIdForStorage = canvasIdForBigintColumn(
-    courseId,
-    "Canvas course ID",
-  );
-  const canvasModuleIdForStorage = canvasModuleIdForBigintColumn(moduleId ?? -1);
-  const canvasFileIdForStorage = canvasIdForBigintColumn(
-    file.id,
-    "Canvas file ID",
-  );
-  const claimed = opts.alreadyClaimed
-    ? true
-    : await sql.begin(async (tx: postgres.TransactionSql) => {
-        if (opts.jobId) {
-          const [activeJob] = await tx`
-            SELECT id
-            FROM app.canvas_import_jobs
-            WHERE id = ${opts.jobId}::uuid
-              AND type = 'canvas'
-              AND status IN ('discovering', 'processing')
-            FOR UPDATE
-          `;
-          if (!activeJob) return false;
-        }
-
-        const [existing] = await tx`
-          SELECT id, status, job_id
-          FROM app.canvas_imports
-          WHERE user_id = ${userId}::uuid
-            AND canvas_file_id = ${canvasFileIdForStorage}::bigint
-          FOR UPDATE
-        `;
-        if (existing) {
-          const reusable =
-            isFailedCanvasImport(existing.status) ||
-            (existing.status === "pending" && existing.job_id === opts.jobId);
-          if (!reusable) return false;
-          const updated = await tx`
-            UPDATE app.canvas_imports
-            SET status = 'downloading',
-                job_id = ${opts.jobId ?? null}::uuid,
-                filename = ${file.display_name},
-                mime_type = ${resolvedMimeType},
-                dispatched_at = NOW(),
-                error_message = NULL,
-                updated_at = NOW()
-            WHERE id = ${existing.id}::uuid
-              AND status IN ('pending', 'error', 'forbidden', 'cancelled')
-            RETURNING id
-          `;
-          return updated.length > 0;
-        }
-
-        const inserted = await tx`
-          INSERT INTO app.canvas_imports (
-            id, user_id, canvas_course_id, canvas_module_id, canvas_file_id,
-            filename, mime_type, status, job_id, dispatched_at
-          ) VALUES (
-            ${importRecordId}::uuid, ${userId}::uuid,
-            ${canvasCourseIdForStorage}::bigint, ${canvasModuleIdForStorage}::bigint,
-            ${canvasFileIdForStorage}::bigint, ${file.display_name},
-            ${resolvedMimeType}, 'downloading', ${opts.jobId ?? null}::uuid, NOW()
-          )
-          ON CONFLICT (user_id, canvas_file_id) DO NOTHING
-          RETURNING id
-        `;
-        return inserted.length > 0;
-      });
-  if (!claimed) {
-    logger.info("canvas file skipped: already imported or pending");
-    return { skipped: true };
-  }
+  // the worker claims the row before refetching metadata, so check the IDs before cache access
+  canvasIdForBigintColumn(courseId, "Canvas course ID");
+  canvasModuleIdForBigintColumn(moduleId ?? -1);
+  canvasIdForBigintColumn(file.id, "Canvas file ID");
 
   const canvasSource =
     resolvedMimeType === "application/pdf"
@@ -536,7 +457,7 @@ async function _runFileImport(
         WHERE note_id = ${noteId}::uuid AND user_id = ${userId}::uuid
           AND deleted_at IS NULL
       `);
-      if (opts.alreadyClaimed && opts.claimToken) {
+      if (opts.claimToken) {
         await stageCanvasExtraction(importRecordId, noteId, s3Key, opts);
         return;
       }
@@ -583,7 +504,7 @@ async function _runFileImport(
       AND deleted_at IS NULL
   `);
 
-  if (opts.alreadyClaimed && opts.claimToken) {
+  if (opts.claimToken) {
     await stageCanvasExtraction(importRecordId, noteId, s3Key, opts);
     return;
   }
@@ -647,11 +568,8 @@ export async function runFileImportWithGuard(
   file: CanvasFile,
   opts: FileImportOptions,
 ) {
-  // Start supervision only after the task gets a limiter slot. A Promise.race
-  // timeout cannot abort PDF parsing or a storage write, and releasing the
-  // limiter while that work continues would create a zombie owner. Keep the
-  // lease alive instead; a timeout is an operator warning, not a false
-  // terminal transition.
+  // a timeout cannot stop parsing or a storage write. warn after the task gets a slot,
+  // but keep the lease and the slot until the work ends
   return globalFileLimiter(async () => {
     const warning = setTimeout(() => {
       logger.warn("canvas file exceeded supervision threshold", { stage: "canvas file", durationMs: FILE_TIMEOUT_MS });
@@ -662,24 +580,4 @@ export async function runFileImportWithGuard(
       clearTimeout(warning);
     }
   });
-}
-
-export async function downloadAndStoreFile(file: CanvasFile, opts: FileImportOptions) {
-  const importRecordId = uuidv4();
-  try {
-    await runFileImportWithGuard(importRecordId, file, opts);
-  } catch (error) {
-    logger.error("canvas file processing failed", { error });
-    try {
-      await sql`
-        UPDATE app.canvas_imports
-        SET status = 'error', error_message = ${errorMessage(error)}, updated_at = NOW()
-        WHERE id = ${importRecordId}::uuid
-          AND (${opts.jobId ?? null}::uuid IS NULL OR job_id = ${opts.jobId ?? null}::uuid)
-          AND status IN ('pending', 'downloading', 'processing', 'indexing')
-      `;
-    } catch (dbErr) {
-      logger.error("Failed to update import record:", dbErr);
-    }
-  }
 }

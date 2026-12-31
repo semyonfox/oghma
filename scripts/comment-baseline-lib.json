@@ -43,7 +43,7 @@
   "canvas/import-discovery.ts": 38,
   "canvas/import-embedding.ts": 27,
   "canvas/import-extraction.ts": 27,
-  "canvas/import-file.ts": 26,
+  "canvas/import-file.ts": 18,
   "canvas/import-marker-complete.ts": 13,
   "canvas/import-metrics.ts": 2,
   "canvas/import-notes.ts": 10,

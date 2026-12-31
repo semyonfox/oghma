@@ -108,7 +108,7 @@ import {
   processCanvasExtract,
   recoverPendingCanvasExtracts,
 } from "@/lib/canvas/import-extraction";
-import { downloadAndStoreFile } from "@/lib/canvas/import-file";
+import { runFileImportWithGuard } from "@/lib/canvas/import-file";
 import { processDirectExtraction, processExtractionRetry, recoverPendingExtractionRetries, recoverStuckDirectExtractions } from "@/lib/canvas/import-direct-extraction";
 import { processMarkerComplete } from "@/lib/canvas/import-marker-complete";
 
@@ -833,7 +833,7 @@ describe("ordinary Canvas document publication", () => {
       chunksStored: 1,
     } as never);
 
-    await downloadAndStoreFile(file, {
+    await runFileImportWithGuard("import-123", file, {
       userId: "user-123",
       courseId: "1",
       moduleId: null,
@@ -842,7 +842,6 @@ describe("ordinary Canvas document publication", () => {
       storage,
       s3Prefix: "canvas/user-123",
       jobId: "job-123",
-      alreadyClaimed: true,
     });
 
     const completionCall = vi
@@ -952,7 +951,7 @@ describe("shared imported PDF cache integrity", () => {
       pendingMarker: true,
     } as never);
 
-    await downloadAndStoreFile(file, {
+    await runFileImportWithGuard("import-123", file, {
       userId: "user-123",
       courseId: "1",
       moduleId: null,
@@ -960,7 +959,6 @@ describe("shared imported PDF cache integrity", () => {
       client,
       storage,
       s3Prefix: "canvas/user-123",
-      alreadyClaimed: true,
     });
 
     return { client, storage };
@@ -1002,7 +1000,7 @@ describe("shared imported PDF cache integrity", () => {
     };
     vi.mocked(getStorageProvider).mockReturnValue(storage as never);
 
-    await downloadAndStoreFile(file, {
+    await runFileImportWithGuard("import-123", file, {
       userId: "user-123",
       courseId: "1",
       moduleId: null,
@@ -1010,7 +1008,6 @@ describe("shared imported PDF cache integrity", () => {
       client,
       storage,
       s3Prefix: "canvas/user-123",
-      alreadyClaimed: true,
     });
 
     expect(client.downloadFile).not.toHaveBeenCalled();

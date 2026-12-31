@@ -394,7 +394,6 @@ export async function processCanvasFile({
       storage,
       jobId: activeJobId,
       s3Prefix: activeRecord.s3_prefix,
-      alreadyClaimed: true,
       claimToken,
     });
 
