@@ -14,6 +14,26 @@ function orderedLines(value: string) {
 }
 
 describe("Canvas raw archive export", () => {
+  it("numbers duplicate files without changing a dotted group name", async () => {
+    const files = ["readme", "readme", "slides.pdf", "slides.pdf"].map((display_name, id) => ({
+      id, display_name, url: `https://canvas.example/files/${id}`,
+    }));
+    const archive = await discoverCanvasRawExportEntries({
+      getPath: async () => result(null),
+      getPaginatedPath: async (path) => {
+        if (path === "/users/self/groups") return result([{ id: 42, name: "Week 1.1" }]);
+        return result(path === "/groups/42/files" ? files : []);
+      },
+    }, []);
+
+    expect(archive.downloads.map((file) => file.path)).toEqual([
+      "_groups/Week 1.1/files/downloads/readme",
+      "_groups/Week 1.1/files/downloads/readme (2)",
+      "_groups/Week 1.1/files/downloads/slides.pdf",
+      "_groups/Week 1.1/files/downloads/slides (2).pdf",
+    ]);
+  });
+
   it("collects Canvas-native content and binary downloads", async () => {
     const requests: string[] = [];
     const client = {
