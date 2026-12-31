@@ -104,8 +104,8 @@ export async function searchChatChunks({
           "semantic",
         );
       }
-    } catch {
-      logger.warn("chat semantic search failed");
+    } catch (error) {
+      logger.warn("chat semantic search failed", { error });
       throw new Error("Note search failed.");
     }
   }

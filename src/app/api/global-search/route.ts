@@ -155,8 +155,8 @@ async function semanticNotes(
       href: `/notes/${chunk.noteId}`,
       source: "semantic" as const,
     }));
-  } catch {
-    logger.warn("global semantic note search failed");
+  } catch (error) {
+    logger.warn("global semantic note search failed", { error });
     return null;
   }
 }
@@ -457,8 +457,8 @@ async function semanticQuizzes(
 async function embedGlobalQuery(query: string): Promise<number[] | null> {
   try {
     return await embedText(query);
-  } catch {
-    logger.warn("global semantic embedding failed");
+  } catch (error) {
+    logger.warn("global semantic embedding failed", { error });
     return null;
   }
 }
