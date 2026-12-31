@@ -7,7 +7,8 @@ import {
   getLlmReasoningEffort,
   getLlmThinkingMode,
 } from "@/lib/ai-config";
-import { readOpenRouterKeyStatus } from "@/lib/openrouter-key";
+import { PLATFORM_AI } from "@/lib/personal-ai";
+import { readPersonalAiState } from "@/lib/personal-ai-keys";
 
 export type StudyClassifier = "jev" | "generative" | "mock";
 
@@ -54,18 +55,23 @@ export function jevApiKey(): string | undefined {
 
 export async function studyProviderStatus(
   userId: string,
-  query?: Parameters<typeof readOpenRouterKeyStatus>[1],
+  query?: Parameters<typeof readPersonalAiState>[1],
 ) {
   const classifier = studyClassifier();
   const mock = classifier === "mock" && isStudyMock();
   const generationReady =
-    mock || createLlmProvider() !== null || (await readOpenRouterKeyStatus(userId, query)).configured;
+    mock || createLlmProvider() !== null || (await readPersonalAiState(userId, query)).active !== PLATFORM_AI;
   return {
     classifier,
     ready:
       mock || (classifier === "jev" ? Boolean(jevApiKey()) : generationReady),
     generationReady,
   };
+}
+
+/** some models put the JSON they were asked for inside a code fence */
+export function parseModelJson(text: string): unknown {
+  return JSON.parse(/^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/.exec(text)?.[1] ?? text);
 }
 
 export async function generateStudyJson(
@@ -101,7 +107,7 @@ export async function generateStudyJson(
       "Generation exceeded the response limit. Select a smaller source or review it manually.",
     );
   try {
-    return JSON.parse(result.text);
+    return parseModelJson(result.text);
   } catch {
     throw new Error(
       "Generation returned invalid JSON. Review the material manually and try again.",

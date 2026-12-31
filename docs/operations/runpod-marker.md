@@ -1,8 +1,8 @@
 # RunPod Serverless Marker Runbook
 
-> Status: The immutable compiler-capable image is deployed to the RunPod
-> endpoint and controlled synthetic cold and warm smoke passed on 2026-08-05.
-> Paid application dispatch is off pending separate import approval.
+> Status: Standby. Paid Marker dispatch is on for both sites, but it goes to
+> Vast (`MARKER_SERVERLESS_PROVIDER=vast`, checked 2026-12-31), so RunPod gets
+> no jobs. The RunPod image passed its cold and warm smoke on 2026-08-05.
 >
 > Audience: OghmaNotes operators and import-pipeline maintainers
 >

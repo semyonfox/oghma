@@ -49,7 +49,7 @@ async function requestPlan(init: RequestInit) {
 }
 
 const inputClass =
-  "min-h-11 w-full min-w-0 rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 dark:[color-scheme:dark] lg:text-sm";
+  "min-h-11 w-full min-w-0 rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:text-sm";
 const labelClass = "mb-1 block text-xs uppercase tracking-wider text-text-tertiary";
 
 interface StudyPlanDialogProps {
@@ -232,7 +232,7 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   }
 
   return (
-    <CalendarDialog open onClose={close} title={t("Plan study time")} closeDisabled={busy}>
+    <CalendarDialog open onClose={close} title={t("Plan study time")} closeDisabled={busy} dirty={status === "edited"}>
       <div
         className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4 max-lg:[&_button]:min-h-11"
         style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}

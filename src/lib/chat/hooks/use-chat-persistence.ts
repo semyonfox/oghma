@@ -8,6 +8,7 @@ import type { ChatSessionHistoryRequest, ChatSessionHistoryResponse } from "@/li
 import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 import { isRecord } from "@/lib/utils/is-record";
 
+const TEXT_CODE_WAIT_MS = 300;
 const THINKING_MODE_KEY = "chat-thinking-mode";
 const USE_RAG_KEY = "chat-use-rag";
 
@@ -420,11 +421,10 @@ export function useChatPersistence(
 
     const load = async () => {
       const current = sessionIdRef.current === controlledSessionId ? messagesRef.current : [];
-      // shown together, so the conversation does not change height after it scrolls into place
-      const [snapshot] = await Promise.all([
-        fetchChatSessionUpdate(controlledSessionId, current, controller.signal),
-        loadMarkdownRenderer(),
-      ]);
+      const textReady = loadMarkdownRenderer();
+      const snapshot = await fetchChatSessionUpdate(controlledSessionId, current, controller.signal);
+      // usually shown together, but a slow connection gets plain text rather than nothing
+      await Promise.race([textReady, new Promise((resolve) => setTimeout(resolve, TEXT_CODE_WAIT_MS))]);
       if (cancelled) return;
       if (
         snapshot.activeGenerationId &&

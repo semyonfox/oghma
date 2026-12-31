@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateText, streamText } from "ai";
+import { generateText, streamText, tool } from "ai";
+import { z } from "zod";
 import { encrypt } from "@/lib/crypto";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { createUserLlm } from "@/lib/user-llm";
-import { openRouterKeyErrors } from "@/lib/openrouter-key-status";
+import { personalAiMessage, type PersonalAiServiceId } from "@/lib/personal-ai";
+import { buildToolBudgetControls } from "@/lib/chat/tool-budget";
+import { streamFinalAnswer } from "@/lib/chat/final-answer";
 import {
   buildReasoningOptions,
   createLlmProvider,
@@ -209,14 +213,14 @@ describe("ai-config", () => {
   });
 });
 
-describe("personal OpenRouter generation", () => {
+describe("personal key generation", () => {
   const firstUser = "00000000-0000-4000-8000-000000000001";
   const secondUser = "00000000-0000-4000-8000-000000000002";
   const firstKey = "fixture-user-one";
   const secondKey = "fixture-user-two";
   const platformKey = "fixture-platform";
 
-  function credentials() {
+  function credentials(service: PersonalAiServiceId = "openrouter") {
     vi.stubEnv("SERVER_ENCRYPTION_SECRET", "fixture-encryption");
     vi.stubEnv("LLM_API_KEY", platformKey);
     vi.stubEnv("LLM_API_URL", "https://platform.example.test/v1");
@@ -224,12 +228,15 @@ describe("personal OpenRouter generation", () => {
       [firstUser, encrypt(firstKey, firstUser)],
       [secondUser, encrypt(secondKey, secondUser)],
     ]);
-    db.sql.mockImplementation(async (strings: TemplateStringsArray, userId: string, ciphertext?: string) => {
+    db.sql.mockImplementation(async (strings: TemplateStringsArray | string, ...values: string[]) => {
+      if (typeof strings === "string") return strings;
       if (strings.join("").includes("AS flagged")) {
+        const [, userId, , ciphertext] = values;
         return keys.get(userId) === ciphertext ? [{ flagged: false }] : [];
       }
-      if (strings.join("").includes("SELECT openrouter_key")) {
-        return [{ openrouter_key: keys.get(userId) ?? null }];
+      if (strings.join("").includes("SELECT ai_service")) {
+        // a null choice is an account from before there was one
+        return [{ ai_service: service === "openrouter" ? null : service, [`${service}_key`]: keys.get(values[0]) ?? null }];
       }
       return [];
     });
@@ -295,7 +302,7 @@ describe("personal OpenRouter generation", () => {
     const { model } = await createUserLlm(firstUser);
     if (!model) throw new Error("expected a model");
     const result = generateText({ model, prompt: "hello" });
-    await expect(result).rejects.toMatchObject({ message: openRouterKeyErrors[status], providerStatus: status });
+    await expect(result).rejects.toMatchObject({ message: personalAiMessage("openrouter", status), reason: status });
     await expect(result).rejects.not.toHaveProperty("cause");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get("authorization")).toBe(`Bearer ${firstKey}`);
@@ -321,8 +328,126 @@ describe("personal OpenRouter generation", () => {
     }
     expect(failures.length).toBeGreaterThan(0);
     for (const error of failures) {
-      expect(error).toMatchObject({ message: openRouterKeyErrors[402], providerStatus: 402 });
+      expect(error).toMatchObject({ message: personalAiMessage("openrouter", 402), reason: 402 });
     }
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  const anthropicReply = (content: object[], stop_reason: string) => Response.json({
+    type: "message", id: "msg_fixture", role: "assistant", model: "claude-sonnet-5-6",
+    content, stop_reason, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+  });
+  const openAiReply = () => Response.json({
+    id: "resp_fixture", object: "response", created_at: 0, model: "gpt-6-luna", status: "completed", error: null,
+    incomplete_details: null, usage: { input_tokens: 1, output_tokens: 1 },
+    output: [{ type: "message", id: "msg_fixture", role: "assistant", content: [{ type: "output_text", text: "OK", annotations: [] }] }],
+  });
+
+  async function sentBody(service: "anthropic" | "openai", thinking: "auto" | "off") {
+    credentials(service);
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      service === "anthropic" ? anthropicReply([{ type: "text", text: "OK" }], "end_turn") : openAiReply());
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    const { text } = await generateText({
+      model, prompt: "hello", maxOutputTokens: 1024, temperature: 1,
+      providerOptions: { openrouter: { reasoning: buildReasoningOptions(thinking, "medium") } },
+    });
+    expect(text).toBe("OK");
+    const [url, init] = fetchMock.mock.calls[0];
+    return { url, headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) };
+  }
+
+  it("asks Anthropic for thinking in its own terms, with the owner's key and room to answer", async () => {
+    const on = await sentBody("anthropic", "auto");
+    expect(on.url).toBe("https://api.anthropic.com/v1/messages");
+    expect(on.headers.get("x-api-key")).toBe(firstKey);
+    expect(on.body).toMatchObject({
+      model: "claude-sonnet-5-6", max_tokens: 25_000,
+      thinking: { type: "adaptive", display: "summarized" }, output_config: { effort: "medium" },
+    });
+    // sonnet 5.6 rejects both of these
+    expect(on.body).not.toHaveProperty("temperature");
+    const off = await sentBody("anthropic", "off");
+    expect(off.body.thinking).toMatchObject({ type: "adaptive" });
+    expect(off.body.thinking).not.toHaveProperty("display");
+    expect(off.body.output_config).toEqual({ effort: "low" });
+  });
+
+  it("asks OpenAI for reasoning in its own terms and not to store the reply", async () => {
+    const on = await sentBody("openai", "auto");
+    expect(on.url).toBe("https://api.openai.com/v1/responses");
+    expect(on.headers.get("authorization")).toBe(`Bearer ${firstKey}`);
+    expect(on.body).toMatchObject({ model: "gpt-6-luna", max_output_tokens: 25_000, store: false, reasoning: { effort: "medium" } });
+    expect(on.body.reasoning).not.toHaveProperty("summary");
+    expect((await sentBody("openai", "off")).body.reasoning).toEqual({ effort: "none" });
+  });
+
+  it("keeps an Anthropic turn valid when the tool budget runs out and the final answer drops the tools", async () => {
+    credentials("anthropic");
+    const thinking = { type: "thinking", thinking: "", signature: "fixture-signature" };
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (_url, init) => {
+      bodies.push({ ...JSON.parse(String(init?.body)), beta: new Headers(init?.headers).get("anthropic-beta") });
+      return bodies.length === 1
+        ? anthropicReply([thinking, { type: "tool_use", id: "toolu_1", name: "lookup", input: {} }], "tool_use")
+        : anthropicReply([{ type: "text", text: "Done" }], "end_turn");
+    }));
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    const budget = buildToolBudgetControls(1, {
+      lookup: tool({ inputSchema: z.object({}), execute: async () => "found" }),
+    }, () => false);
+    const result = await generateText({ model, instructions: "Help.", prompt: "hello", ...budget });
+    expect(result.text).toBe("Done");
+    // the instructions change once the budget is spent, which Anthropic rejects unless told to drop the old thinking
+    expect(bodies[1].system).not.toEqual(bodies[0].system);
+    expect(JSON.stringify(bodies[1])).toContain('"drop_block"');
+
+    bodies.length = 1;
+    await streamFinalAnswer({
+      model, instructions: "Help.", messages: [{ role: "user", content: "hello" }, ...result.steps[0].response.messages],
+      maxOutputTokens: 1024, onTextDelta: () => {},
+    }).catch(() => {});
+    expect(bodies[1]).toMatchObject({ tools: [{ name: "lookup" }], tool_choice: { type: "none" } });
+  });
+
+  it.each([
+    ["anthropic", 400, { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." }, 402],
+    ["anthropic", 400, { type: "invalid_request_error", message: "You have reached your specified workspace API usage limits. You will regain access soon." }, 402],
+    ["anthropic", 404, { type: "not_found_error", message: "model: claude-sonnet-5-6" }, 403],
+    ["anthropic", 401, { type: "authentication_error", message: "invalid x-api-key" }, 401],
+    ["openai", 429, { type: "insufficient_quota", code: "insufficient_quota", message: "You exceeded your current quota" }, 402],
+    ["openai", 404, { type: "invalid_request_error", code: "model_not_found", message: "no access" }, 403],
+    ["openrouter", 404, { code: 404, message: "No endpoints found that support this model." }, 403],
+    ["openrouter", 403, { code: 403, message: "Key limit exceeded (total limit)." }, 402],
+    ["openrouter", 403, { code: 403, message: "flagged", metadata: { reasons: ["violence"], flagged_input: "x" } }, "declined"],
+    ["openrouter", 402, { code: 402, message: "budget", metadata: { limit_source: "openrouter_in_flight_budget" } }, "limited"],
+    ["anthropic", 400, { type: "invalid_request_error", message: "prompt is too long" }, "failed"],
+  ] as const)("explains a failing %s key (HTTP %s)", async (service, status, error, reason) => {
+    credentials(service);
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ type: "error", error }, { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    await expect(generateText({ model, prompt: "hello" })).rejects.toMatchObject({ message: personalAiMessage(service, reason) });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["openrouter", 429, { code: 429, message: "Provider returned error" }, "limited"],
+    ["anthropic", 429, { type: "rate_limit_error", message: "slow down" }, "limited"],
+    ["openai", 429, { type: "rate_limit_error", code: "rate_limit_exceeded", message: "slow down" }, "limited"],
+    ["anthropic", 529, { type: "overloaded_error", message: "Overloaded" }, "failed"],
+  ] as const)("retries a passing %s problem (HTTP %s), then says what it was", async (service, status, error, reason) => {
+    credentials(service);
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ type: "error", error }, { status, headers: { "retry-after-ms": "1" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { model } = await createUserLlm(firstUser);
+    if (!model) throw new Error("expected a model");
+    const thrown = await generateText({ model, prompt: "hello", maxRetries: 1 }).catch((caught: unknown) => caught);
+    expect(PersonalAiError.from(thrown)?.message).toBe(personalAiMessage(service, reason));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

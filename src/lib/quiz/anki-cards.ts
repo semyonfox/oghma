@@ -4,7 +4,7 @@ import { readTags } from "@/lib/notes/frontmatter";
 import { MAX_ANKI_CARDS, type AnkiExportCard, type AnkiImportCard } from "./anki";
 import { AnkiPackageError } from "./anki-archive";
 import { getQuizDashboardCourses } from "./dashboard";
-import { normalizeQuizOptions, stripQuizArtifacts } from "./normalize-question";
+import { readQuizOptions, stripQuizArtifacts } from "./normalize-question";
 
 const MAX_EXPORT_TEXT_BYTES = 6 * 1024 ** 2;
 const IMPORT_BATCH_SIZE = 250;
@@ -28,11 +28,11 @@ async function exportGrouping(userId: string, scope: ExportScope) {
         AND deleted_at IS NULL AND NOT is_folder
     `;
     if (!note) throw new ApiError(404, "Note not found");
-    const courses = note.canvas_course_id === null ? [] : await getQuizDashboardCourses(userId, { includeArchived: true });
+    const courses = note.canvas_course_id === null ? [] : await getQuizDashboardCourses(userId);
     const course = courses.find((item) => item.courseId === String(note.canvas_course_id));
     return { name: note.title?.replace(/\.md$/i, "").trim() || "OghmaNotes", courseName: course?.courseName };
   }
-  const courses = await getQuizDashboardCourses(userId, { includeArchived: true });
+  const courses = await getQuizDashboardCourses(userId);
   const course = courses.find((item) => item.courseId === String(scope.courseId));
   if (!course) throw new ApiError(404, "Course not found");
   return { name: course.courseName, courseName: course.courseName };
@@ -79,7 +79,7 @@ export async function loadAnkiExport(userId: string, scope: ExportScope) {
     question_text: stripQuizArtifacts(row.question_text),
     correct_answer: stripQuizArtifacts(row.correct_answer),
     explanation: stripQuizArtifacts(row.explanation),
-    options: normalizeQuizOptions(row.options, { shuffle: false }),
+    options: readQuizOptions(row.options),
     tags: [
       ...readTags(row.frontmatter),
       ...(row.anki_tags ?? []),

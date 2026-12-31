@@ -176,6 +176,20 @@ function isOpenRouterUrl(baseURL: string | undefined): boolean {
   }
 }
 
+export function withLlmTimeout(
+  fetcher: typeof fetch,
+  env: LlmEnvironment = process.env,
+): typeof fetch {
+  const timeoutMs = getLlmTimeoutMs(env);
+  return (input, init) => {
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = init?.signal
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : timeoutSignal;
+    return fetcher(input, { ...init, signal });
+  };
+}
+
 export function createLlmProvider(
   env: LlmEnvironment = process.env,
   fetcher: typeof fetch = (...args) => fetch(...args),
@@ -184,7 +198,6 @@ export function createLlmProvider(
   if (!apiKey) return null;
 
   const baseURL = (env.LLM_API_URL ?? "").trim() || undefined;
-  const timeoutMs = getLlmTimeoutMs(env);
 
   return createOpenRouter({
     apiKey,
@@ -195,12 +208,6 @@ export function createLlmProvider(
     ...(isOpenRouterUrl(baseURL) && {
       extraBody: { provider: OPENROUTER_PRIVACY },
     }),
-    fetch: (input, init) => {
-      const timeoutSignal = AbortSignal.timeout(timeoutMs);
-      const signal = init?.signal
-        ? AbortSignal.any([init.signal, timeoutSignal])
-        : timeoutSignal;
-      return fetcher(input, { ...init, signal });
-    },
+    fetch: withLlmTimeout(fetcher, env),
   });
 }

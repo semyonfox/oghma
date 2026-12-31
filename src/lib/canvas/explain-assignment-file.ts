@@ -1,6 +1,6 @@
 import { generateText, Output } from "ai";
 import { ApiError } from "@/lib/api-errors";
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { getStorageProvider } from "@/lib/storage/init";
 import { createUserLlm } from "@/lib/user-llm";
 import { briefSchema, normaliseWhitespace, verifyBrief, type Explanation, type SourcePage } from "./assignment-file-explanation";
@@ -88,6 +88,6 @@ Use only these pages. If there are no supported requirements, return an empty po
   } catch (error) {
     // provider and output validation errors can contain the entire brief
     if (error instanceof ApiError) throw error;
-    throw PersonalOpenRouterKeyError.from(error) ?? new ApiError(502, "Could not explain this PDF. Try again.");
+    throw PersonalAiError.from(error) ?? new ApiError(502, "Could not explain this PDF. Try again.");
   }
 }

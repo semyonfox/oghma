@@ -1,7 +1,9 @@
 "use client";
 
+import { Menu, MenuItems } from "@/components/navigation/swipe-popups";
+
 import { useState, type ComponentType, type SVGProps } from "react";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { MenuButton, MenuItem } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useLayoutStore, { sideTabs, type FileSpec } from "@/lib/notes/state/layout";

@@ -31,14 +31,9 @@ function damagedZip(cause?: unknown): VaultUserError {
   return new VaultUserError("The ZIP is damaged or uses unsupported compression", { cause });
 }
 
-function formatMegabytes(bytes: number): string {
-  return bytes >= 1024 ** 3
-    ? `${Math.round(bytes / 1024 ** 3)}GB`
-    : `${Math.round(bytes / 1024 ** 2)}MB`;
-}
-
 const FILE_CONCURRENCY = 5;
 const MAX_REFUSED_EXAMPLES = 5;
+const MAX_SHOWN_PATH = 300;
 const END_RECORD_SIZE = 22;
 const ZIP64_LOCATOR_SIZE = 20;
 const ZIP64_END_SIZE = 56;
@@ -398,6 +393,19 @@ export function refusedEntriesMessage({ count, examples }: RefusedVaultEntries):
     `or it is more than ${MAX_PATH_DEPTH - 1} folders deep. To add ${count === 1 ? "it, rename or move it" : "them, rename or move them"} and import a ZIP with only ${count === 1 ? "that file" : "those files"}.`;
 }
 
+/** A file over the size limit for one entry. It is left out and the rest of the ZIP still imports. */
+export interface TooLargeVaultEntry {
+  name: string;
+  size: number;
+}
+
+// every one of these is listed with its folders, so a long path loses its start and keeps the file name
+function shownPath(name: string): string {
+  const shown = sanitizePath(name) ?? name.replace(/[\x00-\x1f\x7f]/g, "_");
+  const characters = Array.from(shown);
+  return characters.length > MAX_SHOWN_PATH ? `…${characters.slice(1 - MAX_SHOWN_PATH).join("")}` : shown;
+}
+
 function shownName(name: string): string {
   const shown = name.replace(/[\x00-\x1f\x7f]/g, "_");
   return shown.length > 80 ? `${shown.slice(0, 79)}…` : shown;
@@ -414,7 +422,7 @@ export async function processVaultZipStream(
   processEntry: (entryPath: string, buffer: Buffer, entry: VaultArchiveEntry) => Promise<void>,
   requestedLimits: Partial<VaultZipLimits> = {},
   isCancelled: () => boolean = () => false,
-): Promise<{ files: number; refused: RefusedVaultEntries }> {
+): Promise<{ files: number; refused: RefusedVaultEntries; tooLarge: TooLargeVaultEntry[] }> {
   const limits = { ...VAULT_ZIP_LIMITS, ...requestedLimits };
   // callers may tighten these bounds, never loosen them
   for (const key of Object.keys(VAULT_ZIP_LIMITS) as Array<keyof VaultZipLimits>) {
@@ -431,7 +439,8 @@ export async function processVaultZipStream(
   }
   const entries = await readDirectory(source, directory, checkActive);
   const refused: RefusedVaultEntries = { count: 0, examples: [] };
-  if (entries.length === 0) return { files: 0, refused };
+  const tooLarge: TooLargeVaultEntry[] = [];
+  if (entries.length === 0) return { files: 0, refused, tooLarge };
   const archive = archiveFingerprint(entries);
 
   const stagingDir = mkdtempSync(join(tmpdir(), "oghma-vault-import-"));
@@ -466,7 +475,7 @@ export async function processVaultZipStream(
       for (const [index, entry] of entries.entries()) {
         checkActive();
         if (entry.uncompressed > limits.maxDecompressedBytes - totalSize) {
-          throw new VaultUserError(`The ZIP expands to more than ${formatMegabytes(limits.maxDecompressedBytes)}`);
+          throw new VaultUserError(`The ZIP expands to more than ${Math.round(limits.maxDecompressedBytes / 1024 ** 3)}GB`);
         }
         if (pending.length >= Math.min(FILE_CONCURRENCY, limits.maxPendingEntries)) {
           await drain();
@@ -474,12 +483,11 @@ export async function processVaultZipStream(
         }
         const nextOffset = entries[index + 1]?.offset ?? directory.offset;
         const rawName = await readLocalHeader(reader, entry, nextOffset);
-        if (entry.uncompressed > limits.maxEntryBytes) {
-          throw new VaultUserError(
-            `"${shownName(rawName)}" is larger than ${formatMegabytes(limits.maxEntryBytes)}, the most one file in a ZIP can be. Take it out of the ZIP and import again.`,
-          );
-        }
-        const isFile = !/[/\\]$/.test(rawName) && !shouldIgnore(rawName);
+        const wanted = !shouldIgnore(rawName);
+        const isTooLarge = entry.uncompressed > limits.maxEntryBytes;
+        // its bytes are still read and checked below, but never kept
+        if (wanted && isTooLarge) tooLarge.push({ name: shownPath(rawName), size: entry.uncompressed });
+        const isFile = wanted && !isTooLarge && !/[/\\]$/.test(rawName);
         const name = isFile ? sanitizePath(rawName) : null;
         if (isFile && !name) refuseEntry(refused, rawName);
         if (name && entry.uncompressed > limits.maxStagedBytes) {
@@ -513,7 +521,7 @@ export async function processVaultZipStream(
         }
       }
       await drain();
-      return { files: entryCount, refused };
+      return { files: entryCount, refused, tooLarge };
     } finally {
       stream.destroy();
     }

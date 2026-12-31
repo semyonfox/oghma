@@ -157,22 +157,23 @@ describe("QuizDashboard archive refresh", () => {
     expect(screen.getByText("quiz.stats.reviewed_today").parentElement?.textContent).toContain("4");
   });
 
-  it("requests archived quiz courses from the server when the toggle is enabled", async () => {
+  it("offers archived courses while they are hidden and lists them once shown", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => emptyAchievements()));
+    const courses = [
+      ...initialCourses,
+      { ...initialCourses[0], courseId: "7", courseName: "Archived course", isActive: false },
+    ];
+    const dashboard = () => React.createElement(QuizDashboard, { initialDashboard, initialCourses: courses });
+    const { rerender } = render(dashboard());
+    await waitFor(() => expect(screen.queryByText("Loading...")).toBeNull());
+
+    expect(screen.queryByText("Archived course")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "quiz.courses.show_archived" }));
+    expect(mocks.toggleShowArchived).toHaveBeenCalledOnce();
+
     mocks.showArchived = true;
-    vi.stubGlobal("fetch", vi.fn(async (path: string) => {
-      if (path === "/api/quiz/achievements") return emptyAchievements();
-      if (path === "/api/quiz/dashboard?tz=UTC") return Response.json(initialDashboard);
-      if (path === "/api/quiz/dashboard/courses?includeArchived=1") {
-        return Response.json({
-          courses: [{ ...initialCourses[0], courseName: "Archived course", isActive: false }],
-        });
-      }
-      throw new Error(`Unexpected request: ${path}`);
-    }));
-
-    renderDashboard();
-
-    expect(await screen.findByText("Archived course")).toBeTruthy();
+    rerender(dashboard());
+    expect(screen.getByText("Archived course")).toBeTruthy();
   });
 
   it("uses server-provided quiz stats and courses on the initial render", async () => {

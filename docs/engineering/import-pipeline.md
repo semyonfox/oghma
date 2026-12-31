@@ -193,7 +193,10 @@ variable.
   minutes, or `queued` for 2 hours.
 - The vault ZIP reader (`zip-stream.ts`) caps an archive at 50,000 entries,
   250 MB per entry, 20 GB inflated and 512 MB staged on disk; `tree-builder.ts`
-  caps a path at 100 levels and a name at 255 characters. A path over either
+  caps a path at 100 levels and a name at 255 characters. A file over the entry
+  cap is read and checked but never kept, the preview names it with its size,
+  and the plan's `tooLarge` list keeps it for the final report. It still counts
+  towards the 20 GB. The other limits stop the import. A path over either
   cap or containing `..` is left out, and the finished job's `error_message`
   names it. OS and VCS metadata such as `__MACOSX` is dropped silently.
 - Marker page ranges produce explicit extraction-coverage metadata, but there is no automatic full-document enrichment pass after a successful partial preview.

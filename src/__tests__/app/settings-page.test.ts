@@ -187,7 +187,7 @@ describe("SettingsPage", () => {
           );
         }
 
-        if (url === "/api/quiz/dashboard/courses?includeArchived=1") {
+        if (url === "/api/quiz/dashboard/courses") {
           return Promise.resolve(
             okJson({
               courses: [

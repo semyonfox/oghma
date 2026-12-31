@@ -2,8 +2,7 @@ import { isReadOnlyCanvasTool } from "./tool-policy";
 import type { CanvasCredentials } from "./credentials";
 import { safeCanvasFetch } from "./safe-fetch";
 import { proposeToolAction } from "@/lib/chat/actions";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import type { ZodTypeAny } from "zod";
 import {
   CanvasClient,

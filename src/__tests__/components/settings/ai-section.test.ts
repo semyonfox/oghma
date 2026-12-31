@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -37,15 +37,15 @@ vi.mock("sonner", () => ({
 }));
 
 import AISection from "@/components/settings/ai-section";
+import { PLATFORM_AI } from "@/lib/personal-ai";
 
-describe("AISection server-managed model", () => {
+describe("AISection", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-      configured: false,
-      lastVerifiedAt: null,
-      status: "not-configured",
+      active: PLATFORM_AI,
+      keys: { openrouter: null, anthropic: null, openai: null },
     })));
     mocks.settings = {
       ai_canvas_access: false,
@@ -54,40 +54,26 @@ describe("AISection server-managed model", () => {
     vi.clearAllMocks();
   });
 
-  it("shows the configured model as read-only", async () => {
-    render(React.createElement(AISection));
-    await screen.findByText("No personal key configured.");
-
-    const input = screen.getByLabelText("Model") as HTMLInputElement;
-
-    expect(input.value).toBe("deepseek/deepseek-v4-flash");
-    expect(input.readOnly).toBe(true);
-    expect(screen.getByText("Server-managed during beta.")).toBeTruthy();
-    expect(
-      (screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-  });
-
-  it("renders an unknown server-configured model without inventing choices", async () => {
-    mocks.settings = {
-      ai_canvas_access: false,
-      ai_model: "provider/current-model",
-    };
-
+  it("reports a failed key and only leaves it when asked", async () => {
+    const keys = { openrouter: null, anthropic: { lastVerifiedAt: null, failure: 402 }, openai: null };
+    const request = vi.fn(async (_url: string, init?: RequestInit) =>
+      Response.json({ active: init?.method === "PATCH" ? PLATFORM_AI : "anthropic", keys }));
+    vi.stubGlobal("fetch", request);
     render(React.createElement(AISection));
 
-    await screen.findByText("No personal key configured.");
-    const input = screen.getByLabelText("Model") as HTMLInputElement;
+    const leave = await screen.findByRole("button", { name: "Use OghmaNotes AI" });
+    expect((screen.getByRole("radio", { name: /Anthropic/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: /OpenAI/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(request).toHaveBeenCalledOnce();
 
-    expect(input.value).toBe("provider/current-model");
-    expect(input.readOnly).toBe(true);
-    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.click(leave);
+    await waitFor(() =>
+      expect((screen.getByRole("radio", { name: /^OghmaNotes AI/ }) as HTMLInputElement).checked).toBe(true));
   });
 
   it("enables saving only after the Canvas access preference changes", async () => {
     render(React.createElement(AISection));
-    await screen.findByText("No personal key configured.");
+    await screen.findByRole("radio", { name: /^OghmaNotes AI/ });
 
     const saveButton = screen.getByRole("button", {
       name: "Save changes",

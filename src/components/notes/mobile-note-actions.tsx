@@ -103,7 +103,7 @@ export default function MobileNoteActions({
         ? t("Move to folder")
         : title || item?.data?.title || t("Note options");
   return (
-    <MobileSheet open={noteId !== null} onClose={close} title={heading}>
+    <MobileSheet open={noteId !== null} onClose={close} closeDisabled={busy} swipeDisabled={deleteTarget !== null} dirty={mode === "rename" && name !== (title || item?.data?.title || "")} title={heading}>
       {error && (
         <p
           role="alert"

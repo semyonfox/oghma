@@ -1,8 +1,10 @@
 "use client";
 
+import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { PopoverButton } from "@headlessui/react";
 import { useRouter } from "next/navigation";
 import {
   ArrowsPointingInIcon,

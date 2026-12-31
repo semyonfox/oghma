@@ -34,6 +34,8 @@ Status means:
 
 | Document | Status | Owns |
 |---|---|---|
+| [Principles](principles.md) | Current | Ranked rules for product, interface, data and architecture decisions |
+| [Goals](goals.md) | Current | What the project is trying to improve, how it is measured and what is parked |
 | [Architecture](engineering/architecture.md) | Current | App, data, queue, worker and deployment boundaries; route conventions |
 | [Contributor architecture](ARCHITECTURE.md) | Current | New-contributor walkthrough. Running boundaries stay in Architecture |
 | [Domains](engineering/domains.md) | Current | Per-domain entry points, flows, data, external services and folders |
@@ -41,6 +43,7 @@ Status means:
 | [Canvas reliability handover](engineering/canvas-import-queue-reliability-handover.md) | Current, rollout gates open | Execution ownership, shared PDF reuse, replacement and Stop contracts, claim-recovery release gates |
 | [File-tree coordination](engineering/file-tree-coordination.md) | Current | Tree request ordering, refresh, restore placement, session resets and import publication |
 | [Markdown rendering](engineering/markdown-rendering.md) | Current | Canonical Markdown, editor, renderer, highlighting and sanitisation contract |
+| [Phone sheets and popups](engineering/mobile-sheets.md) | Current | Surface inventory, handle gestures, close decisions and browser checks |
 | [Notes side panel](engineering/side-panel.md) | Current | Side tabs, drag and swap, save affordance, load failures, the second-editor cost |
 | [Study maps](engineering/study-map.md) | Current | Topic catalogues, evidence, classification, the course map and exam analysis |
 | [Exam papers](engineering/exam-papers.md) | Current | Galway archive scanning, local extraction and importing past papers into module maps |

@@ -1,4 +1,4 @@
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { Metrics } from "@/lib/metrics";
@@ -395,12 +395,12 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 generation = flushChatGenerationText(
                   closeChatThinkingWindow(generation),
                 );
-                const interrupted = PersonalOpenRouterKeyError.from(error)?.userMessage
+                const interrupted = PersonalAiError.from(error)?.userMessage
                   ?? "Response interrupted while generating. Partial output was saved.";
                 logger.error("LLM stream interrupted", {
                   chatStreamId,
                   error,
-                  model: getLlmModel(),
+                  model: model!.modelId,
                   thinkingMode,
                   stepCount: generation.stepCount,
                   toolCallCount: generation.toolCallCount,
@@ -436,7 +436,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
               generation = finalization.result;
               if (finalization.kind === "tool-call-limit") {
                 logger.warn("LLM stream hit tool-call limit", {
-                  model: getLlmModel(),
+                  model: model!.modelId,
                   thinkingMode,
                   maxToolSteps,
                   stepCount: generation.stepCount,
@@ -472,7 +472,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
               if (finalization.kind === "synthesize-final-answer") {
                 logger.warn("LLM stream returned reasoning without an answer", {
                   chatStreamId,
-                  model: getLlmModel(),
+                  model: model!.modelId,
                   thinkingMode,
                   stepCount: generation.stepCount,
                   toolCallCount: generation.toolCallCount,
@@ -506,7 +506,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 }
                 logger.info("Recovered reasoning-only LLM response", {
                   chatStreamId,
-                  model: getLlmModel(),
+                  model: model!.modelId,
                   finishReason: generation.finishReason,
                   rawFinishReason: generation.rawFinishReason,
                   replyLength: generation.reply.length,
@@ -562,7 +562,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                     }),
                 );
               }
-              sendError(writer, PersonalOpenRouterKeyError.from(error)?.userMessage
+              sendError(writer, PersonalAiError.from(error)?.userMessage
                 ?? "Failed to generate response");
               lastEvent = "error";
               writer.close();
@@ -595,53 +595,57 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     requestedSessionId,
     message,
     requestHistory,
+    { persistUserMessage: false },
   );
+  const userMessageId = await persistMessage(scope.sessionId, "user", message);
 
-  const {
-    systemPrompt,
-    sessionMemoryPrompt,
-    uniqueSources,
-    retrieval,
-    initialParts,
-    fallbackReply,
-  } = await prepareChatGeneration({
-    useRag,
-    scopedNoteIds: scope.scopedNoteIds,
-    sessionContext: scope.sessionContext,
-  });
-
-  const { model, llmCallOptions, canvasMcpClient, maxToolSteps } =
-    await buildLlmCall({
-      userId,
-      sessionId: scope.sessionId,
-      sessionContext: scope.sessionContext,
-      scopedNoteIds: scope.scopedNoteIds,
-      scopedInputNoteIds: scope.scopedInputNoteIds,
-      history: scope.history,
-      message,
+  let modelCallStarted = false;
+  try {
+    const {
       systemPrompt,
       sessionMemoryPrompt,
-      thinkingMode,
-      retrievalEnabled: useRag,
-      clientDateTime,
-    });
-
-  if (!model) {
-    await canvasMcpClient?.close().catch(() => {});
-    await persistMessage(scope.sessionId, "assistant", fallbackReply, {
-      parts: [...initialParts, { type: "text", text: fallbackReply }],
-      sources: uniqueSources,
-    });
-    return NextResponse.json({
-      reply: fallbackReply,
-      sources: uniqueSources,
+      uniqueSources,
       retrieval,
-      llmAvailable: false,
-      sessionId: scope.sessionId,
+      initialParts,
+      fallbackReply,
+    } = await prepareChatGeneration({
+      useRag,
+      scopedNoteIds: scope.scopedNoteIds,
+      sessionContext: scope.sessionContext,
     });
-  }
 
-  try {
+    const { model, llmCallOptions, canvasMcpClient, maxToolSteps } =
+      await buildLlmCall({
+        userId,
+        sessionId: scope.sessionId,
+        sessionContext: scope.sessionContext,
+        scopedNoteIds: scope.scopedNoteIds,
+        scopedInputNoteIds: scope.scopedInputNoteIds,
+        history: scope.history,
+        message,
+        systemPrompt,
+        sessionMemoryPrompt,
+        thinkingMode,
+        retrievalEnabled: useRag,
+        clientDateTime,
+      });
+
+    if (!model) {
+      await canvasMcpClient?.close().catch(() => {});
+      await persistMessage(scope.sessionId, "assistant", fallbackReply, {
+        parts: [...initialParts, { type: "text", text: fallbackReply }],
+        sources: uniqueSources,
+      });
+      return NextResponse.json({
+        reply: fallbackReply,
+        sources: uniqueSources,
+        retrieval,
+        llmAvailable: false,
+        sessionId: scope.sessionId,
+      });
+    }
+
+    modelCallStarted = true;
     const t0 = Date.now();
     const result = await (async () => {
       try {
@@ -726,18 +730,21 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       sessionId: scope.sessionId,
     });
   } catch (error) {
+    await markChatGenerationFailed(scope.sessionId, userMessageId).catch(
+      (statusError) =>
+        logger.error("Failed to mark chat generation as failed", {
+          error: statusError,
+        }),
+    );
+    if (!modelCallStarted) throw error;
+
     void Metrics.llmError();
     logger.error("LLM call failed", {
       error,
       model: getLlmModel(),
       thinkingMode,
     });
-    await markChatGenerationFailed(scope.sessionId).catch((statusError) =>
-      logger.error("Failed to mark chat generation as failed", {
-        error: statusError,
-      }),
-    );
-    const keyFailure = PersonalOpenRouterKeyError.from(error);
+    const keyFailure = PersonalAiError.from(error);
     return keyFailure
       ? tracedError(keyFailure.userMessage, keyFailure.statusCode)
       : tracedError("Failed to generate response", 502);

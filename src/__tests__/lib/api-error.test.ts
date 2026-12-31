@@ -5,7 +5,6 @@ import { captureException } from "@sentry/core";
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 vi.mock("@/database/pgsql", () => ({ default: vi.fn() }));
-vi.mock("winston-daily-rotate-file", () => ({ default: vi.fn() }));
 vi.mock("@sentry/core", () => ({ captureException: vi.fn() }));
 
 import {

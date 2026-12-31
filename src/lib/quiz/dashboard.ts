@@ -103,12 +103,11 @@ export async function getQuizDashboardSummary(
 }
 
 /**
- * One row per Canvas course with indexed notes or cards. Cards use live
+ * One row per Canvas course with indexed notes or cards, archived ones too. Cards use live
  * notes, the same way the summary and session selection count them.
  */
 export async function getQuizDashboardCourses(
   userId: string,
-  { includeArchived = false }: { includeArchived?: boolean } = {},
 ): Promise<QuizDashboardCourse[]> {
   const rows = await sql<CourseRow[]>`
     WITH course_notes AS (
@@ -168,7 +167,6 @@ export async function getQuizDashboardCourses(
     LEFT JOIN app.user_course_settings ucs
       ON ucs.user_id = ${userId}::uuid
       AND ucs.canvas_course_id = ic.canvas_course_id
-    WHERE ${includeArchived}::boolean OR NOT app.course_archived(${userId}::uuid, ic.canvas_course_id)
     ORDER BY due_count DESC, total_cards DESC
   `;
 

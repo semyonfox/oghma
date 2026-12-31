@@ -8,7 +8,9 @@ function ChatMarkdown({ children }: { children: string }) {
   useEffect(() => {
     if (!MarkdownRenderer) void loadMarkdownRenderer().then((loaded) => setMarkdownRenderer(() => loaded));
   }, [MarkdownRenderer]);
-  if (!MarkdownRenderer) return <div className="whitespace-pre-wrap">{children}</div>;
+  if (!MarkdownRenderer) {
+    return <div className="md-rendered whitespace-pre-wrap" data-markdown-variant="chat">{children}</div>;
+  }
   return (
     <MarkdownRenderer variant="chat">
       {children}

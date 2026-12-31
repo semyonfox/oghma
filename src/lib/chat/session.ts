@@ -257,7 +257,7 @@ export async function persistMessage(
     sources?: { id: string; title: string }[];
     metadata?: MessageMetadata;
   },
-): Promise<void> {
+): Promise<string> {
   const messageId = generateUUID();
   const parts: MessagePart[] =
     options?.parts ?? (content ? [{ type: "text", text: content }] : []);
@@ -287,9 +287,35 @@ export async function persistMessage(
       WHERE id = ${sessionId}::uuid
     `;
   });
+  return messageId;
 }
 
-export async function markChatGenerationFailed(sessionId: string): Promise<void> {
+export async function markChatGenerationFailed(
+  sessionId: string,
+  userMessageId?: string,
+): Promise<void> {
+  if (userMessageId !== undefined) {
+    // wait for any concurrent session write before checking the latest question
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM app.chat_sessions WHERE id = ${sessionId}::uuid FOR NO KEY UPDATE`;
+      await tx`
+        UPDATE app.chat_sessions
+        SET generation_status = 'failed', updated_at = NOW()
+        WHERE id = ${sessionId}::uuid AND generation_status = 'generating'
+          AND ${userMessageId}::uuid = (
+            SELECT id FROM app.chat_messages
+            WHERE session_id = ${sessionId}::uuid
+            ORDER BY created_at DESC, id DESC LIMIT 1
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM app.chat_generations
+            WHERE session_id = ${sessionId}::uuid AND status IN ('queued', 'generating')
+          )
+      `;
+    });
+    return;
+  }
+
   await sql`
     UPDATE app.chat_sessions
     SET generation_status = 'failed', updated_at = NOW()

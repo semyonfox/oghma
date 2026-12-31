@@ -124,6 +124,8 @@ export default function NewTaskModal({
     <CalendarDialog
       open={open}
       onClose={onClose}
+      closeDisabled={saving}
+      dirty={title !== (assignment?.title ?? "") || courseName !== (assignment?.course_name ?? "") || description !== (assignment?.description ?? "") || estimatedHours !== (assignment?.estimated_hours == null ? "" : String(assignment.estimated_hours)) || dueAt !== (assignment?.due_at ? toLocalDateTimeValue(assignment.due_at) : (initialDueAt ?? ""))}
       title={assignment ? t("Edit task") : t("New Task")}
       className="sm:max-w-sm"
     >
@@ -205,7 +207,7 @@ export default function NewTaskModal({
               type="datetime-local"
               value={dueAt}
               onChange={(event) => setDueAt(event.target.value)}
-              className={`${inputClassName} dark:[color-scheme:dark]`}
+              className={inputClassName}
             />
           </div>
           <div className="min-w-0">

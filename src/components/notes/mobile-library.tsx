@@ -21,6 +21,7 @@ import {
 import OpenFromLink from "@/components/navigation/open-from-link";
 import type { OpenName } from "@/lib/global-search/open-links";
 import MobileAppHeader from "@/components/navigation/mobile-app-header";
+import useSheetClose from "@/components/navigation/use-sheet-close";
 import MobileSheet from "@/components/navigation/mobile-sheet";
 import MobileNoteActions, { mobileActionClass } from "./mobile-note-actions";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -99,6 +100,7 @@ export default function MobileLibrary() {
   const [create, setCreate] = useState<{ kind: "note" | "folder"; parentId: string } | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const closeCreate = useSheetClose({ onClose: () => setCreate(null), disabled: busy, dirty: name.length > 0 });
   const [error, setError] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -302,8 +304,8 @@ export default function MobileLibrary() {
       const { bundle } = data;
       useLayoutStore.getState().setPaneA(
         bundle.noteId
-          ? { fileId: bundle.noteId, fileType: "note", title: `${data.title}.md` }
-          : { fileId: bundle.pdfId, fileType: "pdf", title: `${data.title}.pdf` },
+          ? { fileId: bundle.noteId, fileType: "note", title: data.title ? `${data.title}.md` : undefined }
+          : { fileId: bundle.pdfId, fileType: "pdf", title: data.title ? `${data.title}.pdf` : undefined },
       );
       openNote(bundle.noteId ?? bundle.pdfId, [...parents, item.id]);
       return;
@@ -525,7 +527,7 @@ export default function MobileLibrary() {
   };
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto overscroll-contain">
+    <div className="flex h-full flex-col overflow-y-auto overscroll-contain scroll-pb-[var(--mobile-dock-space)]">
       {initLoaded && !resolving && !invalidPath && <OpenFromLink page="notes" onOpen={openFromLink} />}
       <MobileAppHeader
         title={t("Notes")}
@@ -544,7 +546,7 @@ export default function MobileLibrary() {
           )
         }
       />
-      <div className="flex shrink-0 items-center gap-2 px-4 pb-1 pt-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-1 pt-3">
         {selecting ? (
           <>
             <button
@@ -574,7 +576,7 @@ export default function MobileLibrary() {
           <>
             {/* each control only shows once it would change something */}
             {topicsAvailable && (
-              <div role="group" aria-label={t("View")} className="flex gap-1 rounded-radius-lg bg-subtle p-[3px]">
+              <div role="group" aria-label={t("View")} className="flex gap-1 rounded-radius-lg bg-subtle p-[3px] whitespace-nowrap">
                 <button type="button" aria-pressed={!byTopic} className={segment(!byTopic)} onClick={() => updateView({ group: "folders" })}>
                   {t("Folders")}
                 </button>
@@ -583,30 +585,31 @@ export default function MobileLibrary() {
                 </button>
               </div>
             )}
-            <span className="flex-1" />
-            {rootChildren.length > 0 && (
-              <label className="relative flex shrink-0 items-center">
-                <span className="sr-only">{t("Order")}</span>
-                <select
-                  value={order}
-                  onChange={(event) => updateView({ sort: event.target.value === "recent" ? "recent" : "name" })}
-                  className="min-h-11 appearance-none rounded-radius-lg bg-transparent pl-2 pr-7 text-sm font-medium text-text-secondary hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  <option value="name">{t("Course order")}</option>
-                  <option value="recent">{t("Recent")}</option>
-                </select>
-                <ChevronUpDownIcon className="pointer-events-none absolute right-1.5 h-4 w-4 text-text-tertiary" aria-hidden="true" />
-              </label>
-            )}
-            <button
-              type="button"
-              onClick={() => setLibraryMenu(true)}
-              className="ui-icon-button -mr-2"
-              aria-label={t("Library options")}
-              aria-haspopup="dialog"
-            >
-              <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
-            </button>
+            <div className="ms-auto flex items-center gap-2">
+              {rootChildren.length > 0 && (
+                <label className="relative flex shrink-0 items-center">
+                  <span className="sr-only">{t("Order")}</span>
+                  <select
+                    value={order}
+                    onChange={(event) => updateView({ sort: event.target.value === "recent" ? "recent" : "name" })}
+                    className="min-h-11 appearance-none rounded-radius-lg bg-transparent pl-2 pr-7 text-sm font-medium text-text-secondary hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <option value="name">{t("Course order")}</option>
+                    <option value="recent">{t("Recent")}</option>
+                  </select>
+                  <ChevronUpDownIcon className="pointer-events-none absolute right-1.5 h-4 w-4 text-text-tertiary" aria-hidden="true" />
+                </label>
+              )}
+              <button
+                type="button"
+                onClick={() => setLibraryMenu(true)}
+                className="ui-icon-button -mr-2"
+                aria-label={t("Library options")}
+                aria-haspopup="dialog"
+              >
+                <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
           </>
         )}
       </div>
@@ -762,9 +765,8 @@ export default function MobileLibrary() {
       />
       <MobileSheet
         open={create !== null}
-        onClose={() => {
-          if (!busy) setCreate(null);
-        }}
+        closeDisabled={busy}
+        onClose={closeCreate}
         title={t(create?.kind === "folder" ? "New folder" : "New note")}
       >
         <form
@@ -801,7 +803,7 @@ export default function MobileLibrary() {
               type="button"
               className="min-h-11 rounded-radius-xl px-4 hover:bg-subtle"
               disabled={busy}
-              onClick={() => setCreate(null)}
+              onClick={closeCreate}
             >
               {t("Cancel")}
             </button>
@@ -817,6 +819,7 @@ export default function MobileLibrary() {
       </MobileSheet>
       <MobileSheet
         open={deleteConfirmTarget !== null}
+        swipeDisabled
         onClose={() => setDeleteConfirmTarget(null)}
         title={t("Move to Trash")}
       >

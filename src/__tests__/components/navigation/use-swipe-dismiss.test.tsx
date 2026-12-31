@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
@@ -10,19 +10,24 @@ function Panel({ onClose, direction = "down", open = true, breakpoint }: {
 }) {
   const swipe = useSwipeDismiss({ open, onClose, direction, breakpoint });
   return <section {...swipe} data-testid="panel">
-    <h2>Panel title</h2>
+    <header data-sheet-drag><h2>Panel title</h2></header>
     <div data-testid="scroll" style={{ overflowX: "auto", overflowY: "auto" }}><p>Scrollable text</p></div>
     <input aria-label="Draft" /><button>Action</button>
     <div data-swipe-ignore>Map canvas</div><div role="slider" aria-valuenow={0}>Volume</div>
   </section>;
 }
 
-function touch(target: Element, type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x: number, y: number, count = 1) {
-  return fireEvent[type](target, {
+let eventTime = 0;
+
+function touch(target: Element, type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x: number, y: number, count = 1, elapsed = 200) {
+  const event = createEvent[type](target, {
     touches: type === "touchEnd" ? [] : Array.from({ length: count }, (_, identifier) => ({ identifier, clientX: x, clientY: y })),
     changedTouches: [{ identifier: 0, clientX: x, clientY: y }],
     cancelable: true,
   });
+  eventTime += elapsed;
+  Object.defineProperty(event, "timeStamp", { value: eventTime });
+  return fireEvent(target, event);
 }
 
 function swipe(target: Element, dx: number, dy: number) {
@@ -35,6 +40,7 @@ function swipe(target: Element, dx: number, dy: number) {
 beforeEach(() => {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
   window.getSelection()?.removeAllRanges();
+  eventTime = 0;
 });
 
 describe("mobile panel gestures", () => {
@@ -51,6 +57,42 @@ describe("mobile panel gestures", () => {
     expect(screen.getByTestId("panel").style.transform).toBe(transform);
     expect(close).not.toHaveBeenCalled();
     touch(title, "touchEnd", 150 + x, 150 + y);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("dismisses a short flick, but springs back after a slow short drag or a pause", () => {
+    const close = vi.fn();
+    render(<Panel onClose={close} />);
+    const title = screen.getByText("Panel title");
+    touch(title, "touchStart", 100, 100);
+    touch(title, "touchMove", 100, 130, 1, 30);
+    touch(title, "touchEnd", 100, 130, 1, 10);
+    expect(close).toHaveBeenCalledOnce();
+    touch(title, "touchStart", 100, 100);
+    touch(title, "touchMove", 100, 130, 1, 30);
+    touch(title, "touchEnd", 100, 130, 1, 200);
+    expect(close).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("panel").style.transform).toBe("");
+  });
+
+  it("requires an explicit answer in an alert dialog", () => {
+    const close = vi.fn();
+    render(<div role="alertdialog"><Panel onClose={close} /></div>);
+    expect(swipe(screen.getByText("Panel title"), 0, 90).moved).toBe(true);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("keeps a touch drag through capture release until touchend", () => {
+    const close = vi.fn();
+    render(<Panel onClose={close} />);
+    const title = screen.getByText("Panel title");
+    touch(title, "touchStart", 100, 100);
+    touch(title, "touchMove", 100, 190);
+    const released = new Event("lostpointercapture", { bubbles: true });
+    Object.defineProperty(released, "pointerType", { value: "touch" });
+    fireEvent(title, released);
+    expect(close).not.toHaveBeenCalled();
+    touch(title, "touchEnd", 100, 190);
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -116,19 +158,19 @@ describe("mobile panel gestures", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("allows pulling sheet content only from the top and ignores desktop drags", () => {
+  it("never dismisses from content, even at scroll-top, and ignores desktop drags", () => {
     const close = vi.fn();
     render(<Panel onClose={close} />);
     const text = screen.getByText("Scrollable text");
     touch(text, "touchStart", 100, 100);
     touch(text, "touchMove", 100, 190);
     touch(text, "touchEnd", 100, 190);
-    expect(close).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
     Object.defineProperty(window, "innerWidth", { value: 1280 });
     touch(text, "touchStart", 100, 100);
     expect(touch(text, "touchMove", 100, 190)).toBe(true);
     touch(text, "touchEnd", 100, 190);
-    expect(close).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
   });
 
   it.each([

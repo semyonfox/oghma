@@ -1,5 +1,6 @@
+import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { PopoverButton } from "@headlessui/react";
 import {
   AdjustmentsHorizontalIcon,
   ArrowsPointingOutIcon,

@@ -1,8 +1,13 @@
 "use client";
 
+import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
+
+import SheetHandle from "@/components/navigation/sheet-handle";
+import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { PopoverButton } from "@headlessui/react";
 import { AdjustmentsHorizontalIcon, ArrowPathIcon, CheckIcon } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { TreeViewSettings } from "@/lib/notes/tree-view-settings";
@@ -54,6 +59,7 @@ const HINT_WIDTH = 256;
 /** V2: a one-off pointer at the View button. it's portalled because the tree panel clips its overflow */
 function ViewHint({ anchor, onDismiss }: { anchor: HTMLElement; onDismiss: () => void }) {
   const { t } = useI18n();
+  const { ref: attachSwipe, style: swipeStyle } = useSwipeDismiss({ open: true, onClose: onDismiss });
   const [rect, setRect] = useState<DOMRect | null>(null);
   useLayoutEffect(() => {
     const measure = () => setRect(anchor.getBoundingClientRect());
@@ -66,11 +72,13 @@ function ViewHint({ anchor, onDismiss }: { anchor: HTMLElement; onDismiss: () =>
   const left = Math.max(8, Math.min(rect.left + rect.width / 2 - 24, window.innerWidth - width - 8));
   return createPortal(
     <div
+      ref={attachSwipe}
       role="dialog"
       aria-label={t("View")}
       className="fixed z-[55] rounded-radius-lg border border-border bg-surface-overlay p-3 text-sm shadow-float"
-      style={{ top: rect.bottom + 8, left, width }}
+      style={{ top: rect.bottom + 8, left, width, ...swipeStyle }}
     >
+      <SheetHandle />
       <span
         className="absolute -top-1.5 h-3 w-3 rotate-45 border-l border-t border-border bg-surface"
         style={{ left: rect.left + rect.width / 2 - left - 6 }}

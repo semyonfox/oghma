@@ -275,7 +275,7 @@ export default function NotesWorkspace({
                 className="min-h-0 w-full flex-1 overflow-hidden bg-background"
               >
                 {!noteDependenciesReady ? (
-                  <div role="status" className="flex h-full items-center justify-center text-sm text-text-tertiary">
+                  <div role="status" className="flex h-full items-center justify-center text-sm text-text-secondary">
                     {t("Loading...")}
                   </div>
                 ) : isTrashView ? (
@@ -326,7 +326,7 @@ export default function NotesWorkspace({
             className="h-full min-h-0 w-full overflow-hidden bg-background"
           >
             {isDesktop === null || !noteDependenciesReady ? (
-              <div role="status" className="flex h-full items-center justify-center text-sm text-text-tertiary">
+              <div role="status" className="flex h-full items-center justify-center text-sm text-text-secondary">
                 {t("Loading...")}
               </div>
             ) : isTrashView ? (

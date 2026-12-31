@@ -1,6 +1,6 @@
 import { readBoundedBody, BodyTooLargeError } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import logger from "@/lib/logger";
 import { withRequestTrace } from "@/lib/http/request-trace";
 import { loadCanvasCredentials } from "@/lib/canvas/credentials";

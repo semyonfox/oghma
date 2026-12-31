@@ -223,6 +223,7 @@ export async function processRagPipeline(
       markerImages = {},
       markerMetadata = null,
       pageRange = null,
+      pageStarts,
     } = extraction;
     if (source === "skipped" && canQueueMarker) {
       return await queueMarker();
@@ -233,6 +234,7 @@ export async function processRagPipeline(
       source,
       page_range: pageRange,
       partial: Boolean(pageRange),
+      ...(pageStarts && { page_starts: pageStarts }),
       extracted_at: new Date().toISOString(),
     });
     const rawText = sanitizePostgresText(extractedRawText ?? "");
@@ -306,7 +308,6 @@ export async function processRagPipeline(
         elapsedSecs: (embeddingElapsedMs / 1000).toFixed(2),
       });
 
-      logger.info("note indexing completed");
       return finish({ noteId, chunksStored: count });
     }
 
@@ -396,7 +397,6 @@ export async function processRagPipeline(
       elapsedSecs: (embeddingElapsedMs / 1000).toFixed(2),
     });
 
-    logger.info("note indexing completed");
     return finish({ noteId: mdNoteId, chunksStored: count });
     });
   } catch (error) {

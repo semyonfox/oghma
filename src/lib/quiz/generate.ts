@@ -1,5 +1,5 @@
 import { createUserLlm } from "@/lib/user-llm";
-import { PersonalOpenRouterKeyError } from "@/lib/openrouter-key";
+import { PersonalAiError } from "@/lib/personal-ai-keys";
 import { BLOOM_NAMES, BLOOM_DESCRIPTIONS, QUIZ_GENERATION_MAX_FAILURES } from "./types";
 import type {
   BloomLevel,
@@ -166,7 +166,8 @@ Ask about a DIFFERENT concept or aspect of the material, or test the same idea a
 
 const nonBlankString = z
   .string()
-  .refine((value) => value.trim().length > 0, "must not be blank");
+  .transform(stripQuizArtifacts)
+  .refine((value) => value.length > 0, "must not be blank");
 
 const generatedQuestionSchema = z.object({
   question_text: nonBlankString,
@@ -313,7 +314,7 @@ interface LlmReply {
 }
 
 async function callLLM(userId: string, prompt: string, chunkId: string): Promise<LlmReply> {
-  const { model } = await createUserLlm(userId);
+  const { model, personal } = await createUserLlm(userId);
   if (!model) throw new Error("LLM not configured");
 
   const thinkingMode = getLlmThinkingMode();
@@ -325,10 +326,11 @@ async function callLLM(userId: string, prompt: string, chunkId: string): Promise
     prompt,
     maxOutputTokens: QUIZ_MAX_OUTPUT_TOKENS,
     ...(thinkingMode !== "off" && { temperature: 1 }),
-    maxRetries: 3,
+    // someone may be waiting to hear that their own key is being limited
+    maxRetries: personal ? 2 : 3,
     providerOptions: { openrouter: { reasoning } },
   }).catch((error: unknown) => {
-    throw PersonalOpenRouterKeyError.from(error) ?? error;
+    throw PersonalAiError.from(error) ?? error;
   });
   logger.info("quiz generation usage", {
     chunkId,
@@ -507,7 +509,7 @@ export async function generateQuestion(
     });
     reply = await callLLM(userId, prompt, chunkId);
   } catch (err) {
-    if (err instanceof PersonalOpenRouterKeyError) throw err;
+    if (err instanceof PersonalAiError) throw err;
     logger.error("quiz generation LLM call failed", {
       chunkId,
       error: err,

@@ -5,6 +5,7 @@ import { afterAll, expect, it } from "vitest";
 import sql from "@/database/pgsql";
 import { exportAnkiPackage, importAnkiPackage } from "@/lib/quiz/anki";
 import { loadAnkiExport, saveAnkiImport } from "@/lib/quiz/anki-cards";
+import { importAnkiFields } from "@/lib/quiz/anki-content";
 import { requireE2EDatabaseUrl } from "../helpers/env";
 
 const fixture = postgres(requireE2EDatabaseUrl(), { max: 1 });
@@ -28,7 +29,8 @@ it("round-trips an owned course and keeps one card per Anki GUID and ordinal", a
     }
     const original = [
       { type: "mcq", front: "What stores DNA?", back: "Nucleus", details: "The nuclear membrane encloses it.",
-        options: [{ text: "Ribosome", is_correct: false }, { text: "Nucleus", is_correct: true }] },
+        options: [{ text: "Ribosome", is_correct: false }, { text: "Nucleus", is_correct: true },
+          { text: "Ribosome", is_correct: false }] },
       { type: "fill_in", front: "A cell's energy carrier is ____.", back: "ATP", details: "ATP carries chemical energy.", options: null },
       { type: "basic", front: "Bonjour", back: "Hello", details: "", options: null },
     ];
@@ -89,4 +91,14 @@ it("rejects archives with traversal paths or non-SQLite collections", async () =
     .rejects.toMatchObject({ reason: "invalid" });
   await expect(importAnkiPackage(zipSync({ "collection.anki2": collection })))
     .rejects.toMatchObject({ reason: "invalid" });
+});
+
+it("hides a shared cloze deletion on every card it names", () => {
+  const text = "{{c1,2::Mitochondria}} make {{c2::ATP}}.";
+  expect(importAnkiFields(text, "cloze", 0)).toMatchObject({
+    question_text: "[…] make ATP.", correct_answer: "Mitochondria",
+  });
+  expect(importAnkiFields(text, "cloze", 1)).toMatchObject({
+    question_text: "[…] make […].", correct_answer: "Mitochondria\nATP",
+  });
 });

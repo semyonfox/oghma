@@ -397,7 +397,7 @@ it("quiz retries schedule one bounded top-up per pending batch", async () => {
   expect((await start()).status).toBe(201);
   expect(mocks.after).toHaveBeenCalledOnce();
   await mocks.after.mock.calls[0][0]();
-  expect(mocks.generate).toHaveBeenCalledWith(owner, expect.any(Array));
+  expect(mocks.generate).toHaveBeenCalledWith(owner, expect.any(Array), expect.any(Function));
   // one card exists for a three-question session, so the five-card top-up applies
   expect(mocks.generate.mock.calls[0][1]).toHaveLength(5);
   expect(mocks.limited).toHaveBeenCalledWith("quiz-session", owner);

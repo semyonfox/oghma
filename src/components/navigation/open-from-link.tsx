@@ -12,8 +12,9 @@ interface OpenFromLinkProps<P extends OpenPage> {
 function Reader<P extends OpenPage>({ page, onOpen }: OpenFromLinkProps<P>) {
   const asked = useSearchParams().get("open");
   const open = useEffectEvent((value: string) => {
-    // dropped from the address, so Back and reload don't open it again
+    // dropped from the address and checked against it, so Back, reload or a remount don't open it again
     const url = new URL(window.location.href);
+    if (url.searchParams.get("open") !== value) return;
     url.searchParams.delete("open");
     window.history.replaceState(null, "", url);
     const names: readonly OpenName<P>[] = OPEN_LINKS[page];

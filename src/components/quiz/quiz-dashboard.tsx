@@ -1,5 +1,6 @@
 "use client";
 
+import { toastAiError } from "@/components/ai/ai-error";
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -59,10 +60,9 @@ export default function QuizDashboard({
   };
 
   const loadServerData = async () => {
-    const courseQuery = showArchived ? "?includeArchived=1" : "";
     const [, coursesRes] = await Promise.all([
       loadDashboard(),
-      fetch("/api/quiz/dashboard/courses" + courseQuery),
+      fetch("/api/quiz/dashboard/courses"),
     ]);
 
     if (coursesRes.ok) {
@@ -81,26 +81,24 @@ export default function QuizDashboard({
     void fetchSettings().catch(() => {});
   }, [fetchSettings]);
 
-  // reloads follow the archived filter and fresh server props, reading the
+  // reloads follow fresh server props, reading the
   // latest loaders through effect events
   const reloadDashboard = useEffectEvent(loadDashboard);
   const reloadServerData = useEffectEvent(loadServerData);
   useEffect(() => {
     if (!skippedInitialLoad.current) {
       skippedInitialLoad.current = true;
-      if (!showArchived) {
-        // the server render counted "reviewed today" in UTC
-        if (browserTimeZone() !== DEFAULT_TIME_ZONE) {
-          void reloadDashboard().catch(() => {});
-        }
-        return;
+      // the server render counted "reviewed today" in UTC
+      if (browserTimeZone() !== DEFAULT_TIME_ZONE) {
+        void reloadDashboard().catch(() => {});
       }
+      return;
     }
 
     void reloadServerData().catch(() => {
       // Keep the last known server data visible when refresh fails.
     });
-  }, [initialCourses, initialDashboard, showArchived]);
+  }, [initialCourses, initialDashboard]);
 
   const visibilityItems = mergeCourseVisibilityItems(
     visibleCourses.map((course) => ({
@@ -190,8 +188,9 @@ export default function QuizDashboard({
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        toast.error(
-          typeof body.error === "string" ? t(body.error) : t("Could not start quiz session. Please try again."),
+        toastAiError(
+          t,
+          typeof body.error === "string" ? body.error : "Could not start quiz session. Please try again.",
         );
         setStartingSession(null);
         return;
@@ -204,7 +203,7 @@ export default function QuizDashboard({
         connectionFailed();
         return;
       }
-      if (data.generationWarning) toast.error(t(data.generationWarning));
+      if (data.generationWarning) toastAiError(t, data.generationWarning);
       if (data.sessionId && Array.isArray(data.cardIds)) {
         startSession(data.sessionId, data.cardIds, data.question ?? null);
       }
@@ -245,7 +244,7 @@ export default function QuizDashboard({
         {/* phones show the title and counts in the app header, as in the mockup */}
         {startButton("mb-4 min-h-12 w-full rounded-radius-lg px-5 text-sm sm:mb-6 lg:hidden")}
 
-        <ExamStrip courses={courses} onReview={(id) => startReview("all", undefined, id)} disabled={!!startingSession} />
+        <ExamStrip courses={courses.filter((course) => course.isActive)} onReview={(id) => startReview("all", undefined, id)} disabled={!!startingSession} />
 
         <StatsRow
           mastery={visibleDashboard.mastery}

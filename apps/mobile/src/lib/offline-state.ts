@@ -178,11 +178,10 @@ export class OfflineLibrary {
   }
 
   clear(): Promise<void> {
-    ++this.generation;
-    this.invalidated = true;
+    const generation = ++this.generation;
     return this.run(async () => {
       await this.commit({ version: 1, ownerId: this.account, notes: [] });
-      this.invalidated = false;
+      if (generation === this.generation) this.invalidated = false;
     });
   }
 }

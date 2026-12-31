@@ -15,6 +15,7 @@ interface DatabaseSql {
         value: T,
         ...columns: string[]
     ): postgres.Helper<T>;
+    (identifier: string): postgres.Helper<string>;
     <T extends readonly (object | undefined)[] = postgres.Row[]>(
         template: TemplateStringsArray,
         ...parameters: readonly unknown[]

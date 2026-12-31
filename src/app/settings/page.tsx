@@ -124,7 +124,7 @@ export default function SettingsPage() {
     setCourseVisibilityError(false);
 
     const [coursesResponse] = await Promise.all([
-      fetch("/api/quiz/dashboard/courses?includeArchived=1"),
+      fetch("/api/quiz/dashboard/courses"),
       fetchSettings(),
     ]);
 

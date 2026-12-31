@@ -11,8 +11,8 @@ const editor = vi.hoisted(() => ({
   updated: (_ctx: unknown, _markdown: string) => {},
 }));
 
-vi.mock("@milkdown/crepe", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@milkdown/crepe")>();
+vi.mock("@milkdown/crepe/builder", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@milkdown/crepe/builder")>();
   const { Ctx, Container, Clock } = await import("@milkdown/kit/ctx");
   const { editorViewCtx } = await import("@milkdown/kit/core");
   const { Schema } = await import("@milkdown/kit/prose/model");
@@ -27,7 +27,7 @@ vi.mock("@milkdown/crepe", async (importOriginal) => {
   ]);
   return {
     ...original,
-    Crepe: class {
+    CrepeBuilder: class {
       context = new Ctx(new Container(), new Clock());
       view: InstanceType<typeof EditorView> | null = null;
       constructor(options: { defaultValue?: string }) {
@@ -38,6 +38,7 @@ vi.mock("@milkdown/crepe", async (importOriginal) => {
         config: vi.fn(),
         action: <T,>(callback: (ctx: InstanceType<typeof Ctx>) => T) => callback(this.context),
       };
+      addFeature() { return this; }
       on(register: (listener: { markdownUpdated: (callback: typeof editor.updated) => void }) => void) {
         register({ markdownUpdated: (callback) => { editor.updated = callback; } });
       }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
+import useSheetClose from "@/components/navigation/use-sheet-close";
+import MobileSheet from "@/components/navigation/mobile-sheet";
 import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import AnkiExportButton from "@/components/quiz/anki-export-button";
@@ -30,6 +31,7 @@ export function ManualCardDialog({ noteId, sourceQuote, card, onClose }: {
   const [back, setBack] = useState(card?.back ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const close = useSheetClose({ onClose, disabled: saving, dirty: front !== (card?.front ?? sourceQuote) || back !== (card?.back ?? "") });
   const save = async () => {
     if (saving || !front.trim() || !back.trim()) return;
     setSaving(true);
@@ -47,11 +49,8 @@ export function ManualCardDialog({ noteId, sourceQuote, card, onClose }: {
     await run().catch(() => setError(true)).finally(() => setSaving(false));
   };
   return (
-    <Dialog open onClose={() => { if (!saving) onClose(); }} className="relative z-[100]">
-      <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
-      <div className="fixed inset-0 flex items-center justify-center overflow-y-auto p-4">
-        <DialogPanel className="w-full max-w-lg space-y-4 rounded-radius-lg border border-border bg-surface-overlay p-5 text-text shadow-float">
-          <DialogTitle className="text-lg font-semibold">{card ? t("cards.edit") : t("cards.make")}</DialogTitle>
+    <MobileSheet open onClose={close} closeDisabled={saving} title={card ? t("cards.edit") : t("cards.make")}>
+      <div className="space-y-4 p-2">
           <label className="block space-y-1 text-sm">
             <span>{t("cards.front")}</span>
             <textarea autoFocus value={front} maxLength={5000} onChange={(event) => setFront(event.target.value)} rows={3} className="w-full rounded-radius-md border border-border bg-input p-3 text-base text-text focus:outline-accent" />
@@ -62,12 +61,11 @@ export function ManualCardDialog({ noteId, sourceQuote, card, onClose }: {
           </label>
           {error && <p role="alert" className="text-sm text-error-700 dark:text-error-400">{t("cards.save_error")}</p>}
           <div className="flex justify-end gap-2">
-            <button disabled={saving} onClick={onClose} className="min-h-11 rounded-radius-md px-4 text-sm hover:bg-subtle">{t("Cancel")}</button>
+            <button disabled={saving} onClick={close} className="min-h-11 rounded-radius-md px-4 text-sm hover:bg-subtle">{t("Cancel")}</button>
             <button disabled={saving || !front.trim() || !back.trim()} onClick={() => void save()} className="min-h-11 rounded-radius-md bg-action px-4 text-sm font-semibold text-on-action hover:bg-action-hover disabled:opacity-40">{t("cards.save")}</button>
           </div>
-        </DialogPanel>
       </div>
-    </Dialog>
+    </MobileSheet>
   );
 }
 

@@ -1,4 +1,5 @@
-import { personalOpenRouterKeyError, readOpenRouterKeyStatus } from "@/lib/openrouter-key";
+import { PLATFORM_AI } from "@/lib/personal-ai";
+import { PersonalAiError, readPersonalAiState } from "@/lib/personal-ai-keys";
 import { requireExam, examScopeNotes, loadExamPlans } from "@/lib/quiz/exams";
 import { resolveTimeZone, dateKeyInTimeZone } from "@/lib/quiz/time-zone";
 import { NextRequest, NextResponse, after } from "next/server";
@@ -34,6 +35,10 @@ const AI_GENERATION_BATCH_SIZE = 25; // upper bound for total background pass
 const AI_GENERATION_TOP_UP = 5;
 // one pending batch per user and filter, so retries can't each pick new random chunks
 const inFlightBatches = new Set<string>();
+// a pass runs after the response, so the next poll is where someone hears why it made nothing.
+// failures of the key itself are saved with the key, this is for the rest
+const BATCH_FAILURE_MS = 30_000;
+const batchFailures = new Map<string, PersonalAiError>();
 
 interface ChunkModuleRow {
   id: string;
@@ -166,17 +171,27 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   );
   const batchKey = `${userId}:${JSON.stringify(filter)}`;
   const canGenerate = uncoveredChunkIds.length + levelUpChunkIds.length > 0;
-  const keyStatus = canGenerate ? await readOpenRouterKeyStatus(userId) : null;
-  const keyFailure = personalOpenRouterKeyError(
-    keyStatus?.status === "invalid" ? 401 : keyStatus?.status === "insufficient-credits" ? 402 : null,
-  );
+  const ai = canGenerate ? await readPersonalAiState(userId) : null;
+  const service = ai && ai.active !== PLATFORM_AI ? ai.active : null;
+  const failure = service && ai?.keys[service]?.failure;
+  const lastFailure = batchFailures.get(batchKey);
+  batchFailures.delete(batchKey);
+  const keyFailure = service && failure ? new PersonalAiError(service, failure)
+    : cardIds.length === 0 && lastFailure && lastFailure.service === service ? lastFailure : null;
   if (canGenerate && !keyFailure && !inFlightBatches.has(batchKey)) {
     inFlightBatches.add(batchKey);
     try {
       const bgChunkIds = await pickChunksToGenerate(userId, levelUpChunkIds, uncoveredChunkIds, needed);
       if (bgChunkIds.length > 0) {
         after(async () => {
-          try { await generateBatch(userId, bgChunkIds); }
+          try {
+            await generateBatch(userId, bgChunkIds, (reason) => {
+              batchFailures.set(batchKey, reason);
+              setTimeout(() => {
+                if (batchFailures.get(batchKey) === reason) batchFailures.delete(batchKey);
+              }, BATCH_FAILURE_MS).unref();
+            });
+          }
           finally { inFlightBatches.delete(batchKey); }
         });
       } else {

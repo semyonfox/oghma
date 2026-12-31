@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { Dialog, DialogBackdrop, DialogTitle } from "@headlessui/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore, { type CalendarExam } from "@/lib/notes/state/calendar";
-import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
+import useSheetClose from "@/components/navigation/use-sheet-close";
+import SheetPanel from "@/components/navigation/sheet-panel";
+import SheetHandle from "@/components/navigation/sheet-handle";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 interface ExamDialogProps {
@@ -21,7 +23,6 @@ function toLocalValue(iso: string) {
 }
 
 export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDialogProps) {
-  const swipe = useSwipeDismiss({ open, onClose });
   const { t } = useI18n();
   const { saveExam, deleteExam } = useCalendarStore();
   const { assignments } = useAssignmentStore();
@@ -33,6 +34,10 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const [removing, setRemoving] = useState(false);
+
+  const close = useSheetClose({ onClose, disabled: saving,
+    dirty: name !== (exam?.name ?? "") || date !== (exam ? toLocalValue(exam.exam_at) : `${initialDate}T09:00`) || courseId !== (exam?.canvas_course_id ?? "") || hours !== (exam?.estimated_hours?.toString() ?? ""),
+  });
 
   const courses = new Map<string, string>();
   for (const { canvas_course_id: id, course_name: courseName } of assignments) {
@@ -63,24 +68,26 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
   };
 
   const inputClassName =
-    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 dark:[color-scheme:dark] lg:text-sm";
+    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:text-sm";
   const labelClassName = "mb-1 block text-sm font-medium text-text-secondary";
 
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-[70]">
+    <Dialog open={open} onClose={close} className="relative z-[70]">
       <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel
-          {...swipe}
+        <SheetPanel
+          open={open} onClose={close}
           className="flex max-h-[calc(100dvh-0.5rem)] w-full flex-col overflow-hidden rounded-t-radius-lg border border-border-subtle bg-surface-overlay shadow-xl sm:max-w-sm sm:rounded-radius-lg"
         >
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
+          <SheetHandle />
+          <div data-sheet-drag className="touch-none select-none flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
             <DialogTitle className="text-sm font-medium text-text-secondary">
               {exam ? t("Exam") : t("exam.add")}
             </DialogTitle>
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
+              disabled={saving}
               className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-text-secondary"
               aria-label={t("Close")}
             >
@@ -199,7 +206,7 @@ export default function ExamDialog({ open, onClose, initialDate, exam }: ExamDia
               )}
             </div>
           </form>
-        </DialogPanel>
+        </SheetPanel>
       </div>
     </Dialog>
   );

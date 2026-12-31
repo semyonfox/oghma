@@ -66,6 +66,7 @@ export default function StudyBlockDialog({
   const [date, setDate] = useState(initialDate);
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("09:30");
+  const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +78,7 @@ export default function StudyBlockDialog({
     setStart(block ? clockTime(new Date(block.starts_at)) : initialStart ?? defaults.start);
     setEnd(block ? clockTime(new Date(block.ends_at)) : initialEnd ?? defaults.end);
     setError(null);
+    setEdited(false);
   }, [initialDate, initialEnd, initialStart, open, assignment, block]);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -123,16 +125,19 @@ export default function StudyBlockDialog({
   };
 
   const inputClassName =
-    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 dark:[color-scheme:dark] lg:text-sm";
+    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:text-sm";
 
   return (
     <CalendarDialog
       open={open}
       onClose={onClose}
+      closeDisabled={saving}
+      dirty={edited}
       title={block ? t("Move study block") : t("Add study block")}
       className="sm:max-w-sm"
     >
       <form
+        onChangeCapture={() => setEdited(true)}
         onSubmit={handleSubmit}
         className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4"
         style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}

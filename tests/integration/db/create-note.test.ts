@@ -8,6 +8,7 @@ import {
   insertNoteWithTree,
   InvalidNoteParentError,
 } from "@/lib/notes/storage/create-note";
+import { searchChatChunks } from "@/lib/chat/chunk-search";
 
 const fixtureSql = postgres(requireE2EDatabaseUrl(), { max: 2 });
 let userId: string;
@@ -117,6 +118,15 @@ describe("shared note creation", () => {
       SELECT title FROM app.notes WHERE note_id = ${first.noteId}::uuid
     `;
     expect(note.title).toBe(first.title);
+  });
+
+  it("saves a note with more different words than Postgres can index, and still finds it", async () => {
+    const codes = Array.from({ length: 200_000 }, (_, i) => `code${i}`).join(" ");
+    const note = input({ content: `quokka lighthouse ${codes}` });
+    await createNoteWithTree(note);
+
+    const hits = await searchChatChunks({ userId, query: "lighthouse quokka", mode: "exact" });
+    expect(hits.map((hit) => hit.noteId)).toEqual([note.noteId]);
   });
 
   it("rolls back both rows when an adjacent write in the caller's transaction fails", async () => {

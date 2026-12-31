@@ -500,12 +500,13 @@ blockquote {
   hanging-punctuation: first last;
 }
 
-/* Keep native select menus legible in both browser colour schemes. */
-select {
+/* Keep the parts of form fields the browser draws legible in both colour schemes. */
+select,
+input {
   color-scheme: dark;
 }
 
-html.light select {
+html.light :is(select, input) {
   color-scheme: light;
 }
 
