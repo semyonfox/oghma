@@ -142,7 +142,9 @@ export function planImport(files: ScannedFile[], here: VaultContents): PlannedFi
     const same = before.some((item) => item.hash === file.hash) ||
       (canvasFileId !== null && canvas.has(canvasFileId)) ||
       (file.size > 0 && here.sameName.some((note) => names.includes(note.title.toLowerCase()) &&
-        (file.textHash === null ? note.size === file.size : note.textHash === file.textHash)));
+        (file.textHash === null
+          ? before.length === 0 && note.size === file.size
+          : note.textHash === file.textHash)));
     const course = placed.get(file.index)?.course ?? courseFor(file.path);
     const parentId = course
       ? placed.get(file.index)?.parentId ?? besideNote.get(`${course.id}/${name.toLowerCase()}`) ?? course.id
