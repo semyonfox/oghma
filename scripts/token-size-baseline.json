@@ -32,7 +32,6 @@
     "src/components/notes/trash-page.tsx",
     "src/components/search/global-search-modal.tsx",
     "src/components/settings/canvas-integration-settings.tsx",
-    "src/components/settings/canvas/use-canvas-import.ts",
     "src/components/settings/data-export-section.tsx",
     "src/components/study-map/study-flow-panels.tsx",
     "src/components/study-map/study-flow.tsx",
