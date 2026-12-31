@@ -402,7 +402,8 @@ export interface TooLargeVaultEntry {
 // every one of these is listed with its folders, so a long path loses its start and keeps the file name
 function shownPath(name: string): string {
   const shown = sanitizePath(name) ?? name.replace(/[\x00-\x1f\x7f]/g, "_");
-  return shown.length > MAX_SHOWN_PATH ? `…${shown.slice(1 - MAX_SHOWN_PATH)}` : shown;
+  const characters = Array.from(shown);
+  return characters.length > MAX_SHOWN_PATH ? `…${characters.slice(1 - MAX_SHOWN_PATH).join("")}` : shown;
 }
 
 function shownName(name: string): string {
