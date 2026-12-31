@@ -10,7 +10,12 @@ import {
 import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { dateLocale } from "@/lib/i18n/date-locale";
-import type { FlowItem, FlowLink, TopicBridge } from "@/lib/study-map/flow";
+import {
+  isAttachedTo,
+  type FlowItem,
+  type FlowLink,
+  type TopicBridge,
+} from "@/lib/study-map/flow";
 import type { StudyMaterial, StudyTopic } from "@/lib/study-map/types";
 import {
   cardLabel,
@@ -394,10 +399,7 @@ export function ItemRelations({
             >
               <span className="min-w-0 truncate">{source.title}</span>
               <span className="ml-auto shrink-0 text-xs text-text-tertiary">
-                {item.assignment!.noteIds.includes(source.id) ||
-                item.assignment!.noteIds.includes(source.textVersionId ?? "")
-                  ? "attached · "
-                  : ""}
+                {isAttachedTo(source, item.assignment?.noteIds) ? "attached · " : ""}
                 {weekLabel(source)}
               </span>
             </button>
