@@ -72,7 +72,7 @@
   "chat/build-stream.ts": 3,
   "chat/canvas-mcp-client.ts": 7,
   "chat/client-date-time.ts": 1,
-  "chat/chunk-search.ts": 3,
+  "chat/chunk-search.ts": 5,
   "chat/client-stream.ts": 3,
   "chat/generate-background.ts": 17,
   "chat/generation-result.ts": 1,

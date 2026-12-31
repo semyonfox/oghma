@@ -211,7 +211,7 @@ export function createChatTools(
   const getChunks = tool({
     description:
       "Search notes for relevant chunks. Returns noteId, text and the link to cite per hit. " +
-      "mode: 'semantic' (conceptual), 'exact' (verbatim term/name/formula), 'both'. " +
+      "mode: 'semantic' (conceptual), 'exact' (keywords, with literal phrases first), 'both'. " +
       "scope: 'session' (current context, default) or 'all' (full library). " +
       "Follow up with readNote if you need the full note content.",
     inputSchema: z.object({
