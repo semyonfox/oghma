@@ -61,6 +61,7 @@ describe("editing a note written in Obsidian", () => {
     ["a callout", "> [!warning]- Folded [[x]]\n> EDIT\n"],
     ["a code fence title", "```ts title=\"a.ts\" {1,3}\nconst EDIT = 1;\n```\n"],
     ["brackets escaped on purpose", "EDIT \\[\\[a]], [[b]]\nand **\\[\\[c]]** but \\\\[[d]]\n"],
+    ["regex and literal references", "EDIT [^a-z] [^A-Z_] [^1] and \\[^2]\n\n[^1]: text\n"],
     ["a callout escaped on purpose", "> \\[!note] EDIT\n"],
     ["everything around the edit", "#tag  \n* one\n\n> [!tip]\n> b\n\n~~~js title=\"b\"\n1\n~~~\n\nEDIT\n"],
   ])("keeps %s", async (_name, note) => {
@@ -105,6 +106,13 @@ describe("showing a note written in Obsidian", () => {
     return { ...view, crepe, onOpenNote, onChange };
   }
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("shows references and definitions as literal text", async () => {
+    const { container } = await openNote("See [^a-z] and [^1].\n\n[^1]: text\n");
+    const text = container.querySelector(".ProseMirror")?.textContent;
+    expect(text).toContain("See [^a-z] and [^1].");
+    expect(text).toContain("[^1]: text");
+  });
 
   it("keeps an answer closed until it is opened, and saves nothing", async () => {
     const note = "> [!success]- Answer\n> A fox\n>\n> > [!tip]\n> > Look down\n";
