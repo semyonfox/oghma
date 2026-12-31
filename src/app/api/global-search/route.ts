@@ -53,8 +53,8 @@ const LIKE_ESCAPE = "\\";
 const MAX_NOTE_RESULTS = 12;
 // cosine distance above this is noise for a short typed query
 const SEMANTIC_MAX_DISTANCE = 0.82;
-// resolves to null when embedding is unavailable, so semantic sections drop
-// out and keyword results still return
+// notes, quizzes and navigation share one embedding request
+// a missing vector means it was skipped or unavailable
 type PendingQueryVector = Promise<number[] | null>;
 
 function cleanSnippet(value: string | null | undefined): string {
@@ -128,9 +128,9 @@ async function semanticNotes(
   semanticVector: PendingQueryVector,
   excludeNoteIds: string[],
   limit = 6,
-): Promise<GlobalSearchResult[]> {
+): Promise<GlobalSearchResult[] | null> {
   const vector = await semanticVector;
-  if (!vector) return [];
+  if (!vector) return null;
 
   try {
     const hits = await searchChunkVectors({
@@ -155,32 +155,35 @@ async function semanticNotes(
       href: `/notes/${chunk.noteId}`,
       source: "semantic" as const,
     }));
-  } catch (error) {
-    logger.warn("global semantic note search failed", { error });
-    return [];
+  } catch {
+    logger.warn("global semantic note search failed");
+    return null;
   }
 }
 
 async function searchNotes(
   userId: string,
   query: string | null,
-  semanticVector: PendingQueryVector,
-): Promise<GlobalSearchResult[]> {
-  if (!query) return recentNotes(userId);
+  semanticVector?: PendingQueryVector,
+) {
+  if (!query) return { notes: await recentNotes(userId) };
 
   const keyword = await keywordNotes(userId, query);
+  if (!semanticVector) return { notes: keyword };
   const semantic = await semanticNotes(
     userId,
     semanticVector,
     keyword.map((result) => result.id),
   );
+  if (semantic === null) return { notes: keyword, semanticNotesUnavailable: true };
 
   const seen = new Set<string>();
-  return [...keyword, ...semantic].filter((result) => {
+  const notes = [...keyword, ...semantic].filter((result) => {
     if (seen.has(result.id)) return false;
     seen.add(result.id);
     return true;
   });
+  return { notes };
 }
 
 async function studyNotes(
@@ -454,8 +457,8 @@ async function semanticQuizzes(
 async function embedGlobalQuery(query: string): Promise<number[] | null> {
   try {
     return await embedText(query);
-  } catch (error) {
-    logger.warn("global semantic embedding failed", { error });
+  } catch {
+    logger.warn("global semantic embedding failed");
     return null;
   }
 }
@@ -489,8 +492,8 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   const semanticVector: PendingQueryVector = keywordOnly
     ? Promise.resolve(null)
     : embedGlobalQuery(query);
-  const [notes, chats, quizzes, study, destinations] = await Promise.all([
-    searchNotes(userId, query, semanticVector),
+  const [noteSearch, chats, quizzes, study, destinations] = await Promise.all([
+    searchNotes(userId, query, keywordOnly ? undefined : semanticVector),
     searchChats(userId, query),
     searchQuizzes(userId, query, semanticVector),
     studyNotes(userId, query),
@@ -499,8 +502,9 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
 
   return NextResponse.json({
     query: rawQuery,
+    ...(noteSearch.semanticNotesUnavailable && { semanticNotesUnavailable: true }),
     results: {
-      notes: mergeStudyNotes(notes, study),
+      notes: mergeStudyNotes(noteSearch.notes, study),
       chats,
       quizzes,
     },

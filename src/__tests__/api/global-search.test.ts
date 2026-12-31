@@ -171,6 +171,7 @@ describe("GET /api/global-search", () => {
 
     expect(response.status).toBe(200);
     expect(checkRateLimit).toHaveBeenCalledWith("global-search", "user-123");
+    expect(body.semanticNotesUnavailable).toBeUndefined();
     expect(body.results.notes).toEqual([
       expect.objectContaining({
         id: "note-keyword",
@@ -225,6 +226,7 @@ describe("GET /api/global-search", () => {
     const body = await response.json();
 
     expect(body.results.notes.map((note: { id: string }) => note.id)).toEqual(["note-keyword"]);
+    expect(body.semanticNotesUnavailable).toBeUndefined();
     expect(checkRateLimit).toHaveBeenCalledWith("global-search-keyword", "user-123");
     expect(embedText).not.toHaveBeenCalled();
     expect(embedShortTexts).not.toHaveBeenCalled();
@@ -237,13 +239,14 @@ describe("GET /api/global-search", () => {
     expect(destinations.slice(1).every((page: { match: boolean }) => !page.match)).toBe(true);
   });
 
-  it("keeps keyword results when the embedding provider is down", async () => {
+  it("flags incomplete results when the embedding provider is down", async () => {
     vi.mocked(embedText).mockRejectedValueOnce(new Error("Embedding API 503"));
 
     const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
+    expect(body.semanticNotesUnavailable).toBe(true);
     expect(body.results.notes.map((note: { id: string }) => note.id)).toEqual([
       "note-keyword",
     ]);
@@ -251,6 +254,18 @@ describe("GET /api/global-search", () => {
       "216",
     ]);
     expect(searchChunkVectors).not.toHaveBeenCalled();
+  });
+
+  it("flags incomplete note results when the vector store is down", async () => {
+    await vi.mocked(searchChunkVectors).withImplementation(
+      async () => { throw new Error("Vector store unavailable"); },
+      async () => {
+        const body = await (await GET(request())).json();
+
+        expect(body.semanticNotesUnavailable).toBe(true);
+        expect(body.results.notes).toMatchObject([{ id: "note-keyword" }]);
+      },
+    );
   });
 
   it("runs the keyword queries while the query embedding is in flight", async () => {

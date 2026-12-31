@@ -161,8 +161,8 @@ async function liveChunkIdsForNotes(
   return rowIds(rows);
 }
 
-// the same literal match chat search falls back to, so a quiz can still start
-// while the embedding provider or Qdrant is down
+// a quiz can still start with literal matches while the embedding provider
+// or Qdrant is down
 async function keywordChunkIds(userId: string, query: string): Promise<string[]> {
   const pattern = likeContains(query);
   const rows = await sql<IdRow[]>`

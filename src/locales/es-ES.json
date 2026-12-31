@@ -996,6 +996,8 @@
   "What is OghmaNotes?": "¿Qué es OghmaNotes?",
   "Why not just use NotebookLM?": "¿Por qué no utilizar simplemente NotebookLM?",
   "No matching notes": "No hay notas coincidentes",
+  "Couldn’t search your notes. Try again.": "No se pudo buscar en tus notas. Vuelve a intentarlo.",
+  "Couldn’t search notes by meaning. Some matches may be missing.": "No se pudo buscar por significado en tus notas. Es posible que falten algunos resultados.",
   "Found": "Encontrada",
   "Found {count} note": "Se encontró {count} nota",
   "Found {count} notes": "Se encontraron {count} notas",

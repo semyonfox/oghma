@@ -90,6 +90,17 @@ describe("search recovery", () => {
     await screen.findByText("No exact match. These pages are the closest.", {}, { timeout: 3000 });
     expect(screen.getAllByRole("option")).toHaveLength(2);
   });
+  it("warns when note search is incomplete and keeps the keyword matches", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const body = await response("Tidal currents").json();
+      return Response.json({ ...body, semanticNotesUnavailable: url.endsWith("q=tidal") });
+    }));
+    render(<GlobalSearchModal />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "tidal" } });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("by meaning");
+    expect(screen.getByRole("option", { name: /Tidal currents/ })).toBeTruthy();
+  });
   it("shows an error and retries instead of reporting no matches", async () => {
     const request = vi
       .fn()

@@ -996,6 +996,8 @@
   "What is OghmaNotes?": "Что такое OghmaNotes?",
   "Why not just use NotebookLM?": "Почему бы просто не использовать NotebookLM?",
   "No matching notes": "Подходящие заметки не найдены",
+  "Couldn’t search your notes. Try again.": "Не удалось выполнить поиск по заметкам. Попробуйте ещё раз.",
+  "Couldn’t search notes by meaning. Some matches may be missing.": "Поиск по смыслу в заметках не сработал. Некоторые результаты могут отсутствовать.",
   "Found": "Найдено",
   "Found {count} note": "Найдена {count} заметка",
   "Found {count} notes": "Найдено {count} заметок",

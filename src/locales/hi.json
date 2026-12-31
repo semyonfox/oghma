@@ -996,6 +996,8 @@
   "What is OghmaNotes?": "OghmaNotes क्या है?",
   "Why not just use NotebookLM?": "केवल NotebookLM का उपयोग क्यों न करें?",
   "No matching notes": "कोई मिलते-जुलते नोट नहीं मिले",
+  "Couldn’t search your notes. Try again.": "आपके नोट खोजे नहीं जा सके। फिर कोशिश करें।",
+  "Couldn’t search notes by meaning. Some matches may be missing.": "नोट में अर्थ के आधार पर खोज नहीं हो सकी। कुछ नतीजे छूट गए होंगे।",
   "Found": "मिला",
   "Found {count} note": "{count} नोट मिला",
   "Found {count} notes": "{count} नोट मिले",

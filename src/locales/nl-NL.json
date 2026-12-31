@@ -996,6 +996,8 @@
   "What is OghmaNotes?": "Wat is OghmaNotes?",
   "Why not just use NotebookLM?": "Waarom niet gewoon NotebookLM gebruiken?",
   "No matching notes": "Geen overeenkomende notities",
+  "Couldn’t search your notes. Try again.": "Je notities konden niet worden doorzocht. Probeer het opnieuw.",
+  "Couldn’t search notes by meaning. Some matches may be missing.": "Zoeken op betekenis in je notities is mislukt. Sommige resultaten ontbreken mogelijk.",
   "Found": "Gevonden",
   "Found {count} note": "{count} notitie gevonden",
   "Found {count} notes": "{count} notities gevonden",

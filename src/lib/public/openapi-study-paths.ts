@@ -135,7 +135,7 @@ export const studyPaths = () => ({
       responses: {
         "200": {
           description:
-            "Chat answer as JSON or server-sent events when stream=true",
+            "Chat answer as JSON or server-sent events when stream=true. A failed getChunks call means the notes could not be searched. Do not infer that the notes lack the information.",
         },
         "202": { description: "Background generation accepted when stream=true and background=true" },
         "400": { description: "Invalid JSON object or invalid chat request" },
@@ -337,7 +337,8 @@ export const studyPaths = () => ({
       ],
       responses: {
         "200": {
-          description: "Grouped results under notes, chats, and quizzes",
+          description:
+            "Grouped results under notes, chats and quizzes. If semanticNotesUnavailable is true, tell the user that search by meaning failed and note results may be incomplete.",
         },
         "401": { description: "Unauthorized" },
         "429": { description: "Rate limited" },

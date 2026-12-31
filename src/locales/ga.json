@@ -996,6 +996,8 @@
   "What is OghmaNotes?": "Cad é OghmaNotes?",
   "Why not just use NotebookLM?": "Cén fáth nach n-úsáideann tú ach NotebookLM?",
   "No matching notes": "Níl aon nótaí meaitseála ann",
+  "Couldn’t search your notes. Try again.": "Níorbh fhéidir do nótaí a chuardach. Bain triail eile as.",
+  "Couldn’t search notes by meaning. Some matches may be missing.": "Níorbh fhéidir na nótaí a chuardach de réir brí. Seans go bhfuil roinnt torthaí ar iarraidh.",
   "Found": "Aimsithe",
   "Found {count} note": "Aimsíodh {count} nóta",
   "Found {count} notes": "Aimsíodh {count} nóta",

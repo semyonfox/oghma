@@ -996,6 +996,8 @@
   "What is OghmaNotes?": "OghmaNotes 是什么？",
   "Why not just use NotebookLM?": "为什么不直接使用 NotebookLM？",
   "No matching notes": "没有匹配的笔记",
+  "Couldn’t search your notes. Try again.": "无法搜索你的笔记。请重试。",
+  "Couldn’t search notes by meaning. Some matches may be missing.": "无法按语义搜索笔记。部分匹配结果可能缺失。",
   "Found": "已找到",
   "Found {count} note": "找到 {count} 条笔记",
   "Found {count} notes": "找到 {count} 条笔记",
