@@ -62,6 +62,19 @@ describe("planning a vault import", () => {
     expect(planImport([note(folding.path, "other")], here({ sameName }))[0].action).toBe("add");
   });
 
+  it("adds a changed binary even when it still has the same name and size", () => {
+    const path = "Notes/slides.pdf";
+    const old = scanFile(0, path, Buffer.from("page A"), null);
+    const next = scanFile(0, path, Buffer.from("page B"), null);
+    const contents = here({
+      imported: [{ path, hash: old.hash }],
+      sameName: [{ title: "slides.pdf", size: old.size, textHash: "" }],
+    });
+    expect(planImport([next], contents)[0]).toMatchObject({
+      action: "add", changed: true, title: "slides (updated).pdf",
+    });
+  });
+
   it("finishes a file an interrupted import left half done", () => {
     const imported = [{ path: folding.path, hash: folding.hash }];
     expect(planImport([folding], here({ imported, unfinished: [0] }))[0]).toMatchObject({
