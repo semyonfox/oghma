@@ -9,19 +9,21 @@ import type { Literal, Node, Parent } from "unist";
 const ESCAPED_WIKI_LINK = /\\\[\\\[((?:\\[^[\]\n]|[^\\[\]\n])+)\]\]/g;
 // a target holding markup, like [[__init__]], is split over several text nodes
 const ESCAPED_WIKI_OPENING = /\\\[\\\[/g;
+const ESCAPED_CARET_GROUP = /\\\[(\^[^[\]\n]+)\]/g;
 const ESCAPED_CALLOUT = /^\\\[!(?=[\w-]+\])/;
 // a pipe is only ever escaped in a table cell, where Obsidian needs it too
 const ESCAPE = /\\([!-/:-@[-`{}~])/g;
 
 const SOURCE_CHARACTERS = /\\[!-/:-@[-`{-~]|[^]/g;
 
-/** which "[[" in a piece of Markdown were written with a backslash, in order */
+/** which "[[" or "[^" in a piece of Markdown were written with a backslash, in order */
 function escapedOpenings(source: string): boolean[] {
   const characters = source.match(SOURCE_CHARACTERS) ?? [];
   const openings: boolean[] = [];
   for (let at = 1; at < characters.length; at += 1) {
     const pair = [characters[at - 1], characters[at]];
-    if (!pair.every((character) => character === "[" || character === "\\[")) continue;
+    if (pair[0] !== "[" && pair[0] !== "\\[") continue;
+    if (pair[1] !== "[" && pair[1] !== "\\[" && pair[1] !== "^") continue;
     openings.push(pair.includes("\\["));
     at += 1;
   }
@@ -35,7 +37,10 @@ const isParent = (node: Node): node is Parent => "children" in node;
 function splitEscapedBrackets(node: Literal & { value: string }, source: string, opensQuote: boolean): Node[] {
   const { value } = node;
   const written = source.slice(node.position?.start.offset, node.position?.end.offset);
-  const found = [...value.matchAll(/\[\[/g)].map(({ index }) => ({ index, length: 2 }));
+  const found = [...value.matchAll(/\[(?:\[|\^)/g)].map(({ index }) => ({
+    index,
+    length: value[index + 1] === "^" ? 1 : 2,
+  }));
   const escaped = escapedOpenings(written);
   // a bracket written as an entity can't be lined up with the source
   const brackets = found.length === escaped.length ? found.filter((_bracket, at) => escaped[at]) : [];
@@ -107,7 +112,9 @@ export function keepObsidianSyntax(ctx: Ctx) {
           if (state.stack.includes("label")) return text;
           const linked = text
             .replace(ESCAPED_WIKI_LINK, (_match, target: string) => `[[${target.replace(ESCAPE, "$1")}]]`)
-            .replace(ESCAPED_WIKI_OPENING, "[[");
+            .replace(ESCAPED_WIKI_OPENING, "[[")
+            .replace(ESCAPED_CARET_GROUP, (_match, group: string) =>
+              "[" + group.replace(/^([^_\\]*)\\_([^_\\]*)$/, "$1_$2") + "]");
           return state.stack.includes("blockquote") && parent?.children[0] === node
             ? linked.replace(ESCAPED_CALLOUT, "[!")
             : linked;
