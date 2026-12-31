@@ -9,6 +9,7 @@ import { deleteChunkVectors } from "../qdrant.ts";
 import { processRagPipeline } from "./import-embedding";
 import logger from "../logger.ts";
 import { markerJobIds } from "../marker/job-state";
+import { reportNoText } from "../ingestion/no-text";
 import { sanitizePostgresText } from "../text-sanitize.ts";
 import { captureImportedPdfCache } from "./import-cache.ts";
 import { checkAndCompleteJob } from "./import-extraction";
@@ -187,9 +188,10 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
     const normalizedText = sanitizePostgresText(
       normalizeMarkerMarkdown(markerOutput.output),
     );
-    if (!normalizedText.trim()) {
-      throw new MarkerResultValidationError("Marker result normalizes to empty output");
-    }
+    // failing here also keeps a result without text out of the shared cache
+    const noText = reportNoText({ text: normalizedText, source: "marker", mimeType: markerJob.mime_type,
+      noteId: markerJob.note_id, jobId: markerJob.canvas_job_id });
+    if (noText) throw new MarkerResultValidationError(noText);
     const chunks = splitMarkdownToChunks(normalizedText).map((chunk) =>
       sanitizePostgresText(chunk),
     );
