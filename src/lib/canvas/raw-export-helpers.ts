@@ -32,12 +32,10 @@ export function entryName(file: CanvasRecord) {
 function withUniquePath(path: string, seenPaths: Set<string>) {
   let candidate = path;
   let index = 2;
+  const dot = path.lastIndexOf(".");
+  const split = dot > path.lastIndexOf("/") + 1 ? dot : path.length;
   while (seenPaths.has(candidate)) {
-    const dot = path.lastIndexOf(".");
-    candidate =
-      dot > 0
-        ? `${path.slice(0, dot)} (${index})${path.slice(dot)}`
-        : `${path} (${index})`;
+    candidate = `${path.slice(0, split)} (${index})${path.slice(split)}`;
     index += 1;
   }
   seenPaths.add(candidate);
