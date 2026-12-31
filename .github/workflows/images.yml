@@ -86,7 +86,6 @@ jobs:
           build() {
             docker buildx build -f '${{ matrix.dockerfile }}' \
               --build-arg NEXT_PUBLIC_SENTRY_DSN="$SENTRY_DSN" \
-              --build-arg SENTRY_ENVIRONMENT="$SENTRY_ENVIRONMENT" \
               --build-arg SENTRY_RELEASE="$COMMIT" \
               --build-arg SENTRY_KEEP_SOURCEMAPS=1 \
               --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \

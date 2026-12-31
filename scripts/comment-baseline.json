@@ -350,7 +350,6 @@
   "src/instrumentation.ts": 1,
   "src/locales/index.ts": 8,
   "src/proxy.ts": 5,
-  "src/sentry.edge.config.ts": 1,
   "tailwind.config.js": 2,
   "tests/e2e/full/note-references.spec.ts": 1,
   "tests/e2e/full/study-map.spec.ts": 14,
