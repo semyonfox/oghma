@@ -198,6 +198,13 @@ describe("ZIP worker resource boundaries", () => {
     expect(kept.mock.calls.map(([name, , entry]) => [name, entry.index])).toEqual([["a.md", 0], ["b.md", 4]]);
   });
 
+  it("keeps whole characters in the saved preview of a long path", async () => {
+    const tail = `${"a".repeat(149)}/${"b".repeat(144)}.mp4`;
+    const zip = zipSync({ [`Week/𝔸${tail}`]: new Uint8Array(101) });
+    const result = await processVaultZipStream(source(zip), vi.fn(), { maxEntryBytes: 100 });
+    expect(result.tooLarge).toEqual([{ name: `…𝔸${tail}`, size: 101 }]);
+  });
+
   it("still checks a file it leaves out and counts it towards the whole ZIP", async () => {
     const zip = Buffer.from(zipSync({ "film.mp4": new Uint8Array(1000) }, { level: 0 }));
     await expect(

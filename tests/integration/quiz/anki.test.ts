@@ -29,7 +29,8 @@ it("round-trips an owned course and keeps one card per Anki GUID and ordinal", a
     }
     const original = [
       { type: "mcq", front: "What stores DNA?", back: "Nucleus", details: "The nuclear membrane encloses it.",
-        options: [{ text: "Ribosome", is_correct: false }, { text: "Nucleus", is_correct: true }] },
+        options: [{ text: "Ribosome", is_correct: false }, { text: "Nucleus", is_correct: true },
+          { text: "Ribosome", is_correct: false }] },
       { type: "fill_in", front: "A cell's energy carrier is ____.", back: "ATP", details: "ATP carries chemical energy.", options: null },
       { type: "basic", front: "Bonjour", back: "Hello", details: "", options: null },
     ];

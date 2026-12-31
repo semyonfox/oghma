@@ -4,7 +4,7 @@ import { readTags } from "@/lib/notes/frontmatter";
 import { MAX_ANKI_CARDS, type AnkiExportCard, type AnkiImportCard } from "./anki";
 import { AnkiPackageError } from "./anki-archive";
 import { getQuizDashboardCourses } from "./dashboard";
-import { normalizeQuizOptions, stripQuizArtifacts } from "./normalize-question";
+import { readQuizOptions, stripQuizArtifacts } from "./normalize-question";
 
 const MAX_EXPORT_TEXT_BYTES = 6 * 1024 ** 2;
 const IMPORT_BATCH_SIZE = 250;
@@ -79,7 +79,7 @@ export async function loadAnkiExport(userId: string, scope: ExportScope) {
     question_text: stripQuizArtifacts(row.question_text),
     correct_answer: stripQuizArtifacts(row.correct_answer),
     explanation: stripQuizArtifacts(row.explanation),
-    options: normalizeQuizOptions(row.options, { shuffle: false }),
+    options: readQuizOptions(row.options),
     tags: [
       ...readTags(row.frontmatter),
       ...(row.anki_tags ?? []),
