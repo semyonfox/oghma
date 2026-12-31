@@ -370,7 +370,7 @@
   "tests/integration/security/access-matrix.test.ts": 4,
   "tests/integration/study-map.test.ts": 11,
   "tests/integration/vault/job-start.test.ts": 2,
-  "tests/sheets/swipe.spec.ts": 1,
+  "tests/sheets/swipe.spec.ts": 2,
   "vitest.config.ts": 7,
   "vitest.integration.config.ts": 4
 }

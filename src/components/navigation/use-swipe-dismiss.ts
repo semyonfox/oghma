@@ -237,7 +237,7 @@ export default function useSwipeDismiss({
       : {
           transition: reducedMotion
             ? "none"
-            : "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1.1), opacity 150ms ease-out",
+            : "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1.1), translate 200ms ease-out, opacity 150ms ease-out",
         };
   return { ref: setPanel, style };
 }
