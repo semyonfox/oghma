@@ -1,6 +1,7 @@
 // note rows for imported files, created under the per-user tree lock
 import { withCanvasPublication } from "./execution";
 import sql from "../../database/pgsql";
+import { isUniqueViolation } from "@/database/errors";
 import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
 
@@ -16,10 +17,6 @@ export interface NoteOptions {
   canvasModuleId?: string | number | null;
   canvasAssignmentId?: string | number | null;
   canvasAcademicYear?: string | null;
-}
-
-function isUniqueViolation(error: unknown) {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
 }
 
 async function createNote(

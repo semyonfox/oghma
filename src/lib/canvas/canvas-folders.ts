@@ -6,6 +6,7 @@ import { withCanvasPublication } from "./execution";
 
 import type postgres from "postgres";
 import sql from "../../database/pgsql";
+import { isUniqueViolation } from "@/database/errors";
 import { lockUserTree } from "@/lib/notes/storage/lock-user-tree";
 import { v4 as uuidv4 } from "uuid";
 export { cleanCourseName,  } from "./content-formatting";
@@ -22,10 +23,6 @@ interface CanvasFolderIdentity {
 interface CanvasFolderRow {
   note_id: string;
   deleted_at: Date | string | null;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
 }
 
 export const ASSIGNMENTS_PARENT_MODULE_ID = -1;

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import type postgres from "postgres";
 import sql from "@/database/pgsql";
+import { isUniqueViolation } from "@/database/errors";
 import { ApiError, requireAuth, withErrorHandler, type RouteParamsContext } from "@/lib/api-error";
 import { enqueueCanvasJob } from "@/lib/queue";
-import { isUniqueViolation, isUuid } from "@/lib/vault/jobs";
+import { isUuid } from "@/lib/vault/jobs";
 
 // starts an import the user has seen the preview of
 export const POST = withErrorHandler(

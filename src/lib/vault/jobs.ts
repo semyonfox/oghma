@@ -14,15 +14,6 @@ export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "23505"
-  );
-}
-
 export const STALE_VAULT_JOB_MESSAGE =
   "This job stopped responding. Please start it again.";
 
