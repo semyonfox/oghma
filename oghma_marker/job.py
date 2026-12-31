@@ -73,7 +73,12 @@ def route_to_cpu(
 
     request = {key: payload[key] for key in ("requestId", "resultKey", "sourceUrl", "resultUrl")}
     request["filename"] = "document.pdf"
-    request["options"] = {**options, "mode": "no_ocr" if options.get("mode") == "no_ocr" else "fast"}
+    request["options"] = {
+        **options,
+        "mode": "no_ocr" if options.get("mode") == "no_ocr" else "fast",
+        # page marks split paragraphs that these modes join across pages
+        "paginateOutput": False,
+    }
     try:
         response = httpx.post(
             f"{endpoint}/marker/job",

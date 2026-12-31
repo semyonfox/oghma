@@ -48,9 +48,13 @@ export function runpodConfig(callbackId: string): RunPodServerlessConfig {
 }
 
 function markerOptions(): Record<string, unknown> {
+  const mode = process.env.MARKER_MODE ?? "vllm";
   return {
     outputFormat: "markdown",
-    mode: process.env.MARKER_MODE ?? "vllm",
+    mode,
+    // the other modes join a paragraph that runs over a page, and page marks
+    // would split it and lose its hyphen. vllm reads each page on its own
+    paginateOutput: mode === "vllm",
     pageRange: process.env.MARKER_PAGE_RANGE?.trim() || null,
     ocrFallbackPolicy: process.env.MARKER_OCR_FALLBACK_POLICY ?? "auto",
     tableOcrPolicy: process.env.MARKER_TABLE_OCR_POLICY ?? "auto",

@@ -200,6 +200,7 @@ variable.
   cap or containing `..` is left out, and the finished job's `error_message`
   names it. OS and VCS metadata such as `__MACOSX` is dropped silently.
 - Marker page ranges produce explicit extraction-coverage metadata, but there is no automatic full-document enrichment pass after a successful partial preview.
+- In `vllm` mode the app asks Marker for page marks (`paginateOutput`). They are removed before the note is saved, and the page starts go in `extraction_coverage.page_starts`, which chat uses to cite a page of the PDF. The other modes join paragraphs that run over a page, so they are not asked. A shared cache row made before this has no page starts, and neither do notes replayed from it.
 - `MARKER_OCR_ENABLED` accepts `1`, `true`, `on` or `yes`; anything else, including `false`, bypasses Marker even when `MARKER_API_URL` is configured. `pdf-parse` remains a text-layer fallback, not OCR, so scanned PDFs will not become searchable while OCR is disabled.
 - Serverless Marker creates `app.marker_jobs` before provider work, uses a
   stable result key, signs object URLs only at dispatch, and makes at most one

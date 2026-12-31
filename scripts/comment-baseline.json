@@ -44,7 +44,7 @@
   "infra/vast-marker/worker.py": 4,
   "next.config.mjs": 18,
   "oghma_marker/conversion.py": 4,
-  "oghma_marker/job.py": 2,
+  "oghma_marker/job.py": 3,
   "playwright.config.ts": 2,
   "scripts/apply-import-cache-revisions.mjs": 1,
   "scripts/backfill-embeddings-direct.ts": 10,

@@ -1,4 +1,6 @@
+import { pdfPageStarts } from "@/lib/rag/pdf-pages";
 import type { StoreS3 } from "@/lib/storage/s3";
+import { sanitizePostgresText } from "@/lib/text-sanitize";
 
 export type MarkerImages = Record<string, string>;
 
@@ -244,6 +246,9 @@ export function validateMarkerOutput(value: unknown): ValidatedMarkerOutput {
 
 const MARKER_SPAN_RE = /<span\s+id="page-[^"]+"\s*><\/span>/g;
 const MARKER_PAGE_LINE_RE = /^\s*\\?--\s*\d+\s+of\s+\d+\s*--\s*$/gim;
+// Marker writes {N} and 48 dashes before each page, counting from 0
+const MARKER_PAGE_MARK_RE = /^\{(\d+)\}-{48}$/m;
+const MAX_PAGE_INDEX = 100_000;
 const MARKER_IMAGE_RE = /!\[([^\]]*)\]\(([^)]+)\)/g;
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -267,6 +272,25 @@ export function normalizeMarkerMarkdown(markdown: string): string {
     .replace(/^\s{0,3}\{\d+\}-+\s*$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Page starts for the normalized text, or undefined without usable page marks. */
+export function markerPageStarts(markdown: string): number[] | undefined {
+  const [before, ...marked] = markdown.split(MARKER_PAGE_MARK_RE);
+  if (marked.length === 0 || before.trim()) return undefined;
+
+  // pages outside a page range stay empty, so they start where the next one does
+  const pages: { text: string }[] = [];
+  for (let index = 0; index < marked.length; index += 2) {
+    const page = Number(marked[index]);
+    // a line in the document that looks like a page mark
+    if (page < pages.length || page > MAX_PAGE_INDEX) return undefined;
+    while (pages.length < page) pages.push({ text: "" });
+    pages.push({
+      text: sanitizePostgresText(normalizeMarkerMarkdown(marked[index + 1])),
+    });
+  }
+  return pdfPageStarts(pages);
 }
 
 export function sanitizeMarkerAssetName(name: string): string | null {
