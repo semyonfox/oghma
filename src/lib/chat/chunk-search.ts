@@ -157,6 +157,7 @@ export async function searchChatChunks({
     const noteIdsWithChunkHits = new Set(
       results.map((result) => result.noteId),
     );
+    // the 100,000 limit has to match idx_notes_keyword_start, phrases are still matched in the whole note
     const noteRows = results.length >= MAX_RESULTS ? [] : await sql<NoteSearchRow[]>`
       WITH terms AS (
         SELECT tsvector_to_array(to_tsvector('english', ${query})) AS words
@@ -173,17 +174,17 @@ export async function searchChatChunks({
             WHERE indexed.document_id = app.notes.note_id AND indexed.user_id = ${userId}::uuid
           ))
       ), candidates AS MATERIALIZED (
-        SELECT notes.*, tsvector_to_array(to_tsvector('english', search_text)) AS words,
+        SELECT notes.*, tsvector_to_array(to_tsvector('english', LEFT(search_text, 100000))) AS words,
           search_text ILIKE ${pattern} AS phrase_match
         FROM notes CROSS JOIN terms
-        WHERE search_text ILIKE ${pattern} OR to_tsvector('english', search_text) @@
+        WHERE search_text ILIKE ${pattern} OR to_tsvector('english', LEFT(search_text, 100000)) @@
           websearch_to_tsquery('english', array_to_string(terms.words, ' OR '))
       )
       SELECT note_id, title,
         CASE WHEN phrase_match THEN SUBSTRING(search_text
           FROM GREATEST(POSITION(LOWER(${query}) IN LOWER(search_text)) - 80, 1)
           FOR ${getRagChunkSize() * MAX_CHUNK_SIZE_MULTIPLIER})
-        ELSE ts_headline('english', search_text,
+        ELSE ts_headline('english', LEFT(search_text, 100000),
           websearch_to_tsquery('english', array_to_string(terms.words, ' OR ')),
           'StartSel=, StopSel=, MaxWords=100, MinWords=60') END AS snippet
       FROM candidates CROSS JOIN terms
