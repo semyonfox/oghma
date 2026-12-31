@@ -9,6 +9,7 @@ import { CanvasClaimLostError, withCanvasPublication } from "./execution";
  */
 
 import sql from "../../database/pgsql";
+import { isActiveNote } from "../notes/storage/is-active-note";
 import { stripMarkdown } from "../rag/strip-markdown.ts";
 import { getStorageProvider } from "../storage/init.ts";
 import { moveNoteToExtractionBundle } from "../notes/extraction-bundle.ts";
@@ -99,19 +100,6 @@ async function queueExtractionRetry(retryOpts: ExtractionRetryMessage) {
   logger.info("extraction retry queued");
 }
 
-async function isActiveNote(noteId: string, userId: string): Promise<boolean> {
-  const [note] = await sql`
-    SELECT note_id
-    FROM app.notes
-    WHERE note_id = ${noteId}::uuid
-      AND user_id = ${userId}::uuid
-      AND deleted_at IS NULL
-    LIMIT 1
-  `;
-  return Boolean(note);
-}
-
-
 export async function processRagPipeline(
   noteId: string,
   userId: string,
@@ -157,14 +145,14 @@ export async function processRagPipeline(
     // Trash. Do not begin a publishable pipeline for a note that is no longer
     // active; the lifecycle service also fences jobs, but this protects a
     // direct/retried worker that already has a queue message.
-    if (!(await isActiveNote(noteId, userId))) {
+    if (!(await isActiveNote({ noteId, userId }))) {
       logger.info("canvas-import-file-skipped-trashed-note", { noteId, jobId });
       return { noteId, chunksStored: 0, skipped: true };
     }
 
     const canQueueMarker = markerQueueEnabled() && Boolean(s3Key);
     const queueMarker = async () => {
-      if (!(await isActiveNote(noteId, userId))) {
+      if (!(await isActiveNote({ noteId, userId }))) {
         return { noteId, chunksStored: 0, skipped: true };
       }
       if (!s3Key) throw new Error("Marker submission requires a stored source file");
@@ -342,7 +330,7 @@ export async function processRagPipeline(
       return finish({ noteId, chunksStored: count });
     }
 
-    if (!(await isActiveNote(noteId, userId))) {
+    if (!(await isActiveNote({ noteId, userId }))) {
       return { noteId, chunksStored: 0, skipped: true };
     }
     const mdTitle = filename.replace(/\.[^.]+$/, "") + ".md";

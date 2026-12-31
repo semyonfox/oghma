@@ -10,6 +10,7 @@ import { reportNoText } from "@/lib/ingestion/no-text";
 import logger from "../logger";
 import type postgres from "postgres";
 import sql from "../../database/pgsql";
+import { isActiveNote } from "../notes/storage/is-active-note";
 import { v4 as uuidv4 } from "uuid";
 import { chunkText } from "../rag/chunking.ts";
 import { NoteChangedDuringIndexError, replaceNoteEmbeddings } from "../rag/indexing.ts";
@@ -101,18 +102,6 @@ function vaultSourceObjectKey(
   filename: string,
 ): string {
   return `vault/${userId}/${jobId}/${uuidv4()}/${filename}`;
-}
-
-async function isActiveNote(userId: string, noteId: string): Promise<boolean> {
-  const [note] = await sql`
-    SELECT note_id
-    FROM app.notes
-    WHERE note_id = ${noteId}::uuid
-      AND user_id = ${userId}::uuid
-      AND deleted_at IS NULL
-    LIMIT 1
-  `;
-  return Boolean(note);
 }
 
 interface PublishedEntry {
@@ -434,7 +423,7 @@ export async function processRagPipeline(
   if (!companion) return;
   const mdNoteId = companion.noteId;
   const storage = getStorageProvider();
-  if (!(await isActiveNote(userId, mdNoteId))) return;
+  if (!(await isActiveNote({ noteId: mdNoteId, userId }))) return;
   const markerAssets = await persistMarkerAssetsForNote({
     storage,
     userId,
@@ -443,7 +432,7 @@ export async function processRagPipeline(
     images: markerImages,
     metadata: markerMetadata,
   });
-  if (!(await isActiveNote(userId, mdNoteId))) {
+  if (!(await isActiveNote({ noteId: mdNoteId, userId }))) {
     // Clear Vault/Trash may win while Marker assets are being persisted. The
     // permanent cleanup may have run before these late writes, so remove this
     // known note namespace immediately instead of leaving untracked objects.
