@@ -145,6 +145,22 @@ describe("ingestion status companion lookup", () => {
     },
   );
 
+  it.each(["scan.pdf", "lecture.pptx", "handout.docx"])(
+    "says nothing about %s when its unlinked text note is beside it", async (title) => {
+      const sourceId = randomUUID();
+      try {
+        await createUser(userId);
+        await createNote(userId, sourceId, title);
+        await createNote(userId, randomUUID(), title.replace(/\.[^.]+$/, ".md"));
+        await fixtureSql`UPDATE app.notes SET s3_key='synthetic/original' WHERE note_id=${sourceId}::uuid`;
+        await fixtureSql`UPDATE app.notes SET extraction_coverage=NULL WHERE user_id=${userId}::uuid`;
+        expect(await status(sourceId)).toMatchObject({ problem: null });
+      } finally {
+        await fixtureSql`DELETE FROM app.login WHERE user_id = ${userId}::uuid`;
+      }
+    },
+  );
+
   it("does not call an image-only companion readable", async () => {
     const sourceId = randomUUID(), companionId = randomUUID();
     try {
