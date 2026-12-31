@@ -958,16 +958,23 @@ describe("study map storage and durable jobs", () => {
       pinned: false,
       topicId: null,
     };
+    const links = [
+      { id: randomUUID(), source: placement.id, target: `note:${starterId}`, label: "uses" },
+      { id: randomUUID(), source: `note:${noteId}`, target: placement.id, label: "needed for" },
+    ];
     expect(
       await saveStudyBoard(userId, mapId, {
         version: 0,
         board: {
           ...emptyBoard(),
           placements: [placement],
+          links,
           weeks: { [`assignment:${assignmentId}`]: 6 },
         },
       }),
     ).toBe(1);
+    expect((await getStudyMap(userId, mapId)).board.links).toEqual(links);
+    expect((await getStudyMapSnapshot(userId, mapId)).map.board.links).toEqual(links);
     const [foreign] = await fixture<
       { id: string }[]
     >`SELECT id FROM app.assignments WHERE user_id = ${otherUserId}::uuid`;
