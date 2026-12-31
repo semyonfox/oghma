@@ -561,6 +561,20 @@ describe("Canvas raw archive stream", () => {
     expect(strFromU8(files["_canvas-export-summary.txt"])).toContain("Downloaded binary files: 2");
   });
 
+  it("keeps relative links when Canvas omits the page URL", async () => {
+    const { client } = exportClient(0);
+    const stream = createCanvasRawExportZipStream({
+      ...client,
+      baseUrl: "https://canvas.example/api/v1",
+      getPath: async (path) => result(path === "/courses/1/front_page"
+        ? { body: '<a href="/courses/1/files/4">slides</a>' }
+        : null),
+    }, [{ id: "1", name: "Foundations" }]);
+    const files = unzipSync(await readAll(stream));
+    expect(strFromU8(files["Foundations/pages/front-page.md"]))
+      .toContain("[slides](<https://canvas.example/courses/1/files/4>)");
+  });
+
   it("only makes progress while the reader keeps reading", async () => {
     const { client, calls } = exportClient(20);
     const reader = createCanvasRawExportZipStream(client, []).getReader();
