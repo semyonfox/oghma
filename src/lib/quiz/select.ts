@@ -6,7 +6,7 @@ import type { quizSessionCreateSchema } from "@/lib/validations/schemas";
 import type { CardState } from "./types";
 import { QUIZ_GENERATION_MAX_FAILURES, SESSION_DEFAULTS } from "./types";
 import { searchChunkVectors } from "@/lib/qdrant";
-import { likeContains } from "@/lib/utils/like";
+import { ApiError } from "@/lib/api-errors";
 
 export type QuizSessionFilter = z.infer<typeof quizSessionCreateSchema>;
 
@@ -161,23 +161,6 @@ async function liveChunkIdsForNotes(
   return rowIds(rows);
 }
 
-// a quiz can still start with literal matches while the embedding provider
-// or Qdrant is down
-async function keywordChunkIds(userId: string, query: string): Promise<string[]> {
-  const pattern = likeContains(query);
-  const rows = await sql<IdRow[]>`
-    SELECT c.id
-    FROM app.chunks c
-    JOIN app.notes n ON n.note_id = c.document_id
-    WHERE c.user_id = ${userId}::uuid
-      AND n.user_id = ${userId}::uuid
-      AND n.deleted_at IS NULL
-      AND c.text ILIKE ${pattern}
-    LIMIT ${SEARCH_CHUNK_LIMIT}
-  `;
-  return rowIds(rows);
-}
-
 async function searchChunkIds(userId: string, query: string): Promise<string[]> {
   let chunkIds: string[];
   try {
@@ -189,10 +172,8 @@ async function searchChunkIds(userId: string, query: string): Promise<string[]> 
     });
     chunkIds = hits.map((hit) => hit.chunkId);
   } catch (error) {
-    logger.warn("quiz semantic search unavailable, using keyword match", {
-      error,
-    });
-    return keywordChunkIds(userId, query);
+    logger.warn("quiz semantic search failed", { error });
+    throw new ApiError(503, "Couldn’t search your notes. Try again.");
   }
   if (chunkIds.length === 0) return [];
 

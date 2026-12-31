@@ -93,7 +93,7 @@ describe("search recovery", () => {
   it("warns when note search is incomplete and keeps the keyword matches", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       const body = await response("Tidal currents").json();
-      return Response.json({ ...body, semanticNotesUnavailable: url.endsWith("q=tidal") });
+      return Response.json({ ...body, semanticSearchIncomplete: url.endsWith("q=tidal") });
     }));
     render(<GlobalSearchModal />);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "tidal" } });

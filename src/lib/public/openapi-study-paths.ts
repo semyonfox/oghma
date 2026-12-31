@@ -338,7 +338,7 @@ export const studyPaths = () => ({
       responses: {
         "200": {
           description:
-            "Grouped results under notes, chats and quizzes. If semanticNotesUnavailable is true, tell the user that search by meaning failed and note results may be incomplete.",
+            "Grouped results under notes, chats and quizzes. If semanticSearchIncomplete is true, tell the user that search by meaning failed and results may be incomplete.",
         },
         "401": { description: "Unauthorized" },
         "429": { description: "Rate limited" },

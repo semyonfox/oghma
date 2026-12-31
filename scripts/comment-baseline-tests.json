@@ -109,7 +109,7 @@
   "lib/quiz/fsrs.test.ts": 3,
   "lib/quiz/generate-persistence.test.ts": 3,
   "lib/quiz/grade.test.ts": 1,
-  "lib/quiz/select.test.ts": 4,
+  "lib/quiz/select.test.ts": 3,
   "lib/quiz/streak.test.ts": 4,
   "lib/rag-indexing.test.ts": 2,
   "lib/rag/note-reindex.test.ts": 3,

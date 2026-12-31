@@ -296,7 +296,7 @@ export default function GlobalSearchModal() {
       }
       const data: unknown = await response.json();
       if (requestSeqRef.current !== seq) return false;
-      if (isRecord(data) && data.semanticNotesUnavailable === true) setSearchError("meaning");
+      if (isRecord(data) && data.semanticSearchIncomplete === true) setSearchError("meaning");
       // rows can arrive above the highlighted one, so keep it highlighted
       if (mode === "meaning") setSelectedKey(readSelectedKey());
       setRemoteResults(normalizeApiResults(isRecord(data) ? data.results : undefined));
@@ -448,7 +448,7 @@ export default function GlobalSearchModal() {
                       {searchError === "session"
                         ? t("Your session has expired. Please log in again.")
                         : searchError === "meaning"
-                          ? t("Couldn’t search notes by meaning. Some matches may be missing.")
+                          ? t("Couldn’t search by meaning. Some matches may be missing.")
                           : t("error.something_went_wrong")}
                     </p>
                     {searchError === "session" ? (

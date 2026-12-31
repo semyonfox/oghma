@@ -171,7 +171,7 @@ describe("GET /api/global-search", () => {
 
     expect(response.status).toBe(200);
     expect(checkRateLimit).toHaveBeenCalledWith("global-search", "user-123");
-    expect(body.semanticNotesUnavailable).toBeUndefined();
+    expect(body.semanticSearchIncomplete).toBeUndefined();
     expect(body.results.notes).toEqual([
       expect.objectContaining({
         id: "note-keyword",
@@ -226,7 +226,7 @@ describe("GET /api/global-search", () => {
     const body = await response.json();
 
     expect(body.results.notes.map((note: { id: string }) => note.id)).toEqual(["note-keyword"]);
-    expect(body.semanticNotesUnavailable).toBeUndefined();
+    expect(body.semanticSearchIncomplete).toBeUndefined();
     expect(checkRateLimit).toHaveBeenCalledWith("global-search-keyword", "user-123");
     expect(embedText).not.toHaveBeenCalled();
     expect(embedShortTexts).not.toHaveBeenCalled();
@@ -246,7 +246,7 @@ describe("GET /api/global-search", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.semanticNotesUnavailable).toBe(true);
+    expect(body.semanticSearchIncomplete).toBe(true);
     expect(body.results.notes.map((note: { id: string }) => note.id)).toEqual([
       "note-keyword",
     ]);
@@ -262,7 +262,7 @@ describe("GET /api/global-search", () => {
       async () => {
         const body = await (await GET(request())).json();
 
-        expect(body.semanticNotesUnavailable).toBe(true);
+        expect(body.semanticSearchIncomplete).toBe(true);
         expect(body.results.notes).toMatchObject([{ id: "note-keyword" }]);
       },
     );

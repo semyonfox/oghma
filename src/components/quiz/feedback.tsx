@@ -34,10 +34,12 @@ export default function Feedback({
 }: FeedbackProps) {
   const { t } = useI18n();
   const [related, setRelated] = useState<RelatedChunk[]>([]);
+  const [relatedFailed, setRelatedFailed] = useState(false);
 
   useEffect(() => {
     if (!questionId) return;
     const controller = new AbortController();
+    setRelatedFailed(false);
     fetch(`/api/quiz/questions/${questionId}/related`, {
       signal: controller.signal,
     })
@@ -45,9 +47,13 @@ export default function Feedback({
       .then((data: { related?: unknown } | null) => {
         if (Array.isArray(data?.related)) {
           setRelated(data.related.filter(isRelatedChunk));
+        } else {
+          setRelatedFailed(true);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setRelatedFailed(true);
+      });
     return () => controller.abort();
   }, [questionId]);
 
@@ -84,6 +90,12 @@ export default function Feedback({
         <div className="mt-4">
           <QuizAssist questionId={questionId} modes={["simpler", "example"]} />
         </div>
+      )}
+
+      {relatedFailed && (
+        <p role="status" className="mt-4 text-xs text-text-tertiary">
+          {t("quiz.feedback.related_failed")}
+        </p>
       )}
 
       {related.length > 0 && (
