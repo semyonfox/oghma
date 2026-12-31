@@ -1,14 +1,3 @@
-export const PROCESSABLE_TYPES = new Set([
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "application/vnd.ms-powerpoint",
-  "text/markdown",
-  "text/x-markdown",
-  "text/plain",
-]);
-
 const EXT_MIME: Record<string, string> = {
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -19,6 +8,8 @@ const EXT_MIME: Record<string, string> = {
   markdown: "text/markdown",
   txt: "text/plain",
 };
+
+export const PROCESSABLE_TYPES = new Set([...Object.values(EXT_MIME), "text/x-markdown"]);
 
 // Canvas reports whatever the uploader's browser claimed, including text/html
 // and image/svg+xml. Never pass that through: a stored object keeps the type

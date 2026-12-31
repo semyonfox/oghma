@@ -7,6 +7,7 @@
  */
 
 import { reportNoText } from "@/lib/ingestion/no-text";
+import { PROCESSABLE_TYPES, resolveMimeType } from "../canvas/file-types";
 import logger from "../logger";
 import type postgres from "postgres";
 import sql from "../../database/pgsql";
@@ -55,40 +56,8 @@ import {
 } from "./jobs";
 import { sendVaultImportCompleteEmail } from "../email";
 
-const PROCESSABLE_EXTS = new Set([
-  "pdf",
-  "docx",
-  "doc",
-  "pptx",
-  "ppt",
-  "md",
-  "markdown",
-  "txt",
-]);
-
-const EXT_MIME: Record<string, string> = {
-  pdf: "application/pdf",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  doc: "application/msword",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  ppt: "application/vnd.ms-powerpoint",
-  md: "text/markdown",
-  markdown: "text/markdown",
-  txt: "text/plain",
-};
-
 // quiz seeding only needs a sample, never every chunk of a large vault
 const QUIZ_SEED_CHUNK_SAMPLE = 500;
-
-function getMimeType(filename: string | null | undefined): string | null {
-  const ext = filename?.toLowerCase().split(".").pop();
-  return ext && EXT_MIME[ext] ? EXT_MIME[ext] : null;
-}
-
-function isProcessable(filename: string | null | undefined): boolean {
-  const ext = filename?.toLowerCase().split(".").pop();
-  return Boolean(ext && PROCESSABLE_EXTS.has(ext));
-}
 
 /**
  * Every archive entry gets its own object, even when the ZIP repeats a path.
@@ -569,7 +538,7 @@ async function previewImport(userId: string, s3Key: string, claim: VaultImportCl
     s3Key,
     async (entryPath, buffer, entry) => {
       archive = entry.archive;
-      const text = getMimeType(entryPath)?.startsWith("text/") ? decodeTextFile(buffer) : null;
+      const text = resolveMimeType(entryPath).startsWith("text/") ? decodeTextFile(buffer) : null;
       scanned.push(scanFile(entry.index, entryPath, buffer, text));
       await checkIn();
     },
@@ -697,13 +666,12 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
 
         let uploadedFileKey: string | null = null;
         try {
-          const mimeType = getMimeType(filename);
-          const contentType = mimeType || "application/octet-stream";
+          const mimeType = resolveMimeType(filename);
 
           let published = await sql.begin((tx) => findPublishedEntry(tx, userId, entry));
           if (published && !published.finished) {
             // a run that commits but loses the reply deletes the object as unowned
-            await storage.putObject(published.s3Key, buffer, { contentType });
+            await storage.putObject(published.s3Key, buffer, { contentType: mimeType });
           }
           if (!published) {
             const parentId = planned?.parentId ?? await ensureFolderPath(
@@ -720,10 +688,10 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
               title,
               parentId,
               s3Key: s3FileKey,
-              content: mimeType?.startsWith("text/")
+              content: mimeType.startsWith("text/")
                 ? decodeTextFile(buffer)
                 : "",
-              mimeType: contentType,
+              mimeType,
               buffer,
               claim,
               entry,
@@ -732,7 +700,7 @@ export async function processVaultImport(msg: Record<string, unknown>): Promise<
             });
           }
 
-          if (!published.finished && isProcessable(filename)) {
+          if (!published.finished && PROCESSABLE_TYPES.has(mimeType)) {
             try {
               await processRagPipeline(published.noteId, userId, published.parentId, buffer, {
                 filename: title,
