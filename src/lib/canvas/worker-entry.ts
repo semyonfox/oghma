@@ -5,10 +5,10 @@
  * claims. New extraction retries share the Canvas import queue; the dedicated
  * retry consumer remains active to drain compatible messages already there.
  *
- * Consumers start before any maintenance so a long retention pass never
- * delays job consumption after a deploy. Every periodic task is
- * non-overlapping and contained, so one failing poll cannot crash the process
- * and take in-flight jobs with it.
+ * Nothing starts until the database answers. Consumers start before any
+ * maintenance so a long retention pass never delays job consumption after a
+ * deploy. Every periodic task is non-overlapping and contained, so one failing
+ * poll cannot crash the process and take in-flight jobs with it.
  *
  * Run: npx tsx src/lib/canvas/worker-entry.ts
  */
@@ -51,6 +51,7 @@ import {
   clearWorkerHeartbeat,
   writeWorkerHeartbeat,
 } from "../worker/heartbeat";
+import { waitForDatabase } from "../worker/database-ready";
 import { drainStudyJobs, pruneInBatches } from "../worker/maintenance";
 import { beginWorkerShutdown } from "../worker/shutdown";
 import { startPeriodicTask, type PeriodicTask } from "../worker/periodic";
@@ -228,6 +229,8 @@ async function runDailyMaintenance(): Promise<void> {
     ["purge deleted accounts", purgeDeletedAccounts],
   ]);
 }
+
+await waitForDatabase(() => sql`SELECT 1`);
 
 const consumers = await startQueueConsumers({
   processJob: processCanvasJob,

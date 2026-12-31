@@ -304,6 +304,7 @@
   "vault/zip-stream.ts": 14,
   "worker/consumers.ts": 14,
   "worker/heartbeat.ts": 7,
+  "worker/database-ready.ts": 1,
   "worker/maintenance.ts": 6,
   "worker/periodic.ts": 4,
   "worker/shutdown.ts": 2

@@ -69,8 +69,10 @@ they can index. It cannot reconstruct arbitrary direct-extraction or vault
 payloads. That mechanism is recovery, not a substitute for queue health.
 
 The same worker runs shared imported-file cache retention shortly after
-startup and then daily, as part of its daily maintenance pass. Consumers start
-first, so maintenance never delays them. Each run purges up to 40 batches of 25
+startup and then daily, as part of its daily maintenance pass. The worker waits
+for PostgreSQL to answer before it starts anything, so a host reboot does not
+cost a day of maintenance. Consumers start first, so maintenance never delays
+them. Each run purges up to 40 batches of 25
 expired caches and tries each candidate once. A cache remains while any note references it, including a note retained
 in Trash, or while a Canvas import is still in flight. After the final
 reference is gone, `IMPORT_CACHE_RETENTION_DAYS` controls the additional
