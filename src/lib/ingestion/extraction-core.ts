@@ -19,7 +19,7 @@ export interface ExtractionResult {
   markerMetadata?: unknown;
   // page range marker was asked to extract; null/absent means full document
   pageRange?: string | null;
-  // set for a PDF read from its text layer, so an answer can cite the page
+  // set for a PDF whose pages are known, so an answer can cite the page
   pageStarts?: number[];
 }
 

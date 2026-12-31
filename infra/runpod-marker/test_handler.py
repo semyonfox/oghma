@@ -112,7 +112,7 @@ class CpuRouteTest(unittest.TestCase):
             self.assertEqual(post.call_args.args, ("http://cpu-worker/marker/job",))
             self.assertEqual(
                 post.call_args.kwargs["json"],
-                {**PAYLOAD, "filename": "document.pdf", "options": {"mode": "fast"}},
+                {**PAYLOAD, "filename": "document.pdf", "options": {"mode": "fast", "paginateOutput": False}},
             )
             self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer test-token"})
         else:
