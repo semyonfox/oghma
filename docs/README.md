@@ -55,7 +55,7 @@ Status means:
 | [Database performance and integrity](engineering/database-performance.md) | Current, production measurements pending | Database fixes, the migration runner, synthetic measurements and rollout checks |
 | [Performance](engineering/performance.md) | Current | Repeatable performance-audit workflow and evidence rules |
 | [Demo flow](engineering/demo-flow.md) | Current | Product walkthrough without duplicating architecture |
-| [Canvas data emergency plan](engineering/canvas-data-emergency-plan.md) | Target (contingency, not built) | Options for reducing or stopping retention of Canvas content |
+| [Canvas data emergency plan](engineering/canvas-data-emergency-plan.md) | Current controls, proposed retention modes | Check the import switch, identify what continues and account for existing copies |
 
 ## Operations
 
