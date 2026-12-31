@@ -1632,5 +1632,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "Este PDF es demasiado grande para leer su texto. El PDF original sigue disponible.",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "No se encontró texto en este PDF, así que la búsqueda y la IA no pueden usarlo. El PDF original sigue disponible.",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Archivos importados sin texto legible: {count}. Puedes abrirlos, pero la búsqueda y la IA no pueden usarlos.",
-  "Discard unsaved changes?": "¿Descartar los cambios sin guardar?"
+  "Discard unsaved changes?": "¿Descartar los cambios sin guardar?",
+  "No readable text was found, so search and AI can't use this file.": "No se encontró texto legible, así que la búsqueda y la IA no pueden usar este archivo.",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "Si es un documento escaneado, usa OCR para crear un PDF que permita búsquedas y vuelve a subirlo. Puedes seguir leyendo el original aquí.",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "Guárdalo como PDF con texto seleccionable y súbelo, o copia su texto en una nota. Puedes seguir descargando el original."
 }

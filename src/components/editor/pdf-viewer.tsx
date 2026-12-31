@@ -4,7 +4,6 @@ import { FC, useState, useRef, useEffect, useLayoutEffect, useMemo, useId } from
 import { useRouter } from "next/navigation";
 import { FileSpec } from "@/lib/notes/state/layout";
 import useLayoutStore from "@/lib/notes/state/layout";
-import useNoteTreeStore from "@/lib/notes/state/tree";
 import useMediaQuery from "@/lib/hooks/use-media-query";
 import { Document, Page, pdfjs } from "react-pdf";
 import {
@@ -15,7 +14,8 @@ import {
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 import { usePdfCache } from "./use-pdf-cache";
-import type { ImportProblem } from "@/lib/ingestion/import-problem";
+import NoReadableText from "./no-readable-text";
+import { useFileExtraction } from "./use-file-extraction";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 import "react-pdf/dist/Page/TextLayer.css";
@@ -52,63 +52,6 @@ function restorePosition(saved: ReadingPosition | undefined, scrollRoot: HTMLEle
   return true;
 }
 
-const EXTRACTION_PROBLEMS = ["unreadable", "too_large", "no_text"] as const satisfies ImportProblem[];
-
-interface PdfExtractionState {
-  problem: ImportProblem | null;
-  status: "none" | "pending" | "processing" | "done" | "failed";
-  extractedNote: { id: string; title: string } | null;
-}
-
-function parsePdfExtraction(value: unknown): PdfExtractionState | null {
-  if (!value || typeof value !== "object") return null;
-  const status = "status" in value ? value.status : null;
-  if (
-    status !== "none" &&
-    status !== "pending" &&
-    status !== "processing" &&
-    status !== "done" &&
-    status !== "failed"
-  ) return null;
-  const extracted = "extractedNote" in value ? value.extractedNote : null;
-  const extractedNote =
-    extracted &&
-    typeof extracted === "object" &&
-    "id" in extracted &&
-    "title" in extracted &&
-    typeof extracted.id === "string" &&
-    typeof extracted.title === "string"
-      ? { id: extracted.id, title: extracted.title }
-      : null;
-  const reported = "problem" in value ? value.problem : null;
-  const problem = EXTRACTION_PROBLEMS.find((known) => known === reported) ?? null;
-  return { status, extractedNote, problem };
-}
-
-// a 4xx other than a timeout or rate limit means there is nothing to poll;
-// anything else throws so the caller retries
-async function readExtraction(
-  noteId: string,
-  signal: AbortSignal,
-): Promise<{ gone: true } | { gone: false; extraction: PdfExtractionState | null }> {
-  const response = await fetch(
-    `/api/ingestion-status?noteId=${encodeURIComponent(noteId)}`,
-    { cache: "no-store", signal },
-  );
-  if (!response.ok) {
-    if (
-      response.status >= 400 &&
-      response.status < 500 &&
-      response.status !== 408 &&
-      response.status !== 429
-    ) {
-      return { gone: true };
-    }
-    throw new Error(`Extraction status: ${response.status}`);
-  }
-  const payload: unknown = await response.json();
-  return { gone: false, extraction: parsePdfExtraction(payload) };
-}
 
 interface LazyPdfPageProps {
   pageNumber: number;
@@ -191,8 +134,7 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const setPaneA = useLayoutStore((state) => state.setPaneA);
   const setPaneB = useLayoutStore((state) => state.setPaneB);
-  const [extraction, setExtraction] = useState<PdfExtractionState | null>(null);
-  const previousExtractionStatus = useRef<PdfExtractionState["status"] | null>(null);
+  const extraction = useFileExtraction(data ? undefined : file.fileId);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageList, setPageList] = useState<HTMLDivElement | null>(null);
   const pageCountId = useId();
@@ -227,50 +169,6 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
   } = usePdfCache(data ? undefined : file.sourcePath, data ? undefined : file.fileId);
   const pdfData = data ?? cachedData;
   const pdfSource = useMemo(() => pdfData ? { data: pdfData } : null, [pdfData]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    previousExtractionStatus.current = null;
-    setExtraction(null);
-
-    const poll = async () => {
-      const result = await readExtraction(file.fileId, controller.signal).catch(
-        () => null,
-      );
-      if (!result) {
-        if (!controller.signal.aborted) timer = setTimeout(poll, 4000);
-        return;
-      }
-      if (result.gone) {
-        if (!controller.signal.aborted) setExtraction(null);
-        return;
-      }
-      const next = result.extraction;
-      if (!next || controller.signal.aborted) return;
-
-      if (
-        next.status === "done" &&
-        next.extractedNote &&
-        previousExtractionStatus.current !== null &&
-        previousExtractionStatus.current !== "done"
-      ) {
-        void useNoteTreeStore.getState().refreshTree().catch(() => {});
-      }
-      previousExtractionStatus.current = next.status;
-      setExtraction(next);
-
-      if (next.status === "pending" || next.status === "processing") {
-        timer = setTimeout(poll, 4000);
-      }
-    };
-
-    if (file.fileId && !data) void poll();
-    return () => {
-      controller.abort();
-      if (timer) clearTimeout(timer);
-    };
-  }, [file.fileId, data]);
 
   const openExtractedNote = () => {
     if (!extraction?.extractedNote) return;
@@ -488,7 +386,7 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
         </div>
       </div>
 
-      {extraction && extraction.status !== "none" && (
+      {extraction?.problem === "no_text" ? <NoReadableText pdf /> : extraction && extraction.status !== "none" && (
         <div className="border-b border-border-subtle bg-background px-4 py-2 text-xs text-text-secondary" role="status">
           {extraction.status === "pending" || extraction.status === "processing" ? (
             <p>
@@ -515,8 +413,6 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
                 ? t("This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.")
                 : extraction.problem === "too_large"
                 ? t("This PDF is too large for its text to be read. The original PDF is still available.")
-                : extraction.problem === "no_text"
-                ? t("No text was found in this PDF, so search and AI can't use it. The original PDF is still available.")
                 : extraction.status === "failed"
                 ? t("Text extraction failed. The original PDF is still available.")
                 : t("No editable note is available. The original PDF is still available.")}

@@ -19,6 +19,7 @@ function request() {
 describe("PDF ingestion status", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(sql).mockResolvedValue([] as never);
     vi.mocked(validateSession).mockResolvedValue({ user_id: "user-1" } as never);
   });
 
@@ -45,6 +46,7 @@ describe("PDF ingestion status", () => {
       .mockResolvedValueOnce([{
         note_id: "22222222-2222-4222-8222-222222222222",
         title: "lecture.md",
+        readable: true,
         folder_id: "33333333-3333-4333-8333-333333333333",
       }] as never);
 
@@ -65,6 +67,7 @@ describe("PDF ingestion status", () => {
       .mockResolvedValueOnce([{
         note_id: "22222222-2222-4222-8222-222222222222",
         title: "lecture.md",
+        readable: true,
         folder_id: null,
       }] as never);
 
@@ -98,6 +101,29 @@ describe("PDF ingestion status", () => {
     expect(await read({ status: "done", error: "No text: no converter available" }))
       .toMatchObject({ status: "done", problem: "no_text" });
     expect(await read({ status: "pending", error: "Failed to load document" })).toMatchObject({ problem: null });
+  });
+
+  it("reports an older file with no text even when no import job survives", async () => {
+    vi.mocked(sql)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([{ no_text: true }] as never);
+
+    expect(await (await GET(request())).json()).toMatchObject({
+      status: "done", problem: "no_text", extractedNote: null,
+    });
+  });
+
+  it("does not present an empty companion as readable text", async () => {
+    vi.mocked(sql)
+      .mockResolvedValueOnce([{ status: "done", chunks_stored: 0 }] as never)
+      .mockResolvedValueOnce([{ note_id: "empty", title: "scan.md", readable: false }] as never)
+      .mockResolvedValueOnce([{ no_text: true }] as never);
+
+    expect(await (await GET(request())).json()).toMatchObject({
+      status: "done", problem: "no_text", extractedNote: null,
+    });
   });
 
   it("does not read another user's note without a session", async () => {

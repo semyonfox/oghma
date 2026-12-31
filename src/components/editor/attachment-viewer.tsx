@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { ArrowDownTrayIcon, DocumentIcon } from "@heroicons/react/24/outline";
 import type { FileSpec } from "@/lib/notes/state/layout";
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import { useFileExtraction } from "./use-file-extraction";
+import NoReadableText from "./no-readable-text";
 import { useSignedUrl } from "./use-signed-url";
 
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
@@ -44,6 +46,7 @@ export async function readPreview(response: Response): Promise<Preview> {
 export default function AttachmentViewer({ file }: { file: FileSpec }) {
   const { t } = useI18n();
   const { url, loading, error } = useSignedUrl(file.sourcePath, file.fileId);
+  const extraction = useFileExtraction(file.fileType === "attachment" ? file.fileId : undefined);
   const [preview, setPreview] = useState<Preview>({ status: "loading" });
 
   useEffect(() => {
@@ -90,6 +93,7 @@ export default function AttachmentViewer({ file }: { file: FileSpec }) {
           </a>
         )}
       </div>
+      {extraction?.problem === "no_text" && <NoReadableText />}
       {message ? (
         <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-text-tertiary">
           <DocumentIcon className="h-8 w-8" aria-hidden="true" />

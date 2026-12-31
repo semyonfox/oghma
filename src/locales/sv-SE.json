@@ -1632,5 +1632,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "Den här PDF-filen är för stor för att texten ska kunna läsas. Original-PDF:en finns kvar.",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "Ingen text hittades i den här PDF-filen, så sökning och AI kan inte använda den. Original-PDF:en finns kvar.",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Importerade filer utan läsbar text: {count}. Du kan öppna dem, men sökning och AI kan inte använda dem.",
-  "Discard unsaved changes?": "Kasta osparade ändringar?"
+  "Discard unsaved changes?": "Kasta osparade ändringar?",
+  "No readable text was found, so search and AI can't use this file.": "Ingen läsbar text hittades, så sökning och AI kan inte använda den här filen.",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "Om det är en skanning kan du använda OCR för att skapa en sökbar PDF och ladda upp den igen. Du kan fortfarande läsa originalet här.",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "Spara den som en PDF med markerbar text och ladda upp den, eller kopiera texten till en anteckning. Du kan fortfarande ladda ned originalet."
 }

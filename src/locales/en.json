@@ -1632,5 +1632,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "This PDF is too large for its text to be read. The original PDF is still available.",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.",
-  "Discard unsaved changes?": "Discard unsaved changes?"
+  "Discard unsaved changes?": "Discard unsaved changes?",
+  "No readable text was found, so search and AI can't use this file.": "No readable text was found, so search and AI can't use this file.",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original."
 }

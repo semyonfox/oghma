@@ -1632,5 +1632,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "Tá an PDF seo rómhór chun an téacs a léamh. Tá an PDF bunaidh ar fáil fós.",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "Níor aimsíodh téacs sa PDF seo, agus mar sin ní féidir le cuardach ná AI é a úsáid. Tá an PDF bunaidh ar fáil fós.",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Comhaid iompórtáilte gan téacs inléite: {count}. Is féidir leat iad a oscailt, ach ní féidir le cuardach ná AI iad a úsáid.",
-  "Discard unsaved changes?": "An bhfuil fonn ort athruithe nár sábháladh a scriosadh?"
+  "Discard unsaved changes?": "An bhfuil fonn ort athruithe nár sábháladh a scriosadh?",
+  "No readable text was found, so search and AI can't use this file.": "Níor aimsíodh téacs inléite, mar sin ní féidir le cuardach ná le IS an comhad seo a úsáid.",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "Más scanadh é, úsáid OCR chun PDF inchuardaithe a chruthú, ansin uaslódáil arís é. Is féidir leat an bunleagan a léamh anseo fós.",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "Sábháil mar PDF é le téacs inroghnaithe agus uaslódáil é, nó cóipeáil a théacs isteach i nóta. Is féidir leat an bunleagan a íoslódáil fós."
 }
