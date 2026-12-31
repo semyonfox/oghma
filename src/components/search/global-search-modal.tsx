@@ -183,7 +183,7 @@ export default function GlobalSearchModal() {
     Omit<ResultsBySection, "destinations">
   >({ notes: [], chats: [], quizzes: [] });
   const [loading, setLoading] = useState(false);
-  const [searchError, setSearchError] = useState<"failed" | "session" | null>(null);
+  const [searchError, setSearchError] = useState<"failed" | "session" | "meaning" | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [resultsQuery, setResultsQuery] = useState<string | null>(null);
   const resultsId = useId();
@@ -227,7 +227,7 @@ export default function GlobalSearchModal() {
     destinations: sideFirst ? [...sideResults, ...pageMatches] : [...pageMatches, ...sideResults],
     ...(current ? remoteResults : { notes: [], chats: [], quizzes: [] }),
   };
-  const onlyClosest = current && !loading && flattenResults(results).length === 0;
+  const onlyClosest = current && !loading && !searchError && flattenResults(results).length === 0;
   if (onlyClosest) results.destinations = pageResults(pages.map((page) => page.id), usable, t);
 
   const flatResults = flattenResults(results);
@@ -278,9 +278,11 @@ export default function GlobalSearchModal() {
     setSearchError(null);
     setResultsQuery(null);
 
+    // a failed second request leaves the keyword matches on screen
+    let haveKeywords = false;
     const fail = (status?: number) => {
       if (requestSeqRef.current !== seq) return;
-      setSearchError(status === 401 ? "session" : "failed");
+      setSearchError(status === 401 ? "session" : haveKeywords ? "meaning" : "failed");
       reportTelemetry({ kind: "error", name: "request_failed", route: "search" });
     };
     const load = async (mode: "keyword" | "meaning") => {
@@ -289,12 +291,12 @@ export default function GlobalSearchModal() {
         { signal: controller.signal },
       );
       if (!response.ok) {
-        // past the hourly budget for searches by meaning, the keyword results still stand
-        if (mode === "keyword" || response.status !== 429) fail(response.status);
+        fail(response.status);
         return false;
       }
       const data: unknown = await response.json();
       if (requestSeqRef.current !== seq) return false;
+      if (isRecord(data) && data.semanticSearchIncomplete === true) setSearchError("meaning");
       // rows can arrive above the highlighted one, so keep it highlighted
       if (mode === "meaning") setSelectedKey(readSelectedKey());
       setRemoteResults(normalizeApiResults(isRecord(data) ? data.results : undefined));
@@ -304,8 +306,8 @@ export default function GlobalSearchModal() {
     };
     const run = async () => {
       const startedAt = Date.now();
-      const found = await load("keyword");
-      if (!found || trimmedQuery.length < MEANING_MIN_LENGTH) return;
+      haveKeywords = await load("keyword");
+      if (!haveKeywords || trimmedQuery.length < MEANING_MIN_LENGTH) return;
       const pause = MEANING_DEBOUNCE_MS - KEYWORD_DEBOUNCE_MS - (Date.now() - startedAt);
       await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, pause)));
       if (requestSeqRef.current === seq && !controller.signal.aborted) await load("meaning");
@@ -445,7 +447,9 @@ export default function GlobalSearchModal() {
                     <p role="alert" className="text-sm text-error-700 dark:text-error-400">
                       {searchError === "session"
                         ? t("Your session has expired. Please log in again.")
-                        : t("error.something_went_wrong")}
+                        : searchError === "meaning"
+                          ? t("Couldn’t search by meaning. Some matches may be missing.")
+                          : t("error.something_went_wrong")}
                     </p>
                     {searchError === "session" ? (
                       <a href="/login" className="text-sm font-semibold text-accent">

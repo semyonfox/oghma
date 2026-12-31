@@ -153,7 +153,8 @@ function buildToolInstruction(
   const now = clientDateTime ?? new Date().toISOString();
   const searchInstruction = retrievalEnabled
     ? "SEARCH: getChunks → readNote. Start with getChunks (prefer scope='session', use 'all' when session isn't enough). Use readNote only after getChunks identifies the right note.\n" +
-      "IMPORTANT: When notes or folders are listed in SESSION MEMORY scope, the user has explicitly attached them. If NOTES CONTEXT is empty or thin, ALWAYS call getChunks(scope='session', mode='both') before answering any question about those notes. If getChunks still returns nothing, call readNote(noteId) directly using the note IDs from SESSION MEMORY — readNote returns 20,000 characters at a time and says when there is more.\n"
+      "If getChunks fails, tell the user you couldn't search their notes. Never claim the topic is missing from their notes. Do not retry with a different search mode.\n" +
+      "IMPORTANT: When notes or folders are listed in SESSION MEMORY scope, the user has explicitly attached them. If NOTES CONTEXT is empty or thin, ALWAYS call getChunks(scope='session', mode='both') before answering any question about those notes. If getChunks succeeds with no results, call readNote(noteId) directly using the note IDs from SESSION MEMORY. readNote returns 20,000 characters at a time and says when there is more.\n"
     : "";
   return (
     `Current date/time: ${now}\n\n` +

@@ -144,7 +144,7 @@
   "src/app/api/pomodoro/route.ts": 5,
   "src/app/api/quiz/cards/[id]/route.ts": 1,
   "src/app/api/quiz/questions/[id]/assist/route.ts": 2,
-  "src/app/api/quiz/questions/[id]/related/route.ts": 5,
+  "src/app/api/quiz/questions/[id]/related/route.ts": 3,
   "src/app/api/quiz/review-dates/route.ts": 5,
   "src/app/api/quiz/sessions/[id]/answer/route.ts": 6,
   "src/app/api/quiz/sessions/[id]/route.ts": 2,

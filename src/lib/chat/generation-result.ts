@@ -278,30 +278,11 @@ export function buildChatGenerationFromSteps(
           pendingText: result.pendingText + content.text,
         };
       } else if (
-        content.type === "tool-call" &&
-        typeof content.toolName === "string"
+        content.type === "tool-call" ||
+        content.type === "tool-result" ||
+        content.type === "tool-error"
       ) {
-        result = applyChatGenerationEvent(result, {
-          ...content,
-          type: "tool-call",
-          toolName: content.toolName,
-          toolCallId: content.toolCallId,
-          input: content.input,
-          dynamic: true,
-        }).result;
-      } else if (
-        content.type === "tool-result" &&
-        typeof content.toolName === "string"
-      ) {
-        result = applyChatGenerationEvent(result, {
-          ...content,
-          type: "tool-result",
-          toolName: content.toolName,
-          toolCallId: content.toolCallId,
-          input: content.input,
-          output: content.output,
-          dynamic: true,
-        }).result;
+        result = applyChatGenerationEvent(result, content).result;
       }
     }
     result = {

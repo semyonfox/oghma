@@ -236,7 +236,7 @@
   "quiz/generate.ts": 24,
   "quiz/grade.ts": 9,
   "quiz/normalize-question.ts": 1,
-  "quiz/select.ts": 9,
+  "quiz/select.ts": 7,
   "quiz/session-question.ts": 2,
   "quiz/streak.ts": 4,
   "quiz/time-zone.ts": 3,

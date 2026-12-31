@@ -41,6 +41,22 @@ function persistedShape(result: ReturnType<typeof createChatGenerationResult>) {
 }
 
 describe("chat generation result parity", () => {
+  it("keeps a failed note search in streamed and saved replies", () => {
+    const call = { toolName: "getChunks", toolCallId: "search-1", input: {}, dynamic: true };
+    const start = { ...call, type: "tool-call" };
+    const failure = { ...call, type: "tool-error", error: new Error("provider details") };
+    const running = applyChatGenerationEvent(createChatGenerationResult(), streamPart(start));
+    const streamed = applyChatGenerationEvent(running.result, streamPart(failure));
+    const completed = buildChatGenerationFromSteps([], [
+      completedStep([start, failure], "tool-calls"),
+    ]);
+
+    expect(streamed.effect).toMatchObject({ type: "tool-result", status: "failed" });
+    expect(completed.parts).toEqual(streamed.result.parts);
+    expect(completed.parts).toMatchObject([{ name: "getChunks", status: "failed" }]);
+    expect(JSON.stringify(completed.parts)).not.toContain("provider details");
+  });
+
   it("records note references from completed searches and reads", () => {
     const noteId = "154b1133-54df-4e0e-a154-9b637750f106";
     let generation = createChatGenerationResult();

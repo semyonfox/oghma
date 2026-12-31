@@ -105,8 +105,8 @@ export async function searchChatChunks({
         );
       }
     } catch (error) {
-      logger.warn("chat semantic search unavailable, using keyword match", { error });
-      void Metrics.searchLatency("semantic", 0);
+      logger.warn("chat semantic search failed", { error });
+      throw new Error("Note search failed.");
     }
   }
 
