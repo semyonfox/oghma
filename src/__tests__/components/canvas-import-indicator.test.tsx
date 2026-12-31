@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
       restrictedCourses: 0,
     },
     isImporting: true,
+    terminalStatus: "complete",
     showToast: true,
     onToastClose: vi.fn(),
   },
@@ -30,6 +31,7 @@ import CanvasImportIndicator from "@/components/canvas/canvas-import-indicator";
 describe("Canvas import sidebar indicator", () => {
   beforeEach(() => {
     mocks.status.isImporting = true;
+    mocks.status.terminalStatus = "complete";
     mocks.status.showToast = true;
     mocks.status.progress.failed = false;
     mocks.status.progress.percent = 42;
@@ -59,6 +61,14 @@ describe("Canvas import sidebar indicator", () => {
     render(<CanvasImportIndicator />);
     const button = screen.getByRole("button", { name: "Canvas course import" });
     expect(button.querySelector("circle")).toBeNull();
+  });
+
+  it("shows a stopped import without marking it as complete", () => {
+    mocks.status.isImporting = false;
+    mocks.status.terminalStatus = "cancelled";
+    render(<CanvasImportIndicator />);
+    const button = screen.getByRole("button", { name: "Import stopped" });
+    expect(button.className).not.toContain("text-success-700");
   });
 
   it("keeps a failed job visible until explicitly acknowledged", async () => {

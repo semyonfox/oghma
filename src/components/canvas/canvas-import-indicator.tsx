@@ -28,9 +28,11 @@ export default function CanvasImportIndicator({
   const { progress, isImporting, showToast, onToastClose } = status;
   const visible = isImporting || showToast;
   if (hideWhenIdle && !visible) return null;
+  const cancelled = !isImporting && status.terminalStatus === "cancelled";
   const hasIssues =
     visible &&
-    ((progress?.forbidden ?? 0) > 0 ||
+    (cancelled ||
+      (progress?.forbidden ?? 0) > 0 ||
       (progress?.error ?? 0) > 0 ||
       (progress?.restrictedCourses ?? 0) > 0 ||
       progress?.failed);
@@ -50,19 +52,24 @@ export default function CanvasImportIndicator({
       ? [t("canvas.import.count_failed", { count: progress.error })]
       : []),
   ].join(", ");
-  const label = isImporting
-    ? total > 0
+  let label: string;
+  if (isImporting) {
+    label = total > 0
       ? `${t("canvas.import.importing", { completed, total })} · ${percent}%`
-      : t("canvas.import.in_progress")
-    : visible
-      ? progress?.failed
-        ? t("Import failed")
-        : hasIssues
-          ? progress?.restrictedCourses && !progress.forbidden && !progress.error
-            ? t("Completed with issues")
-            : t("canvas.import.done", { summary })
-          : t("canvas.import.complete", { count: completed })
-      : t("Canvas course import");
+      : t("canvas.import.in_progress");
+  } else if (!showToast) {
+    label = t("Canvas course import");
+  } else if (cancelled) {
+    label = t("Import stopped");
+  } else if (progress?.failed) {
+    label = t("Import failed");
+  } else if (hasIssues) {
+    label = progress?.restrictedCourses && !progress.forbidden && !progress.error
+      ? t("Completed with issues")
+      : t("canvas.import.done", { summary });
+  } else {
+    label = t("canvas.import.complete", { count: completed });
+  }
   const Icon = hasIssues
     ? ExclamationTriangleIcon
     : complete
