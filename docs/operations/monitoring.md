@@ -20,12 +20,12 @@ A file that imports with nothing to read logs `file has no text` with its `noteI
 | --------------------------- | -------------------------- | --------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SENTRY_DSN`    | App build                  | Public project DSN, compiled into browser and edge bundles                        |
 | `SENTRY_DSN`                | App and worker runtime     | Server and worker project DSN                                                     |
-| `SENTRY_ENVIRONMENT`        | Build argument and runtime | Separate `prod`, `dev`, and `verification` events                                 |
+| `DEPLOY_ENV`                | Jenkins runtime            | Only `dev` and `prod` enable server, edge and worker reporting                     |
 | `SENTRY_RELEASE`            | Build argument and runtime | Git commit, shared by app, worker and uploaded maps                               |
 | `SENTRY_TRACES_SAMPLE_RATE` | Build argument and runtime | Fraction of operations traced, default `0.1` in production and `1` in development |
 | `SENTRY_AUTH_TOKEN`         | Build secret only          | Upload source maps to `semyon-g7/oghma`                                           |
 
-The app Dockerfile maps the environment, release and sample-rate build arguments to their `NEXT_PUBLIC_SENTRY_*` equivalents. Runtime changes cannot alter an already-built browser bundle. In a local Next.js checkout, set both public and server variants explicitly.
+The browser reports only on `dev.oghmanotes.ie` (dev), `oghmanotes.ie` and `www.oghmanotes.ie` (prod). This lets the same image serve both sites. Jenkins supplies `DEPLOY_ENV` when starting the containers. Keep it out of local env files.
 
 For a local release build, the Sentry wizard can save the upload credential in the ignored `.env.sentry-build-plugin`. Load it without printing it: `node --env-file=.env.sentry-build-plugin "$(command -v npm)" run build`. This credential file is also excluded from Docker build contexts.
 
@@ -51,8 +51,8 @@ Since 2026-10-25 both env files set `SENTRY_DSN`. The token is the `jenkins-oghm
 ## Verification and rollout
 
 1. Run targeted monitoring tests, type checking and the production build.
-2. Use an isolated local app with synthetic settings, a `verification` environment and full trace sampling. Exercise an actual browser error and server error through the normal startup hooks. Remove temporary test routes afterward.
-3. Query Sentry through its authenticated MCP for the new errors and spans. Open each issue and inspect its frames. An accepted envelope alone does not prove ingestion or readable stack traces.
+2. Use a fake receiver and synthetic settings. Check that a local error sends nothing, then simulate both deployments and check the environment on each event.
+3. After an approved deployment, check real errors and spans in Sentry for readable frames.
 4. Configure source-map upload, repeat with a fresh production build, and confirm mapped source locations before calling stack traces ready for production.
 5. Deploy through the normal `dev` to `main` flow only after approval. Verify both app and worker releases, then inspect real production events and quota usage.
 
