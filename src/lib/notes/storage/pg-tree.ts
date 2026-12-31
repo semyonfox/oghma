@@ -103,7 +103,7 @@ export async function moveNoteInTransaction(
   newParentId: string | null,
   expectedParentId?: string | null,
 ): Promise<TreeMoveResult> {
-  const actualParentId = newParentId || null;
+  const actualParentId = newParentId?.toLowerCase() || null;
 
   // Serialize tree moves for one user before reading parent relationships.
   // The transaction-scoped advisory lock closes the race where two valid
@@ -163,7 +163,7 @@ export async function moveNoteInTransaction(
     SELECT note_id, parent_id FROM ancestors
   `;
 
-  assertValidTreeParent(rows, String(noteId), actualParentId && String(actualParentId));
+  assertValidTreeParent(rows, source[0].note_id, actualParentId);
 
   const moved = await tx<{ note_id: string; parent_id: string | null }[]>`
     UPDATE app.tree_items
