@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError, parseJson, requireAuth, withErrorHandler } from "@/lib/api-error";
 import { keyBelongsElsewhere, personalAiMessage, personalAiServiceIds, PLATFORM_AI } from "@/lib/personal-ai";
-import { chooseAi, readPersonalAiState, removeKey } from "@/lib/personal-ai-keys";
+import { chooseAi, loadSavedKey, readPersonalAiState, removeKey, type SavedKey } from "@/lib/personal-ai-keys";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { savePersonalKey, testSavedKey } from "@/lib/user-llm";
 
@@ -20,8 +20,8 @@ async function readInput<T>(request: Request, schema: z.ZodType<T>, message: str
   return parsed.data;
 }
 
-async function stateResponse(userId: string) {
-  return NextResponse.json(await readPersonalAiState(userId), { headers: { "Cache-Control": "no-store" } });
+async function stateResponse(userId: string, tested?: SavedKey) {
+  return NextResponse.json(await readPersonalAiState(userId, undefined, tested), { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = withErrorHandler(async () => {
@@ -49,8 +49,9 @@ export const POST = withErrorHandler(async (request) => {
   if (limited) return limited;
 
   const input = await readInput(request, serviceInput, "Choose a service.");
-  await testSavedKey(user.user_id, input.service);
-  return stateResponse(user.user_id);
+  const saved = await loadSavedKey(user.user_id, input.service);
+  await testSavedKey(saved);
+  return stateResponse(user.user_id, saved);
 });
 
 export const PATCH = withErrorHandler(async (request) => {

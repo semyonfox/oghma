@@ -75,8 +75,11 @@ function keyState(row: KeyRow | undefined, service: PersonalAiServiceId): Person
   return { lastVerifiedAt: row[names.verifiedAt]?.toISOString() ?? null, failure: row[names.error] };
 }
 
-export async function readPersonalAiState(userId: string, query?: KeyQuery): Promise<PersonalAiState> {
+export async function readPersonalAiState(userId: string, query?: KeyQuery, tested?: SavedKey): Promise<PersonalAiState> {
   const row = await readRow(userId, query);
+  if (tested && row?.[columns[tested.service].key] !== tested.ciphertext) {
+    throw new ApiError(409, "Your key changed. Test the current key again.");
+  }
   return {
     active: activeAi(row),
     keys: {

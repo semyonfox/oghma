@@ -105,6 +105,17 @@ describe("AI key settings", () => {
     expect(row.anthropic_key).toBeNull();
   });
 
+  it("does not report a test result for a key removed while the request was in flight", async () => {
+    await PUT(request("PUT", { service: "anthropic", key }));
+    fetchMock.mockImplementationOnce(async () => {
+      await DELETE(request("DELETE", { service: "anthropic" }));
+      return Response.json({ type: "error", error: { type: "authentication_error", message: "Invalid" } }, { status: 401 });
+    });
+    const result = await POST(request("POST", { service: "anthropic" }));
+    expect(result.status).toBe(409);
+    expect((await state(await GET(request("GET")))).keys.anthropic).toBeNull();
+  });
+
   it("says why a key can't be used, keeps the old one and hides the provider's reply", async () => {
     await PUT(request("PUT", { service: "anthropic", key }));
     const before = row.anthropic_key;
