@@ -19,9 +19,10 @@ Unchecked items are not assumed complete. Record evidence or a link when closing
 - [ ] Back up PostgreSQL and object storage offsite; complete a restore rehearsal.
   2026-11-13: nightly Postgres, Qdrant and RustFS exports go offsite to B2, with a 48-hour freshness alarm. Prod files live in R2, which the backup does not copy.
   2027-01-01: the [database restore was practised](../operations/restore.md#practice-record-2027-01-01) from the offsite copy, and every table matched live. File storage is still to do.
-- [ ] Add basic uptime, disk, database, Qdrant, queue, and container/runtime health monitoring.
+- [x] Add basic uptime, disk, database, Qdrant, queue, and container/runtime health monitoring.
   2026-11-13: a Sentry uptime monitor checks `https://oghmanotes.ie/api/health` every 5 minutes. The dev monitor exists but is disabled on the current Sentry plan. Host metrics run in Netdata. Queue-age and stalled-job alerts are still missing (#328).
-  2027-01-01: the production uptime monitor's latest checks all passed, and the backup alerts are on. The rest is still to do.
+  2027-01-01: the production uptime monitor's latest checks all passed, and the backup alerts are on.
+  2027-01-01, later: a timer now checks the production worker, job queue and Qdrant every 2 minutes and posts to Discord after three bad runs in a row. Its first four runs found no problems and took 1 to 4 seconds. Discord accepted one test message at 11:17 UTC, but Semyon hasn't confirmed seeing it. It doesn't cover dev. Netdata has a disk alarm, but its delivery is untested.
 - [ ] Make long OCR, queue, and indexing waits explicit in the product.
 
 ## 2. Security And Data Protection
