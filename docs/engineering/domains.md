@@ -241,7 +241,7 @@ The Expo shell that wraps the website in a WebView, with native sign-in, offline
 
 - **Entry points:** `apps/mobile/App.tsx`, native modules `apps/mobile/modules/oghma-web-session` and `oghma-updater` (Kotlin). Web side: `/downloads`, `/auth/mobile/callback`, `src/lib/mobile-release.ts`, `src/lib/native-app.ts`, `src/components/providers/native-app-bridge.tsx`. Scripts `stage-mobile-apk.mjs` and `fetch-mobile-apk.mjs` (run in the Docker build).
 - **Flow:** the WebView opens `/notes`. Google and GitHub sign-in run in the system browser with PKCE and return through a verified App Link; the shell exchanges the code at `/api/auth/mobile/exchange` and installs the session cookie natively. Bridge messages are size-limited and schema-checked. The offline reader stores up to 100 notes. The updater checks a manifest, downloads the APK and verifies size, SHA-256, package, versionCode and signer.
-- **Data:** SecureStore `oghma.session.<host>`, `oghma.oauth.<host>` and migration flags; AsyncStorage `oghma.offline.v1.<host>` and a theme key; Android CookieManager. No server tables of its own; `public/downloads/android-alpha.json` is tracked.
+- **Data:** SecureStore `oghma.session.<host>`, `oghma.oauth.<host>` and migration flags; AsyncStorage `oghma.offline.v1.<host>` and a reminders-asked key; Android CookieManager. No server tables of its own; `public/downloads/android-alpha.json` is tracked.
 - **External:** Expo and EAS Update, Android System WebView, GitHub releases (build only).
 - **Code:** `apps/mobile/` (own package, lockfile and tests). See [`apps/mobile/README.md`](../../apps/mobile/README.md).
 - **Docs:** [Android alpha](mobile-alpha.md), [security rollout](../operations/security-rollout.md).
