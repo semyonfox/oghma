@@ -6,13 +6,14 @@ import {
   positiveIntEnv,
   runpodConfigured,
 } from "@/lib/marker/config";
-import { MarkerDispatchRejectedError } from "@/lib/marker/errors";
+import { MarkerDispatchRejectedError, MarkerWorkerNotReadyError } from "@/lib/marker/errors";
 import {
   completeWithResult,
   markAwaitingResult,
   markerJobIds,
   recordAmbiguousDispatchOutcome,
   recordTerminalDispatchFailure,
+  requeueUnstartedDispatch,
   type MarkerJobRow,
 } from "@/lib/marker/job-state";
 import { dispatchToProvider, runpodConfig, type ProviderResult } from "@/lib/marker/providers";
@@ -23,9 +24,10 @@ import { getStorageProvider } from "@/lib/storage/init";
 function maxDispatchAttempts(): number {
   // An application-originated GPU call has an ambiguous external boundary:
   // after a timeout the worker may still be running. Do not make this an
-  // operator-tunable retry count; the durable row gets exactly one Oghma
-  // dispatch and then probes its immutable output object.
-  return 1;
+  // operator-tunable retry count; once a worker has the file the durable row
+  // only probes its immutable output object. The second attempt is for a worker
+  // that was still loading when the wait ran out, so it never got the file.
+  return 2;
 }
 
 function resultGraceSeconds(): number {
@@ -261,6 +263,10 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
     if (!stillOwned) return;
     dispatched = await dispatchToProvider(storage, job, ttlSeconds);
   } catch (error) {
+    if (error instanceof MarkerWorkerNotReadyError && job.dispatch_attempts < maxAttempts) {
+      await requeueUnstartedDispatch(job, error);
+      return;
+    }
     if (error instanceof MarkerDispatchRejectedError) {
       // fail now rather than observe for a result that cannot exist
       await recordTerminalDispatchFailure(job, "provider rejected dispatch", error);

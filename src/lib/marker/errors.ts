@@ -11,3 +11,11 @@ export class MarkerDispatchRejectedError extends Error {
     this.name = "MarkerDispatchRejectedError";
   }
 }
+
+/** The wait for a GPU worker ran out before any worker was given the job. */
+export class MarkerWorkerNotReadyError extends MarkerDispatchRejectedError {
+  constructor(message: string) {
+    super(message);
+    this.name = "MarkerWorkerNotReadyError";
+  }
+}

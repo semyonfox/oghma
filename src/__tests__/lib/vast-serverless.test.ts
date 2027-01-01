@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { MarkerDispatchRejectedError } from "@/lib/marker/errors";
+import { MarkerDispatchRejectedError, MarkerWorkerNotReadyError } from "@/lib/marker/errors";
 import {
   requestVastEndpoint,
   vastWorkloadCost,
@@ -188,7 +188,9 @@ describe("Vast Serverless REST client", () => {
           },
         },
       ),
-    ).rejects.toThrow("timed out after 250ms, last router state: waiting");
+    ).rejects.toThrow(
+      new MarkerWorkerNotReadyError("Vast request timed out after 250ms, last router state: waiting"),
+    );
   });
 
   it("fails at once when the router refuses the key with a 200", async () => {
