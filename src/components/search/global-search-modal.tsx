@@ -6,6 +6,7 @@ import SheetHandle from "@/components/navigation/sheet-handle";
 import { reportTelemetry } from "@/lib/marketing/client";
 
 import {
+  createElement,
   Fragment,
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
@@ -239,7 +240,6 @@ export default function GlobalSearchModal() {
   const nothingFound = trimmedQuery
     ? t('No matches for "{query}"', { query: trimmedQuery })
     : t("No recent results");
-  const SelectedIcon = selectedResult && resultIcon(selectedResult);
 
   const handleClose = () => {
     abortRef.current?.abort();
@@ -581,7 +581,7 @@ export default function GlobalSearchModal() {
                       <div className="flex h-full flex-col">
                         <div className="flex items-start gap-3">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-radius-md border border-border-subtle bg-surface text-text-tertiary">
-                            {SelectedIcon && <SelectedIcon className="h-5 w-5" />}
+                            {createElement(resultIcon(selectedResult), { className: "h-5 w-5" })}
                           </span>
                           <div className="min-w-0">
                             <div className="font-mono text-[11px] uppercase tracking-wide text-text-tertiary">
