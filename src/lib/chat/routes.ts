@@ -1,65 +1,39 @@
-interface ChatRouteContextItem {
-  id: string;
-  title: string;
-}
+import type { ChatContextItem } from "@/lib/chat/types";
 
 interface ChatRouteContext {
   noteId?: string;
   noteTitle?: string;
   folderId?: string;
   folderTitle?: string;
-  selectedNotes?: ChatRouteContextItem[];
-  selectedFolders?: ChatRouteContextItem[];
+  selectedNotes?: ChatContextItem[];
+  selectedFolders?: ChatContextItem[];
 }
 
-function buildChatSearchParams({
+function withScope(path: string, {
   noteId,
-  noteTitle,
+  noteTitle = "Untitled",
   folderId,
-  folderTitle,
+  folderTitle = "Folder",
   selectedNotes = [],
   selectedFolders = [],
-}: ChatRouteContext): URLSearchParams {
-  const params = new URLSearchParams();
-
-  if (selectedNotes.length > 0 || selectedFolders.length > 0) {
-    for (const note of selectedNotes) {
-      params.append("noteId", note.id);
-      params.append("noteTitle", note.title);
-    }
-
-    for (const folder of selectedFolders) {
-      params.append("folderId", folder.id);
-      params.append("folderTitle", folder.title);
-    }
-
-    return params;
-  }
-
-  if (noteId) {
-    params.append("noteId", noteId);
-    params.append("noteTitle", noteTitle ?? "Untitled");
-  }
-
-  if (folderId) {
-    params.append("folderId", folderId);
-    params.append("folderTitle", folderTitle ?? "Folder");
-  }
-
-  return params;
+}: ChatRouteContext): string {
+  const selected = selectedNotes.length > 0 || selectedFolders.length > 0;
+  const notes = !selected && noteId ? [{ id: noteId, title: noteTitle }] : selectedNotes;
+  const folders = !selected && folderId ? [{ id: folderId, title: folderTitle }] : selectedFolders;
+  const query = new URLSearchParams([
+    ...notes.flatMap(({ id, title }) => [["noteId", id], ["noteTitle", title]]),
+    ...folders.flatMap(({ id, title }) => [["folderId", id], ["folderTitle", title]]),
+  ]).toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export function buildNewChatHref(context: ChatRouteContext = {}): string {
-  const params = buildChatSearchParams(context);
-  const query = params.toString();
-  return query ? `/chat?${query}` : "/chat";
+  return withScope("/chat", context);
 }
 
 export function buildChatSessionHref(
   sessionId: string,
   context: ChatRouteContext = {},
 ): string {
-  const params = buildChatSearchParams(context);
-  const query = params.toString();
-  return query ? `/chat/${sessionId}?${query}` : `/chat/${sessionId}`;
+  return withScope(`/chat/${sessionId}`, context);
 }

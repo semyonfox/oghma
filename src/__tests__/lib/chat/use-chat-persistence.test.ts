@@ -38,7 +38,7 @@ describe("useChatPersistence background polling", () => {
 
   it("stops refetching the session once a live stream claims the generation", async () => {
     const { result } = renderHook(() =>
-      useChatPersistence({ compact: false, controlledSessionId: "session-1" }),
+      useChatPersistence({ controlledSessionId: "session-1" }),
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);

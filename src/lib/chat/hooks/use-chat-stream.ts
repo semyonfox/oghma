@@ -12,12 +12,7 @@ import {
 import type { LlmThinkingMode } from "@/lib/ai-config";
 import { CHAT_RATE_LIMITED_MESSAGE, toFriendlyChatError } from "@/lib/friendly-errors";
 import { parsePersonalAiMessage } from "@/lib/personal-ai";
-import {
-  normalizeMessageParts,
-  type Message,
-  type ChatContextItem,
-} from "@/lib/chat/types";
-import { noteSearchDetail } from "@/lib/chat/tool-display";
+import type { ChatContextItem, Message } from "@/lib/chat/types";
 import { formatClientDateTime } from "@/lib/chat/client-date-time";
 import {
   consumeBackgroundGeneration,
@@ -33,6 +28,17 @@ import {
 
 function makeId(): string {
   return `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function emptyAnswer(id: string): Message {
+  return {
+    id,
+    role: "assistant",
+    content: "",
+    parts: [],
+    sources: [],
+    timestamp: Date.now(),
+  };
 }
 
 interface UseChatStreamOptions {
@@ -71,7 +77,7 @@ interface UseChatStreamResult {
   resume: (generationId: string) => Promise<void>;
 }
 
-function requestGenerationCancel(generationId: string): void {
+export function requestGenerationCancel(generationId: string): void {
   void fetch(`/api/chat/generations/${generationId}/cancel`, {
     method: "POST",
   }).catch(() => {});
@@ -337,67 +343,87 @@ export function useChatStream(
       );
       clearDraft(durableSessionId);
       return true;
-    } catch (restoreFailure) {
+    } catch {
       if (!operation.controller.signal.aborted) {
-        logChatStream("warn", "durable session reconciliation failed", {
-          sessionId: durableSessionId,
-          error:
-            restoreFailure instanceof Error
-              ? restoreFailure.message
-              : String(restoreFailure),
-        });
+        logChatStream("warn", "durable session reconciliation failed");
       }
       return false;
     }
   };
 
-  const send = async (text: string, history: { role: string; content: string }[]) => {
+  const followGeneration = async (
+    operation: ChatOperation,
+    generationId: string,
+    assistantId: string,
+    userText: string,
+  ): Promise<void> => {
+    await consumeGeneration(operation, generationId, assistantId, userText);
+    if (!isCurrent(operation)) return;
+    const reconciled = await reconcileDurableSession(operation);
+    if (!isCurrent(operation)) return;
+    if (!reconciled && sessionIdRef.current) {
+      onTerminalFailure?.(sessionIdRef.current);
+    }
+    if (userText) clearDraft(sessionIdRef.current);
+    onStreamComplete?.(sessionIdRef.current, generationId);
+  };
+
+  const failOperation = async (
+    operation: ChatOperation,
+    error: unknown,
+    describe: (message: string) => string,
+    generationId?: string,
+  ): Promise<void> => {
     if (
-      !text ||
-      !sessionReady ||
-      loading ||
-      activeOperationRef.current
+      !isCurrent(operation) ||
+      (error instanceof Error && error.name === "AbortError")
     ) {
+      logChatStream("warn", "request aborted by client");
       return;
     }
+    logChatStream("error", "stream failed");
+    const reconciled = await reconcileDurableSession(operation);
+    if (!isCurrent(operation)) return;
+    const message = error instanceof Error ? error.message : "";
+    // kept in its original wording, which is how the screen knows to offer the switch
+    setError(parsePersonalAiMessage(message) ? message : describe(message));
+    const failedSessionId = sessionIdRef.current;
+    if (!failedSessionId) return;
+    if (!reconciled) onTerminalFailure?.(failedSessionId);
+    if (!operation.routeSessionId || reconciled) {
+      // Even a failed reply may have settled a durable conversation.
+      onStreamComplete?.(failedSessionId, generationId);
+    }
+  };
+
+  const finishOperation = (operation: ChatOperation): void => {
+    if (!isCurrent(operation)) return;
+    activeOperationRef.current = null;
+    setLoading(false);
+  };
+
+  const send = async (text: string, history: { role: string; content: string }[]) => {
+    if (!text || !sessionReady || loading || activeOperationRef.current) return;
 
     const operation = beginOperation();
-    const requestSessionId =
-      operation.routeSessionId ?? sessionIdRef.current;
-
     setError(null);
     thinkingStartRef.current = null;
-
-    const userMsg: Message = {
-      id: makeId(),
-      role: "user",
-      content: text,
-      parts: [{ type: "text", text }],
-      timestamp: Date.now(),
-    };
     const assistantId = makeId();
-    const assistantMsg: Message = {
-      id: assistantId,
-      role: "assistant",
-      content: "",
-      parts: [],
-      sources: [],
-      timestamp: Date.now(),
-    };
-
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: makeId(),
+        role: "user",
+        content: text,
+        parts: [{ type: "text", text }],
+        timestamp: Date.now(),
+      },
+      emptyAnswer(assistantId),
+    ]);
     setLoading(true);
 
     const request = async () => {
-      logChatStream("info", "starting request", {
-        endpoint: "/api/chat",
-        assistantId,
-        hasSessionId: Boolean(requestSessionId),
-        noteCount: selectedNotes.length,
-        folderCount: selectedFolders.length,
-        thinkingMode,
-      });
-
+      logChatStream("info", "starting request");
       const pendingStart = { operationId: operation.id, stopRequested: false };
       pendingStartRef.current = pendingStart;
       const res = await fetch("/api/chat", {
@@ -412,7 +438,7 @@ export function useChatStream(
           folderIds: selectedFolders.map((f) => f.id),
           selectedNotes,
           selectedFolders,
-          sessionId: requestSessionId,
+          sessionId: operation.routeSessionId ?? sessionIdRef.current,
           history: boundedChatHistory(history),
           stream: true,
           background: true,
@@ -421,218 +447,53 @@ export function useChatStream(
           clientDateTime: formatClientDateTime(),
         }),
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || `Server error ${res.status}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
+      if (typeof data.generationId !== "string") {
+        throw new Error("Chat reply has no generation id");
       }
-
-      const contentType = res.headers.get("Content-Type") || "";
-
-      if (contentType.includes("application/json")) {
-        const data = await res.json();
-        if (typeof data.generationId === "string") {
-          if (pendingStart.stopRequested) {
-            requestGenerationCancel(data.generationId);
-          }
-          pendingStartRef.current = null;
-          handleNewSession(operation, data.sessionId, text);
-          await consumeGeneration(
-            operation,
-            data.generationId,
-            assistantId,
-            text,
-          );
-          if (!isCurrent(operation)) return;
-          const reconciled = await reconcileDurableSession(operation);
-          if (!isCurrent(operation)) return;
-          if (!reconciled && sessionIdRef.current) {
-            onTerminalFailure?.(sessionIdRef.current);
-          }
-          clearDraft(data.sessionId || sessionIdRef.current);
-          onStreamComplete?.(sessionIdRef.current, data.generationId);
-          return;
-        }
-        handleNewSession(operation, data.sessionId, text);
-        if (!isCurrent(operation)) return;
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId
-              ? {
-                  ...m,
-                  content: data.reply || "",
-                  parts: normalizeMessageParts(data.parts) ?? [
-                    ...(data.searchContext?.query
-                      ? [
-                          {
-                            type: "tool" as const,
-                            name: "ragSearch",
-                            label: "Searched notes",
-                            detail: noteSearchDetail(
-                              data.searchContext.query,
-                              data.searchContext.results ?? [],
-                            ),
-                          },
-                        ]
-                      : []),
-                    ...(data.reply
-                      ? [{ type: "text" as const, text: data.reply }]
-                      : []),
-                  ],
-                  thinking: data.thinking || undefined,
-                  sources: Array.isArray(data.sources) ? data.sources : [],
-                  retrieval: data.retrieval,
-                  searchContext: data.searchContext ?? undefined,
-                  timestamp: Date.now(),
-                }
-              : m,
-          ),
-        );
-        clearDraft(data.sessionId || sessionIdRef.current);
-        onStreamComplete?.(sessionIdRef.current);
-        return;
-      }
-
-      if (!res.body) {
-        throw new Error("Missing stream body");
-      }
-
-      await consumeStream(operation, res.body, assistantId, text);
-      if (!isCurrent(operation)) return;
-      logChatStream("info", "stream completed", {
-        assistantId,
-        sessionId: sessionIdRef.current,
-      });
-      const completionTime = Date.now();
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantId ? { ...m, timestamp: completionTime } : m,
-        ),
-      );
-      clearDraft(sessionIdRef.current);
-      onStreamComplete?.(sessionIdRef.current);
+      if (pendingStart.stopRequested) requestGenerationCancel(data.generationId);
+      pendingStartRef.current = null;
+      handleNewSession(operation, data.sessionId, text);
+      await followGeneration(operation, data.generationId, assistantId, text);
     };
-    const fail = async (err: unknown) => {
-      if (
-        !isCurrent(operation) ||
-        (err instanceof Error && err.name === "AbortError")
-      ) {
-        logChatStream("warn", "request aborted by client", {
-          assistantId,
-          sessionId: sessionIdRef.current,
-        });
-        return;
-      }
-      const errMsg =
-        err instanceof Error ? err.message : t("error.something_went_wrong");
-      logChatStream("error", "stream failed", {
-        assistantId,
-        sessionId: sessionIdRef.current,
-        error: errMsg,
-      });
-      const reconciled = await reconcileDurableSession(operation);
-      if (!isCurrent(operation)) return;
-      if (parsePersonalAiMessage(errMsg)) {
-        // kept in its original wording, which is how the screen knows to offer the switch
-        setError(errMsg);
-      } else {
-        const friendlyMessage = toFriendlyChatError(errMsg);
-        setError(
-          friendlyMessage === CHAT_RATE_LIMITED_MESSAGE
-            ? t("error.chat_rate_limited")
-            : friendlyMessage.includes("temporarily unavailable")
-              ? t("error.ai_unavailable")
-              : t("error.something_went_wrong"),
-        );
-      }
-      const failedSessionId = sessionIdRef.current;
-      if (failedSessionId) {
-        if (!reconciled) {
-          onTerminalFailure?.(failedSessionId);
-        }
-        if (!operation.routeSessionId || reconciled) {
-          // Even a failed reply may have settled a durable conversation.
-          onStreamComplete?.(failedSessionId);
-        }
-      }
+    const describe = (message: string) => {
+      const friendlyMessage = toFriendlyChatError(message);
+      return friendlyMessage === CHAT_RATE_LIMITED_MESSAGE
+        ? t("error.chat_rate_limited")
+        : friendlyMessage.includes("temporarily unavailable")
+          ? t("error.ai_unavailable")
+          : t("error.something_went_wrong");
     };
     await request()
-      .catch(fail)
+      .catch((error: unknown) => failOperation(operation, error, describe))
       .finally(() => {
         if (pendingStartRef.current?.operationId === operation.id) {
           pendingStartRef.current = null;
         }
-        if (isCurrent(operation)) {
-          activeOperationRef.current = null;
-          setLoading(false);
-        }
+        finishOperation(operation);
       });
   };
 
   const resume = async (generationId: string) => {
-    if (
-      !generationId ||
-      !sessionReady ||
-      loading ||
-      activeOperationRef.current
-    ) {
-      return;
-    }
+    if (!generationId || !sessionReady || loading || activeOperationRef.current) return;
+
     const operation = beginOperation();
-    const proposedAssistantId = makeId();
     setError(null);
+    const proposedAssistantId = makeId();
     const assistantId = resolveResumeAssistantId(
       messagesRef.current,
       proposedAssistantId,
     );
     if (assistantId === proposedAssistantId) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: assistantId,
-          role: "assistant",
-          content: "",
-          parts: [],
-          sources: [],
-          timestamp: Date.now(),
-        },
-      ]);
+      setMessages((prev) => [...prev, emptyAnswer(assistantId)]);
     }
     setLoading(true);
-    const follow = async () => {
-      await consumeGeneration(operation, generationId, assistantId, "");
-      if (!isCurrent(operation)) return;
-      const reconciled = await reconcileDurableSession(operation);
-      if (!isCurrent(operation)) return;
-      if (!reconciled && sessionIdRef.current) {
-        onTerminalFailure?.(sessionIdRef.current);
-      }
-      onStreamComplete?.(sessionIdRef.current, generationId);
-    };
-    const fail = async (error: unknown) => {
-      if (
-        isCurrent(operation) &&
-        !(error instanceof Error && error.name === "AbortError")
-      ) {
-        const reconciled = await reconcileDurableSession(operation);
-        if (!isCurrent(operation)) return;
-        const message = error instanceof Error ? error.message : null;
-        setError(message && parsePersonalAiMessage(message) ? message : t("error.something_went_wrong"));
-        if (reconciled) {
-          onStreamComplete?.(sessionIdRef.current, generationId);
-        } else if (sessionIdRef.current) {
-          onTerminalFailure?.(sessionIdRef.current);
-        }
-      }
-    };
-    await follow()
-      .catch(fail)
-      .finally(() => {
-        if (isCurrent(operation)) {
-          activeOperationRef.current = null;
-          setLoading(false);
-        }
-      });
+    await followGeneration(operation, generationId, assistantId, "")
+      .catch((error: unknown) => failOperation(
+        operation, error, () => t("error.something_went_wrong"), generationId,
+      ))
+      .finally(() => finishOperation(operation));
   };
 
   return {

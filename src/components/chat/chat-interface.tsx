@@ -10,34 +10,27 @@ import {
   useLayoutEffect,
   useEffectEvent,
   KeyboardEvent,
-  FormEvent,
   PointerEvent,
 } from "react";
 import { PaperAirplaneIcon, StopCircleIcon, DocumentTextIcon, FolderIcon } from "@heroicons/react/24/outline";
 import { AiError } from "@/components/ai/ai-error";
 import useNoteStore from "@/lib/notes/state/note";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { useChatStream } from "@/lib/chat/hooks/use-chat-stream";
+import { requestGenerationCancel, useChatStream } from "@/lib/chat/hooks/use-chat-stream";
 import {
   fetchChatSessionSnapshot,
   reconcileChatMessages,
   type ChatTranscript,
   useChatPersistence,
 } from "@/lib/chat/hooks/use-chat-persistence";
-import { CHAT_MESSAGE_MAX_CHARS, type Message } from "@/lib/chat/types";
+import { CHAT_MESSAGE_MAX_CHARS, type ChatContextItem, type Message } from "@/lib/chat/types";
 import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
 import { CompactMessageBubble, FullMessageBubble } from "./message-bubble";
 import ChatSplash from "./chat-splash";
-
-// re-export types so existing consumers keep working
-export type {
-  Message,
-  
-  
-  
-} from "@/lib/chat/types";
 import ChatSourcePanel from "./chat-source-panel";
 import { collectNoteActivity } from "./tool-call-pill";
+
+export type { Message } from "@/lib/chat/types";
 
 /**
  * Small pill toggle used above the chat input (RAG / thinking). Shares the
@@ -99,6 +92,33 @@ export function TogglePill({
   );
 }
 
+/** One note or folder the chat is limited to. */
+function ScopeChip({ icon: Icon, title, wide = false, onRemove }: {
+  icon: typeof FolderIcon;
+  title: string;
+  wide?: boolean;
+  onRemove?: () => void;
+}) {
+  const { t } = useI18n();
+  const removeLabel = t("Remove {title}", { title });
+  return (
+    <span className="flex items-center gap-1 px-2 py-1 rounded-full border border-border bg-surface text-xs text-text-secondary">
+      <Icon className="w-3 h-3 flex-shrink-0" />
+      <span className={`truncate ${wide ? "max-w-[150px]" : "max-w-[120px]"}`}>{title}</span>
+      {onRemove && (
+        <button
+          onClick={onRemove}
+          className="touch-target-44 -mr-0.5 ml-0.5 rounded-full px-0.5 leading-4 opacity-60 transition-opacity hover:opacity-100"
+          aria-label={removeLabel}
+          title={removeLabel}
+        >
+          ×
+        </button>
+      )}
+    </span>
+  );
+}
+
 interface ChatInterfaceProps {
   /** Compact mode for the inspector sidebar mini-chat */
   compact?: boolean;
@@ -107,12 +127,10 @@ interface ChatInterfaceProps {
   /** Pre-select a note as the chat context */
   noteId?: string;
   noteTitle?: string;
-  selectedNotes?: { id: string; title: string }[];
-  selectedFolders?: { id: string; title: string }[];
+  selectedNotes?: ChatContextItem[];
+  selectedFolders?: ChatContextItem[];
   /** Called when a new session is created server-side (id, title) */
   onSessionCreated?: (sessionId: string, title: string) => void;
-  /** Called when the user clears the current scope */
-  onClearContext?: () => void;
   /** Called when a stream completes — useful for refreshing session list order */
   onStreamComplete?: (sessionId: string | null) => void;
   onRemoveNote?: (id: string) => void;
@@ -125,14 +143,6 @@ interface ChatInterfaceProps {
   placeholder?: string;
   /** Fills the composer without sending, e.g. from "Ask AI Chat" in search */
   initialPrompt?: string;
-}
-
-function isChatComposerReady(
-  controlledSessionId: string | undefined,
-  restored: boolean,
-  busy: boolean,
-): boolean {
-  return !busy && (!controlledSessionId || restored);
 }
 
 // retain questions while the side panel closes or changes layout
@@ -177,10 +187,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     backgroundLoading,
     backgroundGenerationId,
     updateRefs,
-  } = useChatPersistence({
-    compact,
-    controlledSessionId,
-  });
+  } = useChatPersistence({ controlledSessionId });
 
   const retryConversation = () => {
     recoveringMessagesRef.current = true;
@@ -219,21 +226,15 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   });
   const { messages, nextCursor } = transcript;
   const busy = loading || backgroundLoading;
-  const composerDisabled = !isChatComposerReady(
-    controlledSessionId,
-    restored,
-    busy,
-  );
   // stays editable while a reply streams so focus and the phone keyboard survive a send
   const composerFieldDisabled = Boolean(controlledSessionId) && !restored;
+  const composerDisabled = busy || composerFieldDisabled;
 
   // Stop must reach the worker even before the background resume attaches,
   // Use this state when the hook does not know the generation ID yet.
   const stopGenerating = () => {
     if (backgroundGenerationId && !loading) {
-      void fetch(`/api/chat/generations/${backgroundGenerationId}/cancel`, {
-        method: "POST",
-      }).catch(() => {});
+      requestGenerationCancel(backgroundGenerationId);
     }
     cancel();
   };
@@ -320,7 +321,6 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   // bottom. If they scroll up to read, stop following so the view stays put
   // while the reply keeps generating below.
   const scrollRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const pinnedToBottomRef = useRef(true);
   const earlierRequestRef = useRef<AbortController | null>(null);
   const scrollAnchorRef = useRef<{ element: Element; top: number } | null>(null);
@@ -427,11 +427,9 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
   }, [controlledSessionId, draftKey]);
 
   const thinkingActive = thinkingMode !== "off";
-  const thinkingLabel = thinkingActive ? t("Thinking on") : t("Thinking off");
 
   const text = input.trim();
-  const inputLength = text.length;
-  const inputTooLong = inputLength > CHAT_MESSAGE_MAX_CHARS;
+  const inputTooLong = text.length > CHAT_MESSAGE_MAX_CHARS;
 
   const warningId = useId();
   const lengthWarning = inputTooLong && (
@@ -441,7 +439,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
       className="mt-1.5 text-center text-xs leading-relaxed text-error-700 dark:text-error-300"
     >
       {t("chat.message_too_long", {
-        count: inputLength.toLocaleString(activeLocale),
+        count: text.length.toLocaleString(activeLocale),
         max: CHAT_MESSAGE_MAX_CHARS.toLocaleString(activeLocale),
       })}
     </p>
@@ -510,8 +508,78 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
     </div>
   );
 
+  const errorText = "text-xs text-error-700 dark:text-error-300";
+  const errorBox = `${errorText} bg-error-500/10 border border-error-500/20 px-3 py-2 rounded-radius-lg`;
+  const sendProblem = error && (
+    <p role="alert" className={compact ? `${errorText} px-1` : errorBox}>
+      <AiError key={error} message={error} />
+    </p>
+  );
+  const restoreProblem = restoreError && (
+    <div
+      role="alert"
+      className={`flex items-center gap-2 ${compact ? `justify-between px-1 ${errorText}` : errorBox}`}
+    >
+      <span>{t("error.something_went_wrong")}</span>
+      <button
+        type="button"
+        onClick={retryConversation}
+        className={`font-medium text-accent hover:text-accent-hover ${compact ? "" : "transition-colors"}`}
+      >
+        {t("Try again")}
+      </button>
+    </div>
+  );
+
+  const toggles = (
+    <>
+      <TogglePill
+        dense={compact}
+        active={useRag}
+        onClick={toggleRag}
+        icon={<DocumentTextIcon className="h-3 w-3" />}
+        label={t(compact ? "chat.use_notes_short" : "chat.use_notes")}
+        tooltipTitle={t("chat.rag_title")}
+        tooltipText={t("chat.rag_tooltip")}
+      />
+      <TogglePill
+        dense={compact}
+        active={thinkingActive}
+        onClick={toggleThinking}
+        icon={<span aria-hidden="true">◆</span>}
+        label={t(thinkingActive ? "Thinking on" : "Thinking off")}
+        tooltipTitle={t("chat.thinking_title")}
+        tooltipText={t("chat.thinking_tooltip")}
+        tooltipAlign="right"
+      />
+    </>
+  );
+
+  const composerLabel = compact ? placeholder ?? t("chat.ask_about_note") : t("chat.ask_placeholder");
+  const composerField = {
+    value: input,
+    onKeyDown: handleKeyDown,
+    enterKeyHint: "send",
+    placeholder: composerLabel,
+    "aria-label": composerLabel,
+    "aria-invalid": inputTooLong || undefined,
+    "aria-describedby": inputTooLong ? warningId : undefined,
+    disabled: composerFieldDisabled,
+  } as const;
+  const sendButton = (
+    <button
+      type="submit"
+      onPointerDown={preserveComposerFocus}
+      onClick={compact ? handleSend : undefined}
+      disabled={composerDisabled || !text || inputTooLong}
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md bg-action text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 lg:h-9 lg:w-9"
+      aria-label={t("Send message")}
+    >
+      <PaperAirplaneIcon className="h-4 w-4" />
+    </button>
+  );
+
   if (compact) {
-    const composerLabel = placeholder ?? t("chat.ask_about_note");
     return (
       <div className={`flex flex-col h-full ${className}`}>
         <div
@@ -528,75 +596,24 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
             />
           ))}
 
-          {restoreError && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-2 px-1 text-xs text-error-700 dark:text-error-300"
-            >
-              <span>{t("error.something_went_wrong")}</span>
-              <button
-                type="button"
-                onClick={retryConversation}
-                className="font-medium text-accent hover:text-accent-hover"
-              >
-                {t("Try again")}
-              </button>
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="text-xs text-error-700 dark:text-error-300 px-1">
-              <AiError key={error} message={error} />
-            </p>
-          )}
-          <div ref={bottomRef} />
+          {restoreProblem}
+          {sendProblem}
+          <div />
         </div>
 
         <div className="flex-shrink-0 border-t border-border-subtle px-2 py-1.5">
           <div className="mb-1.5 flex items-center gap-1 px-0.5">
-            <TogglePill
-              dense
-              active={useRag}
-              onClick={toggleRag}
-              icon={<DocumentTextIcon className="h-3 w-3" />}
-              label={t("chat.use_notes_short")}
-              tooltipTitle={t("chat.rag_title")}
-              tooltipText={t("chat.rag_tooltip")}
-            />
-            <TogglePill
-              dense
-              active={thinkingActive}
-              onClick={toggleThinking}
-              icon={<span aria-hidden="true">◆</span>}
-              label={thinkingLabel}
-              tooltipTitle={t("chat.thinking_title")}
-              tooltipText={t("chat.thinking_tooltip")}
-              tooltipAlign="right"
-            />
+            {toggles}
           </div>
           <div className="flex min-h-11 items-center gap-1.5 rounded-radius-xl border border-border-strong bg-input px-2.5 py-[5px] transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/25">
             <input
               ref={inputRef as React.RefObject<HTMLInputElement>}
+              {...composerField}
               type="text"
-              value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              enterKeyHint="send"
-              placeholder={composerLabel}
-              aria-label={composerLabel}
-              aria-invalid={inputTooLong || undefined}
-              aria-describedby={inputTooLong ? warningId : undefined}
-              disabled={composerFieldDisabled}
               className="min-w-0 flex-1 bg-transparent text-base leading-relaxed text-text-secondary placeholder:text-text-tertiary focus:outline-none disabled:opacity-50 lg:text-sm"
             />
-            <button
-              onPointerDown={preserveComposerFocus}
-              onClick={handleSend}
-              disabled={composerDisabled || !text || inputTooLong}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md bg-action text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 lg:h-9 lg:w-9"
-              aria-label={t("Send message")}
-            >
-              <PaperAirplaneIcon className="h-4 w-4" />
-            </button>
+            {sendButton}
           </div>
           {lengthWarning}
         </div>
@@ -647,39 +664,15 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                 <FullMessageBubble
                   key={m.renderKey ?? m.id}
                   message={m}
-                  sessionId={sessionId}
                   isStreaming={busy && index === messages.length - 1}
                 />
               ))
             )}
 
-            {error && (
-              <div className="flex justify-center">
-                <p role="alert" className="text-xs text-error-700 dark:text-error-300 bg-error-500/10 border border-error-500/20 px-3 py-2 rounded-radius-lg">
-                  <AiError key={error} message={error} />
-                </p>
-              </div>
-            )}
+            {sendProblem && <div className="flex justify-center">{sendProblem}</div>}
+            {restoreProblem && <div className="flex justify-center">{restoreProblem}</div>}
 
-            {restoreError && (
-              <div className="flex justify-center">
-                <div
-                  role="alert"
-                  className="flex items-center gap-2 rounded-radius-lg border border-error-500/20 bg-error-500/10 px-3 py-2 text-xs text-error-700 dark:text-error-300"
-                >
-                  <span>{t("error.something_went_wrong")}</span>
-                  <button
-                    type="button"
-                    onClick={retryConversation}
-                    className="font-medium text-accent transition-colors hover:text-accent-hover"
-                  >
-                    {t("Try again")}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div ref={bottomRef} />
+            <div />
           </div>
         </div>
 
@@ -693,66 +686,21 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
             {(selectedNotes.length > 0 || selectedFolders.length > 0 || (noteTitle && selectedNotes.length === 0)) && (
               <div className="flex flex-wrap items-center gap-1.5 mb-2 px-1">
                 {noteTitle && selectedNotes.length === 0 && selectedFolders.length === 0 && (
-                  <span className="flex items-center gap-1 px-2 py-1 rounded-full border border-border bg-surface text-xs text-text-secondary">
-                    <DocumentTextIcon className="w-3 h-3 flex-shrink-0" />
-                    <span className="truncate max-w-[150px]">{noteTitle}</span>
-                  </span>
+                  <ScopeChip icon={DocumentTextIcon} title={noteTitle} wide />
                 )}
-                {selectedNotes.map((note) => (
-                  <span key={note.id} className="flex items-center gap-1 px-2 py-1 rounded-full border border-border bg-surface text-xs text-text-secondary">
-                    <DocumentTextIcon className="w-3 h-3 flex-shrink-0" />
-                    <span className="truncate max-w-[120px]">{note.title}</span>
-                    {onRemoveNote && (
-                      <button
-                        onClick={() => onRemoveNote(note.id)}
-                        className="touch-target-44 -mr-0.5 ml-0.5 rounded-full px-0.5 leading-4 opacity-60 transition-opacity hover:opacity-100"
-                        aria-label={t("Remove {title}", { title: note.title })}
-                        title={t("Remove {title}", { title: note.title })}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
+                {selectedNotes.map(({ id, title }) => (
+                  <ScopeChip key={id} icon={DocumentTextIcon} title={title} onRemove={onRemoveNote && (() => onRemoveNote(id))} />
                 ))}
-                {selectedFolders.map((folder) => (
-                  <span key={folder.id} className="flex items-center gap-1 px-2 py-1 rounded-full border border-border bg-surface text-xs text-text-secondary">
-                    <FolderIcon className="w-3 h-3 flex-shrink-0" />
-                    <span className="truncate max-w-[120px]">{folder.title}</span>
-                    {onRemoveFolder && (
-                      <button
-                        onClick={() => onRemoveFolder(folder.id)}
-                        className="touch-target-44 -mr-0.5 ml-0.5 rounded-full px-0.5 leading-4 opacity-60 transition-opacity hover:opacity-100"
-                        aria-label={t("Remove {title}", { title: folder.title })}
-                        title={t("Remove {title}", { title: folder.title })}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
+                {selectedFolders.map(({ id, title }) => (
+                  <ScopeChip key={id} icon={FolderIcon} title={title} onRemove={onRemoveFolder && (() => onRemoveFolder(id))} />
                 ))}
               </div>
             )}
             <div className="mb-1.5 flex flex-wrap items-center gap-1.5 px-1">
-              <TogglePill
-                active={useRag}
-                onClick={toggleRag}
-                icon={<DocumentTextIcon className="h-3 w-3" />}
-                label={t("chat.use_notes")}
-                tooltipTitle={t("chat.rag_title")}
-                tooltipText={t("chat.rag_tooltip")}
-              />
-              <TogglePill
-                active={thinkingActive}
-                onClick={toggleThinking}
-                icon={<span aria-hidden="true">◆</span>}
-                label={thinkingLabel}
-                tooltipTitle={t("chat.thinking_title")}
-                tooltipText={t("chat.thinking_tooltip")}
-                tooltipAlign="right"
-              />
+              {toggles}
             </div>
             <form
-              onSubmit={(e: FormEvent) => {
+              onSubmit={(e) => {
                 e.preventDefault();
                 handleSend();
               }}
@@ -760,19 +708,12 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
             >
               <textarea
                 ref={inputRef as React.RefObject<HTMLTextAreaElement>}
-                value={input}
+                {...composerField}
                 onChange={(e) => {
                   setInput(e.target.value);
                   e.target.style.height = "auto";
                   e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
                 }}
-                onKeyDown={handleKeyDown}
-                enterKeyHint="send"
-                placeholder={t("chat.ask_placeholder")}
-                aria-label={t("chat.ask_placeholder")}
-                aria-invalid={inputTooLong || undefined}
-                aria-describedby={inputTooLong ? warningId : undefined}
-                disabled={composerFieldDisabled}
                 rows={1}
                 className="min-h-11 max-h-24 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-relaxed text-text placeholder:text-text-tertiary focus:outline-none disabled:opacity-50 lg:min-h-5 lg:py-0 lg:text-sm"
               />
@@ -784,21 +725,9 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
                   aria-label={t("Stop generating")}
                   title={t("Stop generating")}
                 >
-                  <StopCircleIcon
-                    className="h-4 w-4"
-                  />
+                  <StopCircleIcon className="h-4 w-4" />
                 </button>
-              ) : (
-                <button
-                  type="submit"
-                  onPointerDown={preserveComposerFocus}
-                  disabled={composerDisabled || !text || inputTooLong}
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-radius-md bg-action text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 lg:h-9 lg:w-9"
-                  aria-label={t("Send message")}
-                >
-                  <PaperAirplaneIcon className="h-4 w-4" />
-                </button>
-              )}
+              ) : sendButton}
             </form>
 
             {lengthWarning}
@@ -809,7 +738,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({
           </div>
         </div>
       </div>
-      {!compact && latestSources.length > 0 && <ChatSourcePanel sources={latestSources} />}
+      {latestSources.length > 0 && <ChatSourcePanel sources={latestSources} />}
     </div>
   );
 };
