@@ -15,6 +15,7 @@ import {
 import SheetPanel from "@/components/navigation/sheet-panel";
 import SheetHandle from "@/components/navigation/sheet-handle";
 
+import { ToolButton } from "@/components/editor/viewer-parts";
 import { renderMermaidElement } from "../mermaid";
 
 const MIN_ZOOM = 75;
@@ -28,6 +29,8 @@ export function nextMermaidZoom(zoom: number, direction: -1 | 1) {
     Math.max(MIN_ZOOM, zoom + direction * ZOOM_STEP),
   );
 }
+
+const BUTTON = { className: "oghma-mermaid-viewer-button", iconClassName: "", title: undefined };
 
 interface MermaidViewerDialogProps {
   open: boolean;
@@ -56,6 +59,8 @@ export default function MermaidViewerDialog({
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [intrinsicWidth, setIntrinsicWidth] = useState<number | null>(null);
+
+  const zoomBy = (direction: -1 | 1) => setZoom((current) => nextMermaidZoom(current, direction));
 
   const resetView = () => {
     setZoom(MERMAID_FIT_ZOOM);
@@ -111,16 +116,11 @@ export default function MermaidViewerDialog({
           className="flex h-[calc(100dvh-1rem)] w-full max-w-[100rem] flex-col overflow-hidden rounded-radius-lg border border-border-subtle bg-app-page shadow-2xl sm:h-[92dvh]"
           onKeyDown={(event) => {
             if (event.metaKey || event.ctrlKey || event.altKey) return;
-            if (event.key === "+" || event.key === "=") {
-              event.preventDefault();
-              setZoom((current) => nextMermaidZoom(current, 1));
-            } else if (event.key === "-" || event.key === "_") {
-              event.preventDefault();
-              setZoom((current) => nextMermaidZoom(current, -1));
-            } else if (event.key === "0") {
-              event.preventDefault();
-              resetView();
-            }
+            if (event.key === "+" || event.key === "=") zoomBy(1);
+            else if (event.key === "-" || event.key === "_") zoomBy(-1);
+            else if (event.key === "0") resetView();
+            else return;
+            event.preventDefault();
           }}
         >
           <SheetHandle />
@@ -129,47 +129,22 @@ export default function MermaidViewerDialog({
               {title}
             </DialogTitle>
             <div className="flex items-center gap-1" aria-label="Diagram zoom controls">
-              <button
-                type="button"
-                onClick={() => setZoom((current) => nextMermaidZoom(current, -1))}
-                className="oghma-mermaid-viewer-button"
-                aria-label="Zoom out"
-                disabled={zoom === MIN_ZOOM}
-              >
-                <MinusIcon aria-hidden="true" />
-              </button>
+              <ToolButton {...BUTTON} label="Zoom out" icon={MinusIcon} onClick={() => zoomBy(-1)} disabled={zoom === MIN_ZOOM} />
               <output
                 className="w-12 text-center text-xs tabular-nums text-text-tertiary"
                 aria-live="polite"
               >
                 {zoom}%
               </output>
-              <button
-                type="button"
-                onClick={() => setZoom((current) => nextMermaidZoom(current, 1))}
-                className="oghma-mermaid-viewer-button"
-                aria-label="Zoom in"
-                disabled={zoom === MAX_ZOOM}
-              >
-                <PlusIcon aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={resetView}
-                className="oghma-mermaid-viewer-button"
-                aria-label="Reset diagram zoom and position"
+              <ToolButton {...BUTTON} label="Zoom in" icon={PlusIcon} onClick={() => zoomBy(1)} disabled={zoom === MAX_ZOOM} />
+              <ToolButton
+                {...BUTTON}
+                label="Reset diagram zoom and position"
                 title="Reset diagram zoom and position"
-              >
-                <ArrowPathIcon aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="oghma-mermaid-viewer-button"
-                aria-label="Close diagram viewer"
-              >
-                <XMarkIcon aria-hidden="true" />
-              </button>
+                icon={ArrowPathIcon}
+                onClick={resetView}
+              />
+              <ToolButton {...BUTTON} label="Close diagram viewer" icon={XMarkIcon} onClick={onClose} />
             </div>
           </div>
           <div

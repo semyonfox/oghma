@@ -12,6 +12,7 @@ import {
 import { renderMermaidElement } from "../mermaid";
 import { copyText } from "@/lib/clipboard";
 import { IconSwap } from "@/components/icon-swap";
+import { ToolButton } from "@/components/editor/viewer-parts";
 
 const VIEWPORT_PADDING = 16;
 const MIN_VIEWPORT_HEIGHT = 96;
@@ -92,14 +93,6 @@ export default function MermaidInlineViewer({
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const paint = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const { x, y } = translationRef.current;
-    const scale = fitScaleRef.current * (zoomRef.current / 100);
-    canvas.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
-  };
-
   const clampAndPaint = (translation: Point) => {
     const viewport = viewportRef.current;
     const dimensions = dimensionsRef.current;
@@ -113,7 +106,8 @@ export default function MermaidInlineViewer({
         height: dimensions.height * scale,
       },
     );
-    paint();
+    const { x, y } = translationRef.current;
+    if (canvasRef.current) canvasRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
   };
 
   const layout = () => {
@@ -293,15 +287,14 @@ export default function MermaidInlineViewer({
             role="group"
             aria-label="Zoom"
           >
-            <button
-              type="button"
-              onClick={() => changeZoom(zoom - ZOOM_STEP)}
-              aria-label="Zoom diagram out"
+            <ToolButton
+              iconClassName=""
+              label="Zoom diagram out"
               title="Zoom out"
+              icon={MinusIcon}
+              onClick={() => changeZoom(zoom - ZOOM_STEP)}
               disabled={zoom === MIN_ZOOM}
-            >
-              <MinusIcon aria-hidden="true" />
-            </button>
+            />
             <button
               type="button"
               onClick={() => changeZoom(100)}
@@ -311,34 +304,30 @@ export default function MermaidInlineViewer({
             >
               {zoom}%
             </button>
-            <button
-              type="button"
-              onClick={() => changeZoom(zoom + ZOOM_STEP)}
-              aria-label="Zoom diagram in"
+            <ToolButton
+              iconClassName=""
+              label="Zoom diagram in"
               title="Zoom in"
+              icon={PlusIcon}
+              onClick={() => changeZoom(zoom + ZOOM_STEP)}
               disabled={zoom === MAX_ZOOM}
-            >
-              <PlusIcon aria-hidden="true" />
-            </button>
+            />
           </div>
-          <button
-            type="button"
+          <ToolButton
+            iconClassName=""
+            label="View diagram large"
+            title="View large"
+            icon={ArrowsPointingOutIcon}
             onClick={() => window.setTimeout(onExpand, 0)}
             className="oghma-mermaid-inline-expand"
-            aria-label="View diagram large"
-            title="View large"
-          >
-            <ArrowsPointingOutIcon aria-hidden="true" />
-          </button>
-          <button
-            type="button"
+          />
+          <ToolButton
+            iconClassName=""
+            label="Edit diagram source"
+            icon={PencilSquareIcon}
             onClick={onEdit}
             className="oghma-mermaid-inline-edit"
-            aria-label="Edit diagram source"
-            title="Edit diagram source"
-          >
-            <PencilSquareIcon aria-hidden="true" />
-          </button>
+          />
         </div>
       </div>
       <div

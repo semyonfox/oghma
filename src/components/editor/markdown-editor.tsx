@@ -76,6 +76,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
   };
   const draftOwner = file.draftOwner ?? pane;
   const [localContent, setLocalContent] = useState("");
+  const localContentRef = useRef(localContent);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -105,9 +106,22 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
   const [conflicted, setConflicted] = useState(false);
   const baseContent = useRef("");
   const savingContent = useRef<string | null>(null);
-  const enterConflict = () => {
-    conflictRef.current = true;
-    setConflicted(true);
+  const markConflict = (conflict: boolean) => {
+    conflictRef.current = conflict;
+    setConflicted(conflict);
+  };
+  const markDirty = (dirty: boolean) => {
+    isDirtyRef.current = dirty;
+    setIsDirty(dirty);
+  };
+  const showContent = (content: string) => {
+    localContentRef.current = content;
+    setLocalContent(content);
+  };
+  // the server's copy that the next save is checked against
+  const setBase = (content: string, updatedAt: string | undefined) => {
+    baseContent.current = content;
+    baseUpdatedAt.current = updatedAt;
   };
   // debounce timer for draft writes
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -117,9 +131,14 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
   const saveQueued = useRef(false);
   const saveLatest = useRef<(keepMine?: boolean) => void>(() => {});
   const editorMaxWidth = getEditorMaxWidth(editorSize);
+  const cancelTimers = () => {
+    for (const timer of [draftTimer, autosaveTimer]) {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    }
+  };
 
   // keep refs in sync so event listeners always read current values
-  const localContentRef = useRef(localContent);
   useEffect(() => {
     isDirtyRef.current = isDirty;
     localContentRef.current = localContent;
@@ -179,17 +198,14 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
     currentFileId.current = file.fileId;
     setLoaded(false);
     setLoadFailed(false);
-    setIsDirty(false);
-    isDirtyRef.current = false;
+    markDirty(false);
     editRevision.current = 0;
     saveQueued.current = false;
-    baseUpdatedAt.current = undefined;
-    conflictRef.current = false;
-    setConflicted(false);
-    baseContent.current = "";
+    markConflict(false);
+    setBase("", undefined);
 
     let cancelled = false;
-    const stale = currentFileId.current;
+    const isCurrent = () => !cancelled && currentFileId.current === file.fileId;
 
     (async () => {
       // check for an unsaved draft first — restore immediately if it exists
@@ -210,12 +226,10 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         const otherOwner = otherPane?.draftOwner ?? (pane === "A" ? "B" : "A");
         return otherPane?.fileId !== file.fileId || otherOwner === draftOwner;
       }).catch(() => null); // draft read failure is non-fatal
-      if (draft && !cancelled && currentFileId.current === stale) {
-        setLocalContent(draft.content);
-        localContentRef.current = draft.content;
-        isDirtyRef.current = true;
+      if (draft && isCurrent()) {
+        showContent(draft.content);
+        markDirty(true);
         setLoaded(true);
-        setIsDirty(true);
         baseUpdatedAt.current = draft.baseUpdatedAt;
         restoredDraft = draft;
         showingLocalCopy = true;
@@ -223,16 +237,10 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
 
       // try IDB cache for instant display (if no draft)
       if (!restoredDraft) {
-        const cachedContent = await readCachedContent(file.fileId);
-        if (
-          !cancelled &&
-          cachedContent != null &&
-          currentFileId.current === stale
-        ) {
-          setLocalContent(cachedContent.content);
-          localContentRef.current = cachedContent.content;
-          baseContent.current = cachedContent.content;
-          baseUpdatedAt.current = cachedContent.updatedAt;
+        const cached = await readCachedContent(file.fileId);
+        if (cached && isCurrent()) {
+          showContent(cached.content);
+          setBase(cached.content, cached.updatedAt);
           setLoaded(true);
           showingLocalCopy = true;
         }
@@ -240,7 +248,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
 
       // keep whatever local copy is on screen; with nothing to show, offer a retry
       const reportUnreachable = () => {
-        if (cancelled || currentFileId.current !== stale) return;
+        if (!isCurrent()) return;
         if (restoredDraft) notifyRecovery();
         if (!showingLocalCopy) setLoadFailed(true);
       };
@@ -256,12 +264,13 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         return;
       }
       const result = fetched.note;
-      if (!cancelled && !result && currentFileId.current === stale) {
+      if (!isCurrent()) return;
+      if (!result) {
         if (!(await noteIsGone(file.fileId))) {
           reportUnreachable();
           return;
         }
-        if (cancelled || currentFileId.current !== stale) return;
+        if (!isCurrent()) return;
         const survivingFile = dismissUnavailablePane(pane, file.fileId);
         if (pane === "A" && survivingFile !== undefined) {
           router.replace(
@@ -270,48 +279,32 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         }
         return;
       }
-      if (!cancelled && result && currentFileId.current === stale) {
-        flushWriteEditor.current?.();
-        const content = result.content ?? "";
-        if (!restoredDraft && editRevision.current === 0) {
-          baseContent.current = content;
-          baseUpdatedAt.current = result.updatedAt;
-          conflictRef.current = false;
-          setConflicted(false);
-          setLocalContent(content);
-          localContentRef.current = content;
-          setLoaded(true);
-        } else if (content === localContentRef.current) {
-          baseContent.current = content;
-          baseUpdatedAt.current = result.updatedAt;
-          conflictRef.current = false;
-          setConflicted(false);
-          isDirtyRef.current = false;
-          setIsDirty(false);
-          markSynced(file.fileId);
-          if (restoredDraft) await clearDraft(file.fileId, restoredDraft, draftOwner).catch(() => {});
-        } else if (
-          restoredDraft ? restoredDraft.baseUpdatedAt !== result.updatedAt : content !== baseContent.current
-        ) {
-          enterConflict();
-        } else {
-          baseContent.current = content;
-          baseUpdatedAt.current = result.updatedAt;
-          if (restoredDraft) notifyRecovery();
-        }
+      flushWriteEditor.current?.();
+      const content = result.content ?? "";
+      if (!restoredDraft && editRevision.current === 0) {
+        setBase(content, result.updatedAt);
+        markConflict(false);
+        showContent(content);
+        setLoaded(true);
+      } else if (content === localContentRef.current) {
+        setBase(content, result.updatedAt);
+        markConflict(false);
+        markDirty(false);
+        markSynced(file.fileId);
+        if (restoredDraft) await clearDraft(file.fileId, restoredDraft, draftOwner).catch(() => {});
+      } else if (
+        restoredDraft ? restoredDraft.baseUpdatedAt !== result.updatedAt : content !== baseContent.current
+      ) {
+        markConflict(true);
+      } else {
+        setBase(content, result.updatedAt);
+        if (restoredDraft) notifyRecovery();
       }
     })();
 
     return () => {
       cancelled = true;
-      if (draftTimer.current) {
-        clearTimeout(draftTimer.current);
-        draftTimer.current = null;
-      }
-      if (autosaveTimer.current) {
-        clearTimeout(autosaveTimer.current);
-        autosaveTimer.current = null;
-      }
+      cancelTimers();
       if (isDirtyRef.current) {
         writeDraft(currentFileId.current, localContentRef.current, draftOwner, baseUpdatedAt.current).catch(
           () => {},
@@ -336,14 +329,11 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         if (content !== undefined) baseContent.current = content;
         baseUpdatedAt.current = updatedAt;
       } else if (content !== undefined && (!isDirtyRef.current || content === localContentRef.current)) {
-        baseContent.current = content;
-        baseUpdatedAt.current = updatedAt;
-        localContentRef.current = content;
-        setLocalContent(content);
-        conflictRef.current = false;
-        setConflicted(false);
+        setBase(content, updatedAt);
+        showContent(content);
+        markConflict(false);
       } else if (content !== undefined && content !== localContentRef.current) {
-        enterConflict();
+        markConflict(true);
       }
     };
     window.addEventListener("note-content-sync", handler);
@@ -396,7 +386,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         if (currentFileId.current !== file.fileId) return;
         // keep the local text dirty and recoverable; the next deliberate save
         // carries the fresh stamp and wins
-        enterConflict();
+        markConflict(true);
         toast.warning(
           t(
             "This note was saved elsewhere. Save to keep yours, or load theirs.",
@@ -415,20 +405,16 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
     if (currentFileId.current !== file.fileId) return;
     // a broadcast from a later save may already have moved the base on
     if (saved?.updatedAt && (!baseUpdatedAt.current || Date.parse(saved.updatedAt) >= Date.parse(baseUpdatedAt.current))) {
-      baseContent.current = contentToSave;
-      baseUpdatedAt.current = saved.updatedAt;
+      setBase(contentToSave, saved.updatedAt);
     }
     const savedCurrentRevision =
       revisionToSave === editRevision.current &&
       contentToSave === localContentRef.current;
+    markDirty(!savedCurrentRevision);
     if (savedCurrentRevision) {
-      isDirtyRef.current = false;
-      setIsDirty(false);
       markSynced(file.fileId);
       if (savedDraft) await clearDraft(file.fileId, savedDraft, draftOwner).catch(() => {});
     } else {
-      isDirtyRef.current = true;
-      setIsDirty(true);
       markModified(file.fileId);
     }
   };
@@ -436,7 +422,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
   // only Save and Ctrl+S may lift a conflict
   const handleSave = async (keepMine = false) => {
     if (!isDirtyRef.current || !file.fileId) return;
-    if (!baseUpdatedAt.current) enterConflict();
+    if (!baseUpdatedAt.current) markConflict(true);
     if (conflictRef.current && !keepMine) return;
     if (saveInFlight.current) {
       saveQueued.current = true;
@@ -452,20 +438,12 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
         return;
       }
       baseUpdatedAt.current = theirs.updatedAt;
-      conflictRef.current = false;
-      setConflicted(false);
+      markConflict(false);
     }
     const contentToSave = localContentRef.current;
     const revisionToSave = editRevision.current;
     saveQueued.current = false;
-    if (draftTimer.current) {
-      clearTimeout(draftTimer.current);
-      draftTimer.current = null;
-    }
-    if (autosaveTimer.current) {
-      clearTimeout(autosaveTimer.current);
-      autosaveTimer.current = null;
-    }
+    cancelTimers();
 
     setIsSaving(true);
     setSaveError(false);
@@ -550,18 +528,14 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
             };
             const theirs = await fetchNote(file.fileId);
             if (!theirs || !stillCurrent()) return;
-            if (draftTimer.current) clearTimeout(draftTimer.current);
-            if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+            cancelTimers();
             await clearDraft(file.fileId, undefined, draftOwner);
             if (!stillCurrent()) return;
-            baseContent.current = theirs.content ?? "";
-            baseUpdatedAt.current = theirs.updatedAt;
-            localContentRef.current = baseContent.current;
-            setLocalContent(baseContent.current);
-            isDirtyRef.current = false;
-            setIsDirty(false);
-            conflictRef.current = false;
-            setConflicted(false);
+            const content = theirs.content ?? "";
+            setBase(content, theirs.updatedAt);
+            showContent(content);
+            markDirty(false);
+            markConflict(false);
             markSynced(file.fileId);
           }}>{t("Load theirs")}</button>
         </div>
@@ -581,12 +555,10 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
               value={displayContent}
               onChange={(val, programmaticUpdate) => {
                 if (val === localContentRef.current) return;
-                setLocalContent(val);
-                localContentRef.current = val;
+                showContent(val);
                 if (!programmaticUpdate) {
                   editRevision.current += 1;
-                  isDirtyRef.current = true;
-                  setIsDirty(true);
+                  markDirty(true);
                   scheduleDraftWrite(val);
                   scheduleAutosave();
                 }
