@@ -128,7 +128,7 @@
   "marker/config.ts": 6,
   "marker/dispatch.ts": 34,
   "marker/errors.ts": 1,
-  "marker/job-state.ts": 6,
+  "marker/job-state.ts": 8,
   "marker/ocr.ts": 5,
   "marker/output.ts": 6,
   "marker/providers.ts": 21,
