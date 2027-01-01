@@ -200,7 +200,7 @@
   "notes/types/settings.ts": 3,
   "notes/types/tree.ts": 4,
   "notes/upload-events.ts": 1,
-  "notes/utils/file-spec.ts": 3,
+  "notes/utils/file-spec.ts": 4,
   "notes/utils/filter-fields.ts": 1,
   "notes/utils/map-note.ts": 2,
   "notes/utils/markdown.ts": 1,

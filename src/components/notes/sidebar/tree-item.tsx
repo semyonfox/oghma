@@ -28,27 +28,22 @@ import { splitModuleCode } from "@/lib/notes/module-code";
 
 const INDENT_PX = 14;
 
-const FILE_ICONS: Record<FileType, { Icon: typeof DocumentIcon; className: string }> = {
-  note: { Icon: DocumentTextIcon, className: "text-text-tertiary" },
-  pdf: { Icon: DocumentIcon, className: "text-text-tertiary" },
-  image: { Icon: PhotoIcon, className: "text-text-tertiary" },
-  video: { Icon: FilmIcon, className: "text-text-tertiary" },
-  text: { Icon: CodeBracketIcon, className: "text-text-tertiary" },
-  attachment: { Icon: PaperClipIcon, className: "text-text-tertiary" },
+const FILE_ICONS: Record<FileType, typeof DocumentIcon> = {
+  note: DocumentTextIcon,
+  pdf: DocumentIcon,
+  image: PhotoIcon,
+  video: FilmIcon,
+  text: CodeBracketIcon,
+  attachment: PaperClipIcon,
 };
 
 // notes drop their .md, other files keep a muted extension so a PDF and the
 // note extracted from it don't read as the same line twice
 function splitDisplayTitle(title: string, fileType: FileType | null) {
   if (!fileType) return { name: title, extension: "" };
-  const match = /^(.+?)(\.[a-z0-9]{1,8})$/i.exec(title);
-  if (!match) return { name: title, extension: "" };
-  if (fileType === "note") {
-    return match[2].toLowerCase() === ".md"
-      ? { name: match[1], extension: "" }
-      : { name: title, extension: "" };
-  }
-  return { name: match[1], extension: match[2] };
+  const [, name, extension] = /^(.+?)(\.[a-z0-9]{1,8})$/i.exec(title) ?? [];
+  if (!name || (fileType === "note" && extension.toLowerCase() !== ".md")) return { name: title, extension: "" };
+  return { name, extension: fileType === "note" ? "" : extension };
 }
 
 interface TreeItemProps {
@@ -58,7 +53,6 @@ interface TreeItemProps {
   isExpanded: boolean;
   isActive: boolean;
   isSelected: boolean;
-  isDragging: boolean;
   isDraggingOver: boolean;
   isLoading: boolean;
   hasChildren: boolean;
@@ -82,7 +76,6 @@ function TreeItem({
   isExpanded,
   isActive,
   isSelected,
-  isDragging,
   isDraggingOver,
   isLoading,
   hasChildren,
@@ -117,16 +110,16 @@ function TreeItem({
   // course folders read as "CT230  Database Systems I" like the mockups
   const splitTitle = isFolder && !bundle ? splitModuleCode(displayTitle.name) : null;
   const moduleCode = splitTitle?.code ? splitTitle : null;
-  const { Icon: RowIcon, className: rowIconClass } = bundle
-    ? FILE_ICONS.pdf
+  const RowIcon = bundle
+    ? DocumentIcon
     : isFolder
-      ? { Icon: isExpanded ? FolderOpenIcon : FolderIcon, className: "text-text-tertiary" }
+      ? isExpanded ? FolderOpenIcon : FolderIcon
       : FILE_ICONS[fileType ?? "note"];
 
   const topics = nodeData?.topics ?? [];
   const rowIcon = (
     <RowIcon
-      className={`mr-1.5 h-4 w-4 shrink-0 md:h-3.5 md:w-3.5 ${rowIconClass}`}
+      className="mr-1.5 h-4 w-4 shrink-0 text-text-tertiary md:h-3.5 md:w-3.5"
       aria-hidden="true"
     />
   );
@@ -203,7 +196,6 @@ function TreeItem({
               ? "text-text-secondary hover:text-text hover:bg-subtle"
               : ""
           }
-          ${isDragging ? "opacity-40" : ""}
           ${isDraggingOver ? "bg-accent-soft text-accent-soft-text ring-1 ring-inset ring-accent/40" : ""}
         `}
         style={{ paddingLeft: `${pl + 4}px` }}

@@ -4,7 +4,7 @@ import MobileSheet from "@/components/navigation/mobile-sheet";
 
 import { userMessage } from "@/lib/user-message";
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
@@ -50,6 +50,10 @@ function announceTopicsChanged(targets: readonly TagTarget[]) {
   window.dispatchEvent(new CustomEvent(TOPICS_CHANGED_EVENT));
 }
 
+/** null when the note already has the tag, so it isn't saved again */
+const addMissingTag = (content: string, tag: string) =>
+  readTags(content).includes(tag) ? null : addTag(content, tag);
+
 const rowClass = "flex min-h-11 items-center gap-2 rounded-radius-md px-2 md:min-h-8";
 const smallButton =
   "inline-flex min-h-11 items-center rounded-radius-sm px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 md:min-h-6";
@@ -80,6 +84,29 @@ function Checkbox({
       onChange={onChange}
       className="h-4 w-4 shrink-0 accent-accent"
     />
+  );
+}
+
+/** one topic or #tag with its box. count says how many of the chosen files have it */
+function TickRow({
+  label,
+  count,
+  total,
+  marker,
+  children,
+  ...box
+}: ComponentProps<typeof Checkbox> & { count?: number; total?: number; marker?: ReactNode; children?: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <li className={`${rowClass} hover:bg-subtle`}>
+      <Checkbox label={label} {...box} />
+      {marker}
+      <span className="min-w-0 flex-1 break-words text-sm text-text-secondary md:text-[13px]">{label}</span>
+      {count !== undefined && total !== undefined && (
+        <span className="shrink-0 text-xs tabular-nums text-text-tertiary">{t("{count} of {total}", { count, total })}</span>
+      )}
+      {children}
+    </li>
   );
 }
 
@@ -116,26 +143,27 @@ function TopicBlock({
           const ticked = isTicked(choice);
           const suggested = !ticked && choice !== "excluded" ? edit.suggestions[topic.id] : undefined;
           return (
-            <li key={topic.id} className={`${rowClass} hover:bg-subtle`}>
-              <Checkbox
-                state={ticked ? "on" : "off"}
-                disabled={busy}
-                label={topic.name}
-                onChange={() =>
-                  onSave(
-                    ticked
-                      ? untickTopic(edit.choices, topic.id)
-                      : chooseTopic(edit.choices, topic.id, hasMain(topic.id) ? "supporting" : "core"),
-                  )
-                }
-              />
-              {suggested && (
-                <TopicDot
-                  mark={{ mapId: edit.mapId, topicId: topic.id, name: topic.name, topicIndex: index, main: false, suggested: true }}
-                  className="h-2 w-2"
-                />
-              )}
-              <span className="min-w-0 flex-1 break-words text-sm text-text-secondary md:text-[13px]">{topic.name}</span>
+            <TickRow
+              key={topic.id}
+              label={topic.name}
+              state={ticked ? "on" : "off"}
+              disabled={busy}
+              onChange={() =>
+                onSave(
+                  ticked
+                    ? untickTopic(edit.choices, topic.id)
+                    : chooseTopic(edit.choices, topic.id, hasMain(topic.id) ? "supporting" : "core"),
+                )
+              }
+              marker={
+                suggested && (
+                  <TopicDot
+                    mark={{ mapId: edit.mapId, topicId: topic.id, name: topic.name, topicIndex: index, main: false, suggested: true }}
+                    className="h-2 w-2"
+                  />
+                )
+              }
+            >
               {ticked && (
                 <span className="flex shrink-0 rounded-radius-sm bg-subtle p-0.5" role="group" aria-label={topic.name}>
                   {(["core", "supporting"] as const).map((relevance) => (
@@ -178,7 +206,7 @@ function TopicBlock({
                   </button>
                 </span>
               )}
-            </li>
+            </TickRow>
           );
         })}
       </ul>
@@ -205,20 +233,15 @@ function BulkTopicBlock({
           const files = edits.map((edit) => edit.choices);
           const { state, count, total } = bulkTopicState(files, topic.id);
           return (
-            <li key={topic.id} className={`${rowClass} hover:bg-subtle`}>
-              <Checkbox
-                state={state}
-                disabled={busy}
-                label={topic.name}
-                onChange={() => onSave(applyBulkToggle(files, topic.id))}
-              />
-              <span className="min-w-0 flex-1 break-words text-sm text-text-secondary md:text-[13px]">{topic.name}</span>
-              {count > 0 && (
-                <span className="shrink-0 text-xs tabular-nums text-text-tertiary">
-                  {t("{count} of {total}", { count, total })}
-                </span>
-              )}
-            </li>
+            <TickRow
+              key={topic.id}
+              label={topic.name}
+              state={state}
+              disabled={busy}
+              onChange={() => onSave(applyBulkToggle(files, topic.id))}
+              count={count || undefined}
+              total={total}
+            />
           );
         })}
       </ul>
@@ -281,15 +304,15 @@ function TagsSection({
               const count = tagsByNote.filter((tags) => tags.includes(tag)).length;
               const state: BulkState = count === notes.length ? "on" : "mixed";
               return (
-                <li key={tag} className={`${rowClass} hover:bg-subtle`}>
-                  <Checkbox state={state} disabled={disabled} label={`#${tag}`} onChange={() => onToggle(tag, state)} />
-                  <span className="min-w-0 flex-1 break-words text-sm text-text-secondary md:text-[13px]">#{tag}</span>
-                  {notes.length > 1 && (
-                    <span className="shrink-0 text-xs tabular-nums text-text-tertiary">
-                      {t("{count} of {total}", { count, total: notes.length })}
-                    </span>
-                  )}
-                </li>
+                <TickRow
+                  key={tag}
+                  label={`#${tag}`}
+                  state={state}
+                  disabled={disabled}
+                  onChange={() => onToggle(tag, state)}
+                  count={notes.length > 1 ? count : undefined}
+                  total={notes.length}
+                />
               );
             })}
           </ul>
@@ -553,17 +576,9 @@ function TagEditorPanel({
               disabledReason={tagsReason}
               skipped={single ? 0 : loose}
               onToggle={(tag, state) =>
-                writeTags((content) =>
-                  state === "on"
-                    ? removeTag(content, tag)
-                    : readTags(content).includes(tag)
-                      ? null
-                      : addTag(content, tag),
-                )
+                writeTags((content) => (state === "on" ? removeTag(content, tag) : addMissingTag(content, tag)))
               }
-              onAdd={(tag) =>
-                writeTags((content) => (readTags(content).includes(tag) ? null : addTag(content, tag)))
-              }
+              onAdd={(tag) => writeTags((content) => addMissingTag(content, tag))}
             />
           </>
         )}

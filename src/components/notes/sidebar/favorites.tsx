@@ -4,6 +4,7 @@ import { ROOT_ID, type TreeModel } from "@/lib/notes/types/tree";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import { useState } from "react";
+import { toggleSelectedId } from "./selection-utils";
 import SidebarListItem from "./sidebar-list-item";
 import {
   ControlledTreeEnvironment,
@@ -19,34 +20,12 @@ import {
   NOTE_SHARED,
 } from "@/lib/notes/types/meta";
 
-// convert flat tree to react-complex-tree format
+// pinned rows can't be dragged, unlike the main tree's
 function toFavoritesTree(pinnedTree: TreeModel) {
   const result: Record<TreeItemIndex, TreeItem<NoteModel | undefined>> = {};
-
-  const root = pinnedTree.items["root"];
-  if (root) {
-    result["root"] = {
-      index: "root",
-      canMove: false,
-      children: root.children,
-      data: undefined,
-    };
+  for (const [id, item] of Object.entries(pinnedTree.items)) {
+    result[id] = { index: id, canMove: false, children: item.children, data: id === ROOT_ID ? undefined : item.data };
   }
-
-  // Add all other pinned items
-  for (const id in pinnedTree.items) {
-    if (id === "root") continue;
-    const item = pinnedTree.items[id];
-    if (!item) continue;
-
-    result[id] = {
-      index: id,
-      canMove: false,
-      children: item.children,
-      data: item.data,
-    };
-  }
-
   return result;
 }
 
@@ -67,18 +46,8 @@ export function Favorites() {
     },
   };
 
-  const handleToggleExpanded = (item: TreeItem<NoteModel | undefined>) => {
-    const itemId = item.index;
-    if (typeof itemId === "string") {
-      const newExpandedIds = new Set(expandedIds);
-      if (expandedIds.has(itemId)) {
-        newExpandedIds.delete(itemId);
-      } else {
-        newExpandedIds.add(itemId);
-      }
-      setExpandedIds(newExpandedIds);
-    }
-  };
+  const handleToggleExpanded = (item: TreeItem<NoteModel | undefined>) =>
+    setExpandedIds(toggleSelectedId(expandedIds, String(item.index)));
 
   if (!hasPinned) {
     return null;
@@ -107,8 +76,8 @@ export function Favorites() {
             items={treeData}
             getItemTitle={(item) => item.data?.title ?? t("Untitled")}
             viewState={viewState}
-            onExpandItem={(item) => handleToggleExpanded(item)}
-            onCollapseItem={(item) => handleToggleExpanded(item)}
+            onExpandItem={handleToggleExpanded}
+            onCollapseItem={handleToggleExpanded}
             canDragAndDrop={false}
           >
             <Tree
@@ -134,8 +103,7 @@ export function Favorites() {
                       <SidebarListItem
                         onToggle={() => handleToggleExpanded(item)}
                         isExpanded={
-                          typeof item.index === "string" &&
-                          expandedIds.has(item.index)
+                          expandedIds.has(String(item.index))
                         }
                         hasChildren={hasChildren}
                         item={

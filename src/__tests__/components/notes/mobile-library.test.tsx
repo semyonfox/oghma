@@ -98,7 +98,6 @@ vi.mock("@/components/navigation/mobile-sheet", () => ({
 }));
 vi.mock("@/components/notes/mobile-note-actions", () => ({
   default: () => null,
-  mobileActionClass: "mobile-action",
 }));
 vi.mock("@/components/notes/sidebar/use-sidebar-actions", () => ({
   useSidebarActions: () => ({

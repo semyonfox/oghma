@@ -36,14 +36,13 @@ import {
 import { placeDroppedFile } from "@/lib/notes/utils/open-linked-file";
 
 import SaveOfflineButton from "@/components/notes/save-offline-button";
+import { SheetAction } from "@/components/notes/sheet-parts";
 import PaneEmptyState from "./pane-empty-state";
 import { useSourceFile } from "./use-source-file";
 
 const MobileNoteActions = dynamic(
   () => import("@/components/notes/mobile-note-actions"),
 );
-const mobileActionClass =
-  "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-base text-text-secondary hover:bg-subtle";
 const pathSchema = z.object({
   path: z.array(z.object({ id: z.string(), title: z.string().nullable() })),
 });
@@ -288,43 +287,31 @@ const EditorPane: FC<EditorPaneProps> = ({
           title={liveTitle || file.title}
           onClose={() => setMobileActionsOpen(false)}
         >
-          <button
-            type="button"
-            className={mobileActionClass}
-            onClick={() => {
-              setMobileActionsOpen(false);
-              openRightPanelTab("meta");
-            }}
-          >
-            <RectangleGroupIcon className="h-5 w-5" aria-hidden="true" />
-            {t("Details")}
-          </button>
-          <button
-            type="button"
-            className={mobileActionClass}
-            onClick={() => {
-              setMobileActionsOpen(false);
-              openRightPanelTab("tasks");
-            }}
-          >
-            <ClipboardDocumentCheckIcon
-              className="h-5 w-5"
-              aria-hidden="true"
-            />
-            {t("Tasks")}
-          </button>
+          {([
+            ["meta", RectangleGroupIcon, t("Details")],
+            ["tasks", ClipboardDocumentCheckIcon, t("Tasks")],
+          ] as const).map(([tab, icon, label]) => (
+            <SheetAction
+              key={tab}
+              icon={icon}
+              onClick={() => {
+                setMobileActionsOpen(false);
+                openRightPanelTab(tab);
+              }}
+            >
+              {label}
+            </SheetAction>
+          ))}
           {sourceFile && (
-            <button
-              type="button"
-              className={mobileActionClass}
+            <SheetAction
+              icon={DocumentIcon}
               onClick={() => {
                 setMobileActionsOpen(false);
                 router.push(`/notes/${sourceFile.fileId}`);
               }}
             >
-              <DocumentIcon className="h-5 w-5" aria-hidden="true" />
               {sourceFile.fileType === "pdf" ? t("Open original PDF") : t("Open original file")}
-            </button>
+            </SheetAction>
           )}
           {file.fileType === "note" && (
             <SaveOfflineButton noteId={file.fileId} presentation="row" />
