@@ -7,7 +7,6 @@ import MarkdownEditor from "./markdown-editor";
 import ImageViewer from "./image-viewer";
 import VideoViewer from "./video-viewer";
 import AttachmentViewer from "./attachment-viewer";
-import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 // pdfjs-dist uses browser-only APIs (DOMMatrix) at module scope,
@@ -20,7 +19,6 @@ interface FileRendererProps {
 }
 
 function Viewer({ pane, file }: FileRendererProps) {
-  const { t } = useI18n();
   switch (file.fileType) {
     case "note":
       return <MarkdownEditor pane={pane} file={file} />;
@@ -33,17 +31,6 @@ function Viewer({ pane, file }: FileRendererProps) {
     case "text":
     case "attachment":
       return <AttachmentViewer key={`${file.fileId}:${file.sourcePath}:${file.fileType}`} file={file} />;
-    default:
-      return (
-        <div className="w-full h-full flex items-center justify-center text-text-tertiary">
-          <div className="text-center">
-            <ExclamationTriangleIcon className="w-12 h-12 mb-4 text-error-700 dark:text-error-400 mx-auto" />
-            <p className="text-sm font-semibold text-error-700 dark:text-error-400">
-              {t("file_renderer.unsupported_type")}
-            </p>
-          </div>
-        </div>
-      );
   }
 }
 
