@@ -86,7 +86,8 @@ How the ports were checked: each PR ran `npm run lint:all` (ESLint, i18n audit, 
 - **Rerank settings stay.** The unused rerank modules were deleted, but the `RERANK_*` entries in the env templates, the e2e workflow and `ai-config.ts` were left alone. Nothing reranks search results.
 - **Proxy matcher cleanup moved.** #632 kept the matchers for `/api/extract` and `/api/import-export` because those routes still existed; #633 and #634 deleted the routes and their matchers.
 - **Dev's newer work won where it overlapped.** #612's 30-day purge of deleted accounts replaced the branch's open hard-delete item, #623's lock-conflict retry stayed in the migration runner, `dev`'s `expectedUpdatedAt` 409 now runs under the new row lock, and `dev`'s 8 MiB vault export parts were kept.
-- **Held back for a device test.** The Android sign-in cleanup (`api`, `contracts`, `oauth`) and the theme rewrite sit on the App Link path that shipped on 2026-10-15 and hasn't been tested on a phone.
+- **Held back for a device test.** The Android sign-in cleanup (`api`, `contracts`, `oauth`) sits on the App Link path that shipped on 2026-10-15 and hasn't been tested on a phone.
+- **Android theme code removed on 2027-01-01.** It was held back with the sign-in cleanup. An x86_64 build was checked on an Android 16 emulator, not a physical phone. The loading screen followed the phone in light and dark, both on a new install and on 0.1.2 upgraded through 0.1.10 with old saved themes written in by hand. A dark website theme still took over from a light phone. Nobody was signed in.
 - **Product calls left as `dev` had them.** The branch's 180/365-day calendar feed window was dropped, so the feed keeps every dated assignment. The branch's automatic retry after a source-changed study-map failure was dropped, so those still need a manual retry.
 
 ## Decisions still open

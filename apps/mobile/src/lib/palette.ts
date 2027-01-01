@@ -1,6 +1,3 @@
-export const themePreferenceValues = ["system", "light", "dark"] as const;
-export type ThemePreference = (typeof themePreferenceValues)[number];
-
 import { StyleSheet } from "react-native";
 
 // Atlas design system. Values mirror the tokens at the top of src/app/globals.css.
@@ -8,7 +5,6 @@ export type Palette = {
   background: string;
   surface: string;
   surfaceElevated: string;
-  sidebar: string;
   input: string;
   text: string;
   muted: string;
@@ -17,12 +13,8 @@ export type Palette = {
   accent: string;
   action: string;
   actionPressed: string;
-  accentHover: string;
   accentSoft: string;
   border: string;
-  borderSubtle: string;
-  borderStrong: string;
-  selected: string;
   success: string;
   successSoft: string;
   error: string;
@@ -56,7 +48,6 @@ export const lightPalette: Palette = {
   background: "#FBFBFC",
   surface: "#FFFFFF",
   surfaceElevated: "#F3F4F6",
-  sidebar: "#F3F4F6",
   input: "#FFFFFF",
   text: "#15171C",
   muted: "#40444D",
@@ -65,12 +56,8 @@ export const lightPalette: Palette = {
   accent: "#2453C6",
   action: "#2453C6",
   actionPressed: "#1C409C",
-  accentHover: "#1C409C",
   accentSoft: "#E9EFFC",
   border: "#E3E5E8",
-  borderSubtle: "#E9EBEE",
-  borderStrong: "#CDD1D8",
-  selected: "#FFFFFF",
   success: "#276F21",
   successSoft: "#F0F7EE",
   error: "#B42318",
@@ -92,7 +79,6 @@ export const darkPalette: Palette = {
   background: "#111214",
   surface: "#16171A",
   surfaceElevated: "#1C1D21",
-  sidebar: "#0E0F11",
   input: "#18191C",
   text: "#ECECEE",
   muted: "#C9CACF",
@@ -102,12 +88,8 @@ export const darkPalette: Palette = {
   accent: "#8EAEF6",
   action: "#ECECEE",
   actionPressed: "#FFFFFF",
-  accentHover: "#B9CCF9",
   accentSoft: "#24262B",
   border: "#2A2C31",
-  borderSubtle: "#222328",
-  borderStrong: "#3A3D43",
-  selected: "#24262B",
   success: "#8DBF84",
   successSoft: "rgba(141, 191, 132, 0.12)",
   error: "#F08A7E",
@@ -128,12 +110,6 @@ export const darkPalette: Palette = {
 
 export function createStyles(colors: Palette) {
   return StyleSheet.create({
-    actions: {
-      flexDirection: "row",
-      alignItems: "center",
-      flexWrap: "wrap",
-      gap: 12,
-    },
     screen: { flex: 1, backgroundColor: colors.background },
     content: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32, gap: 16 },
     row: { flexDirection: "row", alignItems: "center", gap: 12 },
