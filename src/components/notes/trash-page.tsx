@@ -72,16 +72,9 @@ function expiryTone(days: number) {
   return "border-border-subtle bg-subtle text-text-tertiary";
 }
 
-function notifyTrashChanged() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event(TRASH_CHANGE_EVENT));
-  }
-}
+type TrashAction = "restore" | "delete" | "empty";
 
-async function requestTrashAction(
-  action: "restore" | "delete" | "empty",
-  id?: string,
-) {
+async function requestTrashAction(action: TrashAction, id?: string) {
   const response = await fetch("/api/trash", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -144,40 +137,34 @@ export default function TrashPage() {
     loadItemsOnMount();
   }, []);
 
-  const focusAfterRemoval = (itemId: string) => {
-    const itemIndex = items.findIndex((item) => item.id === itemId);
-    const nextItem = items[itemIndex + 1] ?? items[itemIndex - 1];
-
-    window.requestAnimationFrame(() => {
-      if (nextItem) {
-        restoreButtonRefs.current.get(nextItem.id)?.focus();
-        return;
-      }
-      headingRef.current?.focus();
-    });
-  };
-
-  const handleRestore = async (item: TrashRoot) => {
-    const itemTitle = item.title || t("Untitled");
-    setBusyId(item.id);
+  /** without an item it acts on everything in Trash */
+  const runAction = async (action: TrashAction, label: string, item?: TrashRoot) => {
+    const message = item ? `${label}: ${item.title || t("Untitled")}` : label;
+    const itemIndex = items.findIndex((entry) => entry === item);
+    const nextItem = item && (items[itemIndex + 1] ?? items[itemIndex - 1]);
+    setBusyId(item?.id ?? "empty");
     const run = async () => {
-      await requestTrashAction("restore", item.id);
-      setItems((current) => current.filter((entry) => entry.id !== item.id));
-      await refreshTree();
-      setStatusMessage(`${t("Restore")}: ${itemTitle}`);
-      toast.success(`${t("Restore")}: ${itemTitle}`);
-      notifyTrashChanged();
-      focusAfterRemoval(item.id);
+      await requestTrashAction(action, item?.id);
+      setItems((current) => item ? current.filter((entry) => entry.id !== item.id) : []);
+      if (action === "restore") await refreshTree();
+      setStatusMessage(message);
+      toast.success(message);
+      window.dispatchEvent(new Event(TRASH_CHANGE_EVENT));
+      window.requestAnimationFrame(() => {
+        if (nextItem) restoreButtonRefs.current.get(nextItem.id)?.focus();
+        else headingRef.current?.focus();
+      });
     };
     await run()
-      .catch((restoreError: unknown) => {
-        console.error("Failed to restore trash item:", restoreError);
+      .catch((error: unknown) => {
+        console.error(`Trash ${action} failed:`, error);
         toast.error(t("Could not complete that action. Please try again."));
         // another tab may have restored or purged it; show what is left
         void loadItems();
       })
       .finally(() => {
         setBusyId(null);
+        setPendingAction(null);
       });
   };
 
@@ -200,58 +187,11 @@ export default function TrashPage() {
       });
   };
 
-  const confirmPendingAction = async () => {
-    if (!pendingAction) return;
-
-    if (pendingAction.kind === "empty") {
-      setBusyId("empty");
-      const attempt = async () => {
-        await requestTrashAction("empty");
-        setItems([]);
-        setStatusMessage(t("Empty Trash"));
-        toast.success(t("Empty Trash"));
-        notifyTrashChanged();
-        window.requestAnimationFrame(() => headingRef.current?.focus());
-      };
-      await attempt()
-        .catch((emptyError: unknown) => {
-          console.error("Failed to empty trash:", emptyError);
-          toast.error(t("Could not complete that action. Please try again."));
-          void loadItems();
-        })
-        .finally(() => {
-          setBusyId(null);
-          setPendingAction(null);
-        });
-      return;
-    }
-
-    const { item } = pendingAction;
-    const itemTitle = item.title || t("Untitled");
-    setBusyId(item.id);
-    const run = async () => {
-      await requestTrashAction("delete", item.id);
-      setItems((current) => current.filter((entry) => entry.id !== item.id));
-      setStatusMessage(`${t("Delete permanently")}: ${itemTitle}`);
-      toast.success(`${t("Delete permanently")}: ${itemTitle}`);
-      notifyTrashChanged();
-      focusAfterRemoval(item.id);
-    };
-    await run()
-      .catch((deleteError: unknown) => {
-        console.error("Failed to permanently delete trash item:", deleteError);
-        toast.error(t("Could not complete that action. Please try again."));
-        void loadItems();
-      })
-      .finally(() => {
-        setBusyId(null);
-        setPendingAction(null);
-      });
-  };
-
   const isMutating = busyId !== null;
   const pendingItem = pendingAction?.kind === "delete" ? pendingAction.item : null;
   const pendingItemTitle = pendingItem?.title || t("Untitled");
+  const confirmLabel = pendingAction?.kind === "empty" ? t("Empty Trash") : t("Delete permanently");
+  const pendingCount = pendingItem?.descendantCount ?? items.length;
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-background" aria-labelledby="trash-heading">
@@ -413,7 +353,7 @@ export default function TrashPage() {
                           }
                         }}
                         type="button"
-                        onClick={() => void handleRestore(item)}
+                        onClick={() => void runAction("restore", t("Restore"), item)}
                         disabled={isMutating}
                         aria-label={`${t("Restore")}: ${itemTitle}`}
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-radius-md bg-action px-3 text-sm sm:min-h-8 sm:px-2.5 font-semibold text-on-action transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-50"
@@ -473,25 +413,16 @@ export default function TrashPage() {
             </div>
 
             <Description as="div" className="mt-4 space-y-2 text-sm leading-6 text-text-secondary">
-              {pendingAction?.kind === "empty" ? (
-                <>
-                  <p className="font-medium text-text-secondary">
-                    {t("Contains {count} items", { count: items.length })}
-                  </p>
-                  <p>{t("All items in Trash will be permanently deleted. This cannot be undone.")}</p>
-                </>
-              ) : (
-                <>
-                  {pendingItem?.isFolder && pendingItem.descendantCount > 0 && (
-                    <p className="font-medium text-text-secondary">
-                      {t("Contains {count} items", {
-                        count: pendingItem.descendantCount,
-                      })}
-                    </p>
-                  )}
-                  <p>{t("This item will be permanently deleted. This cannot be undone.")}</p>
-                </>
+              {(!pendingItem || (pendingItem.isFolder && pendingCount > 0)) && (
+                <p className="font-medium text-text-secondary">
+                  {t("Contains {count} items", { count: pendingCount })}
+                </p>
               )}
+              <p>
+                {pendingItem
+                  ? t("This item will be permanently deleted. This cannot be undone.")
+                  : t("All items in Trash will be permanently deleted. This cannot be undone.")}
+              </p>
               <div aria-live="polite">
                 {showingNotes !== null && showingNotes.length > 0 && (
                   <div className="rounded-radius-md border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-warning-700 dark:text-warning-300">
@@ -521,15 +452,11 @@ export default function TrashPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void confirmPendingAction()}
+                onClick={() => void runAction(pendingItem ? "delete" : "empty", confirmLabel, pendingItem ?? undefined)}
                 disabled={isMutating || showingNotes === null}
                 className="min-h-11 rounded-radius-md bg-error-600 px-3 text-sm font-semibold text-text-on-primary transition-colors hover:bg-error-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:opacity-50"
               >
-                {isMutating
-                  ? t("Loading...")
-                  : pendingAction?.kind === "empty"
-                    ? t("Empty Trash")
-                    : t("Delete permanently")}
+                {isMutating ? t("Loading...") : confirmLabel}
               </button>
             </div>
           </DialogPanel>

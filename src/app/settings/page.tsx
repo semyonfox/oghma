@@ -603,7 +603,6 @@ export default function SettingsPage() {
                   </div>
                 ) : (
                   <CourseVisibilityManager
-                    inline
                     items={courseVisibilityItems}
                     onToggleCourse={handleSetCourseVisibility}
                     onRestoreAll={handleRestoreArchivedCourses}
