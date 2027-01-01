@@ -99,6 +99,24 @@ function documentBundleJoin() {
   `;
 }
 
+const childColumns = () => database`
+  ti.note_id as id,
+  n.title,
+  n.is_folder as "isFolder",
+  ti.is_expanded as "isExpanded",
+  n.s3_key as "s3Key",
+  (SELECT a.mime_type FROM app.attachments a
+   WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
+   LIMIT 1) as "mimeType",
+  n.pinned,
+  bundle.pdf_id as "bundlePdfId",
+  bundle.note_id as "bundleNoteId",
+  n.updated_at as "updatedAt",
+  n.edited_at as "editedAt",
+  CASE WHEN n.is_folder AND n.canvas_module_id IS NOT NULL
+    THEN n.canvas_module_position END as "modulePosition"
+`;
+
 /**
  * GET /api/tree/children?parent_id=<uuid>
  *
@@ -140,22 +158,7 @@ export const GET = withErrorHandler(async (request) => {
     // "IS NULL" or "= $2::uuid" in the same template branch.
     const rows = parentId
       ? await database<TreeChildRow[]>`
-          SELECT
-            ti.note_id as id,
-            n.title,
-            n.is_folder as "isFolder",
-            ti.is_expanded as "isExpanded",
-            n.s3_key as "s3Key",
-            (SELECT a.mime_type FROM app.attachments a
-             WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
-             LIMIT 1) as "mimeType",
-            n.pinned,
-            bundle.pdf_id as "bundlePdfId",
-            bundle.note_id as "bundleNoteId",
-            n.updated_at as "updatedAt",
-            n.edited_at as "editedAt",
-            CASE WHEN n.is_folder AND n.canvas_module_id IS NOT NULL
-              THEN n.canvas_module_position END as "modulePosition"
+          SELECT ${childColumns()}
           FROM app.tree_items ti
           JOIN app.notes n ON ti.note_id = n.note_id
           ${documentBundleJoin()}
@@ -165,22 +168,7 @@ export const GET = withErrorHandler(async (request) => {
           ORDER BY n.title ASC
         `
       : await database<TreeChildRow[]>`
-          SELECT
-            ti.note_id as id,
-            n.title,
-            n.is_folder as "isFolder",
-            ti.is_expanded as "isExpanded",
-            n.s3_key as "s3Key",
-            (SELECT a.mime_type FROM app.attachments a
-             WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
-             LIMIT 1) as "mimeType",
-            n.pinned,
-            bundle.pdf_id as "bundlePdfId",
-            bundle.note_id as "bundleNoteId",
-            n.updated_at as "updatedAt",
-            n.edited_at as "editedAt",
-            CASE WHEN n.is_folder AND n.canvas_module_id IS NOT NULL
-              THEN n.canvas_module_position END as "modulePosition",
+          SELECT ${childColumns()},
             -- the Topics view needs a study map with something in it, matched the way the Tags view does
             (n.is_folder AND EXISTS (
               SELECT 1 FROM app.study_maps map

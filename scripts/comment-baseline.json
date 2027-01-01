@@ -115,7 +115,7 @@
   "src/app/api/canvas/download/route.ts": 2,
   "src/app/api/canvas/import/route.ts": 5,
   "src/app/api/canvas/status/route.ts": 28,
-  "src/app/api/canvas/sync/route.ts": 9,
+  "src/app/api/canvas/sync/route.ts": 10,
   "src/app/api/canvas/token-state/route.ts": 2,
   "src/app/api/chat/actions/[id]/route.ts": 1,
   "src/app/api/chat/generations/[id]/cancel/route.ts": 7,
