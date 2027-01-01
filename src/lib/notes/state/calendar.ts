@@ -237,8 +237,8 @@ const useCalendarStore = create<CalendarState>()(
         try {
           const res = await fetch(`/api/quiz/exams/${id}`, { method: "DELETE" });
           if (!res.ok) return false;
-          examFetchSequence += 1;
           set((state) => ({ exams: state.exams.filter((exam) => exam.id !== id) }));
+          void get().fetchExams();
           void replanStudy();
           return true;
         } catch {
