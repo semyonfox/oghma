@@ -210,7 +210,7 @@ export function buildFlowSvg({
           key={`source-${source.ref}`}
           d={geometry.d}
           fill="none"
-          stroke="var(--color-ai-500)"
+          stroke="var(--color-primary-500)"
           strokeWidth={2.2}
           strokeDasharray="2 5"
           strokeLinecap="round"
