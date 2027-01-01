@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useImperativeHandle, type Ref } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   setSettings: vi.fn(),
   failDraftWrite: false,
   pendingBlurContent: "",
+  unreportedContent: "",
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => mocks.router }));
@@ -28,7 +30,12 @@ vi.mock("next/dynamic", () => ({
       value: string;
       onChange: (value: string, programmatic: boolean) => void;
       onSave: () => void;
+      flushRef: Ref<() => void>;
     }) {
+      useImperativeHandle(props.flushRef, () => () => {
+        if (mocks.unreportedContent) props.onChange(mocks.unreportedContent, false);
+        mocks.unreportedContent = "";
+      });
       return (
         <textarea
           aria-label="content"
@@ -143,6 +150,7 @@ describe("markdown editor recovery ownership", () => {
     mocks.cache.clear();
     mocks.failDraftWrite = false;
     mocks.pendingBlurContent = "";
+    mocks.unreportedContent = "";
     mocks.fetchNote.mockResolvedValue({
       content: "server",
       updatedAt: "2026-01-01T00:00:00Z",
@@ -173,6 +181,20 @@ describe("markdown editor recovery ownership", () => {
         expectedUpdatedAt: "2026-01-01T00:00:00Z",
       }),
     );
+  });
+
+  it.each([
+    ["closing the page", () => window.dispatchEvent(new Event("pagehide"))],
+    ["leaving the note", cleanup],
+  ])("%s keeps typing the editor has not reported yet", async (_how, leave) => {
+    const view = render(<MarkdownEditor pane="A" file={file} />);
+    await waitFor(() => expect(view.getByRole("textbox")).toBeTruthy());
+    mocks.unreportedContent = "last words";
+    await act(async () => {
+      leave();
+      await waitForDraftWrites();
+    });
+    expect(await readDraft(file.fileId, "A", () => true)).toMatchObject({ content: "last words" });
   });
 
   it("saves to the server when local draft storage is unavailable", async () => {

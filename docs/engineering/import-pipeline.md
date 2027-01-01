@@ -210,11 +210,18 @@ variable.
   durable job UUID; the worker validates the bound v1 result object and marks
   the Canvas import complete only after note/chunk/vector writes succeed.
   `MARKER_SERVERLESS_DISPATCH_ENABLED=false` pauses existing dispatch without
-  deleting its state. Observation of an ambiguous job ends when
-  `MARKER_RESULT_GRACE_SECONDS` runs out or five minutes after the signed result
-  URL expires, whichever comes first; a RunPod job still pending then is
-  cancelled at RunPod before the row fails. Its RunPod `ttl` is capped at
+  deleting its state. Observation of an ambiguous job ends when its wait runs
+  out or five minutes after the signed result URL expires, whichever comes
+  first. The wait is `VAST_MARKER_WORKER_TIMEOUT_MS` from the lost connection on
+  Vast and `MARKER_RESULT_GRACE_SECONDS` on RunPod. A RunPod job still pending
+  then is cancelled at RunPod before the row fails. Its RunPod `ttl` is capped at
   `MARKER_SERVERLESS_URL_TTL_SECONDS`.
+- A failed upload can be started again from the PDF viewer, on the same note and
+  stored file. The first press moves the ingestion row out of `failed`, so a
+  second press starts nothing. A stored result from an earlier attempt is used
+  before a new conversion is paid for. Until someone presses it, a Vast result
+  that lands while its upload URL is valid is still used. Canvas files retry
+  through their import.
 - Replacing or cancelling a Canvas job cancels its queued file, retry, and
   Marker state transactionally. A GPU conversion already in flight cannot be
   unsent and may still write its signed result object. Cancellation wins before

@@ -2,6 +2,7 @@
 
 import { FC, useState, useRef, useEffect, useLayoutEffect, useMemo, useId } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { FileSpec } from "@/lib/notes/state/layout";
 import useLayoutStore from "@/lib/notes/state/layout";
 import useMediaQuery from "@/lib/hooks/use-media-query";
@@ -144,7 +145,8 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const setPaneA = useLayoutStore((state) => state.setPaneA);
   const setPaneB = useLayoutStore((state) => state.setPaneB);
-  const extraction = useFileExtraction(data ? undefined : file.fileId);
+  const { extraction, retry } = useFileExtraction(data ? undefined : file.fileId);
+  const [retrying, setRetrying] = useState(false);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageList, setPageList] = useState<HTMLDivElement | null>(null);
   const pageCountId = useId();
@@ -374,7 +376,7 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
         <div className="border-b border-border-subtle bg-background px-4 py-2 text-xs text-text-secondary" role="status">
           {extraction.status === "pending" || extraction.status === "processing" ? (
             <p>
-              {t("Creating an editable note from this PDF. It will appear in a folder with the original PDF.")}
+              {t("Creating an editable note from this PDF. This can take up to 20 minutes, and you can carry on working.")}
             </p>
           ) : extraction.extractedNote ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -392,15 +394,34 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
               </button>
             </div>
           ) : (
-            <p>
-              {extraction.problem === "unreadable"
-                ? t("This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.")
-                : extraction.problem === "too_large"
-                ? t("This PDF is too large for its text to be read. The original PDF is still available.")
-                : extraction.status === "failed"
-                ? t("Text extraction failed. The original PDF is still available.")
-                : t("No editable note is available. The original PDF is still available.")}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <p>
+                {extraction.problem === "unreadable"
+                  ? t("This PDF is damaged or locked with a password, so its text could not be read. Save an unlocked copy and upload that.")
+                  : extraction.problem === "too_large"
+                  ? t("This PDF is too large for its text to be read. The original PDF is still available.")
+                  : extraction.status === "failed"
+                  ? t("Text extraction failed. The original PDF is still available.")
+                  : t("No editable note is available. The original PDF is still available.")}
+              </p>
+              {extraction.canRetry && (
+                <button
+                  type="button"
+                  disabled={retrying}
+                  onClick={async () => {
+                    setRetrying(true);
+                    const outcome = await retry();
+                    setRetrying(false);
+                    if (outcome !== "started") {
+                      toast.error(t(outcome === "limited" ? "Too many uploads. Try again later." : "error.something_went_wrong"));
+                    }
+                  }}
+                  className="min-h-11 rounded-radius-md px-3 font-semibold text-accent hover:bg-subtle disabled:opacity-50"
+                >
+                  {t("Try again")}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

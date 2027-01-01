@@ -244,7 +244,7 @@ function CourseVisibilityManager({
       <CourseVisibilitySection
         items={grouped.active}
         label={t("Active")}
-        emptyLabel={t("No active courses match this search.")}
+        emptyLabel={query.trim() ? t("No active courses match this search.") : t("No courses found")}
         actionLabel={t("Archive")}
         actionAriaLabel={(course) => t("Archive {course}", { course })}
         actionClassName="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-soft-text transition-colors hover:bg-subtle-hover disabled:cursor-not-allowed disabled:opacity-50"
@@ -256,7 +256,7 @@ function CourseVisibilityManager({
       <CourseVisibilitySection
         items={grouped.archived}
         label={t("Archived")}
-        emptyLabel={t("No archived courses match this search.")}
+        emptyLabel={query.trim() ? t("No archived courses match this search.") : t("No courses found")}
         actionLabel={t("Restore")}
         actionAriaLabel={(course) => t("Restore {course}", { course })}
         actionClassName="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-text-secondary transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"

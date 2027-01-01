@@ -52,7 +52,11 @@ const createCacheInterface = (dbName: 'ui' | 'note') => ({
     },
     setItem: async <T = unknown>(key: string, value: T): Promise<void> => {
         const db = await getDb(dbName);
-        await db.put('data', value, key);
+        const tx = db.transaction('data', 'readwrite');
+        const put = tx.store.put(value, key);
+        // commit now: a closing page is gone before the browser commits by itself
+        tx.commit();
+        await Promise.all([put, tx.done]);
     },
     removeItem: async (key: string): Promise<void> => {
         const db = await getDb(dbName);

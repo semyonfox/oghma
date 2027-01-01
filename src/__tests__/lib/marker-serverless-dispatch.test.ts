@@ -177,6 +177,20 @@ describe("Marker durable dispatch limits", () => {
     expect(mocks.enqueueMarkerFailureJob).not.toHaveBeenCalled();
   });
 
+  it.each([[14, 0], [16, 1]])("after %i minutes without a Vast answer, fails the job %i times", async (minutes, failures) => {
+    process.env.MARKER_RESULT_GRACE_SECONDS = "43200";
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    mocks.sql.mockResolvedValue([{
+      ...exhaustedJob, status: "awaiting_result", dispatch_attempts: 1, error: "Vast worker transport failed",
+      started_at: at(-30 * 60_000), result_url_expires_at: at(30 * 60_000), updated_at: at(-minutes * 60_000),
+    }]);
+
+    await dispatchMarkerJob(exhaustedJob.callback_id).finally(() => delete process.env.MARKER_RESULT_GRACE_SECONDS);
+
+    expect(mocks.enqueueMarkerFailureJob).toHaveBeenCalledTimes(failures);
+    expect(mocks.requestVastEndpoint).not.toHaveBeenCalled();
+  });
+
   it("honours the stored URL expiry over the currently configured TTL", async () => {
     const awaitingResult = {
       ...exhaustedJob,

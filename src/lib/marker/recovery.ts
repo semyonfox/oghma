@@ -2,6 +2,7 @@ import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
 import { markerDispatchEnabled, positiveIntEnv } from "@/lib/marker/config";
 import { errorMessage } from "@/lib/marker/job-state";
+import { recoverLateResults } from "@/lib/marker/retry";
 import {
   enqueueMarkerCompletionJob,
   enqueueMarkerDispatchJob,
@@ -100,6 +101,8 @@ export async function recoverMarkerDispatchJobs(limit = 50): Promise<number> {
     }
   }
 
+  const lateResults = await recoverLateResults(limit);
+
   const completionRows = (await sql`
     WITH candidates AS (
       SELECT callback_id
@@ -164,5 +167,5 @@ export async function recoverMarkerDispatchJobs(limit = 50): Promise<number> {
       `;
     }
   }
-  return dispatchRows.length + staleDispatchRows.length + awaitingRows.length + completionRows.length;
+  return dispatchRows.length + staleDispatchRows.length + awaitingRows.length + lateResults + completionRows.length;
 }

@@ -1330,7 +1330,7 @@
   "Edit task": "Aufgabe bearbeiten",
   "Task updated": "Aufgabe aktualisiert",
   "Task created": "Aufgabe erstellt",
-  "Creating an editable note from this PDF. It will appear in a folder with the original PDF.": "Aus diesem PDF wird eine bearbeitbare Notiz erstellt. Sie erscheint im selben Ordner wie das Original-PDF.",
+  "Creating an editable note from this PDF. This can take up to 20 minutes, and you can carry on working.": "Aus diesem PDF wird eine bearbeitbare Notiz erstellt. Das kann bis zu 20 Minuten dauern, und du kannst weiterarbeiten.",
   "Editable extracted text is ready. Check it against the original PDF.": "Der extrahierte Text ist als bearbeitbare Notiz bereit. Vergleichen Sie ihn mit dem Original-PDF.",
   "Open extracted note beside PDF": "Extrahierte Notiz neben dem PDF öffnen",
   "Open extracted note": "Extrahierte Notiz öffnen",

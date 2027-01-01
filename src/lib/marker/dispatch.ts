@@ -29,7 +29,10 @@ function maxDispatchAttempts(): number {
   return 2;
 }
 
-function resultGraceSeconds(): number {
+function resultWaitSeconds(job: MarkerJobRow): number {
+  // Vast cannot say what became of one job, so wait as long as any conversion
+  // may run. the longest real one took 849 s of this
+  if (job.provider === "vast") return positiveIntEnv("VAST_MARKER_WORKER_TIMEOUT_MS", 15 * 60 * 1_000) / 1_000;
   // An HTTP timeout is ambiguous: the GPU may still be converting and will
   // upload its stable result after the caller has given up. Favor one paid
   // execution over automatic redispatch; an absent result becomes an explicit
@@ -148,7 +151,7 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
     const updatedAt = new Date(existing.updated_at).getTime();
     if (
       Number.isFinite(updatedAt) &&
-      Date.now() - updatedAt >= resultGraceSeconds() * 1_000
+      Date.now() - updatedAt >= resultWaitSeconds(existing) * 1_000
     ) {
       // cancel first: a job still queued at RunPod would otherwise be paid
       // for and its upload ignored. cancelling an already finished job is a
@@ -158,7 +161,7 @@ export async function dispatchMarkerJob(callbackId: string): Promise<void> {
         existing,
         "waiting for result",
         new Error(existing.error ??
-          `Marker result was not observed within ${resultGraceSeconds()} seconds`),
+          `Marker result was not observed within ${resultWaitSeconds(existing)} seconds`),
       );
       return;
     }

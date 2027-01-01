@@ -381,6 +381,22 @@ describe("PDFViewer page rendering", () => {
     expect(screen.queryByRole("button", { name: /Open extracted note/ })).toBeNull();
   });
 
+  it("starts a failed conversion again and goes back to waiting", async () => {
+    let status = "failed";
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") status = "pending";
+      return { ok: true, status: 200, json: async () => ({ status, canRetry: status === "failed" }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PDFViewer pane="A" file={{ fileId: "source-1", fileType: "pdf", sourcePath: "notes/lecture.pdf" }} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText(/Creating an editable note/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body).toBe('{"noteId":"source-1"}');
+  });
+
   it.each([400, 401, 404])(
     "stops polling and clears stale extraction progress after HTTP %i",
     async (status) => {
