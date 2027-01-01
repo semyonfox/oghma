@@ -452,7 +452,9 @@ export default function TrashPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void runAction(pendingItem ? "delete" : "empty", confirmLabel, pendingItem ?? undefined)}
+                onClick={() => {
+                  if (pendingAction) void runAction(pendingAction.kind, confirmLabel, pendingItem ?? undefined);
+                }}
                 disabled={isMutating || showingNotes === null}
                 className="min-h-11 rounded-radius-md bg-error-600 px-3 text-sm font-semibold text-text-on-primary transition-colors hover:bg-error-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:opacity-50"
               >
