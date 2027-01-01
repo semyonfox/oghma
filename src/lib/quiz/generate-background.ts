@@ -11,28 +11,11 @@ const INTER_BATCH_DELAY_MS = 300;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface IdRow {
-  id: string;
-}
-
 interface ChunkRow {
   id: string;
   text: string;
   document_id: string;
   title: string | null;
-}
-
-interface ChunkTextRow {
-  text: string;
-}
-
-interface ReviewRow {
-  bloom_level: number;
-  was_correct: boolean;
-}
-
-function rowIds(rows: IdRow[]): string[] {
-  return rows.map(({ id }) => id);
 }
 
 // chunks from the given set that have no question yet, oldest first
@@ -41,7 +24,7 @@ async function getUncoveredChunkIds(
   chunkIds: string[],
   limit: number,
 ): Promise<string[]> {
-  const rows = await sql<IdRow[]>`
+  const rows = await sql<{ id: string }[]>`
     SELECT c.id FROM app.chunks c
     JOIN app.notes n ON n.note_id = c.document_id
     WHERE c.user_id = ${userId}::uuid
@@ -55,7 +38,7 @@ async function getUncoveredChunkIds(
     ORDER BY c.created_at ASC
     LIMIT ${limit}
   `;
-  return rowIds(rows);
+  return rows.map(({ id }) => id);
 }
 
 // deduplicates identical chunks in this process, while the session route also
@@ -96,7 +79,7 @@ export async function generateBatch(
     `;
     if (!chunk) return 0;
 
-    const neighbors = await sql<ChunkTextRow[]>`
+    const neighbors = await sql<{ text: string }[]>`
       WITH ordered AS (
         SELECT id, text,
           ROW_NUMBER() OVER (ORDER BY page_number ASC NULLS LAST, created_at ASC) AS rn
@@ -114,7 +97,7 @@ export async function generateBatch(
     // neighbours only help the model read the chunk, so they don't become questions of their own
     const contextText = neighbors.map(({ text }) => text).join("\n\n") || undefined;
 
-    const reviews = await sql<ReviewRow[]>`
+    const reviews = await sql<{ bloom_level: number; was_correct: boolean }[]>`
       SELECT qq.bloom_level, qr.was_correct
       FROM app.quiz_reviews qr
       JOIN app.quiz_questions qq ON qr.question_id = qq.id

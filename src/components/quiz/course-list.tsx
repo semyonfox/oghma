@@ -1,50 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { splitModuleCode } from "@/lib/notes/module-code";
+import type { QuizDashboardCourse, QuizDashboardSummary } from "@/lib/quiz/types";
 import AnkiExportButton from "./anki-export-button";
 
-interface Course {
-  courseId: string;
-  courseName: string;
-  totalCards: number;
-  dueCount: number;
-  mastery: number;
-  isActive?: boolean;
-}
-
-interface CourseListProps {
-  courses: Course[];
-  onSelectCourse: (courseId: string | null) => void;
-  allNotesStats?: {
-    totalCards: number;
-    dueCount: number;
-    mastery: number;
-  } | null;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-  loadingCourseId?: string | null;
-  showArchived: boolean;
-  onToggleArchived: () => void;
-  onOpenManager: () => void;
-}
+type CourseStats = Pick<QuizDashboardCourse, "courseName" | "totalCards" | "dueCount" | "mastery"> & {
+  courseId?: string;
+};
 
 function CourseButton({
-  courseId,
-  courseName,
-  totalCards,
-  dueCount,
-  mastery,
+  course: { courseId, courseName, totalCards, dueCount, mastery },
   isLoading,
   disabled,
   isArchived,
   onClick,
 }: {
-  courseId?: string;
-  courseName: string;
-  totalCards: number;
-  dueCount: number;
-  mastery: number;
+  course: CourseStats;
   isLoading: boolean;
   disabled: boolean;
   isArchived?: boolean;
@@ -143,37 +116,47 @@ function CourseButton({
 
 export default function CourseList({
   courses,
+  summary,
   onSelectCourse,
-  allNotesStats,
-  searchQuery,
-  onSearchChange,
   loadingCourseId,
   showArchived,
   onToggleArchived,
   onOpenManager,
-}: CourseListProps) {
+}: {
+  courses: QuizDashboardCourse[];
+  summary: QuizDashboardSummary;
+  onSelectCourse: (courseId: string | null) => void;
+  loadingCourseId: string | null;
+  showArchived: boolean;
+  onToggleArchived: () => void;
+  onOpenManager: () => void;
+}) {
   const { t } = useI18n();
-  const anyLoading = !!loadingCourseId;
-
-  const activeCourses = courses.filter((c) => c.isActive !== false);
-  const archivedCourses = courses.filter((c) => c.isActive === false);
-
-  const filteredActive = activeCourses.filter((c) =>
-    c.courseName.toLowerCase().includes(searchQuery.toLowerCase()),
+  const [searchQuery, setSearchQuery] = useState("");
+  const matching = courses.filter((course) =>
+    course.courseName.toLowerCase().includes(searchQuery.toLowerCase()),
   );
-  const filteredArchived = archivedCourses.filter((c) =>
-    c.courseName.toLowerCase().includes(searchQuery.toLowerCase()),
-  );
+  const active = matching.filter((course) => course.isActive);
+  const archived = showArchived ? matching.filter((course) => !course.isActive) : [];
+  const hasCards = summary.totalCards > 0;
 
-  const hasArchived = archivedCourses.length > 0;
-  const visibleArchived = showArchived ? filteredArchived : [];
+  const courseButton = (course: QuizDashboardCourse) => (
+    <CourseButton
+      key={course.courseId}
+      course={course}
+      isLoading={loadingCourseId === course.courseId}
+      disabled={!!loadingCourseId || !course.isActive}
+      isArchived={!course.isActive}
+      onClick={() => onSelectCourse(course.courseId)}
+    />
+  );
 
   return (
     <div className="overflow-hidden rounded-radius-xl border border-border bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3 sm:px-5">
         <div className="flex items-center gap-4">
           <h2 className="text-sm font-semibold text-text">{t("Courses")}</h2>
-          {hasArchived && (
+          {courses.some((course) => !course.isActive) && (
             <label className="flex cursor-pointer items-center gap-2 max-lg:min-h-11">
               <input
                 type="checkbox"
@@ -191,7 +174,7 @@ export default function CourseList({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
+            onChange={(e) => setSearchQuery(e.target.value)}
             aria-label={t("Search topics")}
             placeholder={t("quiz.courses.search_placeholder")}
             className="min-w-0 flex-1 rounded-radius-md border border-border bg-input px-3 py-1.5 text-sm max-lg:min-h-11 text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 sm:w-56 sm:flex-none"
@@ -218,74 +201,35 @@ export default function CourseList({
           <span className="w-[106px] shrink-0" />
         </div>
         {/* "All My Notes" synthetic entry — always visible regardless of search */}
-        {allNotesStats && (
+        {hasCards && (
           <CourseButton
-            courseName={t("quiz.courses.all_notes")}
-            totalCards={allNotesStats.totalCards}
-            dueCount={allNotesStats.dueCount}
-            mastery={allNotesStats.mastery}
+            course={{ ...summary, courseName: t("quiz.courses.all_notes") }}
             isLoading={loadingCourseId === "all"}
-            disabled={anyLoading}
+            disabled={!!loadingCourseId}
             onClick={() => onSelectCourse(null)}
           />
         )}
 
-        {filteredActive.map((course) => (
-          <CourseButton
-            key={course.courseId}
-            courseId={course.courseId}
-            courseName={course.courseName}
-            totalCards={course.totalCards}
-            dueCount={course.dueCount}
-            mastery={course.mastery}
-            isLoading={loadingCourseId === course.courseId}
-            disabled={anyLoading}
-            isArchived={false}
-            onClick={() => onSelectCourse(course.courseId)}
-          />
-        ))}
+        {active.map(courseButton)}
 
-        {visibleArchived.length > 0 && (
+        {archived.length > 0 && (
           <>
             <div className="border-b border-border-subtle px-4 pb-2 pt-4 sm:px-5">
               <span className="text-xs uppercase tracking-wider text-text-tertiary">
                 {t("quiz.courses.archived")}
               </span>
             </div>
-            {visibleArchived.map((course) => (
-              <CourseButton
-                key={course.courseId}
-                courseId={course.courseId}
-                courseName={course.courseName}
-                totalCards={course.totalCards}
-                dueCount={course.dueCount}
-                mastery={course.mastery}
-                isLoading={loadingCourseId === course.courseId}
-                disabled={true}
-                isArchived={true}
-                onClick={() => onSelectCourse(course.courseId)}
-              />
-            ))}
+            {archived.map(courseButton)}
           </>
         )}
 
-        {filteredActive.length === 0 &&
-          visibleArchived.length === 0 &&
-          !allNotesStats && (
-            <div className="text-text-tertiary text-sm text-center py-8">
-              {courses.length === 0
-                ? t("quiz.courses.no_content")
-                : t("quiz.courses.no_matches")}
-            </div>
-          )}
-        {filteredActive.length === 0 &&
-          visibleArchived.length === 0 &&
-          allNotesStats &&
-          searchQuery && (
-            <div className="text-text-tertiary text-sm text-center py-4">
-              {t("quiz.courses.no_matches")}
-            </div>
-          )}
+        {active.length + archived.length === 0 && (!hasCards || searchQuery) && (
+          <div className={`text-text-tertiary text-sm text-center ${hasCards ? "py-4" : "py-8"}`}>
+            {t(!hasCards && courses.length === 0
+              ? "quiz.courses.no_content"
+              : "quiz.courses.no_matches")}
+          </div>
+        )}
       </div>
     </div>
   );

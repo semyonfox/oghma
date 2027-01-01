@@ -2,9 +2,7 @@ import sql from "@/database/pgsql";
 import type { QuizStreakResult, UserStreak } from "@/lib/quiz/types";
 import type postgres from "postgres";
 import { STREAK_MILESTONES } from "@/lib/achievements/definitions";
-import { DEFAULT_TIME_ZONE, dateKeyInTimeZone } from "./time-zone";
-
-const DAY_MS = 86_400_000;
+import { DEFAULT_TIME_ZONE, dateKeyInTimeZone, daysBetween } from "./time-zone";
 
 type StreakRow = Omit<Pick<
   UserStreak,
@@ -17,34 +15,8 @@ type StreakRow = Omit<Pick<
   last_review_date: string | Date | null;
 };
 
-function utcDateKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function normalizeDateKey(value: string | Date): string {
-  if (value instanceof Date) {
-    return utcDateKey(value);
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const parsed = new Date(`${value}T00:00:00Z`);
-    if (!Number.isNaN(parsed.getTime()) && utcDateKey(parsed) === value) {
-      return value;
-    }
-  }
-
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new TypeError(`Invalid quiz streak date: ${value}`);
-  }
-  return utcDateKey(parsed);
-}
-
-function daysBetween(from: string, to: string): number {
-  return Math.floor(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-      DAY_MS,
-  );
+function dateKey(value: string | Date): string {
+  return new Date(value).toISOString().slice(0, 10);
 }
 
 /** The stored streak only resets on the next answer, so a gap past yesterday reads as broken. */
@@ -54,7 +26,7 @@ export function visibleCurrentStreak(
   now = new Date(),
 ): number {
   if (row.last_review_date === null) return 0;
-  const gap = daysBetween(normalizeDateKey(row.last_review_date), dateKeyInTimeZone(now, timeZone));
+  const gap = daysBetween(dateKey(row.last_review_date), dateKeyInTimeZone(now, timeZone));
   return gap <= 1 ? row.current_streak : 0;
 }
 
@@ -95,7 +67,7 @@ export async function advanceQuizStreak(
     `;
 
     const lastReviewDate = existing.last_review_date
-      ? normalizeDateKey(existing.last_review_date)
+      ? dateKey(existing.last_review_date)
       : null;
 
     // a zone change can make "today" fall before the stored day; treat that as

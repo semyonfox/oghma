@@ -18,19 +18,13 @@ interface QuestionCardProps {
     | "options"
     | "correct_answer"
   >;
-  moduleName?: string;
   // enables the hint button; omitted where there is no stored question
   questionId?: string;
   onAnswer: (answer: string, wasCorrect: boolean, rating?: 1 | 2 | 3 | 4) => void;
 }
 
-function QuizOptionText({ children }: { children: string }) {
-  return <span className="whitespace-pre-wrap break-words">{children}</span>;
-}
-
 export default function QuestionCard({
   question,
-  moduleName,
   questionId,
   onAnswer,
 }: QuestionCardProps) {
@@ -46,8 +40,7 @@ export default function QuestionCard({
   const [submitted, setSubmitted] = useState(false);
 
   const submit = (answer: string | undefined) => {
-    if (submitted || basic) return;
-    if (answer === undefined || !answer.trim()) return;
+    if (submitted || !answer?.trim()) return;
     setSubmitted(true);
     onAnswer(answer, gradeAnswer(question, answer));
   };
@@ -58,8 +51,6 @@ export default function QuestionCard({
     setSelected(index);
     submit(options[index]?.text);
   };
-
-  const submitTyped = () => submit(fillInAnswer);
 
   // keyboard shortcuts pick and answer in one press
   const selectFromKeyboard = useEffectEvent(handleMCQSelect);
@@ -77,16 +68,11 @@ export default function QuestionCard({
       const isOptionKey =
         e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
       if (hasOptions && isOptionKey) {
-        const numKey = parseInt(e.key);
-        if (numKey >= 1 && numKey <= options.length) {
+        const number = parseInt(e.key);
+        const index = number >= 1 ? number - 1 : e.key.toUpperCase().charCodeAt(0) - 65;
+        if (index >= 0 && index < options.length) {
           e.preventDefault();
-          selectFromKeyboard(numKey - 1);
-          return;
-        }
-        const letterIdx = e.key.toUpperCase().charCodeAt(0) - 65;
-        if (letterIdx >= 0 && letterIdx < options.length) {
-          e.preventDefault();
-          selectFromKeyboard(letterIdx);
+          selectFromKeyboard(index);
         }
       }
     };
@@ -100,11 +86,6 @@ export default function QuestionCard({
         <span className="rounded-radius-sm bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-soft-text">
           {BLOOM_NAMES[question.bloom_level]}
         </span>
-        {moduleName && (
-          <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs text-text-secondary">
-            {moduleName}
-          </span>
-        )}
       </div>
 
       <div className="font-serif text-[22px] font-bold leading-snug tracking-tight text-text sm:text-[26px]">
@@ -190,7 +171,7 @@ export default function QuestionCard({
                         : "text-text-secondary"
                   }
                 >
-                  <QuizOptionText>{option.text}</QuizOptionText>
+                  <span className="whitespace-pre-wrap break-words">{option.text}</span>
                 </span>
               </button>
             );
@@ -208,16 +189,11 @@ export default function QuestionCard({
             placeholder={t("quiz.question.type_answer")}
             aria-label={t("quiz.question.type_answer")}
             className="flex-1 rounded-radius-lg border border-border bg-input px-4 py-3 text-base text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 sm:text-sm"
-            onKeyDown={(e) =>
-              e.key === "Enter" &&
-              !submitted &&
-              fillInAnswer.trim() &&
-              submitTyped()
-            }
+            onKeyDown={(e) => e.key === "Enter" && submit(fillInAnswer)}
           />
           {!submitted && (
             <button
-              onClick={submitTyped}
+              onClick={() => submit(fillInAnswer)}
               disabled={!fillInAnswer.trim()}
               className="min-h-11 rounded-radius-lg bg-action px-5 py-2.5 text-sm font-semibold text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40"
             >

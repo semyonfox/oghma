@@ -3,7 +3,7 @@ import sql from "@/database/pgsql";
 import { ApiError } from "@/lib/api-errors";
 import { cardFromDB, type FSRSCardRow } from "./fsrs";
 import { examPlan } from "./exam-plan";
-import { dateKeyInTimeZone } from "./time-zone";
+import { dateKeyInTimeZone, daysBetween } from "./time-zone";
 import { getStudyMapSnapshot } from "@/lib/study-map/repository";
 import { summariseExamCorpus } from "@/lib/study-map/exam-stats";
 import { effectiveAssociations } from "@/lib/study-map/types";
@@ -97,20 +97,9 @@ export async function loadExamPlans(
   const plans = [];
   for (const exam of exams) {
     const examAt = new Date(exam.exam_at);
-    const daysLeft =
-      examAt <= now
-        ? 0
-        : 1 +
-          Math.max(
-            0,
-            Math.ceil(
-              (Date.parse(
-                `${dateKeyInTimeZone(examAt, timeZone)}T00:00:00Z`,
-              ) -
-                Date.parse(`${dateKeyInTimeZone(now, timeZone)}T00:00:00Z`)) /
-                86400000,
-            ),
-          );
+    const daysLeft = examAt <= now
+      ? 0
+      : 1 + Math.max(0, daysBetween(today, dateKeyInTimeZone(examAt, timeZone)));
     const noteIds = await examScopeNotes(userId, exam);
     const cards = await sql<
       (FSRSCardRow & { id: string; note_id: string })[]

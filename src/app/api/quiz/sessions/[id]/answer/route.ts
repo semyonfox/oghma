@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  ApiError,
   parseJsonObject,
   requireAuth,
   requireValidId,
   type RouteParamsContext,
   withErrorHandler,
-  tracedError,
 } from "@/lib/api-error";
 import logger from "@/lib/logger";
 import { evaluateAchievements } from "@/lib/achievements/engine";
@@ -45,11 +45,14 @@ const answerSchema = z.object({
   timeZone: z.string().max(64).optional(),
 });
 
-interface SessionRow {
-  card_ids: string[] | null;
-  completed_at: Date | string | null;
+interface SessionStatsRow {
   total_questions: number;
   correct_count: number;
+}
+
+interface SessionRow extends SessionStatsRow {
+  card_ids: string[] | null;
+  completed_at: Date | string | null;
 }
 
 interface SessionReviewRow {
@@ -65,23 +68,15 @@ type ReviewCardRow = FSRSCardRow & {
   correct_answer: string;
 };
 
-interface SessionStatsRow {
-  total_questions: number;
-  correct_count: number;
+interface AnswerOutcome {
+  duplicate: boolean;
+  completed: boolean;
+  wasCorrect: boolean;
+  lapses: number;
+  answered: number;
+  cardIds: string[];
+  stats: SessionStatsRow;
 }
-
-type AnswerOutcome =
-  | { ok: false; message: string; status: number }
-  | {
-      ok: true;
-      duplicate: boolean;
-      completed: boolean;
-      wasCorrect: boolean;
-      lapses: number;
-      answered: number;
-      cardIds: string[];
-      stats: SessionStatsRow;
-    };
 
 function responseTime(value: number | null | undefined): number | null {
   if (value === null || value === undefined || value <= 0) return null;
@@ -109,12 +104,10 @@ async function recordAnswer(
     WHERE id = ${sessionId}::uuid AND user_id = ${userId}::uuid
     FOR UPDATE
   `;
-  if (!session) return { ok: false, message: "Session not found", status: 404 };
+  if (!session) throw new ApiError(404, "Session not found");
 
   const cardIds = session.card_ids ?? [];
-  if (!cardIds.includes(cardId)) {
-    return { ok: false, message: "Card does not belong to this session", status: 403 };
-  }
+  if (!cardIds.includes(cardId)) throw new ApiError(403, "Card does not belong to this session");
 
   const reviews = await tx<SessionReviewRow[]>`
     SELECT card_id, was_correct
@@ -124,22 +117,16 @@ async function recordAnswer(
   const previous = reviews.find((review) => review.card_id === cardId);
   if (previous) {
     return {
-      ok: true,
       duplicate: true,
       completed: session.completed_at !== null,
       wasCorrect: previous.was_correct,
       lapses: 0,
       answered: reviews.length,
       cardIds,
-      stats: {
-        total_questions: session.total_questions,
-        correct_count: session.correct_count,
-      },
+      stats: session,
     };
   }
-  if (session.completed_at || reviews.length >= session.total_questions) {
-    return { ok: false, message: "Session already completed", status: 409 };
-  }
+  if (session.completed_at || reviews.length >= session.total_questions) throw new ApiError(409, "Session already completed");
 
   const [card] = await tx<ReviewCardRow[]>`
     SELECT qc.id, qc.state, qc.stability, qc.difficulty,
@@ -153,26 +140,23 @@ async function recordAnswer(
       AND qc.id = ${cardId}::uuid AND qc.user_id = ${userId}::uuid
     FOR UPDATE OF qc
   `;
-  if (!card) return { ok: false, message: "Card not found", status: 404 };
+  if (!card) throw new ApiError(404, "Card not found");
 
-  if (card.question_type === "basic" && clientRating === undefined) {
-    return { ok: false, message: "A rating is required for basic cards", status: 400 };
+  const selfRating = card.question_type === "basic" ? clientRating : undefined;
+  if (card.question_type === "basic" && !selfRating) {
+    throw new ApiError(400, "A rating is required for basic cards");
   }
-  const wasCorrect =
-    card.question_type === "basic" && clientRating !== undefined
-      ? clientRating > 1
-      : gradeAnswer(
-          {
-            question_type: card.question_type,
-            options: normalizeQuizOptions(card.options),
-            correct_answer: stripQuizArtifacts(String(card.correct_answer ?? "")),
-          },
-          userAnswer,
-        );
-  const rating =
-    card.question_type === "basic" && clientRating !== undefined
-      ? clientRating
-      : ratingForAnswer(wasCorrect, responseTimeMs);
+  const wasCorrect = selfRating
+    ? selfRating > 1
+    : gradeAnswer(
+        {
+          question_type: card.question_type,
+          options: normalizeQuizOptions(card.options),
+          correct_answer: stripQuizArtifacts(String(card.correct_answer ?? "")),
+        },
+        userAnswer,
+      );
+  const rating = selfRating ?? ratingForAnswer(wasCorrect, responseTimeMs);
   const next = cardToDB(reviewCard(cardFromDB(card), rating).card);
 
   await tx`
@@ -220,7 +204,6 @@ async function recordAnswer(
   `;
 
   return {
-    ok: true,
     duplicate: false,
     completed: answered >= session.total_questions,
     wasCorrect,
@@ -277,7 +260,6 @@ export const POST = withErrorHandler(
         parsed.data.rating,
       ),
     );
-    if (!outcome.ok) return tracedError(outcome.message, outcome.status);
 
     const next = outcome.completed
       ? null
