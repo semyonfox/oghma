@@ -49,6 +49,9 @@ ARG SENTRY_RELEASE
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
 # Ensure Next.js binds to all interfaces inside container
 ENV HOSTNAME=0.0.0.0
+# nginx keeps idle connections for 60 s. the app must hold on longer, or nginx
+# can send a request down one the app is just closing
+ENV KEEP_ALIVE_TIMEOUT=65000
 
 RUN groupadd --system --gid 1001 nodejs \
     && useradd --system --uid 1001 --gid nodejs --create-home nextjs
