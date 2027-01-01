@@ -307,6 +307,8 @@ async function mapFromRow(userId: string, row: MapRow): Promise<StudyMap> {
     ...topics.map((topic) => `topic:${topic.id}`),
     ...materials.map((material) => `note:${material.note_id}`),
   ]);
+  const hasCard = (ref: string) =>
+    cardIds.has(ref) || ref.startsWith("assignment:");
   return {
     ...summary(row),
     rootNoteId: visibleRoots.some((note) => note.note_id === row.root_note_id)
@@ -326,10 +328,7 @@ async function mapFromRow(userId: string, row: MapRow): Promise<StudyMap> {
     board: {
       ...board,
       placements: board.placements
-        .filter(
-          (placement) =>
-            cardIds.has(placement.id) || placement.id.startsWith("assignment:"),
-        )
+        .filter((placement) => hasCard(placement.id))
         .map((placement) => ({
           ...placement,
           topicId:
@@ -339,7 +338,7 @@ async function mapFromRow(userId: string, row: MapRow): Promise<StudyMap> {
               : null,
         })),
       links: board.links.filter(
-        (link) => cardIds.has(link.source) && cardIds.has(link.target),
+        (link) => hasCard(link.source) && hasCard(link.target),
       ),
       ...(board.unfolded
         ? { unfolded: board.unfolded.filter((ref) => cardIds.has(ref)) }
