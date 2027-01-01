@@ -2,21 +2,14 @@ import {
   collectContextFiles,
   collectGenericObject,
   collectGenericPaginated,
+  collectMedia,
   pathWithQuery,
   sanitizeZipPart,
 } from "./raw-export-helpers";
 import { collectGroupArchive } from "./raw-export-groups";
-import type {
-  CanvasRawExportArchive,
-  RawExportClient,
-  RawExportState,
-} from "./raw-export-types";
+import type { ExportContext } from "./raw-export-types";
 
-async function collectAccountOverview(
-  client: RawExportClient,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
+async function collectAccountOverview(context: ExportContext) {
   const objects = [
     ["/users/self/profile", "profile"],
     ["/users/self/settings", "settings"],
@@ -25,120 +18,53 @@ async function collectAccountOverview(
     ["/users/self/todo", "todo"],
   ] as const;
   for (const [path, name] of objects) {
-    await collectGenericObject(
-      client,
-      path,
-      `_account/${name}.json`,
-      archive,
-      state,
-    );
+    await collectGenericObject(context, path, `_account/${name}.json`);
   }
   await collectGenericPaginated(
-    client,
-    pathWithQuery("/users/self/activity_stream", {
-      only_active_courses: false,
-    }),
+    context,
+    pathWithQuery("/users/self/activity_stream", { only_active_courses: false }),
     "_account/activity-stream.json",
-    archive,
-    state,
   );
   await collectGenericObject(
-    client,
+    context,
     "/users/self/activity_stream/summary",
     "_account/activity-stream-summary.json",
-    archive,
-    state,
   );
   await collectGenericObject(
-    client,
+    context,
     "/users/self/communication_channels",
     "_account/communication-channels.json",
-    archive,
-    state,
   );
 }
 
-async function collectAccountResources(
-  client: RawExportClient,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
+async function collectAccountResources(context: ExportContext) {
+  await collectGenericPaginated(context, "/users/self/bookmarks", "_account/bookmarks.json");
+  await collectGenericPaginated(context, "/comm_messages", "_account/communication-messages.json");
+  await collectGenericObject(context, "/conferences", "_account/conferences.json");
   await collectGenericPaginated(
-    client,
-    "/users/self/bookmarks",
-    "_account/bookmarks.json",
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
-    "/comm_messages",
-    "_account/communication-messages.json",
-    archive,
-    state,
-  );
-  await collectGenericObject(
-    client,
-    "/conferences",
-    "_account/conferences.json",
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
+    context,
     "/users/self/content_exports",
     "_account/content-exports.json",
-    archive,
-    state,
   );
+  await collectMedia(context, "", "_account");
   await collectGenericPaginated(
-    client,
-    "/media_objects",
-    "_account/media/media-objects.json",
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
-    "/media_attachments",
-    "_account/media/media-attachments.json",
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
+    context,
     pathWithQuery("/calendar_events", { all_events: true }),
     "_account/calendar/calendar-events.json",
-    archive,
-    state,
   );
-  await collectGenericPaginated(
-    client,
-    "/planner/items",
-    "_account/planner/planner-items.json",
-    archive,
-    state,
-  );
+  await collectGenericPaginated(context, "/planner/items", "_account/planner/planner-items.json");
   await collectGenericObject(
-    client,
+    context,
     "/users/self/missing_submissions",
     "_account/missing-submissions.json",
-    archive,
-    state,
   );
 }
 
-async function collectConversations(
-  client: RawExportClient,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
+async function collectConversations(context: ExportContext) {
   await collectGenericObject(
-    client,
+    context,
     "/conversations/unread_count",
     "_account/conversations/unread-count.json",
-    archive,
-    state,
   );
   const params = { include: ["participant_avatars"] };
   const lists = [
@@ -151,11 +77,9 @@ async function collectConversations(
   const conversations = new Map<string, Record<string, unknown>>();
   for (const [path, name] of lists) {
     const items = await collectGenericPaginated(
-      client,
+      context,
       path,
       `_account/conversations/${name}.json`,
-      archive,
-      state,
     );
     for (const item of items) {
       if (item.id) conversations.set(String(item.id), item);
@@ -167,54 +91,33 @@ async function collectConversations(
       `conversation-${id}`,
     );
     await collectGenericObject(
-      client,
+      context,
       pathWithQuery(`/conversations/${id}`, params),
       `_account/conversations/${title}.json`,
-      archive,
-      state,
     );
   }
 }
 
-async function collectAccountGroups(
-  client: RawExportClient,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
+async function collectAccountGroups(context: ExportContext) {
   const groups = [
     ...(await collectGenericPaginated(
-      client,
+      context,
       "/users/self/groups",
       "_account/groups/groups.json",
-      archive,
-      state,
     )),
     ...(await collectGenericPaginated(
-      client,
+      context,
       "/users/self/favorites/groups",
       "_account/groups/favorite-groups.json",
-      archive,
-      state,
     )),
   ];
-  for (const group of groups)
-    await collectGroupArchive(client, group, archive, state);
+  for (const group of groups) await collectGroupArchive(context, group);
 }
 
-export async function collectAccountArchive(
-  client: RawExportClient,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
-  await collectAccountOverview(client, archive, state);
-  await collectAccountResources(client, archive, state);
-  await collectContextFiles(
-    client,
-    "/users/self",
-    "_account/user-files",
-    archive,
-    state,
-  );
-  await collectConversations(client, archive, state);
-  await collectAccountGroups(client, archive, state);
+export async function collectAccountArchive(context: ExportContext) {
+  await collectAccountOverview(context);
+  await collectAccountResources(context);
+  await collectContextFiles(context, "/users/self", "_account/user-files");
+  await collectConversations(context);
+  await collectAccountGroups(context);
 }

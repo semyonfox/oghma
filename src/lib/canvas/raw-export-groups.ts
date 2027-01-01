@@ -4,116 +4,40 @@ import {
   collectContextFiles,
   collectGenericObject,
   collectGenericPaginated,
+  collectMedia,
   sanitizeZipPart,
 } from "./raw-export-helpers";
-import type {
-  CanvasRawExportArchive,
-  RawExportClient,
-  RawExportState,
-} from "./raw-export-types";
+import type { ExportContext } from "./raw-export-types";
 
-async function collectGroupDiscussions(
-  client: RawExportClient,
-  groupId: unknown,
-  groupPath: string,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
+async function collectGroupDiscussions(context: ExportContext, apiBase: string, groupPath: string) {
+  const path = `${groupPath}/discussions`;
   const topics = await collectGenericPaginated(
-    client,
-    `/groups/${groupId}/discussion_topics`,
-    `${groupPath}/discussions/discussions.json`,
-    archive,
-    state,
+    context,
+    `${apiBase}/discussion_topics`,
+    `${path}/discussions.json`,
   );
   for (const topic of topics) {
     if (!topic.id) continue;
+    const topicApi = `${apiBase}/discussion_topics/${topic.id}`;
     const name = sanitizeZipPart(topic.title, `discussion-${topic.id}`);
-    await collectGenericObject(
-      client,
-      `/groups/${groupId}/discussion_topics/${topic.id}`,
-      `${groupPath}/discussions/${name}.json`,
-      archive,
-      state,
-    );
-    await collectGenericObject(
-      client,
-      `/groups/${groupId}/discussion_topics/${topic.id}/view`,
-      `${groupPath}/discussions/${name}-view.json`,
-      archive,
-      state,
-    );
-    await collectGenericPaginated(
-      client,
-      `/groups/${groupId}/discussion_topics/${topic.id}/entries`,
-      `${groupPath}/discussions/${name}-entries.json`,
-      archive,
-      state,
-    );
+    await collectGenericObject(context, topicApi, `${path}/${name}.json`);
+    await collectGenericObject(context, `${topicApi}/view`, `${path}/${name}-view.json`);
+    await collectGenericPaginated(context, `${topicApi}/entries`, `${path}/${name}-entries.json`);
   }
 }
 
-async function collectGroupExtras(
-  client: RawExportClient,
-  groupId: unknown,
-  groupPath: string,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
-  const paginated = [
-    ["collaborations", "collaborations.json"],
-    ["content_exports", "content-exports.json"],
-    ["media_objects", "media/media-objects.json"],
-    ["media_attachments", "media/media-attachments.json"],
-  ] as const;
-  await collectGenericPaginated(
-    client,
-    `/groups/${groupId}/${paginated[0][0]}`,
-    `${groupPath}/${paginated[0][1]}`,
-    archive,
-    state,
-  );
-  await collectGenericObject(
-    client,
-    `/groups/${groupId}/conferences`,
-    `${groupPath}/conferences.json`,
-    archive,
-    state,
-  );
-  for (const [apiPath, archivePath] of paginated.slice(1)) {
-    await collectGenericPaginated(
-      client,
-      `/groups/${groupId}/${apiPath}`,
-      `${groupPath}/${archivePath}`,
-      archive,
-      state,
-    );
-  }
-}
-
-export async function collectGroupArchive(
-  client: RawExportClient,
-  group: CanvasRecord,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
+export async function collectGroupArchive(context: ExportContext, group: CanvasRecord) {
+  const { state } = context;
   const groupId = group.id;
   if (!groupId || state.seenGroupIds.has(String(groupId))) return;
   state.seenGroupIds.add(String(groupId));
-  const groupPath = `_groups/${sanitizeZipPart(group.name, `group-${groupId}`)}`;
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${groupPath}/group.json`,
-    group,
-  );
-  await collectContextFiles(
-    client,
-    `/groups/${groupId}`,
-    `${groupPath}/files`,
-    archive,
-    state,
-  );
-  await collectGroupDiscussions(client, groupId, groupPath, archive, state);
-  await collectGroupExtras(client, groupId, groupPath, archive, state);
+  const path = `_groups/${sanitizeZipPart(group.name, `group-${groupId}`)}`;
+  const api = `/groups/${groupId}`;
+  addJsonEntry(context, `${path}/group.json`, group);
+  await collectContextFiles(context, api, `${path}/files`);
+  await collectGroupDiscussions(context, api, path);
+  await collectGenericPaginated(context, `${api}/collaborations`, `${path}/collaborations.json`);
+  await collectGenericObject(context, `${api}/conferences`, `${path}/conferences.json`);
+  await collectGenericPaginated(context, `${api}/content_exports`, `${path}/content-exports.json`);
+  await collectMedia(context, api, path);
 }
