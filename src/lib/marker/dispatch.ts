@@ -24,9 +24,8 @@ import { getStorageProvider } from "@/lib/storage/init";
 function maxDispatchAttempts(): number {
   // An application-originated GPU call has an ambiguous external boundary:
   // after a timeout the worker may still be running. Do not make this an
-  // operator-tunable retry count; once a worker has the file the durable row
-  // only probes its immutable output object. The second attempt is for a worker
-  // that was still loading when the wait ran out, so it never got the file.
+  // operator-tunable retry count. The second attempt is only for a job no
+  // worker was given in time, any other outcome probes the output object.
   return 2;
 }
 
