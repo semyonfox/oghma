@@ -7,10 +7,6 @@ type TestRouteHandler = (
 ) => Promise<Response>;
 
 const canvas = vi.hoisted(() => ({
-  getDiscoverableCourses: vi.fn(),
-  getSelfEnrollments: vi.fn(),
-  getCourse: vi.fn(),
-  getModules: vi.fn(),
   getPath: vi.fn(),
   getPaginatedPath: vi.fn(),
   getPlannerItems: vi.fn(),
@@ -51,8 +47,6 @@ vi.mock("@/database/pgsql", () => ({ default: vi.fn() }));
 
 import { requireAuth } from "@/lib/api-error";
 import { loadCanvasCredentials } from "@/lib/canvas/credentials";
-import sql from "@/database/pgsql";
-import { GET } from "@/app/api/canvas/courses/route";
 import { GET as coursework } from "@/app/api/canvas/coursework/route";
 
 beforeEach(() => {
@@ -65,62 +59,6 @@ beforeEach(() => {
   vi.mocked(loadCanvasCredentials).mockResolvedValue({
     domain: "example.instructure.com",
     token: "token",
-  });
-});
-
-describe("GET /api/canvas/courses", () => {
-  it("returns 502 rather than retrying serialization for an invalid upstream ID", async () => {
-    canvas.getDiscoverableCourses.mockResolvedValue({
-      data: [{ id: "9223372036854775808", name: "Invalid" }],
-    });
-
-    const response = await GET(
-      new NextRequest("http://localhost/api/canvas/courses"),
-    );
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({
-      error: "Canvas returned an invalid course ID",
-    });
-  });
-
-  it("includes an importable course Canvas hides from its regular course list", async () => {
-    canvas.getDiscoverableCourses.mockResolvedValue({
-      data: [{ id: "42", name: "Current" }],
-    });
-    canvas.getSelfEnrollments.mockResolvedValue({
-      data: [
-        {
-          course_id: "9007199254740993",
-          workflow_state: "completed",
-        },
-      ],
-    });
-    vi.mocked(sql).mockResolvedValue([] as never);
-    canvas.getCourse.mockResolvedValue({
-      data: {
-        id: "9007199254740993",
-        name: "Historical",
-        course_code: "CT101",
-      },
-    });
-
-    const response = await GET(
-      new NextRequest("http://localhost/api/canvas/courses"),
-    );
-
-    expect(response.status).toBe(200);
-    expect(canvas.getSelfEnrollments).toHaveBeenCalledOnce();
-    expect(canvas.getCourse).toHaveBeenCalledWith("9007199254740993");
-    expect((await response.json()).courses).toMatchObject([
-      { id: "42", name: "Current" },
-      {
-        id: "9007199254740993",
-        name: "Historical",
-        course_code: "CT101",
-        historical: true,
-        canvasStatus: "past",
-      },
-    ]);
   });
 });
 

@@ -12,7 +12,6 @@
   "api/calendar-token.test.ts": 1,
   "api/canvas-connect.test.ts": 4,
   "api/canvas-download.test.ts": 1,
-  "api/canvas-logs.test.ts": 1,
   "api/canvas-status.test.ts": 2,
   "api/canvas-sync.test.ts": 1,
   "api/chat-generation-stream.test.ts": 1,

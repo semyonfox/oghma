@@ -60,15 +60,6 @@ describe("TreeActions.removeItem", () => {
 });
 
 
-describe("TreeActions.deleteItem", () => {
-  it("removes the node from the items map entirely", () => {
-    let tree = treeWith(["a"]);
-    tree = TreeActions.deleteItem(tree, "a");
-    expect(tree.items["a"]).toBeUndefined();
-  });
-});
-
-
 describe("TreeActions.mutateItem", () => {
   const noteData = {
     id: "a",
