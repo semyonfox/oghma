@@ -219,6 +219,7 @@
   "public/agent-openapi.ts": 4,
   "public/openapi-coursework-paths.ts": 1,
   "public/openapi-discovery-paths.ts": 1,
+  "public/openapi-parts.ts": 4,
   "public/openapi-study-paths.ts": 1,
   "qdrant.ts": 19,
   "queue.ts": 37,
