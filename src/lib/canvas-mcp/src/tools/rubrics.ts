@@ -1,28 +1,20 @@
 import { z } from "zod";
 import { canvasIdSchema } from "./canvas-id.ts";
 import type { ToolDef } from "./types.ts";
-import { defineTool, jsonResult } from "./types.ts";
+import { canvasTool } from "./types.ts";
 
 export const rubricTools: ToolDef[] = [
-    defineTool({
+    canvasTool({
         name: "canvas_list_rubrics",
         description: "List rubrics for a course. Optionally include associations or assessments.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
             include: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const rubrics = await canvas.collectPaginated(
-                `/api/v1/courses/${args.course_id}/rubrics`,
-                {
-                    per_page: 100,
-                    ...(args.include ? { include: args.include } : {}),
-                },
-            );
-            return jsonResult(rubrics);
-        },
+        request: ({ course_id, include }, canvas) =>
+            canvas.collectPaginated(`/api/v1/courses/${course_id}/rubrics`, { per_page: 100, include }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_rubric",
         description:
             "Get details for a single rubric by course and rubric ID. " +
@@ -34,18 +26,10 @@ export const rubricTools: ToolDef[] = [
             include: z.array(z.string()).optional(),
             style: z.enum(["full", "comments_only"]).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const rubric = await canvas.get(
-                `/api/v1/courses/${args.course_id}/rubrics/${args.rubric_id}`,
-                {
-                    ...(args.include ? { include: args.include } : {}),
-                    ...(args.style ? { style: args.style } : {}),
-                },
-            );
-            return jsonResult(rubric);
-        },
+        request: ({ course_id, rubric_id, include, style }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/rubrics/${rubric_id}`, { include, style }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_rubric_statistics",
         description:
             "Fetch a rubric with all assessments included and return the raw data for " +
@@ -54,15 +38,10 @@ export const rubricTools: ToolDef[] = [
             course_id: canvasIdSchema,
             rubric_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const rubric = await canvas.get(
-                `/api/v1/courses/${args.course_id}/rubrics/${args.rubric_id}`,
-                { include: ["assessments"] },
-            );
-            return jsonResult(rubric);
-        },
+        request: ({ course_id, rubric_id }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/rubrics/${rubric_id}`, { include: ["assessments"] }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_my_rubric_assessment",
         description:
             "Get the authenticated student's rubric assessment for an assignment submission.",
@@ -70,17 +49,14 @@ export const rubricTools: ToolDef[] = [
             course_id: canvasIdSchema,
             assignment_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const submission = await canvas.get(
-                `/api/v1/courses/${args.course_id}/assignments/${args.assignment_id}/submissions/self`,
-                { include: ["rubric_assessment"] },
-            );
-            return jsonResult(submission);
-        },
+        request: ({ course_id, assignment_id }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/assignments/${assignment_id}/submissions/self`, {
+                include: ["rubric_assessment"],
+            }),
     }),
 
     // educator tools. the hosted profile disables these in src/lib/canvas/mcp.ts
-    defineTool({
+    canvasTool({
         name: "canvas_create_rubric",
         description: "Create a rubric in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -93,15 +69,10 @@ export const rubricTools: ToolDef[] = [
                 criterion_use_range: z.boolean().optional(),
             })).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const { course_id, ...fields } = args;
-            const rubric = await canvas.post(`/api/v1/courses/${course_id}/rubrics`, {
-                rubric: fields,
-            });
-            return jsonResult(rubric);
-        },
+        request: ({ course_id, ...fields }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/rubrics`, { rubric: fields }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_update_rubric",
         description: "Update a rubric in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -110,30 +81,20 @@ export const rubricTools: ToolDef[] = [
             title: z.string().optional(),
             free_form_criterion_comments: z.boolean().optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const { course_id, rubric_id, ...fields } = args;
-            const rubric = await canvas.put(
-                `/api/v1/courses/${course_id}/rubrics/${rubric_id}`,
-                { rubric: fields },
-            );
-            return jsonResult(rubric);
-        },
+        request: ({ course_id, rubric_id, ...fields }, canvas) =>
+            canvas.put(`/api/v1/courses/${course_id}/rubrics/${rubric_id}`, { rubric: fields }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_delete_rubric",
         description: "Delete a rubric from a course. Requires educator permissions.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
             rubric_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const result = await canvas.delete(
-                `/api/v1/courses/${args.course_id}/rubrics/${args.rubric_id}`,
-            );
-            return jsonResult(result);
-        },
+        request: ({ course_id, rubric_id }, canvas) =>
+            canvas.delete(`/api/v1/courses/${course_id}/rubrics/${rubric_id}`),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_associate_rubric",
         description: "Associate a rubric with an assignment in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -143,16 +104,10 @@ export const rubricTools: ToolDef[] = [
             association_type: z.enum(["Assignment", "Course", "Account"]),
             purpose: z.enum(["grading", "bookmark"]).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const { course_id, ...fields } = args;
-            const association = await canvas.post(
-                `/api/v1/courses/${course_id}/rubric_associations`,
-                { rubric_association: fields },
-            );
-            return jsonResult(association);
-        },
+        request: ({ course_id, ...fields }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/rubric_associations`, { rubric_association: fields }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_grade_with_rubric",
         description: "Grade a student submission using a rubric. Requires educator permissions.",
         inputSchema: z.object({
@@ -164,13 +119,9 @@ export const rubricTools: ToolDef[] = [
                 comments: z.string().optional(),
             })),
         }),
-        handler: async (args, { canvas }) => {
-            const { course_id, assignment_id, user_id, rubric_assessment } = args;
-            const result = await canvas.put(
-                `/api/v1/courses/${course_id}/assignments/${assignment_id}/submissions/${user_id}`,
-                { rubric_assessment },
-            );
-            return jsonResult(result);
-        },
+        request: ({ course_id, assignment_id, user_id, rubric_assessment }, canvas) =>
+            canvas.put(`/api/v1/courses/${course_id}/assignments/${assignment_id}/submissions/${user_id}`, {
+                rubric_assessment,
+            }),
     }),
 ];

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { canvasIdSchema } from "./canvas-id.ts";
 import type { ToolDef } from "./types.ts";
-import { defineTool, jsonResult } from "./types.ts";
+import { canvasTool, defineTool, jsonResult } from "./types.ts";
 import { canvasCourse, eligibleAssignments, estimateGrade, estimateRestriction, gradeGroup, targetMark } from "./gradebook.ts";
 
 export const gradeTools: ToolDef[] = [
@@ -44,7 +44,7 @@ export const gradeTools: ToolDef[] = [
             });
         },
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_my_grades",
         description:
             "Get the authenticated student's grades across courses. Returns enrollment objects that include current_score, final_score, current_grade, final_grade, and grading-period fields. Optional filters: course_id (single course), state (active|completed|invited — defaults to active+invited), limit (cap result count). Use this for any 'what are my grades' question.",
@@ -53,20 +53,16 @@ export const gradeTools: ToolDef[] = [
             state: z.array(z.enum(["active", "invited", "completed", "inactive"])).optional(),
             limit: z.number().int().positive().optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const enrollments = await canvas.collectPaginated<Record<string, unknown>>(
-                "/api/v1/users/self/enrollments",
-                {
-                    per_page: 100,
-                    ...(args.course_id ? { course_id: args.course_id } : {}),
-                    ...(args.state ? { state: args.state } : {}),
-                },
-            );
-            const result = args.limit !== undefined ? enrollments.slice(0, args.limit) : enrollments;
-            return jsonResult(result);
+        request: async ({ course_id, state, limit }, canvas) => {
+            const enrollments = await canvas.collectPaginated("/api/v1/users/self/enrollments", {
+                per_page: 100,
+                course_id,
+                state,
+            });
+            return enrollments.slice(0, limit);
         },
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_assignment_feedback",
         description:
             "Get grading feedback for a specific assignment submission, including submission comments and rubric assessment.",
@@ -75,34 +71,24 @@ export const gradeTools: ToolDef[] = [
             assignment_id: canvasIdSchema,
             include: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const submission = await canvas.get(
-                `/api/v1/courses/${args.course_id}/assignments/${args.assignment_id}/submissions/self`,
-                {
-                    include: args.include ?? ["submission_comments", "rubric_assessment"],
-                },
-            );
-            return jsonResult(submission);
-        },
+        request: ({ course_id, assignment_id, include }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/assignments/${assignment_id}/submissions/self`, {
+                include: include ?? ["submission_comments", "rubric_assessment"],
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_grading_standards",
         description:
             "Get grading standards (letter-grade thresholds) for a course.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const standards = await canvas.collectPaginated(
-                `/api/v1/courses/${args.course_id}/grading_standards`,
-                { per_page: 100 },
-            );
-            return jsonResult(standards);
-        },
+        request: ({ course_id }, canvas) =>
+            canvas.collectPaginated(`/api/v1/courses/${course_id}/grading_standards`, { per_page: 100 }),
     }),
 
     // educator tools. the hosted profile disables these in src/lib/canvas/mcp.ts
-    defineTool({
+    canvasTool({
         name: "canvas_get_all_students_status",
         description: "List all student submissions for a course across assignments. Requires educator permissions.",
         inputSchema: z.object({
@@ -110,38 +96,33 @@ export const gradeTools: ToolDef[] = [
             workflow_state: z.enum(["submitted", "unsubmitted", "graded", "pending_review"]).optional(),
             include: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const submissions = await canvas.collectPaginated(
-                `/api/v1/courses/${args.course_id}/students/submissions`,
-                {
-                    per_page: 100,
-                    student_ids: ["all"],
-                    ...(args.workflow_state ? { workflow_state: args.workflow_state } : {}),
-                    ...(args.include ? { include: args.include } : {}),
-                },
-            );
-            return jsonResult(submissions);
-        },
+        request: ({ course_id, workflow_state, include }, canvas) =>
+            canvas.collectPaginated(`/api/v1/courses/${course_id}/students/submissions`, {
+                per_page: 100,
+                student_ids: ["all"],
+                workflow_state,
+                include,
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_comprehensive_status",
         description: "Composite grade + submission roll-up for all students in a course. Requires educator permissions.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
+        request: async ({ course_id }, canvas) => {
             const [enrollments, submissions] = await Promise.all([
-                canvas.collectPaginated(`/api/v1/courses/${args.course_id}/enrollments`, {
+                canvas.collectPaginated(`/api/v1/courses/${course_id}/enrollments`, {
                     per_page: 100,
                     type: ["StudentEnrollment"],
                     include: ["grades"],
                 }),
-                canvas.collectPaginated(`/api/v1/courses/${args.course_id}/students/submissions`, {
+                canvas.collectPaginated(`/api/v1/courses/${course_id}/students/submissions`, {
                     per_page: 100,
                     student_ids: ["all"],
                 }),
             ]);
-            return jsonResult({ enrollments, submissions });
+            return { enrollments, submissions };
         },
     }),
 ];

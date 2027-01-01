@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { canvasIdSchema } from "./canvas-id.ts";
 import type { ToolDef } from "./types.ts";
-import { defineTool, jsonResult } from "./types.ts";
+import { canvasTool } from "./types.ts";
 
 const listAnnouncementsSchema = z.object({
   context_codes: z.array(z.string()),
@@ -11,46 +11,34 @@ const listAnnouncementsSchema = z.object({
 });
 
 export const announcementTools: ToolDef[] = [
-  defineTool({
+  canvasTool({
     name: "canvas_list_announcements",
     description:
       "List announcements across one or more courses. context_codes is required (e.g. ['course_123']). Optionally filter by date range or active_only.",
     inputSchema: listAnnouncementsSchema,
-    handler: async (args, { canvas }) => {
-      const announcements = await canvas.collectPaginated(
-        "/api/v1/announcements",
-        {
-          per_page: 100,
-          context_codes: args.context_codes,
-          ...(args.start_date ? { start_date: args.start_date } : {}),
-          ...(args.end_date ? { end_date: args.end_date } : {}),
-          ...(args.active_only !== undefined
-            ? { active_only: args.active_only }
-            : {}),
-        },
-      );
-      return jsonResult(announcements);
-    },
+    request: ({ context_codes, start_date, end_date, active_only }, canvas) =>
+      canvas.collectPaginated("/api/v1/announcements", {
+        per_page: 100,
+        context_codes,
+        start_date: start_date || undefined,
+        end_date: end_date || undefined,
+        active_only,
+      }),
   }),
-  defineTool({
+  canvasTool({
     name: "canvas_list_course_announcements",
     description:
       "List announcements for a specific course (backed by discussion_topics?only_announcements=true). Paginated.",
     inputSchema: z.object({
       course_id: canvasIdSchema,
     }),
-    handler: async (args, { canvas }) => {
-      const announcements = await canvas.collectPaginated(
-        `/api/v1/courses/${args.course_id}/discussion_topics`,
-        {
-          per_page: 100,
-          only_announcements: true,
-        },
-      );
-      return jsonResult(announcements);
-    },
+    request: ({ course_id }, canvas) =>
+      canvas.collectPaginated(`/api/v1/courses/${course_id}/discussion_topics`, {
+        per_page: 100,
+        only_announcements: true,
+      }),
   }),
-  defineTool({
+  canvasTool({
     name: "canvas_get_announcement",
     description:
       "Get a single announcement by its discussion topic ID within a course. Announcements are discussion topics with is_announcement=true.",
@@ -58,30 +46,19 @@ export const announcementTools: ToolDef[] = [
       course_id: canvasIdSchema,
       announcement_id: canvasIdSchema,
     }),
-    handler: async (args, { canvas }) => {
-      const announcement = await canvas.get(
-        `/api/v1/courses/${args.course_id}/discussion_topics/${args.announcement_id}`,
-        {},
-      );
-      return jsonResult(announcement);
-    },
+    request: ({ course_id, announcement_id }, canvas) =>
+      canvas.get(`/api/v1/courses/${course_id}/discussion_topics/${announcement_id}`, {}),
   }),
-  defineTool({
+  canvasTool({
     name: "canvas_list_account_notifications",
     description:
       "List institution-wide account notifications (global banners) for the authenticated user.",
     inputSchema: z.object({}),
-    handler: async (_args, { canvas }) => {
-      const notifications = await canvas.get(
-        "/api/v1/accounts/self/account_notifications",
-        {},
-      );
-      return jsonResult(notifications);
-    },
+    request: (_args, canvas) => canvas.get("/api/v1/accounts/self/account_notifications", {}),
   }),
 
   // educator tools. the hosted profile disables these in src/lib/canvas/mcp.ts
-  defineTool({
+  canvasTool({
     name: "canvas_create_announcement",
     description:
       "Create an announcement in a course. Requires educator permissions.",
@@ -91,22 +68,15 @@ export const announcementTools: ToolDef[] = [
       message: z.string(),
       delayed_post_at: z.string().optional(),
     }),
-    handler: async (args, { canvas }) => {
-      const announcement = await canvas.post(
-        `/api/v1/courses/${args.course_id}/discussion_topics`,
-        {
-          is_announcement: true,
-          title: args.title,
-          message: args.message,
-          ...(args.delayed_post_at
-            ? { delayed_post_at: args.delayed_post_at }
-            : {}),
-        },
-      );
-      return jsonResult(announcement);
-    },
+    request: ({ course_id, title, message, delayed_post_at }, canvas) =>
+      canvas.post(`/api/v1/courses/${course_id}/discussion_topics`, {
+        is_announcement: true,
+        title,
+        message,
+        delayed_post_at: delayed_post_at || undefined,
+      }),
   }),
-  defineTool({
+  canvasTool({
     name: "canvas_delete_announcement",
     description:
       "Delete an announcement from a course. Requires educator permissions.",
@@ -114,14 +84,10 @@ export const announcementTools: ToolDef[] = [
       course_id: canvasIdSchema,
       announcement_id: canvasIdSchema,
     }),
-    handler: async (args, { canvas }) => {
-      const result = await canvas.delete(
-        `/api/v1/courses/${args.course_id}/discussion_topics/${args.announcement_id}`,
-      );
-      return jsonResult(result);
-    },
+    request: ({ course_id, announcement_id }, canvas) =>
+      canvas.delete(`/api/v1/courses/${course_id}/discussion_topics/${announcement_id}`),
   }),
-  defineTool({
+  canvasTool({
     name: "canvas_bulk_delete_announcements",
     description:
       "Delete multiple announcements from a course. Requires educator permissions.",
@@ -129,15 +95,9 @@ export const announcementTools: ToolDef[] = [
       course_id: canvasIdSchema,
       announcement_ids: z.array(canvasIdSchema),
     }),
-    handler: async (args, { canvas }) => {
-      const results = await Promise.all(
-        args.announcement_ids.map((id) =>
-          canvas.delete(
-            `/api/v1/courses/${args.course_id}/discussion_topics/${id}`,
-          ),
-        ),
-      );
-      return jsonResult(results);
-    },
+    request: ({ course_id, announcement_ids }, canvas) =>
+      Promise.all(
+        announcement_ids.map((id) => canvas.delete(`/api/v1/courses/${course_id}/discussion_topics/${id}`)),
+      ),
   }),
 ];
