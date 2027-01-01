@@ -228,7 +228,7 @@ The shared layer every route and component uses.
 
 The database client, migrations, test tooling, CI and deploy.
 
-- **Entry points:** `src/database/pgsql.ts` (lazy postgres.js client; TLS comes only from the URL's `sslmode`). `npm run migrate` runs `scripts/prebuild-migrate.ts` against `MIGRATION_DATABASE_URL`: legacy adoption, the one-off `migrate-pgvector-to-qdrant.ts` step, then `scripts/run-migration.ts --all`. E2E and mock tooling in `scripts/e2e/` and `scripts/dev/`. CI in `.github/workflows/` (`test.yml`, `build.yml`, `e2e.yml`, `mobile.yml`, `marker-tests.yml`). Deploy through Jenkins.
+- **Entry points:** `src/database/pgsql.ts` (lazy postgres.js client; TLS comes only from the URL's `sslmode`). `npm run migrate` runs `scripts/prebuild-migrate.ts` against `MIGRATION_DATABASE_URL`: legacy adoption, then `scripts/run-migration.ts --all`. E2E and mock tooling in `scripts/e2e/` and `scripts/dev/`. CI in `.github/workflows/` (`test.yml`, `build.yml`, `e2e.yml`, `mobile.yml`, `marker-tests.yml`). Deploy through Jenkins.
 - **Flow:** the migration runner takes a per-database advisory lock, records a checksum per file, warns on edited applied files, refuses to re-run an applied file, and applies each pending file in its own transaction with a 3 s default `lock_timeout` and retries on lock conflicts. The disposable reset checks the database, Redis and Qdrant targets before wiping them.
 - **Data:** every `app.*` table through migrations, `app.schema_migrations` (with `checksum`).
 - **External:** PostgreSQL, and in e2e/mock only Redis, Qdrant and the S3 bucket.
