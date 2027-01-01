@@ -105,9 +105,7 @@ describe("message tools", () => {
             { recipients: ["user_7"], body: "Hi" },
             { canvas: fakeCanvas({ post }) },
         );
-        const payload = post.mock.calls[0][1] as Record<string, unknown>;
-        expect(payload).not.toHaveProperty("subject");
-        expect(payload).not.toHaveProperty("context_code");
+        expect(post).toHaveBeenCalledWith("/api/v1/conversations", { recipients: ["user_7"], body: "Hi" });
     });
 
     it("canvas_reply_to_conversation posts to add_message endpoint", async () => {

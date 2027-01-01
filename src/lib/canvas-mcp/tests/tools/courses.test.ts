@@ -64,7 +64,6 @@ describe("course tools", () => {
             { account_id: 1, name: "No Code Course" },
             { canvas: fakeCanvas({ post }) },
         );
-        const body = post.mock.calls[0]?.[1] as { course: Record<string, unknown> };
-        expect(body.course).not.toHaveProperty("course_code");
+        expect(post).toHaveBeenCalledWith("/api/v1/accounts/1/courses", { course: { name: "No Code Course" } });
     });
 });

@@ -164,8 +164,7 @@ describe("calendar tools", () => {
             { event_id: 10 },
             { canvas: fakeCanvas({ put }) },
         );
-        const body = (put.mock.calls[0] as [string, { calendar_event: Record<string, unknown> }])[1];
-        expect(Object.keys(body.calendar_event)).toHaveLength(0);
+        expect(put).toHaveBeenCalledWith("/api/v1/calendar_events/10", { calendar_event: {} });
     });
 
     it("canvas_delete_calendar_event deletes calendar_events/:id", async () => {
@@ -245,8 +244,7 @@ describe("calendar tools", () => {
             { note_id: 5 },
             { canvas: fakeCanvas({ put }) },
         );
-        const body = (put.mock.calls[0] as [string, Record<string, unknown>])[1];
-        expect(Object.keys(body)).toHaveLength(0);
+        expect(put).toHaveBeenCalledWith("/api/v1/planner_notes/5", {});
     });
 
     it("canvas_delete_planner_note deletes planner_notes/:id", async () => {
