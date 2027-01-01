@@ -18,7 +18,6 @@
     "scripts/marker-bench.py",
     "scripts/perf/audit-pages.ts",
     "src/app/about/page.tsx",
-    "src/app/api/chat/route.ts",
     "src/app/globals.css",
     "src/app/settings/page.tsx",
     "src/components/assignments/assignment-tracker.tsx",
