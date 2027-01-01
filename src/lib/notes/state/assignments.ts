@@ -91,6 +91,24 @@ interface AssignmentState {
 
 let assignmentFetchSequence = 0;
 
+/** sends one change and hands a good reply to onSaved. null when any part of it fails */
+export async function saveChange<T>(
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  url: string,
+  body: object | undefined,
+  onSaved: (response: Response) => T | Promise<T>,
+): Promise<T | null> {
+  try {
+    const res = await fetch(url, {
+      method,
+      ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    });
+    return res.ok ? await onSaved(res) : null;
+  } catch {
+    return null;
+  }
+}
+
 function refreshCalendarBlocks() {
   window.dispatchEvent(new CustomEvent("oghma:time-block-changed"));
 }
@@ -144,31 +162,16 @@ const useAssignmentStore = create<AssignmentState>()(
         }
       },
 
-      createAssignment: async (data) => {
-        try {
-          const res = await fetch("/api/assignments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
-          });
-          if (!res.ok) return null;
+      createAssignment: (data) =>
+        saveChange("POST", "/api/assignments", data, async (res) => {
           const created = await res.json();
           set((s) => ({ assignments: [created, ...s.assignments] }));
           if (created.estimated_hours !== null && created.due_at) void replanStudy();
           return created;
-        } catch {
-          return null;
-        }
-      },
+        }),
 
-      updateAssignment: async (id, data, { replan = true } = {}) => {
-        try {
-          const res = await fetch(`/api/assignments/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
-          });
-          if (!res.ok) return null;
+      updateAssignment: (id, data, { replan = true } = {}) =>
+        saveChange("PATCH", `/api/assignments/${id}`, data, async (res) => {
           const updated = await res.json();
           set((s) => ({
             assignments: s.assignments.map((a) => (a.id === id ? { ...a, ...updated } : a)),
@@ -177,40 +180,23 @@ const useAssignmentStore = create<AssignmentState>()(
             void replanStudy();
           } else if (data.status !== undefined) refreshCalendarBlocks();
           return updated;
-        } catch {
-          return null;
-        }
-      },
+        }),
 
-      deleteAssignment: async (id) => {
-        try {
-          const res = await fetch(`/api/assignments/${id}`, {
-            method: "DELETE",
-          });
-          if (!res.ok) return false;
-          set((s) => ({
-            assignments: s.assignments.filter((a) => a.id !== id),
-          }));
+      deleteAssignment: async (id) =>
+        !!(await saveChange("DELETE", `/api/assignments/${id}`, undefined, () => {
+          set((s) => ({ assignments: s.assignments.filter((a) => a.id !== id) }));
           void replanStudy();
           return true;
-        } catch {
-          return false;
-        }
-      },
+        })),
 
-      syncFromCanvas: async () => {
-        try {
-          const res = await fetch("/api/assignments/sync", { method: "POST" });
-          if (!res.ok) return null;
+      syncFromCanvas: () =>
+        saveChange("POST", "/api/assignments/sync", undefined, async (res) => {
           const result = parseSyncResult(await res.json());
           // always re-fetch after sync to pick up any status changes
           await get().fetchAssignments();
           refreshCalendarBlocks();
           return result;
-        } catch {
-          return null;
-        }
-      },
+        }),
 
       setCourseFilter: (courses) => set({ courseFilter: courses }),
       setActiveTab: (tab) => set({ activeTab: tab }),

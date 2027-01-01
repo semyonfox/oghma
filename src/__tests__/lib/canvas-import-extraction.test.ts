@@ -98,6 +98,7 @@ vi.mock("@/lib/logger.ts", () => ({
 
 import sql from "@/database/pgsql";
 import { enqueueCanvasJob } from "@/lib/queue";
+import logger from "@/lib/logger";
 import { StoreS3 } from "@/lib/storage/s3";
 import { getStorageProvider } from "@/lib/storage/init";
 import { processRagPipeline } from "@/lib/canvas/import-embedding";
@@ -620,9 +621,9 @@ describe("processMarkerComplete", () => {
   });
 
   it.each([
-    ["a mismatched result", { request_id: "other" }],
-    ["a scan that came back as pictures only", { output: "![](_page_0_Picture_0.jpeg)\n\n![](_page_1_Picture_0.jpeg)" }],
-  ])("rejects %s before any RAG write", async (_name, overrides) => {
+    ["a mismatched result", { request_id: "other" }, 1],
+    ["a scan that came back as pictures only", { output: "![](_page_0_Picture_0.jpeg)\n\n![](_page_1_Picture_0.jpeg)" }, 0],
+  ])("rejects %s before any RAG write", async (_name, overrides, errorsLogged) => {
     vi.mocked(sql).mockResolvedValueOnce([markerJob] as never);
     vi.mocked(getStorageProvider).mockReturnValue({
       getObjectMeta: vi.fn().mockResolvedValue({ contentLength: 256 }),
@@ -637,6 +638,7 @@ describe("processMarkerComplete", () => {
       call[1] === "invalid_result" &&
       call.some((value) => value === markerJob.callback_id),
     )).toBe(true);
+    expect(logger.error).toHaveBeenCalledTimes(errorsLogged);
   });
 });
 

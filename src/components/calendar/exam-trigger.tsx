@@ -29,7 +29,6 @@ export default function ExamTrigger({ exam, className = "" }: { exam: CalendarEx
       </button>
       {open && (
         <ExamDialog
-          open
           onClose={() => setOpen(false)}
           initialDate={isoToDateKey(exam.exam_at)}
           exam={exam}

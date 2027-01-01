@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Assignment } from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import AssignmentDetailsTrigger from "./assignment-details-trigger";
+import { formatScore } from "./coursework-labels";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
 const SHOWN = 3;
@@ -36,9 +37,7 @@ export default function RecentGraded({ assignments }: { assignments: Assignment[
               <span className="flex items-baseline justify-between gap-3">
                 <span className="line-clamp-2 min-w-0 text-sm font-medium text-text [overflow-wrap:anywhere]">{assignment.title}</span>
                 <span className="max-w-[45%] shrink-0 truncate text-sm font-semibold tabular-nums text-text">
-                  {assignment.score != null
-                    ? `${assignment.score}${assignment.points_possible != null ? ` / ${assignment.points_possible}` : ""}`
-                    : assignment.grade ?? t("Graded")}
+                  {formatScore(assignment.score, assignment.points_possible, assignment.grade ?? t("Graded"))}
                 </span>
               </span>
               <span className="mt-0.5 block truncate text-xs text-text-tertiary">

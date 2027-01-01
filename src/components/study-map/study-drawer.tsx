@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   Dialog,
   DialogBackdrop,
@@ -133,17 +133,4 @@ export default function StudyDrawer({
       </div>
     </Dialog>
   );
-}
-
-/** large screens dock the sheet beside the canvas; smaller ones get a bottom sheet */
-export function useDockedSheet() {
-  const [docked, setDocked] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 1024px)");
-    const update = () => setDocked(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return docked;
 }

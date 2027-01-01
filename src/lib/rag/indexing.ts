@@ -141,7 +141,9 @@ export async function replaceNoteEmbeddings(
   const normalizedChunks = normalizeChunksForIndexing(chunks);
 
   if (normalizedChunks.length === 0) {
-    const oldChunkIds = await getActiveNoteChunkIds(noteId, userId, expectedUpdatedAt);
+    const oldChunkIds = await sql.begin((tx) =>
+      lockActiveNoteChunks(tx, noteId, userId, expectedUpdatedAt),
+    );
     if (!oldChunkIds) return 0;
     await deleteChunkSet(oldChunkIds, userId);
     return 0;
@@ -164,23 +166,8 @@ export async function replaceNoteEmbeddings(
       // Hold the note row lock through the external write. Trash/permanent
       // deletion takes the same fence, so it cannot leave a newly published
       // vector attached to a note it has already removed.
-      const activeNotes = await tx<NoteRow[]>`
-        SELECT note_id, updated_at::text AS updated_at
-        FROM app.notes
-        WHERE note_id = ${noteId}::uuid
-          AND user_id = ${userId}::uuid
-          AND deleted_at IS NULL
-        FOR UPDATE
-      `;
-      if (activeNotes.length === 0) return null;
-      assertIndexedVersion(activeNotes[0], expectedUpdatedAt);
-
-      const oldChunks = await tx<ChunkRow[]>`
-        SELECT id
-        FROM app.chunks
-        WHERE document_id = ${noteId}::uuid
-          AND user_id = ${userId}::uuid
-      `;
+      const oldChunkIds = await lockActiveNoteChunks(tx, noteId, userId, expectedUpdatedAt);
+      if (!oldChunkIds) return null;
       const chunkIds = newChunks.map((chunk) => chunk.id);
       await tx`
         INSERT INTO app.chunks (id, document_id, user_id, text)
@@ -192,7 +179,6 @@ export async function replaceNoteEmbeddings(
         )
       `;
       insertedChunkIds = chunkIds;
-      const oldChunkIds = oldChunks.map((row) => row.id);
       await carryGeneratedQuestions(tx, userId, oldChunkIds, chunkIds);
       // Drop the old rows before commit. A later delete leaves them uncovered
       // long enough for generation to mint a second card on the same text.
@@ -214,10 +200,7 @@ export async function replaceNoteEmbeddings(
         })),
       );
 
-      return {
-        chunkIds: insertedChunkIds,
-        oldChunkIds: oldChunks.map((row) => row.id),
-      };
+      return { chunkIds: insertedChunkIds, oldChunkIds };
     });
   } catch (error) {
     // A failed transaction rolls back Postgres, but Qdrant may have accepted
@@ -262,29 +245,29 @@ export async function replaceNoteEmbeddings(
   return inserted.chunkIds.length;
 }
 
-async function getActiveNoteChunkIds(
+/** Locks the note and lists its chunks. Null when the note is gone or in Trash. */
+async function lockActiveNoteChunks(
+  tx: postgres.TransactionSql,
   noteId: string,
   userId: string,
   expectedUpdatedAt?: string,
 ): Promise<string[] | null> {
-  return sql.begin(async (tx) => {
-    const activeNotes = await tx<NoteRow[]>`
-      SELECT note_id, updated_at::text AS updated_at
-      FROM app.notes
-      WHERE note_id = ${noteId}::uuid
-        AND user_id = ${userId}::uuid
-        AND deleted_at IS NULL
-      FOR UPDATE
-    `;
-    if (activeNotes.length === 0) return null;
-    assertIndexedVersion(activeNotes[0], expectedUpdatedAt);
+  const activeNotes = await tx<NoteRow[]>`
+    SELECT note_id, updated_at::text AS updated_at
+    FROM app.notes
+    WHERE note_id = ${noteId}::uuid
+      AND user_id = ${userId}::uuid
+      AND deleted_at IS NULL
+    FOR UPDATE
+  `;
+  if (activeNotes.length === 0) return null;
+  assertIndexedVersion(activeNotes[0], expectedUpdatedAt);
 
-    const chunks = await tx<ChunkRow[]>`
-      SELECT id
-      FROM app.chunks
-      WHERE document_id = ${noteId}::uuid
-        AND user_id = ${userId}::uuid
-    `;
-    return chunks.map((row) => row.id);
-  });
+  const chunks = await tx<ChunkRow[]>`
+    SELECT id
+    FROM app.chunks
+    WHERE document_id = ${noteId}::uuid
+      AND user_id = ${userId}::uuid
+  `;
+  return chunks.map((row) => row.id);
 }

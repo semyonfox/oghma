@@ -5,7 +5,7 @@ import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
 import SheetHandle from "@/components/navigation/sheet-handle";
 import useSwipeDismiss from "@/components/navigation/use-swipe-dismiss";
 
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { PopoverButton } from "@headlessui/react";
 import { AdjustmentsHorizontalIcon, ArrowPathIcon, CheckIcon } from "@heroicons/react/24/outline";
@@ -16,31 +16,6 @@ const headingClass =
   "px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-text-tertiary";
 const optionClass =
   "flex min-h-11 w-full items-center gap-2 rounded-radius-sm px-2.5 text-left text-sm text-text-secondary hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:min-h-8 md:text-[13px]";
-
-function Option({
-  checked,
-  role,
-  onClick,
-  children,
-  hint,
-}: {
-  checked: boolean;
-  role: "menuitemradio" | "menuitemcheckbox";
-  onClick: () => void;
-  children: ReactNode;
-  hint?: ReactNode;
-}) {
-  return (
-    <button type="button" role={role} aria-checked={checked} className={optionClass} onClick={onClick}>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {hint}
-      <CheckIcon
-        className={`h-4 w-4 shrink-0 text-accent ${checked ? "" : "invisible"}`}
-        aria-hidden="true"
-      />
-    </button>
-  );
-}
 
 interface TreeViewMenuProps {
   view: TreeViewSettings;
@@ -105,10 +80,53 @@ function ViewHint({ anchor, onDismiss }: { anchor: HTMLElement; onDismiss: () =>
 export function TreeViewMenu({ view, topicsReady, showHint, refreshing, onRefresh, onChange, onDismissHint }: TreeViewMenuProps) {
   const { t } = useI18n();
   const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null);
-  const markOptions: Array<{ value: TreeViewSettings["marks"]; label: string }> = [
-    { value: "dots", label: t("Dots") },
-    { value: "badge", label: t("Icon badge") },
-    { value: "off", label: t("Off") },
+  const choices: Array<{
+    heading: string;
+    options: Array<{ label: string; checked: boolean; patch: Partial<TreeViewSettings>; hint?: string }>;
+    anyOf?: boolean;
+    joined?: boolean;
+  }> = [
+    {
+      heading: t("Group by"),
+      options: [
+        { label: t("Folders"), checked: view.group === "folders", patch: { group: "folders" } },
+        {
+          label: t("Tags"),
+          checked: view.group === "tags",
+          patch: { group: "tags" },
+          hint:
+            view.group === "folders" && topicsReady > 0 ? t("{count} topics ready", { count: topicsReady }) : undefined,
+        },
+      ],
+    },
+    {
+      heading: t("Show"),
+      anyOf: true,
+      joined: true,
+      options: [
+        {
+          label: t("Hide finished courses"),
+          checked: view.hideFinished,
+          patch: { hideFinished: !view.hideFinished },
+        },
+        { label: t("Images and files"), checked: view.showFiles, patch: { showFiles: !view.showFiles } },
+      ],
+    },
+    {
+      heading: t("Tag marks on rows"),
+      options: [
+        { label: t("Dots"), checked: view.marks === "dots", patch: { marks: "dots" } },
+        { label: t("Icon badge"), checked: view.marks === "badge", patch: { marks: "badge" } },
+        { label: t("Off"), checked: view.marks === "off", patch: { marks: "off" } },
+      ],
+    },
+    {
+      heading: t("Sort"),
+      options: [
+        { label: t("Name"), checked: view.sort === "name", patch: { sort: "name" } },
+        { label: t("Recently edited"), checked: view.sort === "recent", patch: { sort: "recent" } },
+      ],
+    },
   ];
 
   return (
@@ -131,68 +149,31 @@ export function TreeViewMenu({ view, topicsReady, showHint, refreshing, onRefres
           aria-label={t("View")}
           className="z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-radius-lg border border-border bg-surface-overlay p-1 text-text shadow-float origin-top-right transition-[scale,opacity] duration-150 ease-out data-closed:scale-95 data-closed:opacity-0 data-leave:duration-120 rtl:origin-top-left motion-reduce:transition-none motion-reduce:data-closed:scale-100 [--anchor-gap:6px] [--anchor-padding:8px] focus:outline-none"
         >
-          <div role="group" aria-label={t("Group by")}>
-            <p className={headingClass}>{t("Group by")}</p>
-            <Option role="menuitemradio" checked={view.group === "folders"} onClick={() => onChange({ group: "folders" })}>
-              {t("Folders")}
-            </Option>
-            <Option
-              role="menuitemradio"
-              checked={view.group === "tags"}
-              onClick={() => onChange({ group: "tags" })}
-              hint={
-                view.group === "folders" && topicsReady > 0 ? (
-                  <span className="shrink-0 text-xs text-accent">
-                    {t("{count} topics ready", { count: topicsReady })}
-                  </span>
-                ) : null
-              }
-            >
-              {t("Tags")}
-            </Option>
-          </div>
-          <div className="my-1 h-px bg-border-subtle" />
-          <div role="group" aria-label={t("Show")}>
-            <p className={headingClass}>{t("Show")}</p>
-            <Option
-              role="menuitemcheckbox"
-              checked={view.hideFinished}
-              onClick={() => onChange({ hideFinished: !view.hideFinished })}
-            >
-              {t("Hide finished courses")}
-            </Option>
-            <Option
-              role="menuitemcheckbox"
-              checked={view.showFiles}
-              onClick={() => onChange({ showFiles: !view.showFiles })}
-            >
-              {t("Images and files")}
-            </Option>
-          </div>
-          <div role="group" aria-label={t("Tag marks on rows")}>
-            <p className={headingClass}>{t("Tag marks on rows")}</p>
-            {markOptions.map((option) => (
-              <Option
-                key={option.value}
-                role="menuitemradio"
-                checked={view.marks === option.value}
-                onClick={() => onChange({ marks: option.value })}
-              >
-                {option.label}
-              </Option>
-            ))}
-          </div>
-          <div className="my-1 h-px bg-border-subtle" />
-          <div role="group" aria-label={t("Sort")}>
-            <p className={headingClass}>{t("Sort")}</p>
-            <Option role="menuitemradio" checked={view.sort === "name"} onClick={() => onChange({ sort: "name" })}>
-              {t("Name")}
-            </Option>
-            <Option role="menuitemradio" checked={view.sort === "recent"} onClick={() => onChange({ sort: "recent" })}>
-              {t("Recently edited")}
-            </Option>
-          </div>
-          <div className="my-1 h-px bg-border-subtle" />
+          {choices.map(({ heading, options, anyOf, joined }) => (
+            <Fragment key={heading}>
+              <div role="group" aria-label={heading}>
+                <p className={headingClass}>{heading}</p>
+                {options.map(({ label, checked, patch, hint }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role={anyOf ? "menuitemcheckbox" : "menuitemradio"}
+                    aria-checked={checked}
+                    className={optionClass}
+                    onClick={() => onChange(patch)}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    {hint && <span className="shrink-0 text-xs text-accent">{hint}</span>}
+                    <CheckIcon
+                      className={`h-4 w-4 shrink-0 text-accent ${checked ? "" : "invisible"}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+              </div>
+              {!joined && <div className="my-1 h-px bg-border-subtle" />}
+            </Fragment>
+          ))}
           <button
             type="button"
             role="menuitem"

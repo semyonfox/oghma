@@ -14,6 +14,7 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore from "@/lib/notes/state/calendar";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
+import FormField, { dialogBody, inputClass, labelClass } from "./form-field";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
 const blockLengths = [30, 60, 90, 120] as const;
@@ -47,10 +48,6 @@ async function requestPlan(init: RequestInit) {
   if (!response.ok) throw new Error();
   return planSchema.parse(await response.json());
 }
-
-const inputClass =
-  "min-h-11 w-full min-w-0 rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:text-sm";
-const labelClass = "mb-1 block text-xs uppercase tracking-wider text-text-tertiary";
 
 interface StudyPlanDialogProps {
   onClose: () => void;
@@ -209,21 +206,19 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
             </p>
           )}
         </div>
-        <label className="w-24 wrap-anywhere">
-          <span className={labelClass}>{t("Estimated hours")}</span>
-          <input
-            name="hours"
-            aria-describedby={titleId}
-            type="number"
-            min="0.01"
-            step="any"
-            inputMode="decimal"
-            required
-            disabled={busy || edited}
-            defaultValue={estimates.get(assignmentId) ?? ""}
-            className={inputClass}
-          />
-        </label>
+        <FormField
+          label={t("Estimated hours")}
+          wrapperClassName="w-24 wrap-anywhere"
+          name="hours"
+          aria-describedby={titleId}
+          type="number"
+          min="0.01"
+          step="any"
+          inputMode="decimal"
+          required
+          disabled={busy || edited}
+          defaultValue={estimates.get(assignmentId) ?? ""}
+        />
         <button type="submit" aria-describedby={titleId} className={secondaryBtnClass} disabled={busy || edited}>
           {typeof pending === "object" && pending?.id === assignmentId ? t("Saving...") : t("Save")}
         </button>
@@ -232,10 +227,10 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
   }
 
   return (
-    <CalendarDialog open onClose={close} title={t("Plan study time")} closeDisabled={busy} dirty={status === "edited"}>
+    <CalendarDialog onClose={close} title={t("Plan study time")} closeDisabled={busy} dirty={status === "edited"}>
       <div
-        className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4 max-lg:[&_button]:min-h-11"
-        style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}
+        {...dialogBody}
+        className={`${dialogBody.className} max-lg:[&_button]:min-h-11`}
       >
         {!plan && !error && <p role="status" className="text-sm text-text-tertiary">{t("Loading...")}</p>}
         {plan && (
@@ -253,14 +248,8 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
                 {t("Schedule study blocks automatically")}
               </label>
               <div className="grid grid-cols-2 gap-3">
-                <label className="min-w-0">
-                  <span className={labelClass}>{t("Start")}</span>
-                  <input type="time" name="studyStart" required defaultValue={plan.studyStart} className={inputClass} />
-                </label>
-                <label className="min-w-0">
-                  <span className={labelClass}>{t("End")}</span>
-                  <input type="time" name="studyEnd" required defaultValue={plan.studyEnd} className={inputClass} />
-                </label>
+                <FormField label={t("Start")} type="time" name="studyStart" required defaultValue={plan.studyStart} />
+                <FormField label={t("End")} type="time" name="studyEnd" required defaultValue={plan.studyEnd} />
               </div>
               <p className="text-xs text-text-tertiary">{t("Timezone")} {timezone}</p>
               <fieldset>
@@ -287,26 +276,22 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
                 </div>
               </fieldset>
               <div className="grid grid-cols-2 items-end gap-3">
-                <label className="min-w-0">
-                  <span className={labelClass}>{t("Block length")}</span>
+                <FormField label={t("Block length")}>
                   <select name="blockMinutes" defaultValue={plan.blockMinutes} className={inputClass}>
                     {blockLengths.map((minutes) => (
                       <option key={minutes} value={minutes}>{t("{count}m", { count: minutes })}</option>
                     ))}
                   </select>
-                </label>
-                <label className="min-w-0">
-                  <span className={labelClass}>{t("Daily limit (minutes)")}</span>
-                  <input
-                    type="number"
-                    name="dailyMinutes"
-                    min="30"
-                    max="720"
-                    required
-                    defaultValue={plan.dailyMinutes}
-                    className={inputClass}
-                  />
-                </label>
+                </FormField>
+                <FormField
+                  label={t("Daily limit (minutes)")}
+                  type="number"
+                  name="dailyMinutes"
+                  min="30"
+                  max="720"
+                  required
+                  defaultValue={plan.dailyMinutes}
+                />
               </div>
               {plan.hasBusyCalendar && linkAction === "keep" ? (
                 <div className="flex flex-wrap items-center gap-1">
@@ -329,17 +314,14 @@ export default function StudyPlanDialog({ onClose, onRefresh }: StudyPlanDialogP
                 </div>
               ) : (
                 <div>
-                  <label>
-                    <span className={labelClass}>{t("Private calendar link")}</span>
-                    <input
-                      type="url"
-                      name="busyCalendarUrl"
-                      autoComplete="off"
-                      spellCheck={false}
-                      required={linkAction === "replace"}
-                      className={inputClass}
-                    />
-                  </label>
+                  <FormField
+                    label={t("Private calendar link")}
+                    type="url"
+                    name="busyCalendarUrl"
+                    autoComplete="off"
+                    spellCheck={false}
+                    required={linkAction === "replace"}
+                  />
                   <p className="mt-1 text-xs leading-normal text-text-tertiary">
                     {t("In Google Calendar settings, copy “Secret address in iCal format” under “Integrate calendar” (stored encrypted for read-only access).")}
                   </p>

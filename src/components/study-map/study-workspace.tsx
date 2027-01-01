@@ -12,9 +12,10 @@ import {
   Toast,
 } from "./study-chrome";
 import { StudyBarFrame } from "./study-bar";
-import StudyDrawer, { useDockedSheet } from "./study-drawer";
+import StudyDrawer from "./study-drawer";
 
 import OpenFromLink from "@/components/navigation/open-from-link";
+import useMediaQuery from "@/lib/hooks/use-media-query";
 import StudySearch from "./study-search";
 
 import { messageFor, requestJson } from "./study-client";
@@ -57,7 +58,8 @@ export default function StudyWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [scope, setScope] = useState<FlowScope>("module");
-  const docked = useDockedSheet();
+  // large screens dock the sheet beside the canvas, smaller ones get a bottom sheet
+  const docked = useMediaQuery("(min-width: 1024px)") === true;
   useEffect(() => {
     const parameters = new URLSearchParams(window.location.search);
     const restoredMap = z.uuid().safeParse(parameters.get("map"));

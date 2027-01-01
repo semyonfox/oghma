@@ -191,7 +191,10 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
     // failing here also keeps a result without text out of the shared cache
     const noText = reportNoText({ text: normalizedText, source: "marker", mimeType: markerJob.mime_type,
       noteId: markerJob.note_id, jobId: markerJob.canvas_job_id });
-    if (noText) throw new MarkerResultValidationError(noText);
+    if (noText) {
+      await finalizeMarkerFailure(markerJob, "invalid_result", noText);
+      return;
+    }
     const chunks = splitMarkdownToChunks(normalizedText).map((chunk) =>
       sanitizePostgresText(chunk),
     );

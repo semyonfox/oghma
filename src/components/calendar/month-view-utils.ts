@@ -140,18 +140,28 @@ export function buildMonthCells({
   return cells;
 }
 
-export function nextFreeStudyHour(
-  dateKey: string,
-  blocks: readonly { starts_at: string; ends_at: string }[],
-): Date {
+interface Span {
+  id?: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+export function overlapsBlock(blocks: readonly Span[], start: Date, end: Date, movingId?: string): boolean {
+  return blocks.some((block) =>
+    (!movingId || block.id !== movingId) && new Date(block.starts_at) < end && new Date(block.ends_at) > start,
+  );
+}
+
+export function weekdayNames(format: Intl.DateTimeFormat): string[] {
+  // 1 january 2024 was a monday
+  return Array.from({ length: 7 }, (_, index) => format.format(new Date(2024, 0, 1 + index)));
+}
+
+export function nextFreeStudyHour(dateKey: string, blocks: readonly Span[]): Date {
   const start = new Date(`${dateKey}T09:00:00`);
   for (let hour = 9; hour < 24; hour++) {
     start.setHours(hour);
-    const end = start.getTime() + 60 * 60_000;
-    if (!blocks.some((block) =>
-      new Date(block.starts_at).getTime() < end &&
-      new Date(block.ends_at).getTime() > start.getTime(),
-    )) return start;
+    if (!overlapsBlock(blocks, start, new Date(start.getTime() + 60 * 60_000))) return start;
   }
   // keep a fully booked day schedulable, with the usual overlap warning
   start.setHours(9);

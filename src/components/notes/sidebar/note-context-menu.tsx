@@ -3,7 +3,7 @@
 import MobileSheet from "@/components/navigation/mobile-sheet";
 import useMediaQuery from "@/lib/hooks/use-media-query";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import useContextMenuStore from "@/lib/notes/state/context-menu";
@@ -35,47 +35,25 @@ interface NoteContextMenuPortalProps {
   onToggleFinished: (id: string) => void;
 }
 
-const MenuItem = ({
-  label,
-  shortcut,
-  icon,
-  onClick,
-  danger,
-  className,
-}: {
+interface Action {
   label: string;
-  shortcut?: string;
-  icon: React.ReactNode;
-  onClick: () => void;
+  icon: ComponentType<{ className?: string }>;
+  run: () => void;
+  hint?: string;
   danger?: boolean;
-  className?: string;
-}) => (
-  <button
-    onClick={onClick}
-    className={`w-full items-center h-11 md:h-7 px-2 text-[13px] rounded-radius-sm mx-0.5 transition-colors ${
-      className ?? "flex"
-    } ${
-      danger
-        ? "text-error-700 hover:bg-error-500/10 dark:text-error-400"
-        : "text-text-secondary hover:bg-subtle hover:text-text"
-    }`}
-    style={{ width: "calc(100% - 4px)" }}
-  >
-    <span className="flex-shrink-0 w-4 h-4 mr-2.5 flex items-center justify-center opacity-70">
-      {icon}
-    </span>
-    <span className="flex-1 text-left truncate">{label}</span>
-    {shortcut && (
-      <span className="font-mono text-xs text-text-tertiary ml-4 flex-shrink-0">
-        {shortcut}
-      </span>
-    )}
-  </button>
+  /** starts a new group under a line */
+  separated?: boolean;
+  /** split view needs the room of a wide screen */
+  wideOnly?: boolean;
+}
+
+const PinIcon = ({ className }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <path d="M11.5 3.5l5 5-3 3-1-1-4 4-2.5-2.5 4-4-1-1-3 3" />
+    <path d="M6 14l-2.5 2.5" />
+  </svg>
 );
 
-const Separator = ({ className = "" }: { className?: string }) => (
-  <div className={`my-1 mx-2 border-t border-border-subtle ${className}`} />
-);
 export default function NoteContextMenuPortal({
   onRename,
   onDelete,
@@ -153,156 +131,77 @@ export default function NoteContextMenuPortal({
 
   if (!openMenuId) return null;
 
-  const run = (fn: () => void) => {
-    fn();
-    closeMenu();
-  };
-  const isMultiSelectMenu = selectedCount > 1;
-
-  const icons = {
-    pin: (
-      <svg
-        className="h-3.5 w-3.5"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        aria-hidden="true"
-      >
-        <path d="M11.5 3.5l5 5-3 3-1-1-4 4-2.5-2.5 4-4-1-1-3 3" />
-        <path d="M6 14l-2.5 2.5" />
-      </svg>
-    ),
-    rename: <PencilSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    duplicate: <Square2StackIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    newNote: <DocumentPlusIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    newFolder: <FolderPlusIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    split: <ViewColumnsIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    chat: <ChatBubbleLeftRightIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    trash: <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    tags: <TagIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-    finished: <ArchiveBoxIcon className="h-3.5 w-3.5" aria-hidden="true" />,
-  };
   const taggable = selectionIds.filter(canEditTags);
-  const courseAction = isMultiSelectMenu ? null : courseToggle(openMenuId);
+  const canCreateInside = isFolder || openMenuId === "root";
+  const course = selectedCount > 1 ? null : courseToggle(openMenuId);
+  const trash = (ids: string[], separated: boolean): Action => ({
+    label: t("Move to Trash"), icon: TrashIcon, run: () => onDelete(ids), danger: true, separated,
+  });
 
-  const contents = <>
-      {isMultiSelectMenu ? (
-        <>
-          {taggable.length > 0 && (
-            <>
-              <MenuItem
-                label={t("Edit tags")}
-                icon={icons.tags}
-                onClick={() => run(() => onEditTags(taggable))}
-              />
-              <Separator />
-            </>
-          )}
-          <MenuItem
-            label={t("Move to Trash")}
-            icon={icons.trash}
-            onClick={() => run(() => onDelete(selectionIds))}
+  const actions: Array<Action | false | null> =
+    selectedCount > 1
+      ? [
+          taggable.length > 0 && { label: t("Edit tags"), icon: TagIcon, run: () => onEditTags(taggable) },
+          trash(selectionIds, taggable.length > 0),
+        ]
+      : [
+          !isFolder && {
+            label: isPinned ? t("Unpin") : t("Pin to favorites"),
+            icon: PinIcon,
+            run: () => onTogglePin(openMenuId),
+          },
+          {
+            label: isFolder ? t("Chat with folder") : t("Chat with note"),
+            icon: ChatBubbleLeftRightIcon,
+            run: () => onOpenInAIChat(openMenuId),
+          },
+          { label: t("Rename"), hint: "F2", icon: PencilSquareIcon, run: () => onRename(openMenuId) },
+          !isFolder && { label: t("Duplicate"), icon: Square2StackIcon, run: () => onDuplicate(openMenuId) },
+          canEditTags(openMenuId) && { label: t("Edit tags"), icon: TagIcon, run: () => onEditTags([openMenuId]) },
+          course && { ...course, icon: ArchiveBoxIcon, run: () => onToggleFinished(openMenuId) },
+          canCreateInside && {
+            label: t("New note"), icon: DocumentPlusIcon, run: () => onCreateNote(openMenuId), separated: true,
+          },
+          canCreateInside && { label: t("New folder"), icon: FolderPlusIcon, run: () => onCreateFolder(openMenuId) },
+          !isFolder && {
+            label: t("Open in split view"),
+            icon: ViewColumnsIcon,
+            run: () => onOpenInSplit(openMenuId),
+            separated: true,
+            wideOnly: true,
+          },
+          trash([openMenuId], true),
+        ];
+
+  const contents = actions.map((action) => {
+    if (!action) return null;
+    const { label, icon: Icon, run, hint, danger, separated, wideOnly } = action;
+    return (
+      <Fragment key={label}>
+        {separated && <div className={`my-1 mx-2 border-t border-border-subtle ${wideOnly ? "hidden lg:block" : ""}`} />}
+        <button
+          onClick={() => {
+            run();
+            closeMenu();
+          }}
+          className={`w-full items-center h-11 md:h-7 px-2 text-[13px] rounded-radius-sm mx-0.5 transition-colors ${
+            wideOnly ? "hidden lg:flex" : "flex"
+          } ${
             danger
-          />
-        </>
-      ) : (
-        <>
-          {!isFolder && (
-            <MenuItem
-              label={isPinned ? t("Unpin") : t("Pin to favorites")}
-              icon={icons.pin}
-              onClick={() => run(() => onTogglePin(openMenuId))}
-            />
-          )}
-
-          <MenuItem
-            label={isFolder ? t("Chat with folder") : t("Chat with note")}
-            icon={icons.chat}
-            onClick={() => run(() => onOpenInAIChat(openMenuId))}
-          />
-
-          <MenuItem
-            label={t("Rename")}
-            shortcut="F2"
-            icon={icons.rename}
-            onClick={() => run(() => onRename(openMenuId))}
-          />
-
-          {!isFolder && (
-            <MenuItem
-              label={t("Duplicate")}
-              icon={icons.duplicate}
-              onClick={() => run(() => onDuplicate(openMenuId))}
-            />
-          )}
-
-          {canEditTags(openMenuId) && (
-            <MenuItem
-              label={t("Edit tags")}
-              icon={icons.tags}
-              onClick={() => run(() => onEditTags([openMenuId]))}
-            />
-          )}
-
-          {courseAction && (
-            <MenuItem
-              label={courseAction.label}
-              shortcut={courseAction.hint}
-              icon={icons.finished}
-              onClick={() => run(() => onToggleFinished(openMenuId))}
-            />
-          )}
-
-          {(isFolder || openMenuId === "root") && (
-            <>
-              <Separator />
-              <MenuItem
-                label={t("New note")}
-                icon={icons.newNote}
-                onClick={() =>
-                  run(() =>
-                    onCreateNote(openMenuId === "root" ? "root" : openMenuId),
-                  )
-                }
-              />
-              <MenuItem
-                label={t("New folder")}
-                icon={icons.newFolder}
-                onClick={() =>
-                  run(() =>
-                    onCreateFolder(
-                      openMenuId === "root" ? "root" : openMenuId,
-                    ),
-                  )
-                }
-              />
-            </>
-          )}
-
-          {!isFolder && (
-            <>
-              <Separator className="hidden lg:block" />
-              <MenuItem
-                label={t("Open in split view")}
-                icon={icons.split}
-                onClick={() => run(() => onOpenInSplit(openMenuId))}
-                className="hidden lg:flex"
-              />
-            </>
-          )}
-
-          <Separator />
-
-          <MenuItem
-            label={t("Move to Trash")}
-            icon={icons.trash}
-            onClick={() => run(() => onDelete([openMenuId]))}
-            danger
-          />
-        </>
-      )}
-  </>;
+              ? "text-error-700 hover:bg-error-500/10 dark:text-error-400"
+              : "text-text-secondary hover:bg-subtle hover:text-text"
+          }`}
+          style={{ width: "calc(100% - 4px)" }}
+        >
+          <span className="flex-shrink-0 w-4 h-4 mr-2.5 flex items-center justify-center opacity-70">
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+          <span className="flex-1 text-left truncate">{label}</span>
+          {hint && <span className="font-mono text-xs text-text-tertiary ml-4 flex-shrink-0">{hint}</span>}
+        </button>
+      </Fragment>
+    );
+  });
   if (!desktop) return <MobileSheet open onClose={closeMenu} title={t("Note options")}>{contents}</MobileSheet>;
 
   return createPortal(

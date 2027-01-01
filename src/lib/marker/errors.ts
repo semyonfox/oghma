@@ -11,3 +11,10 @@ export class MarkerDispatchRejectedError extends Error {
     this.name = "MarkerDispatchRejectedError";
   }
 }
+
+export class MarkerWorkerNotReadyError extends MarkerDispatchRejectedError {
+  constructor(message: string) {
+    super(message);
+    this.name = "MarkerWorkerNotReadyError";
+  }
+}

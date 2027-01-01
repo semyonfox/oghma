@@ -7,8 +7,6 @@ import useLayoutStore from "@/lib/notes/state/layout";
 import useMediaQuery from "@/lib/hooks/use-media-query";
 import { Document, Page, pdfjs } from "react-pdf";
 import {
-  MagnifyingGlassMinusIcon,
-  MagnifyingGlassPlusIcon,
   ArrowsPointingOutIcon,
   ArrowPathIcon,
   ExclamationTriangleIcon,
@@ -16,6 +14,7 @@ import {
 import { usePdfCache } from "./use-pdf-cache";
 import NoReadableText from "./no-readable-text";
 import { useFileExtraction } from "./use-file-extraction";
+import { ToolButton, ZoomButtons } from "./viewer-parts";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 import "react-pdf/dist/Page/TextLayer.css";
@@ -128,6 +127,17 @@ const LazyPdfPage: FC<LazyPdfPageProps> = ({
   );
 };
 
+const TOOL_BUTTON = "flex h-10 w-10 items-center justify-center rounded transition-colors md:h-7 md:w-7";
+
+function LoadingMessage({ children }: { children: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3 mt-16">
+      <ArrowPathIcon className="h-6 w-6 animate-spin text-text-tertiary" aria-hidden="true" />
+      <span className="text-sm text-text-tertiary">{children}</span>
+    </div>
+  );
+}
+
 const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -184,10 +194,8 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
       }
       setPaneA(extractedFile);
       setPaneB(file);
-      router.push(`/notes/${extractedFile.fileId}`);
-    } else {
-      router.push(`/notes/${extractedFile.fileId}`);
     }
+    router.push(`/notes/${extractedFile.fileId}`);
   };
 
   useEffect(() => {
@@ -284,17 +292,12 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
     }
   };
 
-  const handleZoomIn = () => {
-    setScale((current) =>
-      Math.min((fitMode ? fitScale : current) + 0.2, 3),
-    );
-    setFitMode(false);
-  };
-
-  const handleZoomOut = () => {
-    setScale((current) =>
-      Math.max((fitMode ? fitScale : current) - 0.2, 0.5),
-    );
+  const zoomBy = (step: number) => {
+    setScale((current) => {
+      const next = (fitMode ? fitScale : current) + step;
+      // a fitted page can already be past either limit, so only stop the one ahead
+      return step > 0 ? Math.min(next, 3) : Math.max(next, 0.5);
+    });
     setFitMode(false);
   };
 
@@ -342,47 +345,28 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
         </div>
 
         <div className="flex items-center gap-1">
-          <button
-            type="button"
+          <ToolButton
+            label={fitMode ? t("Switch to manual zoom") : t("Fit to pane")}
+            icon={ArrowsPointingOutIcon}
             onClick={handleFitToggle}
-            title={fitMode ? t("Switch to manual zoom") : t("Fit to pane")}
-            aria-label={fitMode ? t("Switch to manual zoom") : t("Fit to pane")}
-            className={`flex h-10 w-10 items-center justify-center rounded transition-colors md:h-7 md:w-7 ${
+            className={`${TOOL_BUTTON} ${
               fitMode
                 ? "bg-subtle text-text-secondary"
                 : "text-text-tertiary hover:bg-subtle hover:text-text-secondary"
             }`}
-          >
-            <ArrowsPointingOutIcon className="w-4 h-4" />
-          </button>
+          />
 
           <div className="w-px h-4 bg-border mx-0.5" />
 
-          <button
-            type="button"
-            onClick={handleZoomOut}
-            disabled={displayScale <= 0.5}
-            title={t("Zoom out")}
-            aria-label={t("Zoom out")}
-            className="flex h-10 w-10 items-center justify-center rounded transition-colors hover:bg-subtle disabled:opacity-30 md:h-7 md:w-7"
-          >
-            <MagnifyingGlassMinusIcon className="w-4 h-4" />
-          </button>
-
-          <span className="text-xs text-text-tertiary min-w-10 text-center tabular-nums">
-            {Math.round(displayScale * 100)}%
-          </span>
-
-          <button
-            type="button"
-            onClick={handleZoomIn}
-            disabled={displayScale >= 3}
-            title={t("Zoom in")}
-            aria-label={t("Zoom in")}
-            className="flex h-10 w-10 items-center justify-center rounded transition-colors hover:bg-subtle disabled:opacity-30 md:h-7 md:w-7"
-          >
-            <MagnifyingGlassPlusIcon className="w-4 h-4" />
-          </button>
+          <ZoomButtons
+            zoom={displayScale}
+            min={0.5}
+            max={3}
+            onZoomOut={() => zoomBy(-0.2)}
+            onZoomIn={() => zoomBy(0.2)}
+            className={`${TOOL_BUTTON} hover:bg-subtle disabled:opacity-30`}
+            percentClassName="min-w-10 tabular-nums"
+          />
         </div>
       </div>
 
@@ -426,15 +410,7 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
         className="mobile-dock-clearance min-h-0 min-w-0 flex-1 overflow-auto bg-surface p-4"
       >
         {loading ? (
-          <div className="flex flex-col items-center gap-3 mt-16">
-            <ArrowPathIcon
-              className="h-6 w-6 animate-spin text-text-tertiary"
-              aria-hidden="true"
-            />
-            <span className="text-sm text-text-tertiary">
-              {t("pdf_viewer.loading")}
-            </span>
-          </div>
+          <LoadingMessage>{t("pdf_viewer.loading")}</LoadingMessage>
         ) : !pdfSource ? (
           <div className="flex flex-col items-center gap-3 mt-16 text-center px-6">
             <ExclamationTriangleIcon
@@ -462,17 +438,7 @@ const PDFViewer: FC<PDFViewerProps> = ({ file, pane, data }) => {
                 ?.querySelector(`[data-pdf-page-number="${pageNumber}"]`)
                 ?.scrollIntoView({ block: "start" });
             }}
-            loading={
-              <div className="flex flex-col items-center gap-3 mt-16">
-                <ArrowPathIcon
-                  className="h-6 w-6 animate-spin text-text-tertiary"
-                  aria-hidden="true"
-                />
-                <span className="text-sm text-text-tertiary">
-                  {t("pdf_viewer.preparing")}
-                </span>
-              </div>
-            }
+            loading={<LoadingMessage>{t("pdf_viewer.preparing")}</LoadingMessage>}
             error={
               <div className="text-error-700 dark:text-error-400 mt-16">{t("pdf_viewer.error")}</div>
             }

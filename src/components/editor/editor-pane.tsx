@@ -36,14 +36,14 @@ import {
 import { placeDroppedFile } from "@/lib/notes/utils/open-linked-file";
 
 import SaveOfflineButton from "@/components/notes/save-offline-button";
+import { SheetAction } from "@/components/notes/sheet-parts";
 import PaneEmptyState from "./pane-empty-state";
 import { useSourceFile } from "./use-source-file";
+import { ToolButton } from "./viewer-parts";
 
 const MobileNoteActions = dynamic(
   () => import("@/components/notes/mobile-note-actions"),
 );
-const mobileActionClass =
-  "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-base text-text-secondary hover:bg-subtle";
 const pathSchema = z.object({
   path: z.array(z.object({ id: z.string(), title: z.string().nullable() })),
 });
@@ -131,10 +131,7 @@ const EditorPane: FC<EditorPaneProps> = ({
   };
 
   const handleDragStart = (e: React.DragEvent) => {
-    if (!file || !splitInteractionsEnabled) {
-      e.preventDefault();
-      return;
-    }
+    if (!file) return;
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData(
       FILE_DRAG_MIME,
@@ -149,7 +146,6 @@ const EditorPane: FC<EditorPaneProps> = ({
   };
 
   const handleDragOver = (e: React.DragEvent) => {
-    if (!splitInteractionsEnabled) return;
     // files dragged in from the desktop are the editor's to handle
     if (!e.dataTransfer.types.includes(FILE_DRAG_MIME)) return;
     e.preventDefault();
@@ -173,7 +169,6 @@ const EditorPane: FC<EditorPaneProps> = ({
   };
 
   const handleDrop = (e: React.DragEvent) => {
-    if (!splitInteractionsEnabled) return;
     if (!e.dataTransfer.types.includes(FILE_DRAG_MIME)) return;
     e.preventDefault();
     setIsDragging(false);
@@ -190,9 +185,7 @@ const EditorPane: FC<EditorPaneProps> = ({
     Boolean(sourceFile) && s.rightPanelOpen && s.rightPanelTab === "file" &&
     s.paneB?.fileId === sourceFile?.fileId,
   );
-  const openSourceBeside = () => {
-    if (sourceFile) openNoteSource(sourceFile, true);
-  };
+  const sourceLabel = sourceFile?.fileType === "pdf" ? t("Original PDF") : t("Original file");
   const swapWithMain = () => {
     if (!file) return;
     placeFileInPane(file, "A", "B");
@@ -234,11 +227,7 @@ const EditorPane: FC<EditorPaneProps> = ({
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-y-2 z-30 rounded-radius-md border border-accent/60 bg-accent-soft/60 transition-[left,right] duration-100 ${
-            !rightPanelOpen && dropTarget === "A"
-              ? "left-2 right-1/2"
-              : !rightPanelOpen && dropTarget === "B"
-                ? "left-1/2 right-2"
-                : "left-2 right-2"
+            rightPanelOpen ? "left-2 right-2" : dropTarget === "A" ? "left-2 right-1/2" : "left-1/2 right-2"
           }`}
         />
       )}
@@ -288,43 +277,31 @@ const EditorPane: FC<EditorPaneProps> = ({
           title={liveTitle || file.title}
           onClose={() => setMobileActionsOpen(false)}
         >
-          <button
-            type="button"
-            className={mobileActionClass}
-            onClick={() => {
-              setMobileActionsOpen(false);
-              openRightPanelTab("meta");
-            }}
-          >
-            <RectangleGroupIcon className="h-5 w-5" aria-hidden="true" />
-            {t("Details")}
-          </button>
-          <button
-            type="button"
-            className={mobileActionClass}
-            onClick={() => {
-              setMobileActionsOpen(false);
-              openRightPanelTab("tasks");
-            }}
-          >
-            <ClipboardDocumentCheckIcon
-              className="h-5 w-5"
-              aria-hidden="true"
-            />
-            {t("Tasks")}
-          </button>
+          {([
+            ["meta", RectangleGroupIcon, t("Details")],
+            ["tasks", ClipboardDocumentCheckIcon, t("Tasks")],
+          ] as const).map(([tab, icon, label]) => (
+            <SheetAction
+              key={tab}
+              icon={icon}
+              onClick={() => {
+                setMobileActionsOpen(false);
+                openRightPanelTab(tab);
+              }}
+            >
+              {label}
+            </SheetAction>
+          ))}
           {sourceFile && (
-            <button
-              type="button"
-              className={mobileActionClass}
+            <SheetAction
+              icon={DocumentIcon}
               onClick={() => {
                 setMobileActionsOpen(false);
                 router.push(`/notes/${sourceFile.fileId}`);
               }}
             >
-              <DocumentIcon className="h-5 w-5" aria-hidden="true" />
               {sourceFile.fileType === "pdf" ? t("Open original PDF") : t("Open original file")}
-            </button>
+            </SheetAction>
           )}
           {file.fileType === "note" && (
             <SaveOfflineButton noteId={file.fileId} presentation="row" />
@@ -361,7 +338,7 @@ const EditorPane: FC<EditorPaneProps> = ({
           {sourceFile && splitInteractionsEnabled && (
             <button
               type="button"
-              onClick={openSourceBeside}
+              onClick={() => openNoteSource(sourceFile, true)}
               aria-pressed={sourceIsOpenBeside}
               title={sourceFile.title}
               className={`ml-1 flex min-h-7 shrink-0 items-center gap-1 rounded-radius-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -371,20 +348,18 @@ const EditorPane: FC<EditorPaneProps> = ({
               }`}
             >
               <DocumentIcon className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {sourceFile.fileType === "pdf" ? t("Original PDF") : t("Original file")}
-              </span>
+              <span>{sourceLabel}</span>
             </button>
           )}
-          {saveIndicator ? (
-            <SaveIndicatorButton indicator={saveIndicator} t={t} />
-          ) : null}
+          {saveIndicator && <SaveIndicatorButton indicator={saveIndicator} t={t} />}
           {file.fileType === "note" && (
             <SaveOfflineButton noteId={file.fileId} />
           )}
-          {pane === "A" && (
-            <button
-              type="button"
+          {pane === "A" ? (
+            <ToolButton
+              label={t("Toggle side panel")}
+              icon={ViewColumnsIcon}
+              iconClassName="h-5 w-5"
               data-inspector-toggle
               onClick={() => setRightPanelOpen(!rightPanelOpen)}
               className={`ui-icon-button ${
@@ -392,34 +367,24 @@ const EditorPane: FC<EditorPaneProps> = ({
                   ? "atlas-raised text-text"
                   : "text-text-tertiary hover:bg-subtle hover:text-text"
               }`}
-              title={t("Toggle side panel")}
-              aria-label={t("Toggle side panel")}
               aria-expanded={rightPanelOpen}
-            >
-              <ViewColumnsIcon className="h-5 w-5" aria-hidden="true" />
-            </button>
-          )}
-          {pane === "B" && (
-            <button
-              type="button"
-              onClick={swapWithMain}
-              className="ui-icon-button"
-              title={t("Swap with the main note")}
-              aria-label={t("Swap with the main note")}
-            >
-              <ArrowsRightLeftIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-          {pane === "B" && (
-            <button
-              type="button"
-              onClick={handleClose}
-              className="ui-icon-button"
-              title={t("Close this pane")}
-              aria-label={t("Close this pane")}
-            >
-              <XMarkIcon className="w-3.5 h-3.5" />
-            </button>
+            />
+          ) : (
+            <>
+              <ToolButton
+                label={t("Swap with the main note")}
+                icon={ArrowsRightLeftIcon}
+                onClick={swapWithMain}
+                className="ui-icon-button"
+              />
+              <ToolButton
+                label={t("Close this pane")}
+                icon={XMarkIcon}
+                iconClassName="w-3.5 h-3.5"
+                onClick={handleClose}
+                className="ui-icon-button"
+              />
+            </>
           )}
         </div>
       </div>
@@ -436,7 +401,7 @@ const EditorPane: FC<EditorPaneProps> = ({
             className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-radius-lg border border-border bg-surface px-3 text-left"
           >
             <span className="text-[11px] font-semibold text-accent">
-              {sourceFile.fileType === "pdf" ? t("Original PDF") : t("Original file")}
+              {sourceLabel}
             </span>
             <span className="truncate text-[13px] text-text">{sourceFile.title}</span>
           </button>

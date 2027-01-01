@@ -15,13 +15,9 @@ import { wouldCreateTreeCycle } from "@/lib/notes/state/tree-cycle";
 import type {
   DraggingPosition,
   TreeItem as ComplexTreeItem,
+  TreeItemIndex,
 } from "react-complex-tree";
 import { isRecord } from "@/lib/utils/is-record";
-
-export type DeleteConfirmTarget =
-  | { mode: "single"; ids: [string] }
-  | { mode: "bulk"; ids: string[] }
-  | null;
 
 function notifyTrashChanged() {
   if (typeof window !== "undefined") {
@@ -49,8 +45,8 @@ async function readDuplicateSource(id: string) {
 }
 
 export function useSidebarActions(deps: {
-  setDeleteConfirmTarget: (target: DeleteConfirmTarget) => void;
-  deleteConfirmTarget: DeleteConfirmTarget;
+  deleteConfirmTarget: string[] | null;
+  setDeleteConfirmTarget: (ids: string[] | null) => void;
   activeId: string | null;
   setSelectionAnchorId: (id: string | null) => void;
   onDeleteSelectionCleared: () => void;
@@ -70,7 +66,6 @@ export function useSidebarActions(deps: {
     moveItem,
     mutateItem,
     initLoaded,
-    collapseAllItems,
     genNewId,
     loadChildren,
     expandedIds,
@@ -98,7 +93,7 @@ export function useSidebarActions(deps: {
     setRenamingId(itemId);
   };
 
-  const createNoteAndStartRename = async (parentId: string) => {
+  const createNoteIn = async (parentId: string) => {
     const newId = genNewId();
     const pid = parentId === "root" ? undefined : parentId;
     const newNote = await createNote({
@@ -113,17 +108,13 @@ export function useSidebarActions(deps: {
     }
   };
 
-  const createFolderAndStartRename = async (parentId: string) => {
+  const createFolderIn = async (parentId: string) => {
     const pid = parentId === "root" ? undefined : parentId;
     const newFolder = await createFolder(pid);
     if (newFolder) {
       await revealCreatedItem(newFolder.id, parentId);
     }
   };
-
-  const handleQuickNewNote = () => createNoteAndStartRename("root");
-
-  const handleQuickNewFolder = () => createFolderAndStartRename("root");
 
   const uploadFile = async (file: File) => {
     const formData = new FormData();
@@ -168,118 +159,46 @@ export function useSidebarActions(deps: {
     }
   };
 
-  const handleCollapseAll = () => {
-    collapseAllItems();
-  };
-
-  const handleRename = (id: string) => {
-    setRenamingId(id);
-  };
-
-  const handleDeleteRequest = (id: string) => {
-    if (!initLoaded) {
-      toast.error(t("Please wait for notes to load"));
-      return;
-    }
-    setDeleteConfirmTarget({ mode: "single", ids: [id] });
-  };
-
-  const handleBulkDeleteRequest = (ids: string[]) => {
-    if (!initLoaded) {
-      toast.error(t("Please wait for notes to load"));
-      return;
-    }
-    const cleanIds = ids.filter((id) => id !== "root" && tree.items[id]);
-    if (cleanIds.length === 0) return;
-    if (cleanIds.length === 1) {
-      setDeleteConfirmTarget({ mode: "single", ids: [cleanIds[0]] });
-      return;
-    }
-    setDeleteConfirmTarget({ mode: "bulk", ids: cleanIds });
+  const requestDelete = (ids: string[]) => {
+    if (!initLoaded) toast.error(t("Please wait for notes to load"));
+    else if (ids.length > 0) setDeleteConfirmTarget(ids);
   };
 
   const handleDeleteConfirm = async () => {
-    if (!deleteConfirmTarget) return;
-
-    const target = deleteConfirmTarget;
+    const ids = deleteConfirmTarget;
+    if (!ids) return;
     setDeleteConfirmTarget(null);
 
-    if (target.mode === "single") {
-      const id = target.ids[0];
-      try {
-        await removeNote(id);
-      } catch {
-        toast.error(t("Could not complete that action. Please try again."));
-        return;
-      }
-      notifyTrashChanged();
-      const nextSelected = new Set(useNoteTreeStore.getState().selectedIds);
-      nextSelected.delete(id);
-      setSelectedIds(nextSelected);
-      onDeleteSelectionCleared();
-      if (
-        activeId &&
-        (activeId === id || treeItemContainsId(tree, id, activeId))
-      ) {
-        router.push("/notes");
-      }
-      return;
-    }
-
-    const idsToDelete = getTopLevelSelectedIds(target.ids, tree);
-    let deletedCount = 0;
+    // an open note can be deleted before the tree has loaded its folder
+    const idsToDelete = ids.length === 1 ? ids : getTopLevelSelectedIds(ids, tree);
+    const deletedIds: string[] = [];
     let failedCount = 0;
-    const deletedIds = new Set<string>();
-
     for (const id of idsToDelete) {
       try {
         await removeNote(id);
-        deletedCount += 1;
-        deletedIds.add(id);
+        deletedIds.push(id);
       } catch {
         failedCount += 1;
       }
     }
+    const wasDeleted = (id: string) =>
+      deletedIds.some((deletedId) => deletedId === id || treeItemContainsId(tree, deletedId, id));
+    const deletedCount = deletedIds.length;
 
+    if (deletedCount > 0) notifyTrashChanged();
     if (failedCount === 0) {
-      if (deletedCount > 0) notifyTrashChanged();
       setSelectedIds(new Set());
       onDeleteSelectionCleared();
-      if (
-        activeId &&
-        idsToDelete.some(
-          (id) => id === activeId || treeItemContainsId(tree, id, activeId),
-        )
-      ) {
-        router.push("/notes");
-      }
+      if (activeId && wasDeleted(activeId)) router.push("/notes");
       return;
     }
-
-    if (deletedCount > 0) {
-      notifyTrashChanged();
-      toast.error(
-        t("Moved {deletedCount} items to Trash. Failed to move {failedCount} items.", {
-          deletedCount,
-          failedCount,
-        }),
-      );
-      const remainingSelection = new Set(
-        target.ids.filter(
-          (id) =>
-            !Array.from(deletedIds).some(
-              (deletedId) =>
-                deletedId === id || treeItemContainsId(tree, deletedId, id),
-            ),
-        ),
-      );
-      setSelectedIds(remainingSelection);
-      await refreshTree();
-      return;
-    }
-
-    toast.error(t("Could not complete that action. Please try again."));
-    setSelectedIds(new Set(target.ids));
+    toast.error(
+      deletedCount > 0
+        ? t("Moved {deletedCount} items to Trash. Failed to move {failedCount} items.", { deletedCount, failedCount })
+        : t("Could not complete that action. Please try again."),
+    );
+    if (ids.length === 1) return;
+    setSelectedIds(new Set(ids.filter((id) => !wasDeleted(id))));
     await refreshTree();
   };
 
@@ -308,10 +227,6 @@ export function useSidebarActions(deps: {
         : NOTE_PINNED.PINNED;
     await mutateNote(id, { pinned: newPinned });
   };
-
-  const handleContextCreateNote = (parentId: string) => createNoteAndStartRename(parentId);
-
-  const handleCreateFolder = (parentId: string) => createFolderAndStartRename(parentId);
 
   const handleOpenInSplit = (id: string) => {
     const item = tree.items[id];
@@ -366,41 +281,21 @@ export function useSidebarActions(deps: {
   ) => {
     if (draggedItems.length === 0) return;
 
-    const currentItems = useNoteTreeStore.getState().tree.items;
-    const dragId = draggedItems[0]?.index;
+    const currentTree = useNoteTreeStore.getState().tree;
+    const dragId = draggedItems[0].index;
     if (typeof dragId !== "string") return;
 
-    let sourceParentId = "";
-    for (const itemId in currentItems) {
-      if (currentItems[itemId].children.includes(dragId)) {
-        sourceParentId = itemId;
-        break;
-      }
-    }
-    if (!sourceParentId) return;
-
-    let destParentId: string;
-
-    if (target.targetType === "item") {
-      if (typeof target.targetItem !== "string") return;
-      destParentId = target.targetItem;
-    } else if (target.targetType === "between-items") {
-      if (typeof target.parentItem !== "string") return;
-      destParentId = target.parentItem;
-    } else {
-      destParentId = "root";
-    }
-
-    if (typeof destParentId !== "string") return;
-    if (
-      wouldCreateTreeCycle(
-        useNoteTreeStore.getState().tree,
-        dragId,
-        destParentId,
-      )
-    ) {
-      return;
-    }
+    const sourceParentId = Object.keys(currentTree.items).find((id) =>
+      currentTree.items[id].children.includes(dragId),
+    );
+    const destParentId =
+      target.targetType === "item"
+        ? target.targetItem
+        : target.targetType === "between-items"
+          ? target.parentItem
+          : "root";
+    if (!sourceParentId || typeof destParentId !== "string") return;
+    if (wouldCreateTreeCycle(currentTree, dragId, destParentId)) return;
 
     void moveItem({
       noteId: dragId,
@@ -433,7 +328,7 @@ export function useSidebarActions(deps: {
         mutateItem(itemId, { isExpanded: false });
       }
     },
-    onMissingItems: async (itemIds: import("react-complex-tree").TreeItemIndex[]) => {
+    onMissingItems: async (itemIds: TreeItemIndex[]) => {
       for (const itemId of itemIds) {
         if (typeof itemId === "string") {
           const item = useNoteTreeStore.getState().tree.items[itemId];
@@ -443,18 +338,15 @@ export function useSidebarActions(deps: {
         }
       }
     },
-    handleQuickNewNote,
-    handleQuickNewFolder,
+    createNoteIn,
+    createFolderIn,
     handleUploadFiles,
-    handleCollapseAll,
-    handleRename,
-    handleDeleteRequest,
-    handleBulkDeleteRequest,
+    handleDeleteRequest: (id: string) => requestDelete([id]),
+    handleBulkDeleteRequest: (ids: string[]) =>
+      requestDelete(ids.filter((id) => id !== "root" && tree.items[id])),
     handleDeleteConfirm,
     handleDuplicate,
     handleTogglePin,
-    handleContextCreateNote,
-    handleCreateFolder,
     handleOpenInSplit,
     handleOpenInAIChat,
     handleItemContextMenu,

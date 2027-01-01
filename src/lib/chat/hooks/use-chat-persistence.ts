@@ -3,14 +3,13 @@
 import { useState, useEffect, useRef } from "react";
 import type { Message } from "@/lib/chat/types";
 import { normalizeMessageParts, decodeStoredChatJson } from "@/lib/chat/types";
-import { nextLlmThinkingMode, type LlmThinkingMode } from "@/lib/ai-config";
+import type { LlmThinkingMode } from "@/lib/ai-config";
 import type { ChatSessionHistoryRequest, ChatSessionHistoryResponse } from "@/lib/chat/session-history";
 import { loadMarkdownRenderer } from "@/lib/markdown/lazy-renderer";
+import { contextItemsFrom } from "@/lib/chat/conversations";
 import { isRecord } from "@/lib/utils/is-record";
 
 const TEXT_CODE_WAIT_MS = 300;
-const THINKING_MODE_KEY = "chat-thinking-mode";
-const USE_RAG_KEY = "chat-use-rag";
 
 function logChatPersistence(
   message: string,
@@ -32,7 +31,6 @@ interface PersistenceRefs {
 }
 
 interface UseChatPersistenceOptions {
-  compact: boolean;
   controlledSessionId?: string;
 }
 
@@ -56,22 +54,6 @@ interface UseChatPersistenceResult {
   /** keep refs in sync so unload handlers see fresh values */
   updateRefs: (refs: PersistenceRefs) => void;
 }
-
-type StoredMessage = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  parts?: unknown;
-  sources?: { id: string; title: string }[];
-  metadata?: {
-    thinking?: unknown;
-    thinkingDuration?: unknown;
-    partial?: unknown;
-    error?: unknown;
-  };
-  created_at?: string;
-  rating?: number | null;
-};
 
 export interface ChatTranscript {
   messages: Message[];
@@ -118,45 +100,6 @@ export function reconcileChatMessages(
   return {
     messages: [...current.messages.slice(0, prefixLength), ...reconciled],
     nextCursor: prefixLength > 0 ? current.nextCursor : saved.nextCursor,
-  };
-}
-
-function storedMessageFrom(value: unknown): StoredMessage | null {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== "string" ||
-    (value.role !== "user" && value.role !== "assistant") ||
-    typeof value.content !== "string"
-  ) {
-    return null;
-  }
-
-  const decodedMetadata = decodeStoredChatJson(value.metadata);
-  const decodedSources = decodeStoredChatJson(value.sources);
-  const metadata = isRecord(decodedMetadata) ? decodedMetadata : undefined;
-  const sources = Array.isArray(decodedSources)
-    ? decodedSources.flatMap((source) =>
-        isRecord(source) &&
-        typeof source.id === "string" &&
-        typeof source.title === "string"
-          ? [{ id: source.id, title: source.title }]
-          : [],
-      )
-    : undefined;
-
-  return {
-    id: value.id,
-    role: value.role,
-    content: value.content,
-    parts: value.parts,
-    sources,
-    metadata,
-    created_at:
-      typeof value.created_at === "string" ? value.created_at : undefined,
-    rating:
-      typeof value.rating === "number" || value.rating === null
-        ? value.rating
-        : undefined,
   };
 }
 
@@ -222,42 +165,44 @@ export async function fetchChatSessionUpdate(
 }
 
 export function mapStoredChatMessages(messages: unknown[]): Message[] {
-  return messages.flatMap((value) => {
-    const m = storedMessageFrom(value);
-    if (!m) return [];
-    const metadata = m.metadata ?? {};
-    const restoredParts = normalizeMessageParts(m.parts) ?? [];
+  return messages.flatMap((value): Message[] => {
+    if (
+      !isRecord(value) ||
+      typeof value.id !== "string" ||
+      (value.role !== "user" && value.role !== "assistant") ||
+      typeof value.content !== "string"
+    ) {
+      return [];
+    }
+    const { id, role, content } = value;
+    const decodedMetadata = decodeStoredChatJson(value.metadata);
+    const metadata = isRecord(decodedMetadata) ? decodedMetadata : {};
+    const thinking = typeof metadata.thinking === "string" ? metadata.thinking : undefined;
+    const parts = normalizeMessageParts(value.parts) ?? [];
     // Legacy rows kept one aggregated reasoning field with no positions.
-    const normalizedParts: Message["parts"] =
-      typeof metadata.thinking === "string" &&
-      metadata.thinking &&
-      !restoredParts.some((part) => part.type === "reasoning")
-        ? [{ type: "reasoning", text: metadata.thinking }, ...restoredParts]
-        : restoredParts;
-    const hasAnswerText = normalizedParts.some(
-      (part) => part.type === "text" && part.text.trim().length > 0,
-    );
-    const parts =
-      !hasAnswerText && m.content.trim().length > 0
-        ? [...normalizedParts, { type: "text" as const, text: m.content }]
-        : normalizedParts;
+    if (thinking && !parts.some((part) => part.type === "reasoning")) {
+      parts.unshift({ type: "reasoning", text: thinking });
+    }
+    const hasAnswerText = parts.some((part) => part.type === "text" && part.text.trim());
+    if (!hasAnswerText && content.trim()) parts.push({ type: "text", text: content });
     return [
       {
-        id: m.id,
-        role: m.role,
-        content: m.content,
+        id,
+        role,
+        content,
         parts,
-        thinking:
-          typeof metadata.thinking === "string" ? metadata.thinking : undefined,
+        thinking,
         thinkingDuration:
           typeof metadata.thinkingDuration === "number"
             ? metadata.thinkingDuration
             : undefined,
         partial: metadata.partial === true,
         error: typeof metadata.error === "string" ? metadata.error : undefined,
-        sources: Array.isArray(m.sources) ? m.sources : [],
-        timestamp: m.created_at ? new Date(m.created_at).getTime() : Date.now(),
-        rating: m.rating ?? null,
+        sources: contextItemsFrom(decodeStoredChatJson(value.sources)),
+        timestamp: typeof value.created_at === "string" && value.created_at
+          ? new Date(value.created_at).getTime()
+          : Date.now(),
+        rating: typeof value.rating === "number" ? value.rating : null,
       },
     ];
   });
@@ -298,52 +243,27 @@ function takeInterruptedDraft(
   }
 }
 
+/** An on/off choice remembered in this browser. Anything but the saved "off" value means on. */
+function useSavedSwitch(key: string, onValue: string, offValue: string) {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    setOn(window.localStorage.getItem(key) !== offValue);
+  }, [key, offValue]);
+  useEffect(() => {
+    window.localStorage.setItem(key, on ? onValue : offValue);
+  }, [key, on, onValue, offValue]);
+  return [on, () => setOn((current) => !current)] as const;
+}
+
 /**
  * Manages thinking mode persistence (localStorage) and
  * session restore + draft save/restore (sessionStorage).
  */
-export function useChatPersistence(
-  options: UseChatPersistenceOptions,
-): UseChatPersistenceResult {
-  const { controlledSessionId } = options;
-
-  const [thinkingMode, setThinkingMode] = useState<LlmThinkingMode>("auto");
-
-  // Toggle normal high-effort reasoning on or off.
-  const toggleThinking = () => {
-    setThinkingMode(nextLlmThinkingMode);
-  };
-
-  // restore thinking mode from localStorage on mount
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const saved = window.localStorage.getItem(THINKING_MODE_KEY);
-    setThinkingMode(saved === "off" ? "off" : "auto");
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(THINKING_MODE_KEY, thinkingMode);
-  }, [thinkingMode]);
-
-  // note retrieval (RAG) toggle — defaults on
-  const [useRag, setUseRag] = useState<boolean>(true);
-
-  const toggleRag = () => {
-    setUseRag((current) => !current);
-  };
-
-  // restore RAG preference from localStorage on mount
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const saved = window.localStorage.getItem(USE_RAG_KEY);
-    setUseRag(saved === null ? true : saved !== "false");
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(USE_RAG_KEY, String(useRag));
-  }, [useRag]);
+export function useChatPersistence({
+  controlledSessionId,
+}: UseChatPersistenceOptions): UseChatPersistenceResult {
+  const [thinking, toggleThinking] = useSavedSwitch("chat-thinking-mode", "auto", "off");
+  const [useRag, toggleRag] = useSavedSwitch("chat-use-rag", "true", "false");
 
   const [restored, setRestored] = useState(false);
   const [restoredSessionId, setRestoredSessionId] = useState<string | null>(
@@ -544,7 +464,7 @@ export function useChatPersistence(
 
   const matchesRoute = restoredSessionId === (controlledSessionId ?? null);
   return {
-    thinkingMode,
+    thinkingMode: thinking ? "auto" : "off",
     toggleThinking,
     useRag,
     toggleRag,

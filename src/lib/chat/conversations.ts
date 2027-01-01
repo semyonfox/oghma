@@ -1,3 +1,4 @@
+import type { ChatContextItem } from "@/lib/chat/types";
 import { isRecord } from "@/lib/utils/is-record";
 
 export interface Conversation {
@@ -7,8 +8,8 @@ export interface Conversation {
   noteTitle?: string;
   context?: {
     scope?: {
-      notes?: ContextItem[];
-      folders?: ContextItem[];
+      notes?: ChatContextItem[];
+      folders?: ChatContextItem[];
     };
   };
   messageCount: number;
@@ -16,27 +17,13 @@ export interface Conversation {
   pinned: boolean;
 }
 
-export interface ContextItem {
-  id: string;
-  title: string;
-}
-
-function contextItemFrom(value: unknown): ContextItem | null {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== "string" ||
-    typeof value.title !== "string"
-  ) {
-    return null;
-  }
-  return { id: value.id, title: value.title };
-}
-
-function contextItemsFrom(value: unknown): ContextItem[] {
+export function contextItemsFrom(value: unknown): ChatContextItem[] {
   if (!Array.isArray(value)) return [];
-  return value
-    .map(contextItemFrom)
-    .filter((item): item is ContextItem => item !== null);
+  return value.flatMap((item: unknown) =>
+    isRecord(item) && typeof item.id === "string" && typeof item.title === "string"
+      ? [{ id: item.id, title: item.title }]
+      : [],
+  );
 }
 
 function conversationContextFrom(value: unknown): Conversation["context"] {
@@ -85,11 +72,7 @@ export async function fetchConversations(): Promise<Conversation[] | null> {
     if (!res.ok) return null;
     const data: unknown = await res.json();
     if (!isRecord(data) || !Array.isArray(data.sessions)) return null;
-    return data.sessions
-      .map(conversationFrom)
-      .filter(
-        (conversation): conversation is Conversation => conversation !== null,
-      );
+    return data.sessions.flatMap((session) => conversationFrom(session) ?? []);
   } catch {
     return null;
   }

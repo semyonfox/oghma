@@ -30,7 +30,6 @@ interface CourseVisibilityManagerProps {
   onToggleCourse: (item: CourseVisibilityItem, nextActive: boolean) => Promise<void>;
   onArchiveAllNoDue?: (items: CourseVisibilityItem[]) => Promise<void>;
   onRestoreAll?: (items: CourseVisibilityItem[]) => Promise<void>;
-  inline?: boolean;
 }
 
 interface CourseVisibilityDialogProps extends CourseVisibilityManagerProps {
@@ -40,17 +39,14 @@ interface CourseVisibilityDialogProps extends CourseVisibilityManagerProps {
 
 interface CourseVisibilitySectionProps {
   items: CourseVisibilityItem[];
-  sectionCardClass: string;
   label: string;
   emptyLabel: string;
   actionLabel: string;
   actionAriaLabel: (courseName: string) => string;
   actionClassName: string;
-  nextActive: boolean;
   busyCourseId: string | null;
-  bulkBusy: false | "archive" | "restore";
-  savingLabel: string;
-  onToggle: (item: CourseVisibilityItem, nextActive: boolean) => Promise<void>;
+  disabled: boolean;
+  onToggle: (item: CourseVisibilityItem) => Promise<void>;
 }
 
 function sortItems(items: CourseVisibilityItem[]) {
@@ -114,20 +110,18 @@ export function groupCourseVisibilityItems(
 
 function CourseVisibilitySection({
   items,
-  sectionCardClass,
   label,
   emptyLabel,
   actionLabel,
   actionAriaLabel,
   actionClassName,
-  nextActive,
   busyCourseId,
-  bulkBusy,
-  savingLabel,
+  disabled,
   onToggle,
 }: CourseVisibilitySectionProps) {
+  const { t } = useI18n();
   return (
-    <section className={sectionCardClass}>
+    <section className="rounded-radius-xl border border-border bg-surface">
       <div className="border-b border-border-subtle px-4 py-3">
         <div className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
           {label}
@@ -154,12 +148,12 @@ function CourseVisibilitySection({
               </div>
               <button
                 type="button"
-                onClick={() => onToggle(item, nextActive)}
-                disabled={busyCourseId === item.courseId || bulkBusy !== false}
+                onClick={() => onToggle(item)}
+                disabled={busyCourseId === item.courseId || disabled}
                 className={actionClassName}
                 aria-label={actionAriaLabel(item.courseName)}
               >
-                {busyCourseId === item.courseId ? savingLabel : actionLabel}
+                {busyCourseId === item.courseId ? t("Saving...") : actionLabel}
               </button>
             </div>
           ))}
@@ -174,7 +168,6 @@ function CourseVisibilityManager({
   onToggleCourse,
   onArchiveAllNoDue,
   onRestoreAll,
-  inline = false,
 }: CourseVisibilityManagerProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
@@ -183,44 +176,41 @@ function CourseVisibilityManager({
   const grouped = groupCourseVisibilityItems(items, query);
 
   const archivableNoDue = grouped.active.filter((item) => item.hasDueItems === false);
-  const sectionCardClass = inline
-    ? "rounded-radius-xl border border-border bg-surface"
-    : "rounded-radius-xl border border-border bg-surface";
 
-  const handleToggle = async (item: CourseVisibilityItem, nextActive: boolean) => {
+  const handleToggle = async (item: CourseVisibilityItem) => {
     setBusyCourseId(item.courseId);
-    await onToggleCourse(item, nextActive)
+    await onToggleCourse(item, !item.isActive)
       .catch(() => {
         toast.error(
-          nextActive
-            ? t("Could not restore this course. Please try again.")
-            : t("Could not archive this course. Please try again."),
+          item.isActive
+            ? t("Could not archive this course. Please try again.")
+            : t("Could not restore this course. Please try again."),
         );
       })
-      .finally(() => {
-        setBusyCourseId(null);
-      });
+      .finally(() => setBusyCourseId(null));
   };
 
-  const handleBulk = async (
+  const bulkButton = (
     mode: "archive" | "restore",
     handler: ((batch: CourseVisibilityItem[]) => Promise<void>) | undefined,
     batch: CourseVisibilityItem[],
-  ) => {
-    if (!handler || batch.length === 0) return;
-    setBulkBusy(mode);
-    await handler(batch)
-      .catch(() => {
-        toast.error(
-          mode === "archive"
-            ? t("Could not archive the selected courses. Please try again.")
-            : t("Could not restore the selected courses. Please try again."),
-        );
-      })
-      .finally(() => {
-        setBulkBusy(false);
-      });
-  };
+    labels: { idle: string; busy: string; failed: string },
+  ) =>
+    handler && batch.length > 0 && (
+      <button
+        type="button"
+        onClick={() => {
+          setBulkBusy(mode);
+          void handler(batch)
+            .catch(() => toast.error(labels.failed))
+            .finally(() => setBulkBusy(false));
+        }}
+        disabled={bulkBusy !== false}
+        className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {bulkBusy === mode ? labels.busy : labels.idle}
+      </button>
+    );
 
   return (
     <div className="space-y-4">
@@ -238,60 +228,40 @@ function CourseVisibilityManager({
 
       {(onArchiveAllNoDue || onRestoreAll) && (
         <div className="flex flex-wrap gap-2">
-          {onArchiveAllNoDue && archivableNoDue.length > 0 && (
-            <button
-              type="button"
-              onClick={() => handleBulk("archive", onArchiveAllNoDue, archivableNoDue)}
-              disabled={bulkBusy !== false}
-              className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {bulkBusy === "archive"
-                ? t("Archiving...")
-                : t("Archive all with no due items")}
-            </button>
-          )}
-          {onRestoreAll && grouped.archived.length > 0 && (
-            <button
-              type="button"
-              onClick={() => handleBulk("restore", onRestoreAll, grouped.archived)}
-              disabled={bulkBusy !== false}
-              className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {bulkBusy === "restore"
-                ? t("Restoring...")
-                : t("Restore all archived")}
-            </button>
-          )}
+          {bulkButton("archive", onArchiveAllNoDue, archivableNoDue, {
+            idle: t("Archive all with no due items"),
+            busy: t("Archiving..."),
+            failed: t("Could not archive the selected courses. Please try again."),
+          })}
+          {bulkButton("restore", onRestoreAll, grouped.archived, {
+            idle: t("Restore all archived"),
+            busy: t("Restoring..."),
+            failed: t("Could not restore the selected courses. Please try again."),
+          })}
         </div>
       )}
 
       <CourseVisibilitySection
         items={grouped.active}
-        sectionCardClass={sectionCardClass}
         label={t("Active")}
         emptyLabel={t("No active courses match this search.")}
         actionLabel={t("Archive")}
         actionAriaLabel={(course) => t("Archive {course}", { course })}
         actionClassName="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-soft-text transition-colors hover:bg-subtle-hover disabled:cursor-not-allowed disabled:opacity-50"
-        nextActive={false}
         busyCourseId={busyCourseId}
-        bulkBusy={bulkBusy}
-        savingLabel={t("Saving...")}
+        disabled={bulkBusy !== false}
         onToggle={handleToggle}
       />
 
       <CourseVisibilitySection
         items={grouped.archived}
-        sectionCardClass={sectionCardClass}
         label={t("Archived")}
         emptyLabel={t("No archived courses match this search.")}
         actionLabel={t("Restore")}
         actionAriaLabel={(course) => t("Restore {course}", { course })}
         actionClassName="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-text-secondary transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"
-        nextActive
         busyCourseId={busyCourseId}
-        bulkBusy={bulkBusy}
-        savingLabel={t("Saving...")}
+        disabled={bulkBusy !== false}
         onToggle={handleToggle}
       />
     </div>

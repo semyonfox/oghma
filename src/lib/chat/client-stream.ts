@@ -180,7 +180,6 @@ export async function consumeChatStream({
   signal,
   isActive = () => true,
 }: ConsumeStreamOptions): Promise<void> {
-  let frameCount = 0;
   const reader = body.getReader();
   const decoder = new TextDecoder();
   const parseState = { buffer: "" };
@@ -202,23 +201,10 @@ export async function consumeChatStream({
       if (chunk) {
         for (const frame of parseSseBlocks(chunk, parseState)) {
           if (signal?.aborted || !isActive()) throw abortError();
-          frameCount += 1;
           const update = parseSseFrame(frame);
           if (frame.id) onEventId?.(frame.id);
           if (!update) continue;
           if (update.type === "done") return;
-          if (update.type === "error") {
-            setMessages((messages) =>
-              messages.map((message) =>
-                message.id === assistantId
-                  ? applyUpdate(message, update, thinkingStartRef)
-                  : message,
-              ),
-            );
-            throw new ChatGenerationFailedError(
-              update.message || translate("error.something_went_wrong"),
-            );
-          }
           if (update.type === "meta") onSession(update.sessionId, userText);
           setMessages((messages) =>
             messages.map((message) =>
@@ -227,6 +213,11 @@ export async function consumeChatStream({
                 : message,
             ),
           );
+          if (update.type === "error") {
+            throw new ChatGenerationFailedError(
+              update.message || translate("error.something_went_wrong"),
+            );
+          }
         }
       }
 
@@ -234,11 +225,7 @@ export async function consumeChatStream({
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
 
-    logChatStream("warn", "stream ended without done event", {
-      assistantId,
-      frameCount,
-      bufferedBytes: parseState.buffer.length,
-    });
+    logChatStream("warn", "stream ended without done event");
     throw new Error("Response stream ended before completion");
   } finally {
     signal?.removeEventListener("abort", detachReader);

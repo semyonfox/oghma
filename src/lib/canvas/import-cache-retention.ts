@@ -47,6 +47,18 @@ export interface ImportedFileCacheRetentionResult {
   purgeFailures: number;
 }
 
+// Notes remain references while in Trash. A terminal canvas_imports row is
+// audit/history data, not a reason to retain the expensive cache forever.
+const notesUsing = (cacheId = sql`cache.id`) => sql`
+  SELECT 1 FROM app.notes WHERE imported_file_cache_id = ${cacheId}
+`;
+const liveImportsUsing = (cacheId = sql`cache.id`) => sql`
+  SELECT 1
+  FROM app.canvas_imports
+  WHERE imported_file_cache_id = ${cacheId}
+    AND NOT (status = ANY(${TERMINAL_IMPORT_STATUSES}::text[]))
+`;
+
 async function markAbandonedProcessingCaches(
   retentionDays: number,
 ): Promise<number> {
@@ -71,17 +83,8 @@ async function markAbandonedProcessingCaches(
         updated_at = NOW()
     WHERE cache.status = 'processing'
       AND cache.processing_started_at < NOW() - ${STALE_PROCESSING_INTERVAL}::interval
-      AND NOT EXISTS (
-        SELECT 1
-        FROM app.notes
-        WHERE imported_file_cache_id = cache.id
-      )
-      AND NOT EXISTS (
-        SELECT 1
-        FROM app.canvas_imports
-        WHERE imported_file_cache_id = cache.id
-          AND NOT (status = ANY(${TERMINAL_IMPORT_STATUSES}::text[]))
-      )
+      AND NOT EXISTS (${notesUsing()})
+      AND NOT EXISTS (${liveImportsUsing()})
     RETURNING cache.id
   `;
   return rows.length;
@@ -103,21 +106,10 @@ function importedFileCacheRetentionDays(): number {
 }
 
 async function cacheHasLiveReferences(cacheId: string): Promise<boolean> {
-  // Notes remain references while in Trash. A terminal canvas_imports row is
-  // audit/history data, not a reason to retain the expensive cache forever.
   const [row] = await sql`
     SELECT (
-      EXISTS (
-        SELECT 1
-        FROM app.notes
-        WHERE imported_file_cache_id = ${cacheId}::uuid
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM app.canvas_imports
-        WHERE imported_file_cache_id = ${cacheId}::uuid
-          AND NOT (status = ANY(${TERMINAL_IMPORT_STATUSES}::text[]))
-      )
+      EXISTS (${notesUsing(sql`${cacheId}::uuid`)})
+      OR EXISTS (${liveImportsUsing(sql`${cacheId}::uuid`)})
     ) AS has_live_references
   `;
   return Boolean(row?.has_live_references);
@@ -140,17 +132,8 @@ async function reconcileCacheRetention(
     WHERE cache.status = ANY(${COLLECTABLE_CACHE_STATUSES}::text[])
       AND (cache.orphaned_at IS NOT NULL OR cache.purge_after IS NOT NULL)
       AND (
-        EXISTS (
-          SELECT 1
-          FROM app.notes
-          WHERE imported_file_cache_id = cache.id
-        )
-        OR EXISTS (
-          SELECT 1
-          FROM app.canvas_imports
-          WHERE imported_file_cache_id = cache.id
-            AND NOT (status = ANY(${TERMINAL_IMPORT_STATUSES}::text[]))
-        )
+        EXISTS (${notesUsing()})
+        OR EXISTS (${liveImportsUsing()})
       )
     RETURNING cache.id
   `;
@@ -165,17 +148,8 @@ async function reconcileCacheRetention(
         updated_at = NOW()
     WHERE cache.status = ANY(${COLLECTABLE_CACHE_STATUSES}::text[])
       AND (cache.orphaned_at IS NULL OR cache.purge_after IS NULL)
-      AND NOT EXISTS (
-        SELECT 1
-        FROM app.notes
-        WHERE imported_file_cache_id = cache.id
-      )
-      AND NOT EXISTS (
-        SELECT 1
-        FROM app.canvas_imports
-        WHERE imported_file_cache_id = cache.id
-          AND NOT (status = ANY(${TERMINAL_IMPORT_STATUSES}::text[]))
-      )
+      AND NOT EXISTS (${notesUsing()})
+      AND NOT EXISTS (${liveImportsUsing()})
     RETURNING cache.id
   `;
 
