@@ -686,20 +686,6 @@ export class CanvasClient {
     return this.#getPaginated(`/planner/items?${params.toString()}`, isRecord);
   }
 
-  async getDiscussionTopics(courseId: string) {
-    return this.#getPaginated(`/courses/${encodeURIComponent(courseId)}/discussion_topics`, isRecord);
-  }
-
-  /**
-   * Returns Canvas announcements, which are exposed as discussion topics.
-   */
-  async getAnnouncements(courseId: string) {
-    return this.#getPaginated(
-      `/courses/${encodeURIComponent(courseId)}/discussion_topics?only_announcements=true`,
-      isRecord,
-    );
-  }
-
   /**
    * Returns all modules inside a course.
    * Modules are the folder-like containers Canvas uses to organise content.

@@ -25,7 +25,7 @@
   "canvas/async-limiter.ts": 5,
   "canvas/cancel-import-jobs.ts": 7,
   "canvas/canvas-folders.ts": 13,
-  "canvas/client.ts": 36,
+  "canvas/client.ts": 35,
   "canvas/content-formatting.ts": 9,
   "canvas/content-policy.ts": 5,
   "canvas/course-status.ts": 3,

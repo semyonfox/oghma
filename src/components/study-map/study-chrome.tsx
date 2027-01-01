@@ -19,7 +19,6 @@ export const islandClass =
   "pointer-events-auto flex min-w-0 items-center gap-0.5 rounded-radius-lg border border-border-subtle bg-surface-overlay/95 p-1 shadow-float backdrop-blur";
 export const islandButton =
   "inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-radius-sm px-2 text-xs font-medium text-text-secondary hover:bg-subtle-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 data-[open]:bg-subtle-hover data-[open]:text-text";
-export const islandDivider = "mx-0.5 h-5 w-px shrink-0 bg-border-subtle";
 export const menuPanelClass =
   "z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-radius-lg border border-border-subtle bg-surface-overlay p-1 text-sm text-text shadow-float [--anchor-gap:8px] [--anchor-padding:8px] focus:outline-none";
 export const menuItemClass =
