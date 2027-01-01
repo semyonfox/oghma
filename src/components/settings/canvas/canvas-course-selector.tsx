@@ -2,20 +2,14 @@
 
 import {
   CanvasAvailabilityBadge,
+  type CanvasCourse,
   ChevronDownIcon,
   CourseBadge,
+  type CourseStatus,
+  isSelectable,
 } from "./canvas-helpers";
 import type { Dispatch, SetStateAction } from "react";
 
-type Course = {
-  id: string | number;
-  name: string;
-  course_code?: string;
-  historical?: boolean;
-  modules?: unknown[];
-  canvasStatus?: string;
-  canvasStatusReason?: string;
-};
 type Translate = (key: string, params?: Record<string, unknown>) => string;
 
 export default function CanvasCourseSelector({
@@ -28,11 +22,11 @@ export default function CanvasCourseSelector({
   setCourseListOpen,
   t,
 }: {
-  courses: Course[];
+  courses: CanvasCourse[];
   selectedCourseIds: string[];
   onToggleCourse: (id: string | number) => void;
   onToggleSelectAll: () => void;
-  getCourseStatus: (id: string | number) => { status: "synced" | "outOfSync" | "syncing" | "checking" | "forbidden" | "error" | "idle"; error?: string | null };
+  getCourseStatus: (id: string | number) => { status: CourseStatus; error?: string | null };
   courseListOpen: boolean;
   setCourseListOpen: Dispatch<SetStateAction<boolean>>;
   t: Translate;
@@ -40,9 +34,7 @@ export default function CanvasCourseSelector({
   const selectedCount = courses.filter((course) =>
     selectedCourseIds.includes(String(course.id)),
   ).length;
-  const selectableCount = courses.filter(
-    (course) => !["inaccessible", "unavailable"].includes(course.canvasStatus ?? ""),
-  ).length;
+  const selectableCount = courses.filter(isSelectable).length;
   const allSelected = selectableCount > 0 && selectedCount >= selectableCount;
 
   return (
@@ -89,9 +81,7 @@ export default function CanvasCourseSelector({
           >
             {courses.map((course) => {
               const { status, error } = getCourseStatus(course.id);
-              const unavailable = ["inaccessible", "unavailable"].includes(
-                course.canvasStatus ?? "",
-              );
+              const unavailable = !isSelectable(course);
               const reasonId = `canvas-course-${course.id}-availability-reason`;
               return (
                 <label
@@ -112,8 +102,7 @@ export default function CanvasCourseSelector({
                         {course.name}
                       </p>
                       <CanvasAvailabilityBadge
-                        status={course.canvasStatus}
-                        reasonCode={course.canvasStatusReason}
+                        course={course}
                         describedBy={unavailable ? reasonId : undefined}
                         t={t}
                       />
@@ -134,12 +123,9 @@ export default function CanvasCourseSelector({
                           : t("Canvas data access depends on your permissions")}
                       </p>
                     )}
-                    {(course.modules?.length ?? 0) > 0 && (
+                    {course.modules && course.modules.length > 0 && (
                       <p className="text-xs text-text-tertiary">
-                        {course.modules?.length ?? 0}{" "}
-                        {(course.modules?.length ?? 0) !== 1
-                          ? t("modules")
-                          : t("module")}
+                        {course.modules.length} {course.modules.length === 1 ? t("module") : t("modules")}
                       </p>
                     )}
                   </div>

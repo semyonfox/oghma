@@ -99,7 +99,7 @@ function CancelJobButton({ requested, onClick }: { requested: boolean; onClick: 
       type="button"
       onClick={onClick}
       disabled={requested}
-      className={cn(secondaryBtnClass, requested ? "opacity-50 cursor-not-allowed" : "")}
+      className={secondaryBtnClass}
     >
       {requested ? t("Cancelling...") : t("Cancel")}
     </button>
@@ -433,9 +433,7 @@ export default function DataExportSection() {
             </div>
           )}
           <div {...settingRow("import")} className="py-5">
-            <h3 className="text-sm/6 font-medium text-text">
-              {t("Import Notes")}
-            </h3>
+            <h3 className="text-sm/6 font-medium text-text">{t("Import Notes")}</h3>
             <p className="text-xs text-text-tertiary mb-3">
               {t(
                 "Upload a .zip file to import folders and notes. Supports PDF, DOCX, Markdown, and more. Max 10GB.",
@@ -600,12 +598,7 @@ export default function DataExportSection() {
                 type="button"
                 onClick={() => void handleVaultExport()}
                 disabled={exportStatus === "processing"}
-                className={cn(
-                  secondaryBtnClass,
-                  exportStatus === "processing"
-                    ? "opacity-50 cursor-not-allowed"
-                    : "",
-                )}
+                className={secondaryBtnClass}
               >
                 {exportStatus === "processing"
                   ? t("Exporting...")

@@ -7,7 +7,7 @@ import {
 } from "react";
 import { z } from "zod";
 import { useCanvasImportOwner } from "@/components/canvas/canvas-import-notifications";
-import { LS_FORBIDDEN, LS_SYNCED } from "./canvas-helpers";
+import { type CanvasCourse, isSelectable, LS_FORBIDDEN, LS_SYNCED } from "./canvas-helpers";
 import { readActiveJobId, storeActiveJobId } from "@/lib/canvas/active-job";
 import { toFriendlyCanvasError } from "@/lib/friendly-errors";
 import { canvasImportEstimateSchema, type CanvasImportEstimate } from "@/lib/canvas/import-estimate";
@@ -15,13 +15,7 @@ import useNoteTreeStore from "@/lib/notes/state/tree";
 
 interface UseCanvasImportParams {
   selectedCourseIds: string[];
-  courses: {
-    id: string;
-    name: string;
-    course_code: string;
-    term?: string | { id?: string; name?: string } | null;
-    canvasStatus?: string;
-  }[];
+  courses: CanvasCourse[];
   forbiddenCourses: Record<string, boolean>;
   setForbiddenCourses: Dispatch<SetStateAction<Record<string, boolean>>>;
   syncedCourses: Record<string, boolean>;
@@ -180,11 +174,7 @@ export default function useCanvasImport({
         .filter((log) => log.status === "error" && log.courseId != null)
         .map((log) => String(log.courseId)));
       for (const course of latestStateRef.current.courses) {
-        if (
-          course.canvasStatus !== "inaccessible" &&
-          course.canvasStatus !== "unavailable" &&
-          latestStateRef.current.selectedCourseIds.includes(String(course.id))
-        ) {
+        if (isSelectable(course) && latestStateRef.current.selectedCourseIds.includes(String(course.id))) {
           nextSynced[String(course.id)] = !failedCourseIds.has(String(course.id));
         }
       }
@@ -443,6 +433,7 @@ export default function useCanvasImport({
   };
 
   return {
+    ...owner,
     pendingReplacement,
     setPendingReplacement,
     confirmReplacement,
@@ -455,22 +446,12 @@ export default function useCanvasImport({
     dismissEstimate: () => setPendingEstimate(null),
     importRequest,
     jobStatus: owner.statusSnapshot?.activeJob?.status,
-    discovery: owner.discovery,
-    terminalStatus: owner.terminalStatus,
-    retrySourceJobId: owner.retrySourceJobId,
     handleRetry,
-    isImporting: owner.isImporting,
-    isDiscovering: owner.isDiscovering,
-    importSummary: owner.importSummary,
-    progress: owner.progress,
-    recentLogs: owner.recentLogs,
     isSyncing:
       isStartingSync ||
       (owner.isImporting && owner.progress?.jobType === "sync"),
-    estimatedSecsRemaining: owner.estimatedSecsRemaining,
     handleImport,
     handleSync,
     handleCancel,
-    resetStatus: owner.resetStatus,
   };
 }

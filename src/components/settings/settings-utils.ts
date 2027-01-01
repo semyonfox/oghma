@@ -1,3 +1,6 @@
+import type { FormEvent } from "react";
+import { toast } from "sonner";
+
 // Atlas inputs: 16px text on mobile so iOS does not zoom, 14px from sm up.
 export const inputClass =
   "block w-full min-h-11 rounded-radius-md bg-input border border-border px-3 py-2 text-base text-text placeholder:text-text-tertiary transition-colors focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none sm:min-h-10 sm:text-sm read-only:bg-subtle read-only:text-text-secondary read-only:focus:border-border read-only:focus:ring-0";
@@ -43,6 +46,24 @@ export const unsavedChipClass =
 /** Neutral outlined chip, e.g. "Beta". */
 export const neutralChipClass =
   "inline-flex shrink-0 items-center rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-text-secondary";
+
+/** Runs a section's save with its button busy, and shows `failure` if it throws. */
+export async function saveSection(
+  event: FormEvent,
+  section: string,
+  setSavingSection: (section: string | null) => void,
+  save: () => Promise<void>,
+  failure: string,
+) {
+  event.preventDefault();
+  setSavingSection(section);
+  await save()
+    .catch((error: unknown) => {
+      console.error(`Failed to save ${section} settings:`, error);
+      toast.error(failure);
+    })
+    .finally(() => setSavingSection(null));
+}
 
 /**
  * API error bodies are optional at the UI boundary. Keep malformed or empty

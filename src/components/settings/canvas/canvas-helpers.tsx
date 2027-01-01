@@ -1,94 +1,56 @@
 "use client";
 
-import {
-  CheckCircleIcon as HeroCheckCircleIcon,
-  ChevronDownIcon as HeroChevronDownIcon,
-} from "@heroicons/react/24/outline";
-import type { SVGProps } from "react";
+import { ChevronDownIcon as HeroChevronDownIcon } from "@heroicons/react/24/outline";
+import type { ComponentProps } from "react";
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
-type CourseStatus = "synced" | "outOfSync" | "syncing" | "checking" | "forbidden" | "error" | "idle";
-type CanvasAvailabilityStatus =
-  | "current"
-  | "past"
-  | "pending"
-  | "inaccessible"
-  | "unavailable";
+export type CourseStatus = "synced" | "outOfSync" | "syncing" | "checking" | "forbidden" | "error" | "idle";
+
+export type CanvasCourse = {
+  id: string;
+  name: string;
+  course_code: string;
+  term?: string | { id?: string; name?: string } | null;
+  historical?: boolean;
+  modules?: unknown[];
+  canvasStatus?: string;
+  canvasStatusReason?: string;
+};
 
 export const LS_SELECTED = "canvas_selected_courses";
 export const LS_ERRORS = "canvas_course_errors";
 export const LS_FORBIDDEN = "canvas_forbidden_courses";
 export const LS_SYNCED = "canvas_synced_courses";
 
-export function CheckCircleIcon({ className }: SVGProps<SVGSVGElement>) {
-  return <HeroCheckCircleIcon className={className} aria-hidden="true" />;
+/** Canvas won't serve the others, so they can never be picked for import. */
+export function isSelectable(course: Pick<CanvasCourse, "canvasStatus">): boolean {
+  return course.canvasStatus !== "inaccessible" && course.canvasStatus !== "unavailable";
 }
 
-export function ChevronDownIcon({ className, open }: SVGProps<SVGSVGElement> & { open?: boolean }) {
+export function ChevronDownIcon({ className, open }: { className: string; open: boolean }) {
   return (
     <HeroChevronDownIcon
       className={`${className} transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-      aria-hidden="true"
     />
   );
 }
 
-const untranslated: Translate = (value) => value;
+const tones = {
+  success: { dot: "fill-success-500", ring: "ring-success-500/40" },
+  warning: { dot: "fill-warning-500", ring: "ring-warning-500/40" },
+  error: { dot: "fill-error-500", ring: "ring-error-500/40" },
+  accent: { dot: "fill-accent", ring: "ring-accent/40" },
+  quiet: { dot: "fill-text-tertiary", ring: "ring-border-subtle" },
+};
+type Badge = [tone: keyof typeof tones, label: string];
 
-export function CourseBadge({ status, errorMsg, t = untranslated }: { status: CourseStatus; errorMsg?: string; t?: Translate }) {
-  const config: Record<CourseStatus, { color: string; text: string; ring: string; label: string; pulse?: boolean } | null> = {
-    synced: {
-      color: "fill-success-500",
-      text: "text-text-secondary",
-      ring: "ring-success-500/40",
-      label: t("Synced"),
-    },
-    outOfSync: {
-      color: "fill-warning-500",
-      text: "text-text-secondary",
-      ring: "ring-warning-500/40",
-      label: t("Out of sync"),
-    },
-    syncing: {
-      color: "fill-accent",
-      text: "text-text-secondary",
-      ring: "ring-accent/40",
-      label: t("Syncing"),
-    },
-    checking: {
-      color: "fill-text-tertiary",
-      text: "text-text-secondary",
-      ring: "ring-border-subtle",
-      label: t("Checking…"),
-      pulse: true,
-    },
-    forbidden: {
-      color: "fill-warning-500",
-      text: "text-text-secondary",
-      ring: "ring-warning-500/40",
-      label: t("Restricted"),
-    },
-    error: {
-      color: "fill-error-500",
-      text: "text-text-secondary",
-      ring: "ring-error-500/40",
-      label: errorMsg ?? t("Failed"),
-    },
-    idle: null,
-  };
-
-  if (!config[status]) return null;
-
-  const { color, text, ring, label, pulse = false } = config[status];
+function DotBadge({ badge: [tone, label], pulse, ...props }: { badge: Badge; pulse?: boolean } & ComponentProps<"span">) {
   return (
     <span
-      className={`inline-flex items-center gap-x-1.5 rounded-full px-2 py-1 text-xs font-medium ${text} ring-1 ${ring}`}
+      {...props}
+      className={`inline-flex items-center gap-x-1.5 rounded-full px-2 py-1 text-xs font-medium text-text-secondary ring-1 ${tones[tone].ring}`}
     >
-      <svg
-        viewBox="0 0 6 6"
-        aria-hidden="true"
-        className={`size-1.5 ${color} ${pulse ? "animate-pulse" : ""}`}
-      >
+      <svg viewBox="0 0 6 6" aria-hidden="true" className={`size-1.5 ${tones[tone].dot} ${pulse ? "animate-pulse" : ""}`}>
         <circle r={3} cx={3} cy={3} />
       </svg>
       {label}
@@ -96,68 +58,46 @@ export function CourseBadge({ status, errorMsg, t = untranslated }: { status: Co
   );
 }
 
-/** Canvas enrolment availability, independent from local import state. */
-export function CanvasAvailabilityBadge({
-  status,
-  reasonCode,
-  describedBy,
-  t = untranslated,
-}: {
-  status?: string;
-  reasonCode?: string;
-  describedBy?: string;
-  t?: Translate;
-}) {
-  const config = {
-    current: {
-      color: "fill-success-500",
-      ring: "ring-success-500/40",
-      label: t("Current"),
-    },
-    past: {
-      color: "fill-text-tertiary",
-      ring: "ring-border-subtle",
-      label: t("Past"),
-    },
-    pending: {
-      color: "fill-warning-500",
-      ring: "ring-warning-500/40",
-      label: t("Pending"),
-    },
-    inaccessible: {
-      color: "fill-text-tertiary",
-      ring: "ring-border-subtle",
-      label: t("Unavailable"),
-    },
-    unavailable: {
-      color: "fill-text-tertiary",
-      ring: "ring-border-subtle",
-      label: t("Unavailable"),
-    },
+export function CourseBadge({ status, errorMsg, t }: { status: CourseStatus; errorMsg?: string; t: Translate }) {
+  if (status === "idle") return null;
+  const badges: Record<Exclude<CourseStatus, "idle">, Badge> = {
+    synced: ["success", t("Synced")],
+    outOfSync: ["warning", t("Out of sync")],
+    syncing: ["accent", t("Syncing")],
+    checking: ["quiet", t("Checking…")],
+    forbidden: ["warning", t("Restricted")],
+    error: ["error", errorMsg ?? t("Failed")],
   };
+  return <DotBadge badge={badges[status]} pulse={status === "checking"} />;
+}
 
-  const value = status
-    ? config[status as CanvasAvailabilityStatus]
-    : undefined;
-  if (!value) return null;
-
+/** Canvas enrolment availability, independent from local import state. */
+export function CanvasAvailabilityBadge({ course, describedBy, t }: {
+  course: Pick<CanvasCourse, "canvasStatus" | "canvasStatusReason">;
+  describedBy?: string;
+  t: Translate;
+}) {
+  const badges = new Map<string | undefined, Badge>([
+    ["current", ["success", t("Current")]],
+    ["past", ["quiet", t("Past")]],
+    ["pending", ["warning", t("Pending")]],
+    ["inaccessible", ["quiet", t("Unavailable")]],
+    ["unavailable", ["quiet", t("Unavailable")]],
+  ]);
+  const badge = badges.get(course.canvasStatus);
+  if (!badge) return null;
   return (
-    <span
+    <DotBadge
+      badge={badge}
       aria-describedby={describedBy}
-      data-canvas-status={status}
-      data-canvas-status-reason={reasonCode ?? undefined}
-      className={`inline-flex items-center gap-x-1.5 rounded-full px-2 py-1 text-xs font-medium text-text-secondary ring-1 ${value.ring}`}
-    >
-      <svg viewBox="0 0 6 6" aria-hidden="true" className={`size-1.5 ${value.color}`}>
-        <circle r={3} cx={3} cy={3} />
-      </svg>
-      {value.label}
-    </span>
+      data-canvas-status={course.canvasStatus}
+      data-canvas-status-reason={course.canvasStatusReason}
+    />
   );
 }
 
 /** Stage shown alongside the filename in the import log */
-export function LogStatus({ status, t = untranslated }: { status?: string; t?: Translate }) {
+export function LogStatus({ status, t }: { status?: string; t: Translate }) {
   const active = "bg-accent animate-pulse";
   const map: Record<string, { dot: string; label: string }> = {
     pending: { dot: active, label: t("Queued") },
@@ -189,11 +129,7 @@ export function formatTime(secs: number | null | undefined) {
   return `~${Math.ceil(secs / 60)}m`;
 }
 
-export function relativeTime(
-  date: string | number | Date,
-  t: Translate = (key, params) =>
-    params?.count != null ? key.replace("{count}", String(params.count)) : key,
-) {
+export function relativeTime(date: string | number | Date, t: Translate) {
   const diff = Date.now() - new Date(date).getTime();
   const s = Math.floor(diff / 1000);
   if (s < 5) return t("just now");
