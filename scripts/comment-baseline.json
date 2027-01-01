@@ -5,7 +5,7 @@
   ".github/workflows/images.yml": 10,
   ".github/workflows/test.yml": 2,
   ".husky/pre-commit": 4,
-  "Dockerfile": 18,
+  "Dockerfile": 20,
   "Dockerfile.marker": 8,
   "apps/mobile/App.tsx": 6,
   "apps/mobile/app.config.ts": 1,
