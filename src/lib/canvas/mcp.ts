@@ -3,6 +3,7 @@ import type { CanvasCredentials } from "./credentials";
 import { safeCanvasFetch } from "./safe-fetch";
 import { proposeToolAction } from "@/lib/chat/actions";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
+import type { ZodTypeAny } from "zod";
 import {
   CanvasClient,
   type FetchLike,
@@ -79,6 +80,14 @@ const disabledCanvasMcpToolSet = new Set<string>(disabledCanvasMcpToolNames);
 export const canvasMcpStudentTools = allTools.filter(
   (tool) => !disabledCanvasMcpToolSet.has(tool.name),
 );
+
+export const canvasMcpToolSchemas: Record<string, { inputSchema: ZodTypeAny }> =
+  Object.fromEntries(
+    canvasMcpStudentTools.map((tool) => [
+      tool.name,
+      { inputSchema: tool.inputSchema },
+    ]),
+  );
 
 export const canvasToolInstruction =
   "Canvas student tools are available for course data. Changes return a proposal that the user must review and approve before it runs.\n" +
