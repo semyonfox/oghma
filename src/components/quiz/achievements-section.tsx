@@ -96,7 +96,7 @@ export default function AchievementsSection() {
                 const definition = achievementsById.get(id);
                 return definition && (
                   <li key={id} className="flex items-center gap-1.5 rounded-radius-md bg-surface-elevated px-2.5 py-1 text-xs font-medium">
-                    <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-600 dark:text-secondary-400" />
+                    <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-success-600 dark:text-success-400" />
                     {nameFor(definition)}
                   </li>
                 );
