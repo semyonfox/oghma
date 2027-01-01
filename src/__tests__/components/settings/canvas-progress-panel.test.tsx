@@ -24,7 +24,6 @@ describe("CanvasProgressPanel", () => {
         progress={{ percent: 0, completed: 0, total: 0 }}
         importSummary={null}
         recentLogs={[]}
-        markerColdStarting={false}
         estimatedSecsRemaining={120}
         discovery={{ completedCourses: 2, totalCourses: 5, stage: "files", filesFound: 8 }}
       />,
@@ -46,7 +45,6 @@ describe("CanvasProgressPanel", () => {
         progress={{ percent: 0, completed: 0, total: 0 }}
         importSummary={null}
         recentLogs={[]}
-        markerColdStarting={false}
         estimatedSecsRemaining={null}
       />,
     );
@@ -65,7 +63,6 @@ describe("CanvasProgressPanel", () => {
         progress={{ percent: 33, completed: 1, total: 3 }}
         importSummary={null}
         recentLogs={[{ status: "error", filename: "restricted.pdf", errorMessage: "File unavailable" }]}
-        markerColdStarting={false}
         estimatedSecsRemaining={null}
       />,
     );
@@ -96,7 +93,6 @@ describe("CanvasProgressPanel", () => {
             courseSection: true,
           },
         ]}
-        markerColdStarting={false}
         estimatedSecsRemaining={null}
       />,
     );
@@ -127,7 +123,6 @@ describe("CanvasProgressPanel", () => {
             updatedAt: new Date().toISOString(),
           },
         ]}
-        markerColdStarting={false}
         estimatedSecsRemaining={null}
       />,
     );
@@ -147,7 +142,7 @@ describe("CanvasProgressPanel", () => {
 it("explains skipped Trash courses after the run completes", () => {
   render(<CanvasProgressPanel isImporting={false} isDiscovering={false} isSyncing={false}
     progress={{ percent: 100, completed: 0, total: 0 }} importSummary={{ imported: 0, forbidden: 0, failed: 0, skipped: 0 }}
-    recentLogs={[]} markerColdStarting={false} estimatedSecsRemaining={null}
+    recentLogs={[]} estimatedSecsRemaining={null}
     discovery={{ completedCourses: 2, totalCourses: 2, stage: "files", filesFound: 0, skippedCourses: ["CS101"] }} />);
   expect(screen.getByText(/Restore them to include/).textContent).toContain("CS101");
   expect(screen.getByText("Completed with issues")).toBeTruthy();
@@ -158,7 +153,7 @@ it("shows an inaccessible-only run as finished with readable section errors", ()
     terminalStatus="complete" progress={{ percent: 100, completed: 0, total: 0 }}
     importSummary={{ imported: 0, forbidden: 0, failed: 1, skipped: 0 }}
     recentLogs={[{ status: "error", filename: "Old course / modules", errorMessage: "Canvas modules request failed: Canvas API error: 404", courseSection: true }]}
-    markerColdStarting={false} estimatedSecsRemaining={null} />);
+    estimatedSecsRemaining={null} />);
   expect(screen.getByText("Completed with issues")).toBeTruthy();
   expect(screen.getByText("100%")).toBeTruthy();
   expect(screen.getByText("Old course / modules")).toBeTruthy();
@@ -176,7 +171,6 @@ it("distinguishes a partial success from a failed parent with identical counts",
       progress={{ percent: 99, completed: 4, total: 5 }}
       importSummary={{ imported: 4, forbidden: 0, failed: 1, skipped: 0 }}
       recentLogs={[]}
-      markerColdStarting={false}
       estimatedSecsRemaining={null}
     />
   );
@@ -192,7 +186,7 @@ it("reports a finished run containing only hidden sections as completed with iss
   render(<CanvasProgressPanel isImporting={false} isDiscovering={false} isSyncing={false}
     terminalStatus="complete" progress={{ percent: 100, completed: 0, total: 0, restrictedCourses: 2 }}
     importSummary={{ imported: 0, forbidden: 0, failed: 0, skipped: 0 }}
-    recentLogs={[]} markerColdStarting={false} estimatedSecsRemaining={null} />);
+    recentLogs={[]} estimatedSecsRemaining={null} />);
   expect(screen.getByText("Completed with issues")).toBeTruthy();
   expect(screen.getByText(/in 2 of your courses/)).toBeTruthy();
 });

@@ -26,7 +26,6 @@ const owner = vi.hoisted(() => ({
     error: number;
   } | null,
   recentLogs: [] as Array<{ status?: string; courseId?: string }>,
-  markerColdStarting: false,
   estimatedSecsRemaining: null as number | null,
   discovery: null,
   terminalStatus: null as string | null,
@@ -110,7 +109,6 @@ describe("useCanvasImport shared status owner", () => {
     owner.importSummary = null;
     owner.progress = null;
     owner.recentLogs = [];
-    owner.markerColdStarting = false;
     owner.estimatedSecsRemaining = null;
     owner.discovery = null;
     owner.terminalStatus = null;

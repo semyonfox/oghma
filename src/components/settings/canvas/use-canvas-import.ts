@@ -5,8 +5,10 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { z } from "zod";
 import { useCanvasImportOwner } from "@/components/canvas/canvas-import-notifications";
-import { LS_ACTIVE_JOB, LS_FORBIDDEN, LS_SYNCED } from "./canvas-helpers";
+import { LS_FORBIDDEN, LS_SYNCED } from "./canvas-helpers";
+import { readActiveJobId, storeActiveJobId } from "@/lib/canvas/active-job";
 import { toFriendlyCanvasError } from "@/lib/friendly-errors";
 import { canvasImportEstimateSchema, type CanvasImportEstimate } from "@/lib/canvas/import-estimate";
 import useNoteTreeStore from "@/lib/notes/state/tree";
@@ -28,21 +30,27 @@ interface UseCanvasImportParams {
   t: (key: string) => string;
 }
 
-interface TrashFolder {
-  rootId: string;
-  title: string;
-  deletedAt: string;
-}
+const trashFoldersSchema = z
+  .array(z.object({ rootId: z.string(), title: z.string(), deletedAt: z.string() }))
+  .min(1);
 
-interface PendingTrash {
+const activeJobSchema = z.object({ jobId: z.string(), status: z.string() });
+
+const conflictSchema = z
+  .object({ code: z.unknown(), estimate: z.unknown(), folders: z.unknown(), activeJob: z.unknown() })
+  .partial()
+  .catch({});
+
+interface StartRequest {
   url: string;
   body?: Record<string, unknown>;
-  folders: TrashFolder[];
 }
 
-interface PendingReplacement {
-  url: string;
-  body?: Record<string, unknown>;
+interface PendingTrash extends StartRequest {
+  folders: z.infer<typeof trashFoldersSchema>;
+}
+
+interface PendingReplacement extends StartRequest {
   jobId: string;
   status: string;
 }
@@ -52,29 +60,12 @@ interface ActionFence {
   treeGeneration: number;
 }
 
-function getStoredActiveJobId(): string | null {
-  try {
-    const stored: unknown = JSON.parse(
-      localStorage.getItem(LS_ACTIVE_JOB) ?? "null",
-    );
-    if (
-      stored &&
-      typeof stored === "object" &&
-      "jobId" in stored &&
-      typeof stored.jobId === "string"
-    ) {
-      return stored.jobId;
-    }
-  } catch {
-    localStorage.removeItem(LS_ACTIVE_JOB);
-  }
-  return null;
-}
-
 function jobIdFrom(value: unknown): string | null {
   if (!value || typeof value !== "object" || !("jobId" in value)) return null;
   return typeof value.jobId === "string" ? value.jobId : null;
 }
+
+const jobTypeFor = (url: string) => (url === "/api/canvas/sync" ? "sync" : "import");
 
 export default function useCanvasImport({
   selectedCourseIds,
@@ -139,10 +130,24 @@ export default function useCanvasImport({
     }
   };
 
-  const recoverAfterNavigation = (action: ActionFence): void => {
-    if (useNoteTreeStore.getState().generation === action.treeGeneration) {
-      void owner.checkStatus();
-    }
+  const runAction = async (
+    work: (action: ActionFence) => Promise<void>,
+    { setBusy, mayStart = true, failure = toFriendlyCanvasError("network") }: {
+      setBusy?: (busy: boolean) => void;
+      mayStart?: boolean;
+      failure?: string;
+    } = {},
+  ) => {
+    const action = beginAction();
+    setBusy?.(true);
+    await work(action).catch(() => {
+      if (actionIsCurrent(action)) {
+        setConnectionError(failure);
+      } else if (mayStart && useNoteTreeStore.getState().generation === action.treeGeneration) {
+        void owner.checkStatus();
+      }
+    });
+    if (actionIsCurrent(action)) setBusy?.(false);
   };
 
   useEffect(() => {
@@ -201,10 +206,7 @@ export default function useCanvasImport({
 
   const beginJob = (jobId: string, jobType: string, action: ActionFence) => {
     requireCurrentAction(action);
-    localStorage.setItem(
-      LS_ACTIVE_JOB,
-      JSON.stringify({ jobId, startedAt: new Date().toISOString() }),
-    );
+    storeActiveJobId(jobId);
     owner.trackJob(jobId, jobType);
   };
 
@@ -235,65 +237,20 @@ export default function useCanvasImport({
     requireCurrentAction(action);
 
     if (response.status !== 409) return response;
-    const conflict: unknown = await response.clone().json();
+    const conflict = conflictSchema.parse(await response.clone().json());
     requireCurrentAction(action);
-    if (
-      conflict && typeof conflict === "object" && "code" in conflict &&
-      conflict.code === "canvas_import_approval_required" && "estimate" in conflict && body
-    ) {
+    if (conflict.code === "canvas_import_approval_required" && conflict.estimate !== undefined && body) {
       setPendingEstimate({ estimate: canvasImportEstimateSchema.parse(conflict.estimate), body: payload ?? body });
       setPendingReplacement(null);
       setPendingTrash(null);
-    } else if (
-      conflict &&
-      typeof conflict === "object" &&
-      "code" in conflict &&
-      conflict.code === "canvas_folders_in_trash" &&
-      "folders" in conflict &&
-      Array.isArray(conflict.folders)
-    ) {
-      const folders = conflict.folders.filter(
-        (folder): folder is TrashFolder =>
-          Boolean(
-            folder &&
-              typeof folder === "object" &&
-              "rootId" in folder &&
-              typeof folder.rootId === "string" &&
-              "title" in folder &&
-              typeof folder.title === "string" &&
-              "deletedAt" in folder &&
-              typeof folder.deletedAt === "string",
-          ),
-      );
-      if (folders.length === 0 || folders.length !== conflict.folders.length) {
-        throw new Error("Invalid Trash response");
-      }
-      setPendingTrash({ url: target, body: payload, folders });
+    } else if (conflict.code === "canvas_folders_in_trash" && Array.isArray(conflict.folders)) {
+      setPendingTrash({ url: target, body: payload, folders: trashFoldersSchema.parse(conflict.folders) });
       setPendingReplacement(null);
-    } else if (
-      conflict &&
-      typeof conflict === "object" &&
-      "activeJob" in conflict
-    ) {
-      const active = conflict.activeJob;
-      if (
-        active &&
-        typeof active === "object" &&
-        "jobId" in active &&
-        typeof active.jobId === "string" &&
-        "status" in active &&
-        typeof active.status === "string"
-      ) {
-        setPendingReplacement({
-          url,
-          body,
-          jobId: active.jobId,
-          status: active.status,
-        });
-        owner.trackJob(
-          active.jobId,
-          url === "/api/canvas/sync" ? "sync" : "import",
-        );
+    } else if (conflict.activeJob !== undefined) {
+      const active = activeJobSchema.safeParse(conflict.activeJob);
+      if (active.success) {
+        setPendingReplacement({ url, body, ...active.data });
+        owner.trackJob(active.data.jobId, jobTypeFor(url));
       } else {
         setPendingReplacement(null);
         setConnectionError(t("The active import changed. Please try again."));
@@ -302,151 +259,95 @@ export default function useCanvasImport({
     return response;
   };
 
+  const startJob = async (
+    action: ActionFence,
+    { url, body }: StartRequest,
+    jobType: string,
+    expectedJobId?: string,
+  ): Promise<boolean> => {
+    const response = await requestStart(action, url, body, expectedJobId);
+    const jobId = jobIdFrom(await response.json());
+    requireCurrentAction(action);
+    if (response.ok && jobId) {
+      beginJob(jobId, jobType, action);
+      return true;
+    }
+    if (response.status !== 409) {
+      setConnectionError(t("Could not start the import. Please try again."));
+    }
+    return false;
+  };
+
   const handleTrashChoice = async (restore: boolean) => {
     if (!pendingTrash || isRestoring) return;
-    const action = beginAction();
-    setIsRestoring(true);
-    const run = async () => {
-      if (restore) {
-        for (const folder of pendingTrash.folders) {
-          const response = await fetch("/api/trash", {
-            method: "POST",
-            signal: action.signal,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "restore",
-              id: folder.rootId,
-              expectedDeletedAt: folder.deletedAt,
-            }),
-          });
-          requireCurrentAction(action);
-          if (response.status === 404 || response.status === 409) break;
-          if (!response.ok) throw new Error("Restore failed");
-          setPendingTrash((current) =>
-            current
-              ? {
-                  ...current,
-                  folders: current.folders.filter(
-                    (item) => item.rootId !== folder.rootId,
-                  ),
-                }
-              : null,
-          );
-          await useNoteTreeStore
-            .getState()
-            .refreshTreePaths([[folder.rootId]]);
-          requireCurrentAction(action);
+    await runAction(
+      async (action) => {
+        if (restore) {
+          for (const folder of pendingTrash.folders) {
+            const response = await fetch("/api/trash", {
+              method: "POST",
+              signal: action.signal,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "restore",
+                id: folder.rootId,
+                expectedDeletedAt: folder.deletedAt,
+              }),
+            });
+            requireCurrentAction(action);
+            if (response.status === 404 || response.status === 409) break;
+            if (!response.ok) throw new Error("Restore failed");
+            setPendingTrash((current) =>
+              current && {
+                ...current,
+                folders: current.folders.filter((item) => item.rootId !== folder.rootId),
+              },
+            );
+            await useNoteTreeStore.getState().refreshTreePaths([[folder.rootId]]);
+            requireCurrentAction(action);
+          }
         }
-      }
 
-      const response = await requestStart(
-        action,
-        pendingTrash.url,
-        {
+        const response = await requestStart(action, pendingTrash.url, {
           ...pendingTrash.body,
           keepTrashedFolders: !restore,
-        },
-      );
-      if (response.status === 409) {
-        const conflict: unknown = await response.clone().json();
-        if (
-          !conflict ||
-          typeof conflict !== "object" ||
-          !("code" in conflict) ||
-          conflict.code !== "canvas_folders_in_trash"
-        ) {
-          setPendingTrash(null);
+        });
+        const result: unknown = await response.json();
+        if (response.status === 409) {
+          if (conflictSchema.parse(result).code !== "canvas_folders_in_trash") setPendingTrash(null);
+          return;
         }
-        return;
-      }
-      const result: unknown = await response.json();
-      requireCurrentAction(action);
-      const jobId = jobIdFrom(result);
-      if (!response.ok || !jobId) throw new Error("Import failed");
-      setPendingTrash(null);
-      setConnectionError(null);
-      beginJob(jobId, "import", action);
-    };
-    await run()
-      .catch(() => {
-        if (actionIsCurrent(action)) {
-          setConnectionError(
-            t("Could not restore the folders and start the import. Please try again."),
-          );
-        } else {
-          recoverAfterNavigation(action);
-        }
-      })
-      .finally(() => {
-        if (actionIsCurrent(action)) setIsRestoring(false);
-      });
+        requireCurrentAction(action);
+        const jobId = jobIdFrom(result);
+        if (!response.ok || !jobId) throw new Error("Import failed");
+        setPendingTrash(null);
+        setConnectionError(null);
+        beginJob(jobId, "import", action);
+      },
+      {
+        setBusy: setIsRestoring,
+        failure: t("Could not restore the folders and start the import. Please try again."),
+      },
+    );
   };
 
   const confirmReplacement = async () => {
     if (!pendingReplacement || isReplacing) return;
-    const action = beginAction();
-    setIsReplacing(true);
-    const run = async () => {
-      const response = await requestStart(
-        action,
-        pendingReplacement.url,
-        pendingReplacement.body,
-        pendingReplacement.jobId,
-      );
-      const result: unknown = await response.json();
-      requireCurrentAction(action);
-      const jobId = jobIdFrom(result);
-      if (response.ok && jobId) {
+    await runAction(async (action) => {
+      const { url, jobId } = pendingReplacement;
+      if (await startJob(action, pendingReplacement, jobTypeFor(url), jobId)) {
         setPendingReplacement(null);
         setConnectionError(null);
-        beginJob(
-          jobId,
-          pendingReplacement.url === "/api/canvas/sync" ? "sync" : "import",
-          action,
-        );
-      } else if (response.status !== 409) {
-        setConnectionError(t("Could not start the import. Please try again."));
       }
-    };
-    await run()
-      .catch(() => {
-        if (actionIsCurrent(action)) {
-          setConnectionError(toFriendlyCanvasError("network"));
-        } else {
-          recoverAfterNavigation(action);
-        }
-      })
-      .finally(() => {
-        if (actionIsCurrent(action)) setIsReplacing(false);
-      });
+    }, { setBusy: setIsReplacing });
   };
 
   const handleRetry = async () => {
-    if (!owner.retrySourceJobId) return;
-    const action = beginAction();
-    const run = async () => {
-      const response = await requestStart(
-        action,
-        "/api/canvas/retry",
-        { sourceJobId: owner.retrySourceJobId },
-      );
-      const result: unknown = await response.json();
-      requireCurrentAction(action);
-      const jobId = jobIdFrom(result);
-      if (response.ok && jobId) {
-        beginJob(jobId, "retry", action);
-      } else if (response.status !== 409) {
-        setConnectionError(t("Could not start the import. Please try again."));
-      }
-    };
-    await run()
-      .catch(() => {
-        if (actionIsCurrent(action)) {
-          setConnectionError(toFriendlyCanvasError("network"));
-        } else {
-          recoverAfterNavigation(action);
-        }
-      });
+    const sourceJobId = owner.retrySourceJobId;
+    if (!sourceJobId) return;
+    await runAction(async (action) => {
+      await startJob(action, { url: "/api/canvas/retry", body: { sourceJobId } }, "retry");
+    });
   };
 
   const handleImport = async (choice: "estimate" | "start") => {
@@ -462,11 +363,9 @@ export default function useCanvasImport({
         };
     if (!body || (choice === "estimate" && selected.length === 0)) return;
 
-    const action = beginAction();
     setPendingEstimate(null);
     setConnectionError(null);
-    setImportRequest(choice === "estimate" ? "estimating" : "starting");
-    const run = async () => {
+    await runAction(async (action) => {
       const response = await requestStart(action, url, body);
       if (response.status === 409) return;
       const data: unknown = await response.json();
@@ -494,28 +393,16 @@ export default function useCanvasImport({
       const jobId = jobIdFrom(data);
       if (!jobId) throw new Error("Missing Canvas import job ID");
       beginJob(jobId, "import", action);
-    };
-    await run()
-      .catch(() => {
-        if (actionIsCurrent(action)) {
-          setConnectionError(toFriendlyCanvasError("network"));
-        } else if (choice === "start") {
-          recoverAfterNavigation(action);
-        }
-      })
-      .finally(() => {
-        if (mountedRef.current) setImportRequest(null);
-      });
+    }, {
+      setBusy: (busy) =>
+        setImportRequest(busy ? (choice === "estimate" ? "estimating" : "starting") : null),
+      mayStart: choice === "start",
+    });
   };
 
   const handleSync = async () => {
-    const action = beginAction();
-    setIsStartingSync(true);
-    const run = async () => {
-      const response = await requestStart(
-        action,
-        "/api/canvas/sync",
-      );
+    await runAction(async (action) => {
+      const response = await requestStart(action, "/api/canvas/sync");
       if (response.status === 409) return;
       const data = (await response.json()) as {
         queued?: boolean;
@@ -535,26 +422,13 @@ export default function useCanvasImport({
         return;
       }
       beginJob(data.jobId, "sync", action);
-    };
-    await run()
-      .catch(() => {
-        if (actionIsCurrent(action)) {
-          setConnectionError(toFriendlyCanvasError("network"));
-        } else {
-          recoverAfterNavigation(action);
-        }
-      })
-      .finally(() => {
-        if (actionIsCurrent(action)) setIsStartingSync(false);
-      });
+    }, { setBusy: setIsStartingSync });
   };
 
   const handleCancel = async () => {
-    const jobId =
-      owner.statusSnapshot?.activeJob?.jobId ?? getStoredActiveJobId();
+    const jobId = owner.statusSnapshot?.activeJob?.jobId ?? readActiveJobId();
     if (!jobId) return;
-    const action = beginAction();
-    const run = async () => {
+    await runAction(async (action) => {
       const response = await fetch(
         `/api/canvas/import?jobId=${encodeURIComponent(jobId)}`,
         { method: "DELETE", signal: action.signal },
@@ -565,15 +439,7 @@ export default function useCanvasImport({
       } else if (response.ok) {
         await owner.checkStatus();
       }
-    };
-    await run()
-      .catch(() => {
-        if (actionIsCurrent(action)) {
-          setConnectionError(toFriendlyCanvasError("network"));
-        } else {
-          recoverAfterNavigation(action);
-        }
-      });
+    });
   };
 
   return {
@@ -601,7 +467,6 @@ export default function useCanvasImport({
     isSyncing:
       isStartingSync ||
       (owner.isImporting && owner.progress?.jobType === "sync"),
-    markerColdStarting: owner.markerColdStarting,
     estimatedSecsRemaining: owner.estimatedSecsRemaining,
     handleImport,
     handleSync,

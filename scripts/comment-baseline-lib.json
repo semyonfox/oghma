@@ -101,7 +101,7 @@
   "global-search/destinations.ts": 7,
   "global-search/open-links.ts": 1,
   "global-search/routes.ts": 1,
-  "hooks/use-canvas-import-status.ts": 29,
+  "hooks/use-canvas-import-status.ts": 28,
   "hooks/use-keyboard-open.ts": 4,
   "hooks/use-polling-job.ts": 13,
   "http/bounded-body.ts": 2,

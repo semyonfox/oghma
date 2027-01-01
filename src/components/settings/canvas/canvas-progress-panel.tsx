@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
   ChevronDownIcon,
@@ -33,7 +33,6 @@ export default function CanvasProgressPanel({
   progress,
   importSummary,
   recentLogs,
-  markerColdStarting,
   estimatedSecsRemaining, discovery, terminalStatus, jobStatus,
 }: {
   isImporting: boolean;
@@ -42,7 +41,6 @@ export default function CanvasProgressPanel({
   progress: Progress | null;
   importSummary: ImportSummary | null;
   recentLogs: Log[];
-  markerColdStarting: boolean;
   estimatedSecsRemaining: number | null;
   terminalStatus?: string | null;
   jobStatus?: string;
@@ -90,6 +88,34 @@ export default function CanvasProgressPanel({
       <span className="shrink-0 text-text-tertiary">
         {relativeTime(log.updatedAt ?? new Date(), t)}
       </span>
+    </div>
+  );
+
+  const logGroup = (
+    label: string,
+    labelClass: string,
+    logs: Log[],
+    open: boolean,
+    setOpen: Dispatch<SetStateAction<boolean>>,
+  ) => logs.length > 0 && (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between px-4 py-2 hover:bg-subtle transition-colors"
+      >
+        <span className={`text-xs font-medium ${labelClass}`}>
+          {label} ({logs.length})
+        </span>
+        <ChevronDownIcon className="size-3.5 text-text-tertiary" open={open} />
+      </button>
+      {open && (
+        <div className="max-h-40 overflow-y-auto font-mono text-xs bg-subtle">
+          {logs.map((log, i) => (
+            <LogRow key={i} log={log} />
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -220,14 +246,6 @@ export default function CanvasProgressPanel({
         </div>
       )}
 
-      {isImporting && markerColdStarting && (
-        <div className="border-t border-warning-200 bg-warning-50 px-4 py-2 text-xs text-warning-800 dark:border-warning-500/20 dark:bg-warning-500/10 dark:text-warning-300">
-          {t(
-            "Canvas import is warming up the document processor. The first files can take a few minutes.",
-          )}
-        </div>
-      )}
-
       {recentLogs.length > 0 && (
         <div className="border-t border-border-subtle divide-y divide-border-subtle/50">
           {activeLogs.length > 0 && (
@@ -238,55 +256,8 @@ export default function CanvasProgressPanel({
             </div>
           )}
 
-          {failedLogs.length > 0 && (
-            <div>
-              <button
-                type="button"
-                onClick={() => setLogsFailedOpen((o) => !o)}
-                className="w-full flex items-center justify-between px-4 py-2 hover:bg-subtle transition-colors"
-              >
-                <span className={`text-xs font-medium ${errorTextClass}`}>
-                  {t("Failed / Restricted")} ({failedLogs.length})
-                </span>
-                <ChevronDownIcon
-                  className="size-3.5 text-text-tertiary"
-                  open={logsFailedOpen}
-                />
-              </button>
-              {logsFailedOpen && (
-                <div className="max-h-40 overflow-y-auto font-mono text-xs bg-subtle">
-                  {failedLogs.map((log, i) => (
-                    <LogRow key={i} log={log} />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {successLogs.length > 0 && (
-            <div>
-              <button
-                type="button"
-                onClick={() => setLogsSuccessOpen((o) => !o)}
-                className="w-full flex items-center justify-between px-4 py-2 hover:bg-subtle transition-colors"
-              >
-                <span className={`text-xs font-medium ${successTextClass}`}>
-                  {t("Imported")} ({successLogs.length})
-                </span>
-                <ChevronDownIcon
-                  className="size-3.5 text-text-tertiary"
-                  open={logsSuccessOpen}
-                />
-              </button>
-              {logsSuccessOpen && (
-                <div className="max-h-40 overflow-y-auto font-mono text-xs bg-subtle">
-                  {successLogs.map((log, i) => (
-                    <LogRow key={i} log={log} />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          {logGroup(t("Failed / Restricted"), errorTextClass, failedLogs, logsFailedOpen, setLogsFailedOpen)}
+          {logGroup(t("Imported"), successTextClass, successLogs, logsSuccessOpen, setLogsSuccessOpen)}
         </div>
       )}
     </div>

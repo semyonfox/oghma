@@ -38,7 +38,6 @@ vi.mock("@/components/settings/canvas/use-canvas-import", () => ({
     progress: null,
     recentLogs: [],
     isSyncing: false,
-    markerColdStarting: false,
     estimatedSecsRemaining: null,
     handleImport: vi.fn(),
     pendingEstimate: estimateState.estimate ? { estimate: estimateState.estimate } : null,
