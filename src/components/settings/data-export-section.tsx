@@ -344,12 +344,14 @@ export default function DataExportSection() {
     const { job, downloadUrl, progress } = data;
     if (!job) {
       setExportStatus(null);
+      setExportJobId(null);
       setExportCancelRequested(false);
       return true;
     }
     if (job.status === "complete") {
       // no link means the archive already expired, so there is nothing to offer
       setExportStatus(downloadUrl ? "complete" : null);
+      if (!downloadUrl) setExportJobId(null);
       setExportDownloadUrl(downloadUrl ?? null);
       if (progress) setExportProgress(progress);
       setExportCancelRequested(false);
