@@ -9,6 +9,15 @@ import type { loadExamPlans } from "@/lib/quiz/exams";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
 type Exam = Awaited<ReturnType<typeof loadExamPlans>>[number];
+interface ExamForm {
+  id?: string;
+  name: string;
+  date: string;
+  course: string;
+  map: string;
+  notes: string[] | null;
+}
+const emptyForm: ExamForm = { name: "", date: "", course: "", map: "", notes: null };
 // text-base on phones stops iOS zooming into focused inputs
 const field =
   "min-w-0 w-full min-h-11 rounded-radius-md border border-border bg-background px-2.5 text-base text-text sm:min-h-9 sm:text-sm";
@@ -35,13 +44,7 @@ export default function ExamStrip({
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Exam | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [date, setDate] = useState("");
-  const [course, setCourse] = useState("");
-  const [map, setMap] = useState("");
-  const [notes, setNotes] = useState<string[] | null>(null);
+  const [form, setForm] = useState<ExamForm | null>(null);
   const [noteQuery, setNoteQuery] = useState("");
   const [noteOptions, setNoteOptions] = useState<
     { id: string; title: string }[]
@@ -83,37 +86,35 @@ export default function ExamStrip({
       controller.abort();
     };
   }, [noteQuery]);
+  const update = (changes: Partial<ExamForm>) =>
+    setForm((current) => current && { ...current, ...changes });
+  const toggleNote = (id: string) => setForm((current) => current && {
+    ...current,
+    notes: current.notes?.includes(id)
+      ? current.notes.filter((note) => note !== id)
+      : [...(current.notes ?? []), id],
+  });
   function edit(exam: Exam) {
-    setEditing(exam);
-    setFormOpen(true);
-    setName(exam.name);
-    setCourse(exam.canvas_course_id ?? "");
-    setMap(exam.study_map_id ?? "");
-    setNotes(exam.note_ids);
     const local = new Date(exam.exam_at);
-    setDate(
-      new Date(local.getTime() - local.getTimezoneOffset() * 60000)
+    setForm({
+      id: exam.id,
+      name: exam.name,
+      date: new Date(local.getTime() - local.getTimezoneOffset() * 60000)
         .toISOString()
         .slice(0, 16),
-    );
+      course: exam.canvas_course_id ?? "",
+      map: exam.study_map_id ?? "",
+      notes: exam.note_ids,
+    });
   }
-  function reset() {
-    setEditing(null);
-    setFormOpen(false);
-    setName("");
-    setDate("");
-    setCourse("");
-    setMap("");
-    setNotes(null);
-  }
-  async function remove(id: string) {
+  async function save(request: () => Promise<Response>, closeForm: boolean) {
     setBusy(true);
     setError(false);
     try {
-      const res = await fetch(`/api/quiz/exams/${id}`, { method: "DELETE" });
+      const res = await request();
       if (!res.ok) setError(true);
       else {
-        if (editing?.id === id) reset();
+        if (closeForm) setForm(null);
         void replanStudy();
         await reload();
       }
@@ -132,11 +133,11 @@ export default function ExamStrip({
           <h2 className="text-sm font-semibold text-text">{t("exam.title")}</h2>
           <p className="max-w-[70ch] text-xs leading-normal text-text-tertiary">{t("exam.read_only")}</p>
         </div>
-        {!formOpen && (
+        {!form && (
           <button
             type="button"
             className="min-h-11 shrink-0 rounded-radius-md border border-border px-3 text-sm font-medium text-text transition-colors hover:bg-subtle sm:min-h-8"
-            onClick={() => setFormOpen(true)}
+            onClick={() => setForm(emptyForm)}
           >
             {t("exam.add")}
           </button>
@@ -214,7 +215,10 @@ export default function ExamStrip({
                   type="button"
                   className="rounded-radius-md bg-error-600 px-2 py-1 font-medium text-white transition-colors hover:bg-error-700 disabled:opacity-50"
                   disabled={busy}
-                  onClick={() => void remove(exam.id)}
+                  onClick={() => void save(
+                    () => fetch(`/api/quiz/exams/${exam.id}`, { method: "DELETE" }),
+                    form?.id === exam.id,
+                  )}
                 >
                   {t("exam.confirm_remove")}
                 </button>
@@ -223,38 +227,22 @@ export default function ExamStrip({
           </div>
         ))}
       </div>
-      {formOpen && (
+      {form && (
         <form
           className="mt-3 grid gap-3 border-t border-border-subtle pt-3 sm:grid-cols-2 lg:grid-cols-4"
-          onSubmit={async (event) => {
+          onSubmit={(event) => {
             event.preventDefault();
-            setBusy(true);
-            setError(false);
-            try {
-              const res = await fetch(
-                editing ? `/api/quiz/exams/${editing.id}` : "/api/quiz/exams",
-                {
-                  method: editing ? "PUT" : "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    name,
-                    exam_at: new Date(date).toISOString(),
-                    canvas_course_id: course || null,
-                    study_map_id: map || null,
-                    note_ids: notes,
-                  }),
-                },
-              );
-              if (!res.ok) setError(true);
-              else {
-                reset();
-                void replanStudy();
-                await reload();
-              }
-            } catch {
-              setError(true);
-            }
-            setBusy(false);
+            void save(async () => fetch(form.id ? `/api/quiz/exams/${form.id}` : "/api/quiz/exams", {
+              method: form.id ? "PUT" : "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: form.name,
+                exam_at: new Date(form.date).toISOString(),
+                canvas_course_id: form.course || null,
+                study_map_id: form.map || null,
+                note_ids: form.notes,
+              }),
+            }), true);
           }}
         >
           <label className={label}>
@@ -263,8 +251,8 @@ export default function ExamStrip({
               className={field}
               required
               maxLength={160}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={form.name}
+              onChange={(e) => update({ name: e.target.value })}
             />
           </label>
           <label className={label}>
@@ -273,16 +261,16 @@ export default function ExamStrip({
               className={field}
               type="datetime-local"
               required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
+              value={form.date}
+              onChange={(e) => update({ date: e.target.value })}
             />
           </label>
           <label className={label}>
             {t("exam.course")}
             <select
               className={field}
-              value={course}
-              onChange={(e) => setCourse(e.target.value)}
+              value={form.course}
+              onChange={(e) => update({ course: e.target.value })}
             >
               <option value="">{t("exam.all_courses")}</option>
               {courses.map((c) => (
@@ -296,8 +284,8 @@ export default function ExamStrip({
             {t("exam.map")}
             <select
               className={field}
-              value={map}
-              onChange={(e) => setMap(e.target.value)}
+              value={form.map}
+              onChange={(e) => update({ map: e.target.value })}
             >
               <option value="">{t("exam.no_map")}</option>
               {maps.map((m) => (
@@ -312,12 +300,12 @@ export default function ExamStrip({
             <label className="flex items-center gap-2 text-sm text-text-secondary">
               <input
                 type="checkbox"
-                checked={notes !== null}
-                onChange={(e) => setNotes(e.target.checked ? [] : null)}
+                checked={form.notes !== null}
+                onChange={(e) => update({ notes: e.target.checked ? [] : null })}
               />
               {t("exam.limit_notes")}
             </label>
-            {notes !== null && (
+            {form.notes && (
               <>
                 <label className={label}>
                   {t("exam.search_notes")}
@@ -328,7 +316,7 @@ export default function ExamStrip({
                   />
                 </label>
                 <p className="text-xs text-text-secondary">
-                  {t("exam.selected", { count: notes.length })}
+                  {t("exam.selected", { count: form.notes.length })}
                 </p>
                 <div className="max-h-36 overflow-y-auto space-y-2">
                   {noteOptions.map((note) => (
@@ -338,14 +326,8 @@ export default function ExamStrip({
                     >
                       <input
                         type="checkbox"
-                        checked={notes.includes(note.id)}
-                        onChange={(e) =>
-                          setNotes(
-                            e.target.checked
-                              ? [...notes, note.id]
-                              : notes.filter((id) => id !== note.id),
-                          )
-                        }
+                        checked={form.notes?.includes(note.id)}
+                        onChange={() => toggleNote(note.id)}
                       />
                       {note.title}
                     </label>
@@ -360,7 +342,7 @@ export default function ExamStrip({
               <button
                 type="button"
                 className="min-h-11 rounded-radius-md px-3 text-sm text-text-secondary transition-colors hover:bg-subtle hover:text-text sm:min-h-8"
-                onClick={reset}
+                onClick={() => setForm(null)}
               >
                 {t("exam.cancel")}
               </button>
@@ -368,7 +350,7 @@ export default function ExamStrip({
                 className="min-h-11 rounded-radius-md bg-action px-3 text-sm font-semibold text-on-action transition-colors hover:bg-action-hover disabled:opacity-50 sm:min-h-8"
                 disabled={busy}
               >
-                {t(editing ? "exam.save" : "exam.add")}
+                {t(form.id ? "exam.save" : "exam.add")}
               </button>
             </div>
           </div>

@@ -7,6 +7,7 @@ import {
 import logger from "@/lib/logger";
 import { acceptedFillAnswers, normalizeFillAnswer } from "./grade";
 import type { QuizQuestion } from "./types";
+import { fenceUntrusted } from "./untrusted";
 
 const QUIZ_ASSIST_MODES = ["hint", "simpler", "example"] as const;
 export type QuizAssistMode = (typeof QUIZ_ASSIST_MODES)[number];
@@ -40,16 +41,6 @@ const INSTRUCTIONS: Record<QuizAssistMode, string> = {
     "Prefer an example that is different from the wording of the question. Keep it under 120 words.",
   ].join(" "),
 };
-
-const UNTRUSTED_START = "-----BEGIN UNTRUSTED SOURCE-----";
-const UNTRUSTED_END = "-----END UNTRUSTED SOURCE-----";
-
-function fenceUntrusted(value: string): string {
-  const body = value
-    .replaceAll(UNTRUSTED_START, "-----")
-    .replaceAll(UNTRUSTED_END, "-----");
-  return `${UNTRUSTED_START}\n${body}\n${UNTRUSTED_END}`;
-}
 
 export function buildQuizAssistPrompt(
   mode: QuizAssistMode,

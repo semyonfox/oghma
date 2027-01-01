@@ -3,12 +3,15 @@ import { embedText } from "@/lib/rag/embeddings";
 import sql from "@/database/pgsql";
 import logger from "@/lib/logger";
 import type { quizSessionCreateSchema } from "@/lib/validations/schemas";
+import { shuffled } from "./normalize-question";
 import type { CardState } from "./types";
 import { QUIZ_GENERATION_MAX_FAILURES, SESSION_DEFAULTS } from "./types";
 import { searchChunkVectors } from "@/lib/qdrant";
 import { ApiError } from "@/lib/api-errors";
+import { isRecord } from "@/lib/utils/is-record";
 
 export type QuizSessionFilter = z.infer<typeof quizSessionCreateSchema>;
+type NoteScope = Extract<QuizSessionFilter, { filterType: "course" | "module" | "note" | "all" }>;
 
 // a card reviewed this recently is not worth a retention check yet
 const RETENTION_MIN_AGE_MS = 12 * 60 * 60 * 1000;
@@ -23,10 +26,6 @@ export interface CandidateCard {
 
 interface IdRow {
   id: string;
-}
-
-interface ChatMessageRow {
-  sources: unknown;
 }
 
 export interface SessionCandidates {
@@ -46,15 +45,6 @@ export interface SelectionResult {
 
 function time(value: string | Date): number {
   return new Date(value).getTime();
-}
-
-function shuffled<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
 }
 
 /**
@@ -133,32 +123,24 @@ function rowIds(rows: IdRow[]): string[] {
   return rows.map(({ id }) => id);
 }
 
-function sourceNoteIds(sources: unknown): string[] {
-  if (!Array.isArray(sources)) return [];
-
-  return sources.flatMap((source) => {
-    if (source === null || typeof source !== "object" || Array.isArray(source)) {
-      return [];
-    }
-
-    const id = (source as Record<string, unknown>).id;
-    return typeof id === "string" ? [id] : [];
-  });
+async function chatNoteIds(userId: string, sessionId: string): Promise<string[]> {
+  const messages = await sql<{ sources: unknown }[]>`
+    SELECT cm.sources FROM app.chat_messages cm
+    JOIN app.chat_sessions cs ON cs.id = cm.session_id
+    WHERE cs.id = ${sessionId}::uuid AND cs.user_id = ${userId}::uuid
+  `;
+  const ids = messages.flatMap(({ sources }) => Array.isArray(sources) ? sources : [])
+    .flatMap((source: unknown) => isRecord(source) && typeof source.id === "string" ? [source.id] : []);
+  return [...new Set(ids)];
 }
 
-async function liveChunkIdsForNotes(
-  userId: string,
-  noteIds: string[],
-): Promise<string[]> {
-  const rows = await sql<IdRow[]>`
-    SELECT c.id
-    FROM app.chunks c
-    JOIN app.notes n ON n.note_id = c.document_id
-    WHERE c.user_id = ${userId}::uuid
-      AND c.document_id = ANY(${noteIds}::uuid[])
-      AND n.deleted_at IS NULL
-  `;
-  return rowIds(rows);
+function inScope(scope: NoteScope) {
+  switch (scope.filterType) {
+    case "course": return sql`AND n.canvas_course_id = ${scope.filterValue}::bigint`;
+    case "module": return sql`AND n.canvas_module_id = ${scope.filterValue}::bigint`;
+    case "note": return sql`AND n.note_id = ANY(${scope.filterValue}::uuid[])`;
+    case "all": return sql``;
+  }
 }
 
 async function searchChunkIds(userId: string, query: string): Promise<string[]> {
@@ -194,55 +176,15 @@ export async function resolveChunkIds(
   userId: string,
   filter: QuizSessionFilter,
 ): Promise<string[]> {
-  switch (filter.filterType) {
-    case "course": {
-      const rows = await sql<IdRow[]>`
-        SELECT c.id FROM app.chunks c
-        JOIN app.notes n ON c.document_id = n.note_id
-        WHERE c.user_id = ${userId}::uuid
-          AND n.canvas_course_id = ${filter.filterValue}::bigint
-          AND n.deleted_at IS NULL
-      `;
-      return rowIds(rows);
-    }
-    case "module": {
-      const rows = await sql<IdRow[]>`
-        SELECT c.id FROM app.chunks c
-        JOIN app.notes n ON c.document_id = n.note_id
-        WHERE c.user_id = ${userId}::uuid
-          AND n.canvas_module_id = ${filter.filterValue}::bigint
-          AND n.deleted_at IS NULL
-      `;
-      return rowIds(rows);
-    }
-    case "note":
-      return liveChunkIdsForNotes(userId, filter.filterValue);
-    case "search":
-      return searchChunkIds(userId, filter.filterValue);
-    case "chat_session": {
-      const messages = await sql<ChatMessageRow[]>`
-        SELECT cm.sources FROM app.chat_messages cm
-        JOIN app.chat_sessions cs ON cs.id = cm.session_id
-        WHERE cm.session_id = ${filter.filterValue}::uuid
-          AND cm.sources IS NOT NULL
-          AND cs.user_id = ${userId}::uuid
-      `;
-      const noteIds = new Set(
-        messages.flatMap(({ sources }) => sourceNoteIds(sources)),
-      );
-      if (noteIds.size === 0) return [];
-      return liveChunkIdsForNotes(userId, [...noteIds]);
-    }
-    case "all": {
-      const rows = await sql<IdRow[]>`
-        SELECT c.id FROM app.chunks c
-        JOIN app.notes n ON c.document_id = n.note_id
-        WHERE c.user_id = ${userId}::uuid
-          AND n.deleted_at IS NULL
-      `;
-      return rowIds(rows);
-    }
-  }
+  if (filter.filterType === "search") return searchChunkIds(userId, filter.filterValue);
+  const scope: NoteScope = filter.filterType === "chat_session"
+    ? { filterType: "note", filterValue: await chatNoteIds(userId, filter.filterValue) }
+    : filter;
+  return rowIds(await sql<IdRow[]>`
+    SELECT c.id FROM app.chunks c
+    JOIN app.notes n ON c.document_id = n.note_id
+    WHERE c.user_id = ${userId}::uuid AND n.deleted_at IS NULL ${inScope(scope)}
+  `);
 }
 
 // resolve notes independently of chunks so unindexed notes can have manual cards
@@ -257,25 +199,11 @@ export async function resolveNoteIds(
       WHERE user_id = ${userId}::uuid AND id = ANY(${chunkIds}::uuid[])
     `);
   }
-  if (filter.filterType === "chat_session") {
-    const messages = await sql<ChatMessageRow[]>`
-      SELECT cm.sources FROM app.chat_messages cm
-      JOIN app.chat_sessions cs ON cs.id = cm.session_id
-      WHERE cs.id = ${filter.filterValue}::uuid AND cs.user_id = ${userId}::uuid
-    `;
-    return [...new Set(messages.flatMap(({ sources }) => sourceNoteIds(sources)))];
-  }
-  const scope = filter.filterType === "course"
-    ? sql`AND n.canvas_course_id = ${filter.filterValue}::bigint`
-    : filter.filterType === "module"
-      ? sql`AND n.canvas_module_id = ${filter.filterValue}::bigint`
-      : filter.filterType === "note"
-        ? sql`AND n.note_id = ANY(${filter.filterValue}::uuid[])`
-        : sql``;
+  if (filter.filterType === "chat_session") return chatNoteIds(userId, filter.filterValue);
   return rowIds(await sql<IdRow[]>`
     SELECT n.note_id AS id FROM app.notes n
     WHERE n.user_id = ${userId}::uuid AND n.deleted_at IS NULL
-      AND n.is_folder = false ${scope}
+      AND n.is_folder = false ${inScope(filter)}
   `);
 }
 
@@ -286,20 +214,11 @@ export async function resolveNoteIds(
 export async function getSessionCandidates(
   userId: string,
   chunkIds: string[],
-  now = new Date(),
-  noteIds?: string[],
+  now: Date,
+  noteIds: string[],
   examDueIds: ReadonlySet<string> = new Set(),
   examManagedIds: ReadonlySet<string> = new Set(),
 ): Promise<SessionCandidates> {
-  if (chunkIds.length === 0 && !noteIds?.length) {
-    return { dueCards: [], newCards: [], retentionCards: [], uncoveredChunkIds: [], activeChunkIds: [] };
-  }
-
-  const selectedNoteIds = noteIds ?? rowIds(await sql<IdRow[]>`
-    SELECT DISTINCT document_id AS id FROM app.chunks
-    WHERE user_id = ${userId}::uuid AND id = ANY(${chunkIds}::uuid[])
-  `);
-
   const [cards, activeChunks] = await Promise.all([
     sql<Array<CandidateCard & { chunk_id: string | null }>>`
       SELECT qc.id, qc.due, qc.state, qc.last_review, qq.chunk_id
@@ -308,7 +227,7 @@ export async function getSessionCandidates(
       JOIN app.notes n ON n.note_id = qq.note_id AND n.user_id = qc.user_id
       WHERE qc.user_id = ${userId}::uuid
         AND n.deleted_at IS NULL
-        AND n.note_id = ANY(${selectedNoteIds}::uuid[])
+        AND n.note_id = ANY(${noteIds}::uuid[])
         AND NOT app.course_archived(${userId}::uuid, n.canvas_course_id)
     `,
     sql<IdRow[]>`

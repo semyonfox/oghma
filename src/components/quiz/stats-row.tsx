@@ -1,36 +1,17 @@
 "use client";
 
 import useI18n from "@/lib/notes/hooks/use-i18n";
+import type { QuizDashboardSummary } from "@/lib/quiz/types";
 
-interface StatsRowProps {
-  mastery: number;
-  dueCount: number;
-  reviewedToday: number;
-  weekAccuracy: number;
-  currentStreak?: number;
-}
-
-export default function StatsRow({
-  mastery,
-  dueCount,
-  reviewedToday,
-  weekAccuracy,
-  currentStreak,
-}: StatsRowProps) {
+export default function StatsRow({ summary }: { summary: QuizDashboardSummary }) {
   const { t } = useI18n();
   const statCards = [
-    { label: t("quiz.stats.overall_mastery"), value: `${mastery}%` },
-    { label: t("quiz.stats.due_today"), value: String(dueCount) },
-    { label: t("quiz.stats.reviewed_today"), value: String(reviewedToday) },
-    { label: t("quiz.stats.accuracy_7d"), value: `${weekAccuracy}%` },
+    { label: t("quiz.stats.overall_mastery"), value: `${summary.mastery}%` },
+    { label: t("quiz.stats.due_today"), value: summary.dueCount },
+    { label: t("quiz.stats.reviewed_today"), value: summary.reviewedToday },
+    { label: t("quiz.stats.accuracy_7d"), value: `${summary.weekAccuracy}%` },
+    { label: t("quiz.stats.day_streak"), value: summary.currentStreak },
   ];
-
-  if (currentStreak !== undefined) {
-    statCards.push({
-      label: t("quiz.stats.day_streak"),
-      value: String(currentStreak),
-    });
-  }
 
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-3 md:grid-cols-5">

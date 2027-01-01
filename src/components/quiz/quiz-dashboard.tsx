@@ -36,13 +36,9 @@ export default function QuizDashboard({
   const { startSession } = useQuizStore();
   const [dashboard, setDashboard] = useState(initialDashboard);
   const [courses, setCourses] = useState(initialCourses);
-  const [searchQuery, setSearchQuery] = useState("");
   const [startingSession, setStartingSession] = useState<string | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
   const skippedInitialLoad = useRef(false);
-
-  const visibleDashboard = dashboard;
-  const visibleCourses = courses;
 
   const {
     settings,
@@ -73,10 +69,6 @@ export default function QuizDashboard({
     }
   };
 
-  const refreshCourseData = async () => {
-    await Promise.all([loadServerData(), fetchSettings()]);
-  };
-
   useEffect(() => {
     void fetchSettings().catch(() => {});
   }, [fetchSettings]);
@@ -101,7 +93,7 @@ export default function QuizDashboard({
   }, [initialCourses, initialDashboard]);
 
   const visibilityItems = mergeCourseVisibilityItems(
-    visibleCourses.map((course) => ({
+    courses.map((course) => ({
       courseId: course.courseId,
       courseName: course.courseName,
       isActive: course.isActive,
@@ -117,111 +109,76 @@ export default function QuizDashboard({
     settings,
   );
 
-  const handleSetCourseVisibility = async (
-    item: CourseVisibilityItem,
-    nextActive: boolean,
-  ) => {
-    if (nextActive) {
-      await unarchiveCourse(item.courseId);
-    } else {
-      await archiveCourse(item.courseId, item.courseName);
-    }
-    await refreshCourseData();
+  const setCoursesActive = async (items: CourseVisibilityItem[], active: boolean) => {
+    await Promise.all(items.map((item) => active
+      ? unarchiveCourse(item.courseId)
+      : archiveCourse(item.courseId, item.courseName)));
+    await Promise.all([loadServerData(), fetchSettings()]);
   };
 
-  const handleArchiveNoDueCourses = async (items: CourseVisibilityItem[]) => {
-    await Promise.all(
-      items.map((item) => archiveCourse(item.courseId, item.courseName)),
-    );
-    await refreshCourseData();
-  };
-
-  const handleRestoreArchivedCourses = async (items: CourseVisibilityItem[]) => {
-    await Promise.all(items.map((item) => unarchiveCourse(item.courseId)));
-    await refreshCourseData();
-  };
-
-  const startReview = async (filterType: string, filterValue?: unknown, exam?: string) => {
-    const key = filterValue != null ? String(filterValue) : "all";
-    if (startingSession) return;
-    setStartingSession(key);
+  const requestSession = async (body: {
+    filterType: string;
+    filterValue?: string;
+    exam?: string;
+  }): Promise<QuizSessionStartResponse | null> => {
+    const fail = (message: string) => {
+      toast.error(message);
+      return null;
+    };
+    const connectionFailed = () =>
+      fail(t("Could not start quiz session. Please check your connection."));
 
     const MAX_RETRIES = 5;
-    const connectionFailed = () => {
-      toast.error(
-        t("Could not start quiz session. Please check your connection."),
-      );
-      setStartingSession(null);
-    };
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       const res = await fetch(`/api/quiz/sessions?tz=${encodeURIComponent(browserTimeZone())}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filterType, filterValue, exam }),
+        body: JSON.stringify(body),
       }).catch(() => null);
-      if (!res) {
-        connectionFailed();
-        return;
-      }
-
-      if (res.status === 202) {
-        // questions are being generated in the background — retry after delay
-        const data = await res.json().catch(() => ({}));
-        if (attempt === 1) {
-          toast.info(
-            t("quiz.generating_questions"),
-            { duration: (data.retryAfter ?? 3) * 1000 * MAX_RETRIES },
-          );
-        }
-        if (attempt < MAX_RETRIES) {
-          await new Promise((resolve) =>
-            setTimeout(resolve, (data.retryAfter ?? 3) * 1000),
-          );
-          continue;
-        }
-        toast.error(
-          t("quiz.generating_timeout"),
-        );
-        setStartingSession(null);
-        return;
-      }
-
+      if (!res) return connectionFailed();
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
+        const failure = await res.json().catch(() => ({}));
         toastAiError(
           t,
-          typeof body.error === "string" ? body.error : "Could not start quiz session. Please try again.",
+          typeof failure.error === "string" ? failure.error : "Could not start quiz session. Please try again.",
         );
-        setStartingSession(null);
-        return;
+        return null;
       }
+      if (res.status !== 202) return (await res.json().catch(() => null)) ?? connectionFailed();
 
-      const data: QuizSessionStartResponse | null = await res
-        .json()
-        .catch(() => null);
-      if (!data) {
-        connectionFailed();
-        return;
+      // questions are being generated in the background, so retry after a delay
+      const { retryAfter = 3 } = await res.json().catch(() => ({}));
+      if (attempt === 1) {
+        toast.info(t("quiz.generating_questions"), { duration: retryAfter * 1000 * MAX_RETRIES });
       }
-      if (data.generationWarning) toastAiError(t, data.generationWarning);
-      if (data.sessionId && Array.isArray(data.cardIds)) {
-        startSession(data.sessionId, data.cardIds, data.question ?? null);
-      }
-      router.push(`/quiz/session/${data.sessionId}`);
+      if (attempt < MAX_RETRIES) await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+    }
+    return fail(t("quiz.generating_timeout"));
+  };
+
+  const startReview = async (courseId: string | null, exam?: string) => {
+    if (startingSession) return;
+    setStartingSession(courseId ?? "all");
+    const session = await requestSession(courseId === null
+      ? { filterType: "all", exam }
+      : { filterType: "course", filterValue: courseId });
+    if (!session) {
+      setStartingSession(null);
       return;
     }
-
-    setStartingSession(null);
+    if (session.generationWarning) toastAiError(t, session.generationWarning);
+    startSession(session.sessionId, session.cardIds, session.question);
+    router.push(`/quiz/session/${session.sessionId}`);
   };
 
   const startButton = (className: string) => (
     <button
       type="button"
-      onClick={() => startReview("all")}
+      onClick={() => void startReview(null)}
       disabled={
         !!startingSession ||
-        (visibleDashboard.dueCount === 0 &&
-          (visibleDashboard.totalCards > 0 || !visibleDashboard.hasContent))
+        (dashboard.dueCount === 0 &&
+          (dashboard.totalCards > 0 || !dashboard.hasContent))
       }
       className={`inline-flex items-center justify-center gap-2 bg-action font-semibold text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
@@ -235,8 +192,8 @@ export default function QuizDashboard({
       <PageBar
         title={t("quiz.title")}
         detail={t("quiz.cards_due_summary", {
-          dueCount: visibleDashboard.dueCount,
-          totalCards: visibleDashboard.totalCards,
+          dueCount: dashboard.dueCount,
+          totalCards: dashboard.totalCards,
         })}
         actions={startButton("h-8 rounded-radius-md px-3 text-xs")}
       />
@@ -244,34 +201,15 @@ export default function QuizDashboard({
         {/* phones show the title and counts in the app header, as in the mockup */}
         {startButton("mb-4 min-h-12 w-full rounded-radius-lg px-5 text-sm sm:mb-6 lg:hidden")}
 
-        <ExamStrip courses={courses.filter((course) => course.isActive)} onReview={(id) => startReview("all", undefined, id)} disabled={!!startingSession} />
+        <ExamStrip courses={courses.filter((course) => course.isActive)} onReview={(id) => void startReview(null, id)} disabled={!!startingSession} />
 
-        <StatsRow
-          mastery={visibleDashboard.mastery}
-          dueCount={visibleDashboard.dueCount}
-          reviewedToday={visibleDashboard.reviewedToday}
-          weekAccuracy={visibleDashboard.weekAccuracy}
-          currentStreak={visibleDashboard.currentStreak}
-        />
+        <StatsRow summary={dashboard} />
 
         <div className="mt-6">
           <CourseList
-            courses={visibleCourses}
-            onSelectCourse={(courseId) => {
-              if (courseId === null) startReview("all");
-              else startReview("course", courseId);
-            }}
-            allNotesStats={
-              visibleDashboard.totalCards > 0
-                ? {
-                    totalCards: visibleDashboard.totalCards,
-                    dueCount: visibleDashboard.dueCount,
-                    mastery: visibleDashboard.mastery,
-                  }
-                : null
-            }
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            courses={courses}
+            summary={dashboard}
+            onSelectCourse={(courseId) => void startReview(courseId)}
             loadingCourseId={startingSession}
             showArchived={showArchived}
             onToggleArchived={toggleShowArchived}
@@ -285,9 +223,9 @@ export default function QuizDashboard({
           open={managerOpen}
           onClose={() => setManagerOpen(false)}
           items={visibilityItems}
-          onToggleCourse={handleSetCourseVisibility}
-          onArchiveAllNoDue={handleArchiveNoDueCourses}
-          onRestoreAll={handleRestoreArchivedCourses}
+          onToggleCourse={(item, active) => setCoursesActive([item], active)}
+          onArchiveAllNoDue={(items) => setCoursesActive(items, false)}
+          onRestoreAll={(items) => setCoursesActive(items, true)}
         />
       </div>
     </>
