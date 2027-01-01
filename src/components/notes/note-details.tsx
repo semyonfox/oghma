@@ -60,6 +60,25 @@ function formatTimestamp(locale: string, value?: string) {
   };
 }
 
+function Timestamp({ label, value }: { label: string; value?: string }) {
+  const { t, activeLocale } = useI18n();
+  const timestamp = formatTimestamp(activeLocale, value);
+  return (
+    <div>
+      <dt className="text-xs text-text-tertiary">{label}</dt>
+      <dd className="mt-0.5 text-text-tertiary text-sm">
+        {timestamp ? (
+          <time dateTime={timestamp.iso} title={timestamp.iso}>
+            {timestamp.label}
+          </time>
+        ) : (
+          t("Unknown")
+        )}
+      </dd>
+    </div>
+  );
+}
+
 function ReferenceList({
   title,
   emptyLabel,
@@ -108,7 +127,7 @@ export default function NoteDetails({
   file: FileSpec;
   presentation: "desktop" | "drawer";
 }) {
-  const { t, activeLocale } = useI18n();
+  const { t } = useI18n();
   const [note, setNote] = useState<InspectorNote | null>(null);
   const [references, setReferences] = useState<NoteReferences>({
     incoming: [],
@@ -207,8 +226,6 @@ export default function NoteDetails({
   }, [activeFile?.fileId, reloadKey]);
 
   const tags = readTags(note?.content);
-  const createdTimestamp = formatTimestamp(activeLocale, note?.createdAt);
-  const updatedTimestamp = formatTimestamp(activeLocale, note?.updatedAt);
 
   const [newTag, setNewTag] = useState("");
   const [isSavingTag, setIsSavingTag] = useState(false);
@@ -228,49 +245,32 @@ export default function NoteDetails({
 
   // mutateNote broadcasts the saved body and stamp, which clean editors and this
   // panel adopt. the fence stops a stale panel overwriting edits made elsewhere
-  const saveTaggedContent = async (fileId: string, content: string, expectedUpdatedAt?: string) => {
-    await useNoteStore.getState().mutateNote(fileId, {
-      content,
-      ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
-    });
-  };
-
-  const tagSaveFailed = (error: unknown) => {
-    if (error instanceof NoteConflictError) {
-      toast.warning(t("Could not complete that action. Please try again."));
-      setReloadKey((key) => key + 1);
-      return;
-    }
-    toast.error(t("Failed to save note"));
+  const saveTags = async ({ id, updatedAt }: InspectorNote, content: string, onSaved?: () => void) => {
+    setIsSavingTag(true);
+    await useNoteStore
+      .getState()
+      .mutateNote(id, { content, ...(updatedAt ? { expectedUpdatedAt: updatedAt } : {}) })
+      .then(onSaved)
+      .catch((error: unknown) => {
+        if (error instanceof NoteConflictError) {
+          toast.warning(t("Could not complete that action. Please try again."));
+          setReloadKey((key) => key + 1);
+          return;
+        }
+        toast.error(t("Failed to save note"));
+      })
+      .finally(() => setIsSavingTag(false));
   };
 
   const addTag = async () => {
     const tag = newTag.trim().replace(/^#/, "");
     if (!tag || !tagNote || !canEditTags) return;
-    setIsSavingTag(true);
-    const run = async () => {
-      await saveTaggedContent(tagNote.id, withTag(tagNote.content ?? "", tag), tagNote.updatedAt);
-      setNewTag("");
-    };
-    await run()
-      .catch(tagSaveFailed)
-      .finally(() => {
-        setIsSavingTag(false);
-      });
+    await saveTags(tagNote, withTag(tagNote.content ?? "", tag), () => setNewTag(""));
   };
 
   const removeTag = async (tagToRemove: string) => {
     if (!tagNote?.content || !canEditTags) return;
-    const { id: noteId, content, updatedAt } = tagNote;
-    setIsSavingTag(true);
-    const run = async () => {
-      await saveTaggedContent(noteId, withoutTag(content, tagToRemove), updatedAt);
-    };
-    await run()
-      .catch(tagSaveFailed)
-      .finally(() => {
-        setIsSavingTag(false);
-      });
+    await saveTags(tagNote, withoutTag(tagNote.content, tagToRemove));
   };
 
   return (
@@ -292,36 +292,8 @@ export default function NoteDetails({
                 {activeFile.fileType}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-text-tertiary">{t("Created")}</dt>
-              <dd className="mt-0.5 text-text-tertiary text-sm">
-                {createdTimestamp ? (
-                  <time
-                    dateTime={createdTimestamp.iso}
-                    title={createdTimestamp.iso}
-                  >
-                    {createdTimestamp.label}
-                  </time>
-                ) : (
-                  t("Unknown")
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-text-tertiary">{t("Updated")}</dt>
-              <dd className="mt-0.5 text-text-tertiary text-sm">
-                {updatedTimestamp ? (
-                  <time
-                    dateTime={updatedTimestamp.iso}
-                    title={updatedTimestamp.iso}
-                  >
-                    {updatedTimestamp.label}
-                  </time>
-                ) : (
-                  t("Unknown")
-                )}
-              </dd>
-            </div>
+            <Timestamp label={t("Created")} value={note.createdAt} />
+            <Timestamp label={t("Updated")} value={note.updatedAt} />
             <div>
               <dt className="text-xs text-text-tertiary">{t("ID")}</dt>
               <dd className="mt-0.5 break-all font-mono text-xs text-text-tertiary">

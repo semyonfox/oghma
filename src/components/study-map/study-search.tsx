@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { dateLocale } from "@/lib/i18n/date-locale";
@@ -90,6 +90,26 @@ function kindName(kind: DocumentKind): string {
     : kind === "worked_example"
       ? "Worked example"
       : kind.charAt(0).toUpperCase() + kind.slice(1);
+}
+
+/** one filter menu. an empty value means everything */
+function Filter({ id, label, value, all, onPick, children }: {
+  id: string;
+  label: string;
+  value: string;
+  all: string;
+  onPick: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="space-y-1 text-sm text-text-secondary" htmlFor={id}>
+      {label}
+      <select id={id} className={fieldClass} value={value} onChange={(event) => onPick(event.target.value)}>
+        <option value="">{all}</option>
+        {children}
+      </select>
+    </label>
+  );
 }
 
 function ResultCard({
@@ -281,6 +301,11 @@ export default function StudySearch({
     };
   }, [requestKey, retry]);
 
+  const filter = (pick: (value: string) => void) => (value: string) => {
+    pick(value);
+    setOffset(0);
+  };
+
   function clearFilters() {
     setMapId("");
     setTopicId("");
@@ -288,6 +313,13 @@ export default function StudySearch({
     setLabel("");
     setOffset(0);
   }
+
+  const clearButton = (className = "") =>
+    activeFilterCount > 0 && (
+      <button type="button" className={`${buttonClass} ${className}`} onClick={clearFilters}>
+        Clear filters
+      </button>
+    );
 
   const groups = new Map<string, { name: string; results: SearchResult[] }>();
   if (ready && response) {
@@ -369,124 +401,61 @@ export default function StudySearch({
             {filtersOpen ? "Hide filters" : "Show filters"}
             {activeFilterCount > 0 ? ` · ${activeFilterCount} applied` : ""}
           </button>
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={clearFilters}
-            >
-              Clear filters
-            </button>
-          )}
+          {clearButton()}
         </div>
         <div
           id={`${id}-filters`}
           className={`${filtersOpen ? "grid" : "hidden"} gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-4`}
         >
-          <label
-            className="space-y-1 text-sm text-text-secondary"
-            htmlFor={`${id}-module`}
+          <Filter
+            id={`${id}-module`}
+            label="Module"
+            value={mapId}
+            all="All modules"
+            onPick={filter((value) => {
+              setMapId(value);
+              setTopicId("");
+            })}
           >
-            Module
-            <select
-              id={`${id}-module`}
-              className={fieldClass}
-              value={mapId}
-              onChange={(event) => {
-                setMapId(event.target.value);
-                setTopicId("");
-                setOffset(0);
-              }}
-            >
-              <option value="">All modules</option>
-              {facets?.maps.map((map) => (
-                <option key={map.id} value={map.id}>
-                  {map.name} · {map.count}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label
-            className="space-y-1 text-sm text-text-secondary"
-            htmlFor={`${id}-topic`}
+            {facets?.maps.map((map) => (
+              <option key={map.id} value={map.id}>
+                {map.name} · {map.count}
+              </option>
+            ))}
+          </Filter>
+          <Filter id={`${id}-topic`} label="Topic" value={topicId} all="All topics" onPick={filter(setTopicId)}>
+            {topicChoices.map((topic) => (
+              <option key={`${topic.mapId}:${topic.id}`} value={topic.id}>
+                {topic.name}
+                {!mapId
+                  ? ` · ${facets?.maps.find((map) => map.id === topic.mapId)?.name ?? "Module"}`
+                  : ""}{" "}
+                · {topic.count}
+              </option>
+            ))}
+          </Filter>
+          <Filter
+            id={`${id}-kind`}
+            label="Document kind"
+            value={kind}
+            all="All kinds"
+            onPick={filter((value) => setKind(documentKindSchema.safeParse(value).data ?? ""))}
           >
-            Topic
-            <select
-              id={`${id}-topic`}
-              className={fieldClass}
-              value={topicId}
-              onChange={(event) => {
-                setTopicId(event.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="">All topics</option>
-              {topicChoices.map((topic) => (
-                <option key={`${topic.mapId}:${topic.id}`} value={topic.id}>
-                  {topic.name}
-                  {!mapId
-                    ? ` · ${facets?.maps.find((map) => map.id === topic.mapId)?.name ?? "Module"}`
-                    : ""}{" "}
-                  · {topic.count}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label
-            className="space-y-1 text-sm text-text-secondary"
-            htmlFor={`${id}-kind`}
-          >
-            Document kind
-            <select
-              id={`${id}-kind`}
-              className={fieldClass}
-              value={kind}
-              onChange={(event) => {
-                const value = documentKindSchema.safeParse(event.target.value);
-                setKind(value.success ? value.data : "");
-                setOffset(0);
-              }}
-            >
-              <option value="">All kinds</option>
-              {facets?.kinds.map((entry) => (
-                <option key={entry.kind} value={entry.kind}>
-                  {kindName(entry.kind)} · {entry.count}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label
-            className="space-y-1 text-sm text-text-secondary"
-            htmlFor={`${id}-label`}
-          >
-            Label
-            <select
-              id={`${id}-label`}
-              className={fieldClass}
-              value={label}
-              onChange={(event) => {
-                setLabel(event.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="">All labels</option>
-              {facets?.labels.map((entry) => (
-                <option key={entry.label} value={entry.label}>
-                  {entry.label} · {entry.count}
-                </option>
-              ))}
-            </select>
-          </label>
+            {facets?.kinds.map((entry) => (
+              <option key={entry.kind} value={entry.kind}>
+                {kindName(entry.kind)} · {entry.count}
+              </option>
+            ))}
+          </Filter>
+          <Filter id={`${id}-label`} label="Label" value={label} all="All labels" onPick={filter(setLabel)}>
+            {facets?.labels.map((entry) => (
+              <option key={entry.label} value={entry.label}>
+                {entry.label} · {entry.count}
+              </option>
+            ))}
+          </Filter>
         </div>
-        {activeFilterCount > 0 && (
-          <button
-            type="button"
-            className={`${buttonClass} hidden sm:inline-flex`}
-            onClick={clearFilters}
-          >
-            Clear filters
-          </button>
-        )}
+        {clearButton("hidden sm:inline-flex")}
         <p className="text-xs leading-relaxed text-text-tertiary">
           Filter counts cover all materials in your study maps. Topic choices
           follow the selected module.
@@ -537,15 +506,7 @@ export default function StudySearch({
                 Try a shorter search or fewer filters. Materials appear here
                 after they have been added to a study map.
               </p>
-              {activeFilterCount > 0 && (
-                <button
-                  type="button"
-                  className={buttonClass}
-                  onClick={clearFilters}
-                >
-                  Clear filters
-                </button>
-              )}
+              {clearButton()}
             </div>
           ) : (
             [...groups].map(([groupId, group]) => (

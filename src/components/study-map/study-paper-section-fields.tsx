@@ -1,5 +1,5 @@
 import type { ExamQuestion, ExamSection } from "@/lib/study-map/types";
-import { buttonClass, inputClass, SourceQuote } from "./study-exam-parts";
+import { buttonClass, Field, SourceQuote, withTicked } from "./study-exam-parts";
 
 interface PaperSectionFieldsProps {
   section: ExamSection;
@@ -30,37 +30,18 @@ export default function PaperSectionFields({
         {section.name}
       </legend>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <label className="space-y-1 text-sm text-text-secondary">
-          Section name
-          <input
-            className={inputClass}
-            value={section.name}
-            maxLength={160}
-            onChange={(event) => onChange({ name: event.target.value })}
-          />
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Section ID
-          <input
-            className={inputClass}
-            value={section.id}
-            maxLength={80}
-            onChange={(event) => onChange({ id: event.target.value })}
-          />
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Questions to answer
-          <input
-            className={inputClass}
-            type="number"
-            min={1}
-            max={200}
-            value={answerCount}
-            placeholder="Unknown"
-            aria-describedby={answerHelpId}
-            onChange={(event) => onAnswerCountChange(event.target.value)}
-          />
-        </label>
+        <Field label="Section name" value={section.name} maxLength={160} onChange={(event) => onChange({ name: event.target.value })} />
+        <Field label="Section ID" value={section.id} maxLength={80} onChange={(event) => onChange({ id: event.target.value })} />
+        <Field
+          label="Questions to answer"
+          type="number"
+          min={1}
+          max={200}
+          value={answerCount}
+          placeholder="Unknown"
+          aria-describedby={answerHelpId}
+          onChange={(event) => onAnswerCountChange(event.target.value)}
+        />
       </div>
       <p
         id={answerHelpId}
@@ -97,18 +78,7 @@ export default function PaperSectionFields({
                   className="size-4 accent-accent"
                   checked={section.questionIds.includes(question.id)}
                   onChange={(event) =>
-                    onChange({
-                      questionIds: event.target.checked
-                        ? [
-                            ...new Set([
-                              ...section.questionIds,
-                              question.id,
-                            ]),
-                          ]
-                        : section.questionIds.filter(
-                            (questionId) => questionId !== question.id,
-                          ),
-                    })
+                    onChange({ questionIds: withTicked(section.questionIds, question.id, event.target.checked) })
                   }
                 />
                 {question.label}
@@ -130,11 +100,7 @@ export default function PaperSectionFields({
               key={`${questionId}-${position}`}
               className={`${buttonClass} mt-1 mr-2`}
               onClick={() =>
-                onChange({
-                  questionIds: section.questionIds.filter(
-                    (value) => value !== questionId,
-                  ),
-                })
+                onChange({ questionIds: withTicked(section.questionIds, questionId, false) })
               }
             >
               Remove invalid reference {questionId}

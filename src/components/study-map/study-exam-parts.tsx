@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import type { SourceAnchor } from "@/lib/study-map/types";
 
 export const inputClass =
@@ -6,6 +7,20 @@ export const buttonClass =
   "inline-flex min-h-11 items-center justify-center rounded-radius-md border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50";
 export const primaryClass =
   "inline-flex min-h-11 items-center justify-center rounded-radius-md bg-action px-4 py-2 text-sm font-semibold text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+
+/** a labelled box in the paper editor */
+export function Field({ label, ...input }: { label: string } & ComponentProps<"input">) {
+  return (
+    <label className="space-y-1 text-sm text-text-secondary">
+      {label}
+      <input className={inputClass} {...input} />
+    </label>
+  );
+}
+
+export function withTicked(ids: string[], id: string, ticked: boolean): string[] {
+  return ticked ? [...new Set([...ids, id])] : ids.filter((value) => value !== id);
+}
 
 export function marks(value: number | null): string {
   return value === null

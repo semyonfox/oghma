@@ -12,12 +12,16 @@ import {
   type StudyMapSnapshot,
   type StudyPaper,
 } from "@/lib/study-map/types";
-import { buttonClass, inputClass, marks, primaryClass } from "./study-exam-parts";
+import { buttonClass, Field, marks, primaryClass } from "./study-exam-parts";
 import PaperQuestionFields from "./study-paper-question-fields";
 import PaperSectionFields from "./study-paper-section-fields";
 
 function numberOrUnknown(value: string): number | null {
   return value.trim() === "" ? null : Number(value);
+}
+
+function replaceAt<Item>(items: Item[], index: number, value: Item): Item[] {
+  return items.map((item, position) => (position === index ? value : item));
 }
 
 export default function PaperEditor({
@@ -135,13 +139,16 @@ export default function PaperEditor({
     setError(null);
   }
 
+  function patchDraft(patch: Partial<ExamStructure>) {
+    changed();
+    setDraft((current) => ({ ...current, ...patch }));
+  }
+
   function updateQuestion(index: number, patch: Partial<ExamQuestion>) {
     changed();
     setDraft((current) => ({
       ...current,
-      questions: current.questions.map((question, position) =>
-        position === index ? { ...question, ...patch } : question,
-      ),
+      questions: replaceAt(current.questions, index, { ...current.questions[index], ...patch }),
     }));
   }
 
@@ -149,9 +156,7 @@ export default function PaperEditor({
     changed();
     setDraft((current) => ({
       ...current,
-      sections: current.sections.map((section, position) =>
-        position === index ? { ...section, ...patch } : section,
-      ),
+      sections: replaceAt(current.sections, index, { ...current.sections[index], ...patch }),
     }));
   }
 
@@ -202,62 +207,44 @@ export default function PaperEditor({
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <legend className="sr-only">Paper details</legend>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Year
-          <input
-            className={inputClass}
-            type="number"
-            min={1900}
-            max={2200}
-            value={year}
-            onChange={(event) => {
-              changed();
-              setYear(event.target.value);
-            }}
-          />
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Sitting
-          <input
-            className={inputClass}
-            maxLength={100}
-            value={draft.sitting}
-            onChange={(event) => {
-              changed();
-              setDraft({ ...draft, sitting: event.target.value });
-            }}
-            placeholder="Semester 1, repeat…"
-          />
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Syllabus version
-          <input
-            className={inputClass}
-            maxLength={100}
-            value={draft.syllabusVersion}
-            onChange={(event) => {
-              changed();
-              setDraft({ ...draft, syllabusVersion: event.target.value });
-            }}
-            placeholder="Use the version on the paper"
-          />
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Stated total marks
-          <input
-            className={inputClass}
-            type="number"
-            min={0}
-            max={10000}
-            step="any"
-            value={totalMarks}
-            placeholder="Unknown"
-            onChange={(event) => {
-              changed();
-              setTotalMarks(event.target.value);
-            }}
-          />
-        </label>
+        <Field
+          label="Year"
+          type="number"
+          min={1900}
+          max={2200}
+          value={year}
+          onChange={(event) => {
+            changed();
+            setYear(event.target.value);
+          }}
+        />
+        <Field
+          label="Sitting"
+          maxLength={100}
+          value={draft.sitting}
+          onChange={(event) => patchDraft({ sitting: event.target.value })}
+          placeholder="Semester 1, repeat…"
+        />
+        <Field
+          label="Syllabus version"
+          maxLength={100}
+          value={draft.syllabusVersion}
+          onChange={(event) => patchDraft({ syllabusVersion: event.target.value })}
+          placeholder="Use the version on the paper"
+        />
+        <Field
+          label="Stated total marks"
+          type="number"
+          min={0}
+          max={10000}
+          step="any"
+          value={totalMarks}
+          placeholder="Unknown"
+          onChange={(event) => {
+            changed();
+            setTotalMarks(event.target.value);
+          }}
+        />
       </fieldset>
 
       <section aria-labelledby={`${id}-sections`} className="space-y-3">
@@ -275,11 +262,7 @@ export default function PaperEditor({
             onChange={(patch) => updateSection(index, patch)}
             onAnswerCountChange={(value) => {
               changed();
-              setAnswerCounts(
-                answerCounts.map((current, position) =>
-                  position === index ? value : current,
-                ),
-              );
+              setAnswerCounts(replaceAt(answerCounts, index, value));
             }}
           />
         ))}
@@ -309,11 +292,7 @@ export default function PaperEditor({
             onChange={(patch) => updateQuestion(index, patch)}
             onMarksChange={(value) => {
               changed();
-              setQuestionMarks(
-                questionMarks.map((current, position) =>
-                  position === index ? value : current,
-                ),
-              );
+              setQuestionMarks(replaceAt(questionMarks, index, value));
             }}
           />
         ))}
@@ -337,15 +316,7 @@ export default function PaperEditor({
                 type="button"
                 disabled={disabled}
                 className={buttonClass}
-                onClick={() => {
-                  changed();
-                  setDraft({
-                    ...draft,
-                    warnings: draft.warnings.filter(
-                      (_item, position) => position !== index,
-                    ),
-                  });
-                }}
+                onClick={() => patchDraft({ warnings: draft.warnings.filter((_item, position) => position !== index) })}
               >
                 Verified and resolved
               </button>

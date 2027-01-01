@@ -1,32 +1,20 @@
 import type { ExamQuestion, StudyTopic } from "@/lib/study-map/types";
-import { buttonClass, inputClass, SourceQuote } from "./study-exam-parts";
+import { buttonClass, Field, inputClass, SourceQuote, withTicked } from "./study-exam-parts";
 
-function questionPath(
-  question: ExamQuestion,
-  questions: ExamQuestion[],
+/** the item's own name after those of its parents */
+function pathTo<Item extends { id: string; parentId: string | null }>(
+  start: Item,
+  items: Item[],
+  nameOf: (item: Item) => string,
 ): string {
-  const labels = [question.label];
-  const seen = new Set([question.id]);
-  let parentId = question.parentId;
+  const names = [nameOf(start)];
+  const seen = new Set([start.id]);
+  let parentId = start.parentId;
   while (parentId !== null && !seen.has(parentId)) {
     seen.add(parentId);
-    const parent = questions.find((item) => item.id === parentId);
+    const parent = items.find((item) => item.id === parentId);
     if (!parent) break;
-    labels.unshift(parent.label);
-    parentId = parent.parentId;
-  }
-  return labels.join(" / ");
-}
-
-function topicPath(topic: StudyTopic, topics: StudyTopic[]): string {
-  const names = [topic.name];
-  const seen = new Set([topic.id]);
-  let parentId = topic.parentId;
-  while (parentId !== null && !seen.has(parentId)) {
-    seen.add(parentId);
-    const parent = topics.find((item) => item.id === parentId);
-    if (!parent) break;
-    names.unshift(parent.name);
+    names.unshift(nameOf(parent));
     parentId = parent.parentId;
   }
   return names.join(" / ");
@@ -60,35 +48,15 @@ export default function PaperQuestionFields({
       className="space-y-3 rounded-radius-lg border border-border-subtle p-4"
     >
       <legend className="px-1 text-sm font-semibold text-text">
-        {questionPath(question, questions)}
+        {pathTo(question, questions, (item) => item.label)}
       </legend>
       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-text">
         {question.text}
       </p>
       <SourceQuote source={question.source} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <label className="space-y-1 text-sm text-text-secondary">
-          Question label
-          <input
-            className={inputClass}
-            value={question.label}
-            maxLength={100}
-            onChange={(event) =>
-              onChange({ label: event.target.value })
-            }
-          />
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Question ID
-          <input
-            className={inputClass}
-            value={question.id}
-            maxLength={80}
-            onChange={(event) =>
-              onChange({ id: event.target.value })
-            }
-          />
-        </label>
+        <Field label="Question label" value={question.label} maxLength={100} onChange={(event) => onChange({ label: event.target.value })} />
+        <Field label="Question ID" value={question.id} maxLength={80} onChange={(event) => onChange({ id: event.target.value })} />
         <label className="space-y-1 text-sm text-text-secondary">
           Parent question
           <select
@@ -118,31 +86,23 @@ export default function PaperQuestionFields({
               ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Printed marks
-          <input
-            className={inputClass}
-            type="number"
-            min={0}
-            max={10000}
-            step="any"
-            placeholder="Unknown"
-            value={marks}
-            onChange={(event) => onMarksChange(event.target.value)}
-          />
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          Question style
-          <input
-            className={inputClass}
-            maxLength={100}
-            value={question.style}
-            placeholder="Calculation, essay, proof…"
-            onChange={(event) =>
-              onChange({ style: event.target.value })
-            }
-          />
-        </label>
+        <Field
+          label="Printed marks"
+          type="number"
+          min={0}
+          max={10000}
+          step="any"
+          placeholder="Unknown"
+          value={marks}
+          onChange={(event) => onMarksChange(event.target.value)}
+        />
+        <Field
+          label="Question style"
+          maxLength={100}
+          value={question.style}
+          placeholder="Calculation, essay, proof…"
+          onChange={(event) => onChange({ style: event.target.value })}
+        />
       </div>
       <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
         {topics.map((topic) => (
@@ -155,16 +115,10 @@ export default function PaperQuestionFields({
               className="size-4 shrink-0 accent-accent"
               checked={question.topicIds.includes(topic.id)}
               onChange={(event) =>
-                onChange({
-                  topicIds: event.target.checked
-                    ? [...new Set([...question.topicIds, topic.id])]
-                    : question.topicIds.filter(
-                        (topicId) => topicId !== topic.id,
-                      ),
-                })
+                onChange({ topicIds: withTicked(question.topicIds, topic.id, event.target.checked) })
               }
             />
-            {topicPath(topic, topics)}
+            {pathTo(topic, topics, (item) => item.name)}
           </label>
         ))}
       </div>
@@ -176,11 +130,7 @@ export default function PaperQuestionFields({
             key={`${topicId}-${position}`}
             className={buttonClass}
             onClick={() =>
-              onChange({
-                topicIds: question.topicIds.filter(
-                  (value) => value !== topicId,
-                ),
-              })
+              onChange({ topicIds: withTicked(question.topicIds, topicId, false) })
             }
           >
             Remove missing topic {topicId}
