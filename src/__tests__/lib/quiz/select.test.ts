@@ -163,19 +163,14 @@ describe('session candidates', () => {
 });
 
 describe('search filter', () => {
-    // a quiz on "graphs" should still start while embeddings or Qdrant are down
-    it('falls back to a literal chunk match when semantic search fails', async () => {
-        vi.mocked(embedText).mockRejectedValue(new Error('embedding timeout'));
+    it.each([embedText, searchChunkVectors])('fails instead of quizzing on weaker matches', async (service) => {
+        vi.mocked(embedText).mockResolvedValue([0.1, 0.2]);
         vi.mocked(sql).mockReset();
-        vi.mocked(sql).mockResolvedValue([{ id: 'chunk-1' }] as never);
+        vi.mocked(service).mockRejectedValueOnce(new Error('timeout'));
 
         await expect(
-            resolveChunkIds('user-1', { filterType: 'search', filterValue: '100%_graphs' }),
-        ).resolves.toEqual(['chunk-1']);
-
-        const [parts, ...values] = vi.mocked(sql).mock.calls[0];
-        expect(Array.from(parts as TemplateStringsArray).join('')).toContain('c.text ILIKE');
-        expect(values).toContain('%100\\%\\_graphs%');
+            resolveChunkIds('user-1', { filterType: 'search', filterValue: 'graphs' }),
+        ).rejects.toMatchObject({ statusCode: 503 });
     });
 
     it('drops vector hits that are not the caller\'s live chunks', async () => {

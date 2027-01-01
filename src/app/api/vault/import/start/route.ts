@@ -3,13 +3,13 @@ import type postgres from "postgres";
 import { withErrorHandler, requireAuth, ApiError, parseJsonObject } from "@/lib/api-error";
 import { lockVaultArtifacts, VAULT_UPLOAD_MAX_BYTES } from "@/lib/vault/artifacts";
 import sql from "@/database/pgsql";
+import { isUniqueViolation } from "@/database/errors";
 import { enqueueCanvasJob } from "@/lib/queue";
 import { HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createS3ClientConfig, createS3ConfigFromEnv } from "@/lib/storage/s3";
 import {
   expireStaleVaultJobs,
   findActiveVaultJob,
-  isUniqueViolation,
 } from "@/lib/vault/jobs";
 
 interface VaultJobIdRow {

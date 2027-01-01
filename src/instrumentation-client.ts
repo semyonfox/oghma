@@ -5,14 +5,12 @@ import {
   traceSampleRate,
 } from "./lib/monitoring/options";
 
-if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
+const environment = browserEnvironment(window.location.hostname);
+if (environment && process.env.NEXT_PUBLIC_SENTRY_DSN) {
   Sentry.init({
     ...monitoringOptions("web"),
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-    environment:
-      browserEnvironment(window.location.hostname) ??
-      process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
-      process.env.NODE_ENV,
+    environment,
     release: process.env.NEXT_PUBLIC_SENTRY_RELEASE,
     tracesSampleRate: traceSampleRate(
       process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE,

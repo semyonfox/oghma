@@ -46,7 +46,7 @@ async function createNote(
       ${noteId}::uuid,
       ${userId}::uuid,
       ${title},
-      '',
+      ${extracted ? 'Lecture text that can be searched.' : ''},
       false,
       ${extractedFromNoteId}::uuid,
       ${extracted ? '{"source":"pdf-parse"}' : null}::text::jsonb
@@ -129,4 +129,65 @@ describe("ingestion status companion lookup", () => {
       await fixtureSql`DELETE FROM app.login WHERE user_id = ${userId}::uuid`;
     }
   });
+  it.each(["scan.pdf", "lecture.pptx", "handout.docx"])(
+    "identifies a historical %s with no text without rewriting it", async (title) => {
+      const sourceId = randomUUID();
+      try {
+        await createUser(userId);
+        await createNote(userId, sourceId, title);
+        await fixtureSql`UPDATE app.notes SET s3_key='synthetic/original' WHERE note_id=${sourceId}::uuid`;
+        expect(await status(sourceId)).toMatchObject({ status: "done", problem: "no_text", extractedNote: null });
+        const [note] = await fixtureSql`SELECT content, extraction_coverage FROM app.notes WHERE note_id=${sourceId}::uuid`;
+        expect(note).toMatchObject({ content: "", extraction_coverage: null });
+      } finally {
+        await fixtureSql`DELETE FROM app.login WHERE user_id = ${userId}::uuid`;
+      }
+    },
+  );
+
+  it.each(["scan.pdf", "lecture.pptx", "handout.docx"])(
+    "says nothing about %s when its unlinked text note is beside it", async (title) => {
+      const sourceId = randomUUID();
+      try {
+        await createUser(userId);
+        await createNote(userId, sourceId, title);
+        await createNote(userId, randomUUID(), title.replace(/\.[^.]+$/, ".md"));
+        await fixtureSql`UPDATE app.notes SET s3_key='synthetic/original' WHERE note_id=${sourceId}::uuid`;
+        await fixtureSql`UPDATE app.notes SET extraction_coverage=NULL WHERE user_id=${userId}::uuid`;
+        expect(await status(sourceId)).toMatchObject({ problem: null });
+      } finally {
+        await fixtureSql`DELETE FROM app.login WHERE user_id = ${userId}::uuid`;
+      }
+    },
+  );
+
+  it("does not call an image-only companion readable", async () => {
+    const sourceId = randomUUID(), companionId = randomUUID();
+    try {
+      await createUser(userId);
+      await createNote(userId, sourceId, "Scan.pdf");
+      await createNote(userId, companionId, "Scan.md", sourceId);
+      await fixtureSql`UPDATE app.notes SET s3_key='synthetic/scan.pdf' WHERE note_id=${sourceId}::uuid`;
+      await fixtureSql`UPDATE app.notes SET content='![page](scan.png)', extracted_text='page' WHERE note_id=${companionId}::uuid`;
+      expect(await status(sourceId)).toMatchObject({ problem: "no_text", extractedNote: null });
+    } finally {
+      await fixtureSql`DELETE FROM app.login WHERE user_id = ${userId}::uuid`;
+    }
+  });
+
+  it("recognises an Office file by its attachment type after a rename", async () => {
+    const sourceId = randomUUID();
+    try {
+      await createUser(userId);
+      await createNote(userId, sourceId, "Renamed lecture");
+      await fixtureSql`UPDATE app.notes SET s3_key='synthetic/slides' WHERE note_id=${sourceId}::uuid`;
+      await fixtureSql`INSERT INTO app.attachments (id,note_id,user_id,filename,s3_key,mime_type)
+        VALUES (${randomUUID()}::uuid,${sourceId}::uuid,${userId}::uuid,'lecture.pptx','synthetic/slides',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation')`;
+      expect(await status(sourceId)).toMatchObject({ problem: "no_text" });
+    } finally {
+      await fixtureSql`DELETE FROM app.login WHERE user_id = ${userId}::uuid`;
+    }
+  });
+
 });

@@ -492,6 +492,7 @@ export default function MilkdownWriteEditor({
       defaultValue,
       // blocks nobody edited are saved exactly as they were written
       preserveSource: true,
+      exclude: ["Footnote"],
     });
     // the order Crepe adds them in, which decides which plugin sees a key first
     crepe

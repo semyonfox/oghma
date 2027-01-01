@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Envelope, ErrorEvent } from "@sentry/core";
 import {
   errorTags,
@@ -216,6 +216,14 @@ describe("monitoring privacy", () => {
     },
   );
 
+  it("keeps a local worker offline even with a production DSN and label", async () => {
+    vi.stubEnv("DEPLOY_ENV", undefined);
+    vi.stubEnv("SENTRY_DSN", "http://public@127.0.0.1:1/1");
+    vi.stubEnv("SENTRY_ENVIRONMENT", "prod");
+    await import("@/lib/monitoring/worker");
+    expect(Sentry.isInitialized()).toBe(false);
+  });
+
   it("names the deployment from the host so one image serves dev and prod", () => {
     expect(browserEnvironment("dev.oghmanotes.ie")).toBe("dev");
     expect(browserEnvironment("oghmanotes.ie")).toBe("prod");
@@ -225,6 +233,7 @@ describe("monitoring privacy", () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Sentry.close(1000);
 });
 

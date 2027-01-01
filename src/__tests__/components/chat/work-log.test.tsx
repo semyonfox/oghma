@@ -96,6 +96,19 @@ describe("chat activity", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("keeps a failed search visible alongside an answer and other note activity", () => {
+    const failed: MessagePart = {
+      type: "tool", name: "getChunks", label: "Searching notes", status: "failed",
+    };
+    const { rerender } = render(<WorkLog parts={[failed]} hasAnswer />);
+    expect(screen.getByRole("alert").textContent).toBe("Couldn’t search your notes. Try again.");
+    expect(screen.queryByText("No matching notes")).toBeNull();
+
+    rerender(<WorkLog parts={[failed, ...parts]} hasAnswer />);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Found 2 notes · Read 1 note" })).toBeTruthy();
+  });
+
   it("links completed reads saved before structured note references", () => {
     render(<WorkLog parts={[{
       type: "tool", name: "readNote", label: "Reading note", status: "completed",

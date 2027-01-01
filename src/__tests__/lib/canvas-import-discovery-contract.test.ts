@@ -45,10 +45,6 @@ vi.mock("@/lib/canvas/import-status", () => ({
   isJobCancelled: vi.fn().mockResolvedValue(false),
 }));
 
-vi.mock("@/lib/canvas/import-file", () => ({
-  downloadAndStoreFile: vi.fn(),
-}));
-
 vi.mock("@/lib/crypto.ts", () => ({
   decrypt: vi.fn(() => "token"),
 }));

@@ -162,7 +162,7 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
     ]);
     const { parseMarkerResult, markerResultByteLimit, MarkerResultValidationError } =
       markerResultModule;
-    const { normalizeMarkerMarkdown } = markerOutputModule;
+    const { markerPageStarts, normalizeMarkerMarkdown } = markerOutputModule;
     const { splitMarkdownToChunks } = ocrModule;
 
     const storage = getStorageProvider();
@@ -275,6 +275,9 @@ export async function processMarkerComplete(msg: MarkerContinuationMessage) {
           markerImages: markerOutput.images,
           markerMetadata: markerOutput.metadata,
           pageRange: markerOutput.pageRange,
+          pageStarts: markerJob.mime_type === "application/pdf"
+            ? markerPageStarts(markerOutput.output)
+            : undefined,
         },
       },
       findOrCreateNote,

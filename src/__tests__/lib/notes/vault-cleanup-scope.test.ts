@@ -28,6 +28,7 @@ vi.mock("@/lib/logger", () => ({
 import {
   permanentlyDeleteNotes,
   processPendingNoteDeletionCleanup,
+  purgeExpiredTrash,
   queueVaultStorageCleanup,
   restoreTrashRoot,
   type VaultCleanupJob,
@@ -347,7 +348,7 @@ function queryText(call: unknown[]): string {
   return (call[0] as TemplateStringsArray).join("?");
 }
 
-describe("restoreTrashRoot", () => {
+describe("Trash bundles", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.sql.mockResolvedValue([]);
@@ -355,6 +356,28 @@ describe("restoreTrashRoot", () => {
       async (callback: (transaction: typeof mocks.sql) => unknown) =>
         callback(mocks.sql),
     );
+  });
+
+  it("skips a root restored and trashed again after the expiry scan", async () => {
+    const expiredId = "00000000-0000-4000-8000-000000000003";
+    const deleted: string[] = [];
+    mocks.sql.mockImplementation(async (...call: unknown[]) => {
+      const text = queryText(call);
+      if (text.includes("SELECT note_id, user_id")) {
+        return [ROOT_ID, expiredId].map((note_id) => ({ note_id, user_id: USER_ID }));
+      }
+      if (text.includes("trash_root_id")) {
+        return [{ note_id: call[2], expired: call[2] === expiredId }];
+      }
+      if (text.includes("SELECT note_id, s3_key")) {
+        return stringArray(call[2]).map((note_id) => ({ note_id, s3_key: null }));
+      }
+      if (text.includes("DELETE FROM app.notes")) deleted.push(...stringArray(call[2]));
+      return [];
+    });
+
+    await expect(purgeExpiredTrash()).resolves.toBe(1);
+    expect(deleted).toEqual([expiredId]);
   });
 
   it("moves a restored bundle to the workspace root when its folder is unavailable", async () => {

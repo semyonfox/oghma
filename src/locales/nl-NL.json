@@ -759,6 +759,7 @@
   "quiz.feedback.correct_answer": "Juiste antwoord:",
   "quiz.feedback.incorrect": "Onjuist",
   "quiz.feedback.related_notes": "Uit je aantekeningen",
+  "quiz.feedback.related_failed": "Gerelateerde notities konden niet worden geladen.",
   "quiz.generating_questions": "Het genereren van uw eerste vragen, dit duurt even...",
   "quiz.generating_timeout": "Er worden nog steeds vragen gegenereerd. Probeer het over enkele ogenblikken opnieuw.",
   "quiz.loading": "Quiz-dashboard laden...",
@@ -996,6 +997,8 @@
   "What is OghmaNotes?": "Wat is OghmaNotes?",
   "Why not just use NotebookLM?": "Waarom niet gewoon NotebookLM gebruiken?",
   "No matching notes": "Geen overeenkomende notities",
+  "Couldn’t search your notes. Try again.": "Je notities konden niet worden doorzocht. Probeer het opnieuw.",
+  "Couldn’t search by meaning. Some matches may be missing.": "Zoeken op betekenis is mislukt. Sommige resultaten ontbreken mogelijk.",
   "Found": "Gevonden",
   "Found {count} note": "{count} notitie gevonden",
   "Found {count} notes": "{count} notities gevonden",
@@ -1629,5 +1632,8 @@
   "This PDF is too large for its text to be read. The original PDF is still available.": "Deze pdf is te groot om de tekst te lezen. De originele pdf is nog beschikbaar.",
   "No text was found in this PDF, so search and AI can't use it. The original PDF is still available.": "Er is geen tekst gevonden in deze pdf, dus zoeken en AI kunnen hem niet gebruiken. De originele pdf is nog beschikbaar.",
   "Imported files with no readable text: {count}. You can open them, but search and AI can't use them.": "Geïmporteerde bestanden zonder leesbare tekst: {count}. Je kunt ze openen, maar zoeken en AI kunnen ze niet gebruiken.",
-  "Discard unsaved changes?": "Niet-opgeslagen wijzigingen verwerpen?"
+  "Discard unsaved changes?": "Niet-opgeslagen wijzigingen verwerpen?",
+  "No readable text was found, so search and AI can't use this file.": "Er is geen leesbare tekst gevonden, dus zoeken en AI kunnen dit bestand niet gebruiken.",
+  "For a scan, use OCR to make a searchable PDF, then upload it again. You can still read the original here.": "Gebruik voor een scan OCR om een doorzoekbare PDF te maken en upload die opnieuw. Je kunt het origineel hier nog steeds lezen.",
+  "Save it as a PDF with selectable text and upload that, or copy its text into a note. You can still download the original.": "Sla het op als PDF met selecteerbare tekst en upload die, of kopieer de tekst naar een notitie. Je kunt het origineel nog steeds downloaden."
 }

@@ -1,7 +1,7 @@
 # Launch Checklist
 
 > **Status:** Active launch gate
-> **Last reviewed:** 2026-12-03 (Canvas and transactional email QA)
+> **Last reviewed:** 2026-12-31 (Canvas QA), 2026-12-03 (transactional email QA)
 > **Source of truth for:** Readiness to invite beta users or enable paid checkout. Product sequencing lives in [roadmap.md](roadmap.md); prices and allowances live in [pricing.md](pricing.md).
 
 Unchecked items are not assumed complete. Record evidence or a link when closing a gate.
@@ -9,7 +9,7 @@ Unchecked items are not assumed complete. Record evidence or a link when closing
 ## 1. Hard Beta Blockers
 
 - [ ] Verify a real production Canvas PDF reaches extraction, indexing, Qdrant, and relevant search/chat retrieval.
-  New content imports are paused in production. Run search and cited chat against your own previously imported PDF while the pause is in effect. A fresh production import remains pending. [#304](https://github.com/semyonfox/oghma/issues/304)
+  The [November deployment](../engineering/canvas-data-emergency-plan.md#first-response) enabled imports. Check the current app and worker before the [production Canvas check](#production-canvas-check). Keep [#304](https://github.com/semyonfox/oghma/issues/304) open until one PDF has evidence for the whole path.
 - [ ] Verify a production registration and password reset reach a controlled inbox and both links work.
   Production sends through Resend from an `oghmanotes.ie` sender. Prior account verification is recorded. The password-reset round trip remains pending. Welcome and import-complete mail are outside this check. [#305](https://github.com/semyonfox/oghma/issues/305)
 - [ ] Rotate development and default auth/encryption secrets in both live environments.
@@ -67,7 +67,7 @@ Run these against the environment users will receive:
 - [ ] Complete the production transactional email check below.
 - [ ] Create and edit a note; reload and verify persistence.
 - [ ] Upload and view a PDF.
-- [ ] Complete the production Canvas check below. Verify a separate OCR-requiring file when content imports resume.
+- [ ] Complete the production Canvas check below. With imports enabled and approved, also verify a separate PDF that needs OCR.
 - [ ] Generate and review flashcards.
 - [ ] Create and complete a planning/time-block action.
 - [ ] Export and re-import a small vault.
@@ -77,9 +77,10 @@ Run these against the environment users will receive:
 
 ### Local launch checks
 
-Run these in a disposable e2e checkout with port 3310 free. The local commands
-start and stop their own standalone app and worker. The Canvas command switches
-`CANVAS_CONTENT_IMPORT` on locally and uses a synthetic digital PDF. The email
+Use a disposable e2e checkout with `LAUNCH_BASE_URL` unset. The [local checks](../../scripts/e2e/launch/runtime.ts)
+start and stop their own standalone app and worker. The [port](../../scripts/e2e/lib/env.ts)
+defaults to 3310 outside linked worktrees. The local Canvas check sets
+`CANVAS_CONTENT_IMPORT=on` for the fixture and uses a synthetic digital PDF. The email
 command captures both messages through Mailpit and compares their action tokens
 with the app and worker output. Run the commands one at a time.
 
@@ -99,29 +100,37 @@ npm run e2e:launch:email
 
 ### Production Canvas check
 
-Closes [#304](https://github.com/semyonfox/oghma/issues/304). Use an account that
-already has an imported PDF with selectable text. Imports stay paused.
+Use an authorised QA account on `https://oghmanotes.ie`. Have the operator
+[verify the app and worker](../engineering/canvas-data-emergency-plan.md#first-response)
+first. Do not change the switch for this check.
 
-| Do this on `https://oghmanotes.ie` | You should see |
+- **For a fresh import**, confirm approval and check that both processes
+  have imports enabled. Select one small test course in **Settings > Canvas**.
+  Use a new PDF with unique selectable text.
+  Choose **Import selected courses**, review **Canvas import estimate** and
+  choose **Import now**. Follow the [worker checks](../operations/import-worker.md#production-import-qa)
+  for that file through extraction, indexing and Qdrant.
+- **Otherwise, check retrieval only** with an existing QA PDF. Record any
+  unverified stages. If there is no suitable PDF, leave the check open.
+
+| Check the same PDF throughout | Expected result |
 |---|---|
-| 1. Sign in and open the `.md` note beside an imported PDF. Pick a sentence only that PDF would contain. | The PDF's text in the note. |
-| 2. Click **Search** and type part of that sentence. | The note under **Notes**, with the sentence in its preview. |
-| 3. Open **AI Chat**, leave **Search my notes** on, and ask what the sentence means in your own words. | **Found N notes** above the answer, and a link to the same note in the answer. |
-| 4. Click that link. | The passage the answer used. |
+| 1. Open the `.md` note beside the PDF and pick a distinctive phrase near the start. | The extracted text matches the PDF. |
+| 2. Search for the phrase. | The note appears under **Notes**. A keyword match alone does not verify semantic search. |
+| 3. Check [semantic search](../../src/app/api/search/route.ts) with the launch script below or the signed-in search API in `mode=semantic`. | A semantic result contains the extracted note's ID and a snippet matching the phrase. |
+| 4. In **AI Chat**, enable **Search my notes** and ask a question only this PDF answers. Open the citation. | The answer is supported by the passage in the extracted note or its [original PDF](../../src/lib/chat/chunk-search.ts). |
 
-Step 2 can pass on keywords alone. Step 3 is the one that proves the search
-index works. If a step fails, note which one and the time, and use the
-[import worker runbook](../operations/import-worker.md#production-import-qa) to
-find the stage that stalled.
+`npm run e2e:launch:canvas` [checks an existing note](../../scripts/e2e/launch/canvas.ts)
+when `LAUNCH_BASE_URL=https://oghmanotes.ie`. Supply `LAUNCH_EMAIL`,
+`LAUNCH_PASSWORD`, `LAUNCH_CANVAS_NOTE_ID` (the extracted note),
+`LAUNCH_CANVAS_QUERY` and `LAUNCH_CANVAS_QUESTION` privately. It sends a
+chat message and does no remote import. The script expects a link to the
+exact note ID. On builds with [#1050](https://github.com/semyonfox/oghma/pull/1050),
+chat can cite the original PDF or a page instead. Open the link to check
+the passage if the script rejects that citation.
 
-Steps 1 to 4 prove retrieval for a PDF imported earlier. A fresh import can only
-be checked once `CANVAS_CONTENT_IMPORT=on` is approved for the app and worker.
-Then import one small course from **Settings > Canvas**, wait for the file to
-move under **Imported**, and repeat the four steps with it.
-
-`npm run e2e:launch:canvas` runs the same check from a script. Set
-`LAUNCH_BASE_URL=https://oghmanotes.ie`, `LAUNCH_EMAIL`, `LAUNCH_PASSWORD`,
-`LAUNCH_CANVAS_NOTE_ID`, `LAUNCH_CANVAS_QUERY` and `LAUNCH_CANVAS_QUESTION`.
+Record the date, stage outcomes and any gap on [#304](https://github.com/semyonfox/oghma/issues/304).
+Keep identifiers, content and credentials out of the evidence.
 
 ### Production transactional email check
 

@@ -37,16 +37,16 @@ function cosineDistance(a: number[], b: number[]): number {
 
 export async function closestDestinations(
   queryVector: Promise<number[] | null>,
-): Promise<ClosestDestination[]> {
+): Promise<ClosestDestination[] | null> {
   try {
     const [query, pages] = await Promise.all([queryVector, loadPageVectors()]);
-    if (!query) return [];
+    if (!query) return null;
     return DESTINATIONS.map(({ id }, index) => ({ id, distance: cosineDistance(query, pages[index]) }))
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 3)
       .map(({ id, distance }) => ({ id, match: distance <= MAX_MATCH_DISTANCE }));
   } catch (error) {
     logger.warn("global semantic page search failed", { error });
-    return [];
+    return null;
   }
 }

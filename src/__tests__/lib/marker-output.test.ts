@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   markerAssetPrefix,
+  markerPageStarts,
   normalizeMarkerMarkdown,
   persistMarkerAssetsForNote,
   sanitizeMarkerAssetName,
   validateMarkerOutput,
 } from "@/lib/marker/output";
 import { extractWithMarker } from "@/lib/marker/ocr";
+import { markPdfPages } from "@/lib/rag/pdf-pages";
 import { StoreS3 } from "@/lib/storage/s3";
 
 describe("marker-output", () => {
@@ -20,6 +22,24 @@ describe("marker-output", () => {
     ].join("\n");
 
     expect(normalizeMarkerMarkdown(input)).toBe("### Title\n\nBody");
+  });
+
+  it("keeps the page of each passage without showing page marks in the note", () => {
+    const mark = (page: number) => `\n\n{${page}}${"-".repeat(48)}\n\n`;
+    const output = `${mark(3)}## <span id="page-3-0"></span>Queues${mark(4)}${mark(5)}![](_page_5_Picture_1.jpeg)\n\nWaiting time`;
+
+    const note = normalizeMarkerMarkdown(output);
+    expect(note).toBe("## Queues\n\n![](_page_5_Picture_1.jpeg)\n\nWaiting time");
+
+    const starts = markerPageStarts(output);
+    const saved = note.replace(
+      "_page_5",
+      "/api/notes/6a1f0c52-7f0e-4a3b-9a51-0d6f3f1f2b11/assets?name=_page_5",
+    );
+    expect(markPdfPages(note, saved, starts ?? [])).toBe(
+      "[page 4] ## Queues\n\n\n[page 6] ![](_page_5_Picture_1.jpeg)\n\nWaiting time",
+    );
+    expect(markerPageStarts(note)).toBeUndefined();
   });
 
   it("removes Marker page-count lines from imported Markdown", () => {

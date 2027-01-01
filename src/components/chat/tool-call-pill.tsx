@@ -93,6 +93,9 @@ export function WorkLog({
       (part.name === "getChunks" || part.name === "ragSearch") &&
       part.status === "completed",
   );
+  const searchFailed = parts.some(
+    (part) => part.type === "tool" && part.name === "getChunks" && part.status === "failed",
+  );
   const running = [...parts]
     .reverse()
     .find(
@@ -101,7 +104,7 @@ export function WorkLog({
     );
   const showProgress = active && !hasAnswer && (running || notes.length === 0);
 
-  if (notes.length === 0 && !showProgress && !searched) return null;
+  if (notes.length === 0 && !showProgress && !searched && !searchFailed) return null;
 
   const summaryParts: string[] = [];
   if (foundIds.size > 0) {
@@ -131,6 +134,11 @@ export function WorkLog({
 
   return (
     <div className="py-1 text-sm text-text-tertiary">
+      {searchFailed && (
+        <p role="alert" className="text-error-700 dark:text-error-300">
+          {t("Couldn’t search your notes. Try again.")}
+        </p>
+      )}
       {notes.length > 0 ? (
         <button
           type="button"
@@ -150,7 +158,7 @@ export function WorkLog({
             aria-hidden="true"
           />
         </button>
-      ) : (
+      ) : (showProgress || !searchFailed) && (
         <div
           className="flex min-h-11 items-center gap-2 lg:min-h-8"
           role="status"

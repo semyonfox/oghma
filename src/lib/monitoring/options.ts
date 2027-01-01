@@ -44,6 +44,11 @@ export function requestTracesSampler(rate: number) {
   };
 }
 
+export function serverEnvironment() {
+  const environment = process.env.DEPLOY_ENV;
+  return environment === "dev" || environment === "prod" ? environment : undefined;
+}
+
 // prod reuses the image dev built, so the browser reads its environment from the
 // host rather than the value baked in at build time
 export function browserEnvironment(hostname: string): string | undefined {

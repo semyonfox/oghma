@@ -48,7 +48,7 @@ interface PendingReplacement {
 }
 
 interface ActionFence {
-  controller: AbortController;
+  signal: AbortSignal;
   treeGeneration: number;
 }
 
@@ -97,7 +97,6 @@ export default function useCanvasImport({
   const [isRestoring, setIsRestoring] = useState(false);
   const [isReplacing, setIsReplacing] = useState(false);
   const mountedRef = useRef(false);
-  const actionControllersRef = useRef(new Set<AbortController>());
   const handledTerminalJobIdsRef = useRef(new Set<string>());
   const latestStateRef = useRef({
     courses,
@@ -117,26 +116,19 @@ export default function useCanvasImport({
 
   useEffect(() => {
     mountedRef.current = true;
-    const actionControllers = actionControllersRef.current;
     return () => {
       mountedRef.current = false;
-      actionControllers.clear();
     };
   }, []);
 
-  const beginAction = (): ActionFence => {
-    const controller = new AbortController();
-    actionControllersRef.current.add(controller);
-    return {
-      controller,
-      treeGeneration: useNoteTreeStore.getState().generation,
-    };
-  };
+  const beginAction = (): ActionFence => ({
+    signal: new AbortController().signal,
+    treeGeneration: useNoteTreeStore.getState().generation,
+  });
 
   const actionIsCurrent = (action: ActionFence): boolean => {
     return (
       mountedRef.current &&
-      !action.controller.signal.aborted &&
       useNoteTreeStore.getState().generation === action.treeGeneration
     );
   };
@@ -145,10 +137,6 @@ export default function useCanvasImport({
     if (!actionIsCurrent(action)) {
       throw new DOMException("Canvas action is stale", "AbortError");
     }
-  };
-
-  const finishAction = (action: ActionFence): void => {
-    actionControllersRef.current.delete(action.controller);
   };
 
   const recoverAfterNavigation = (action: ActionFence): void => {
@@ -236,7 +224,7 @@ export default function useCanvasImport({
         : body;
     const response = await fetch(target, {
       method: "POST",
-      signal: action.controller.signal,
+      signal: action.signal,
       ...(payload
         ? {
             headers: { "Content-Type": "application/json" },
@@ -323,7 +311,7 @@ export default function useCanvasImport({
         for (const folder of pendingTrash.folders) {
           const response = await fetch("/api/trash", {
             method: "POST",
-            signal: action.controller.signal,
+            signal: action.signal,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               action: "restore",
@@ -391,7 +379,6 @@ export default function useCanvasImport({
       })
       .finally(() => {
         if (actionIsCurrent(action)) setIsRestoring(false);
-        finishAction(action);
       });
   };
 
@@ -431,7 +418,6 @@ export default function useCanvasImport({
       })
       .finally(() => {
         if (actionIsCurrent(action)) setIsReplacing(false);
-        finishAction(action);
       });
   };
 
@@ -460,9 +446,6 @@ export default function useCanvasImport({
         } else {
           recoverAfterNavigation(action);
         }
-      })
-      .finally(() => {
-        finishAction(action);
       });
   };
 
@@ -522,7 +505,6 @@ export default function useCanvasImport({
       })
       .finally(() => {
         if (mountedRef.current) setImportRequest(null);
-        finishAction(action);
       });
   };
 
@@ -564,7 +546,6 @@ export default function useCanvasImport({
       })
       .finally(() => {
         if (actionIsCurrent(action)) setIsStartingSync(false);
-        finishAction(action);
       });
   };
 
@@ -576,7 +557,7 @@ export default function useCanvasImport({
     const run = async () => {
       const response = await fetch(
         `/api/canvas/import?jobId=${encodeURIComponent(jobId)}`,
-        { method: "DELETE", signal: action.controller.signal },
+        { method: "DELETE", signal: action.signal },
       );
       requireCurrentAction(action);
       if (response.status === 409) {
@@ -592,9 +573,6 @@ export default function useCanvasImport({
         } else {
           recoverAfterNavigation(action);
         }
-      })
-      .finally(() => {
-        finishAction(action);
       });
   };
 

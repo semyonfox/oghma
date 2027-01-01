@@ -94,7 +94,11 @@ describe("moveNoteInTree", () => {
     consoleError.mockRestore();
   });
 
-  it("rejects a cycle before changing the tree", async () => {
+  it.each([
+    ["folder", "child"],
+    ["FOLDER", "child"],
+    ["folder", "CHILD"],
+  ])("rejects a cycle before moving %s under %s", async (folder, child) => {
     mocks.tx.mockImplementation((strings: TemplateStringsArray) => {
       const query = strings.join(" ");
       if (query.includes("FROM app.tree_items tree")) {
@@ -112,7 +116,7 @@ describe("moveNoteInTree", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(
-      moveNoteInTree("user-1", "folder", "child"),
+      moveNoteInTree("user-1", folder, child),
     ).rejects.toBeInstanceOf(TreeCycleError);
 
     expect(

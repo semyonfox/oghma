@@ -276,36 +276,20 @@ describe("searchChatChunks", () => {
     expect(values.filter((value) => value === "user-1")).toHaveLength(2);
   });
 
-  it("keeps exact matches when the embedding provider fails", async () => {
-    vi.mocked(embedText).mockRejectedValue(new Error("provider down"));
-    vi.mocked(sql)
-      .mockResolvedValueOnce([
-        {
-          note_id: "11111111-1111-1111-1111-111111111111",
-          title: null,
-          chunk_id: "22222222-2222-2222-2222-222222222222",
-          chunk_text: "Graphs   and\ttrees",
-        },
-      ])
-      .mockResolvedValueOnce([]);
-
-    await expect(
-      searchChatChunks({
-        userId: "33333333-3333-3333-3333-333333333333",
-        query: "graphs",
-        mode: "both",
-      }),
-    ).resolves.toEqual([
-      {
-        noteId: "11111111-1111-1111-1111-111111111111",
-        title: "Untitled",
-        chunkId: "22222222-2222-2222-2222-222222222222",
-        text: "Graphs and trees",
-        source: "exact",
-        link: "/notes/11111111-1111-1111-1111-111111111111",
-      },
-    ]);
-  });
+  it.each(["semantic", "both"] as const)(
+    "reports a failed %s search even when keywords would match",
+    async (mode) => {
+      vi.mocked(sql).mockResolvedValue([
+        { note_id: "note-1", title: "Graphs", chunk_id: "c1", chunk_text: "Trees" },
+      ]);
+      for (const service of [vi.mocked(embedText), vi.mocked(searchChunkVectors)]) {
+        service.mockRejectedValueOnce(new Error("private provider details"));
+        await expect(
+          searchChatChunks({ userId: "user-1", query: "trees", mode }),
+        ).rejects.toThrow(/^Note search failed\.$/);
+      }
+    },
+  );
 
   it("returns the end of a full-length passage, not only its start", async () => {
     const passage = `${"- slide bullet ".repeat(64)}the answer`;

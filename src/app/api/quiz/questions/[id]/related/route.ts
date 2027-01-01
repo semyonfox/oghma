@@ -40,9 +40,7 @@ export const GET = withErrorHandler(
     if (!question) return tracedError("Not found", 404);
 
     // use the chunk's own stored vector to find nearest neighbours in Qdrant;
-    // no embedding API call needed.
-    // related notes are an optional extra under the feedback, so a vector
-    // store outage degrades to an empty list instead of an error
+    // no embedding API call needed
     let chunkIds: string[];
     try {
       const vector = await getChunkVector(question.chunk_id);
@@ -57,10 +55,8 @@ export const GET = withErrorHandler(
       });
       chunkIds = hits.map((hit) => hit.chunkId).slice(0, 3);
     } catch (error) {
-      logger.warn("quiz related notes unavailable", {
-        error,
-      });
-      return NextResponse.json({ related: [] });
+      logger.warn("quiz related notes unavailable", { error });
+      return tracedError("Couldn’t load related notes.", 503);
     }
     const related =
       chunkIds.length === 0

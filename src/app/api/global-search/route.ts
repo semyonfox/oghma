@@ -53,8 +53,8 @@ const LIKE_ESCAPE = "\\";
 const MAX_NOTE_RESULTS = 12;
 // cosine distance above this is noise for a short typed query
 const SEMANTIC_MAX_DISTANCE = 0.82;
-// resolves to null when embedding is unavailable, so semantic sections drop
-// out and keyword results still return
+// notes, quizzes and navigation share one embedding request
+// a missing vector means it was skipped or unavailable
 type PendingQueryVector = Promise<number[] | null>;
 
 function cleanSnippet(value: string | null | undefined): string {
@@ -128,9 +128,9 @@ async function semanticNotes(
   semanticVector: PendingQueryVector,
   excludeNoteIds: string[],
   limit = 6,
-): Promise<GlobalSearchResult[]> {
+): Promise<GlobalSearchResult[] | null> {
   const vector = await semanticVector;
-  if (!vector) return [];
+  if (!vector) return null;
 
   try {
     const hits = await searchChunkVectors({
@@ -157,30 +157,33 @@ async function semanticNotes(
     }));
   } catch (error) {
     logger.warn("global semantic note search failed", { error });
-    return [];
+    return null;
   }
 }
 
 async function searchNotes(
   userId: string,
   query: string | null,
-  semanticVector: PendingQueryVector,
-): Promise<GlobalSearchResult[]> {
-  if (!query) return recentNotes(userId);
+  semanticVector?: PendingQueryVector,
+) {
+  if (!query) return { notes: await recentNotes(userId) };
 
   const keyword = await keywordNotes(userId, query);
+  if (!semanticVector) return { notes: keyword };
   const semantic = await semanticNotes(
     userId,
     semanticVector,
     keyword.map((result) => result.id),
   );
+  if (semantic === null) return { notes: keyword, incomplete: true };
 
   const seen = new Set<string>();
-  return [...keyword, ...semantic].filter((result) => {
+  const notes = [...keyword, ...semantic].filter((result) => {
     if (seen.has(result.id)) return false;
     seen.add(result.id);
     return true;
   });
+  return { notes };
 }
 
 async function studyNotes(
@@ -365,15 +368,15 @@ async function quizCourseRows(
 async function searchQuizzes(
   userId: string,
   query: string | null,
-  semanticVector: PendingQueryVector,
+  semanticVector?: PendingQueryVector,
   limit = 5,
-): Promise<GlobalSearchResult[]> {
+) {
   const rows = await quizCourseRows(userId, { nameQuery: query ?? undefined }, limit);
   const keywordResults: GlobalSearchResult[] = rows.map((row) =>
     formatQuizResult(row, query ? "keyword" : "recent"),
   );
 
-  if (!query) return keywordResults;
+  if (!semanticVector) return { quizzes: keywordResults };
 
   const semanticResults = await semanticQuizzes(
     userId,
@@ -382,7 +385,9 @@ async function searchQuizzes(
     limit,
   );
 
-  return [...keywordResults, ...semanticResults].slice(0, limit);
+  if (semanticResults === null) return { quizzes: keywordResults, incomplete: true };
+
+  return { quizzes: [...keywordResults, ...semanticResults].slice(0, limit) };
 }
 
 function formatQuizResult(
@@ -411,9 +416,9 @@ async function semanticQuizzes(
   semanticVector: PendingQueryVector,
   excludeCourseIds: string[],
   limit: number,
-): Promise<GlobalSearchResult[]> {
+): Promise<GlobalSearchResult[] | null> {
   const vector = await semanticVector;
-  if (!vector) return [];
+  if (!vector) return null;
 
   try {
     const hits = await searchChunkVectors({
@@ -447,7 +452,7 @@ async function semanticQuizzes(
     return rows.map((row) => formatQuizResult(row, "semantic"));
   } catch (error) {
     logger.warn("global semantic quiz search failed", { error });
-    return [];
+    return null;
   }
 }
 
@@ -486,24 +491,25 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
 
   // the embedding call is the slowest step, so start it now and let the
   // keyword queries run while it is in flight
-  const semanticVector: PendingQueryVector = keywordOnly
-    ? Promise.resolve(null)
-    : embedGlobalQuery(query);
-  const [notes, chats, quizzes, study, destinations] = await Promise.all([
+  const semanticVector = keywordOnly ? undefined : embedGlobalQuery(query);
+  const [noteSearch, chats, quizSearch, study, destinations] = await Promise.all([
     searchNotes(userId, query, semanticVector),
     searchChats(userId, query),
     searchQuizzes(userId, query, semanticVector),
     studyNotes(userId, query),
-    keywordOnly ? [] : closestDestinations(semanticVector),
+    semanticVector ? closestDestinations(semanticVector) : [],
   ]);
 
   return NextResponse.json({
     query: rawQuery,
+    ...((noteSearch.incomplete || quizSearch.incomplete || destinations === null) && {
+      semanticSearchIncomplete: true,
+    }),
     results: {
-      notes: mergeStudyNotes(notes, study),
+      notes: mergeStudyNotes(noteSearch.notes, study),
       chats,
-      quizzes,
+      quizzes: quizSearch.quizzes,
     },
-    destinations,
+    destinations: destinations ?? [],
   });
 });

@@ -278,36 +278,33 @@ SELECT status, COUNT(*)
 
 ## Production Import QA
 
-Use this to prove a real Canvas PDF goes all the way from Canvas to a cited
-answer. New content imports are paused in production as of 2026-12-03. Continue
-with search and cited chat on a PDF already owned by the QA account. A fresh
-import requires the operator to resume imports with `CANVAS_CONTENT_IMPORT=on`
-on both the app and worker. The import and chat steps write to the QA account.
-See the [launch checklist](../product/launch-checklist.md#production-canvas-check).
+Start with the [production Canvas check](../product/launch-checklist.md#production-canvas-check).
+Run steps 1 to 3 only for an approved fresh import after [confirming](../engineering/canvas-data-emergency-plan.md#first-response)
+`CANVAS_CONTENT_IMPORT=on` on both the app and worker. Otherwise go straight
+to step 4 with an existing QA note. Import and chat both write to the QA account.
 
-1. In the app, connect Canvas and import one course with at least one digital
-   PDF. Note the filename.
-2. Follow the run in `/api/canvas/status`. In `app.canvas_imports`, use the
-   QA user's job to find the file row. Expect `complete`. On failure, record
-   the job and file statuses, attempt counts and timestamps. Classify the
-   error before sharing details that may contain document or request data.
-3. In `app.chunks`, count the rows whose `document_id` is the row's `note_id`.
-   Zero chunks on a `complete` row means extraction produced no text.
-4. In Qdrant, confirm the environment's collection (`QDRANT_COLLECTION`) is
-   `green` and holds points for those chunk ids.
-5. Search the app for a phrase from the PDF. It should return the note.
-6. Ask chat a question only that PDF answers. The answer should cite the note.
+1. For a fresh import, follow the QA account's run in [Canvas status](../../src/app/api/canvas/status/route.ts).
+   Match the file in `app.canvas_imports` to that run in `app.canvas_import_jobs`.
+   Confirm the file itself reached `complete` and the extracted note exists.
+   A finished job can include failed or restricted files.
+2. Check the extracted note has text and that `app.chunks.document_id`
+   matches its note ID for the same user. If there are no chunks, check
+   extraction and indexing separately. A [cache replay](../../src/lib/canvas/import-cache-replay.ts)
+   can populate both without running a new extraction.
+3. Verify that the environment's Qdrant collection contains searchable points
+   for those chunk IDs. Collection health alone cannot prove this.
+4. Return to the checklist for semantic search and a citation. [Chat can
+   also find literal matches](../../src/lib/chat/chunk-search.ts), so a citation
+   alone cannot prove vector retrieval.
 
-If a step stalls, name the stage that stalled in the follow-up issue: Canvas
-permission, storage, queue, OCR, embedding, Qdrant, search or chat.
+If a step stalls, record the time, status and stage, such as Canvas access,
+storage, queue, OCR, embedding, Qdrant, search or chat. Omit user and file
+details, raw errors and document content.
 
-Evidence on 2026-11-13 (prod, read-only): 1,801 `complete` Canvas import rows,
-1,654 of them PDFs. 1,326 of those PDF notes have chunks (22,492 chunks). The
-`oghma_prod_chunks` collection is `green` with 67,016 points against 48,238
-chunk rows. The extra points are orphans from deleted notes. Retrieval joins
-back to `app.chunks`, so they cost space but never surface. The error rows are
-mostly Vast timeouts (13), Canvas 404s on removed courses, and statement
-timeouts (7).
+The [November 2026 checks](https://github.com/semyonfox/oghma/pull/728)
+found 1,326 production PDF notes with indexed chunks. Those totals cannot
+show that search and chat retrieved the same PDF. The [production check](https://github.com/semyonfox/oghma/issues/304)
+remains open.
 
 ## Tuning
 

@@ -7,8 +7,8 @@ import { getEmbeddingBatchSize } from "@/lib/ai-config";
 import { Metrics } from "@/lib/metrics";
 
 // a person or a chat tool call is waiting on this, so it gets one short try
-// per endpoint instead of the indexing budget of minutes. search callers fall
-// back to keyword results, so failing fast beats hanging the request
+// per endpoint instead of the indexing budget of minutes. the caller needs
+// to distinguish an outage from a search with no matches
 const QUERY_EMBED_OPTIONS = { timeoutMs: 10_000, maxAttempts: 1 };
 
 // embeds a single query string for semantic search
