@@ -10,7 +10,7 @@ import type { AssignmentType } from "@/lib/notes/utils/assignment-type";
 import type { StudyExam } from "@/lib/quiz/exams";
 import { browserTimeZone } from "@/lib/quiz/time-zone";
 
-import useAssignmentStore, { replanStudy } from "./assignments";
+import useAssignmentStore, { replanStudy, saveChange } from "./assignments";
 
 export type CalendarView = "day" | "week" | "month";
 export type PhoneCalendarView = "list" | CalendarView;
@@ -102,6 +102,12 @@ function refreshPlannedTime(block?: Pick<TimeBlock, "assignment_id">) {
   void useAssignmentStore.getState().fetchAssignments({ quiet: true });
 }
 
+function patchBlock(id: string, changes: Partial<TimeBlock>) {
+  useCalendarStore.setState((state) => ({
+    timeBlocks: state.timeBlocks.map((block) => (block.id === id ? { ...block, ...changes } : block)),
+  }));
+}
+
 const today = formatDateKey(new Date());
 
 const useCalendarStore = create<CalendarState>()(
@@ -125,22 +131,9 @@ const useCalendarStore = create<CalendarState>()(
       setView: (view) => set({ view }),
       setPhoneView: (phoneView) => set({ phoneView }),
 
-      navigateForward: () => {
-        const { view, selectedDate } = get();
-        const nextDate = movedDate(selectedDate, view, 1);
-        set({ selectedDate: nextDate, currentDate: anchorIso(nextDate) });
-      },
-
-      navigateBack: () => {
-        const { view, selectedDate } = get();
-        const nextDate = movedDate(selectedDate, view, -1);
-        set({ selectedDate: nextDate, currentDate: anchorIso(nextDate) });
-      },
-
-      goToToday: () => {
-        const date = formatDateKey(new Date());
-        set({ selectedDate: date, currentDate: anchorIso(date) });
-      },
+      navigateForward: () => get().setSelectedDate(movedDate(get().selectedDate, get().view, 1)),
+      navigateBack: () => get().setSelectedDate(movedDate(get().selectedDate, get().view, -1)),
+      goToToday: () => get().setSelectedDate(formatDateKey(new Date())),
 
       setSelectedDate: (date) => {
         if (!parseLocalDateKey(date)) return;
@@ -217,43 +210,23 @@ const useCalendarStore = create<CalendarState>()(
         }
       },
 
-      saveExam: async (exam, id, { replan = true } = {}) => {
-        try {
-          const res = await fetch(id ? `/api/quiz/exams/${id}` : "/api/quiz/exams", {
-            method: id ? "PUT" : "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(exam),
-          });
-          if (!res.ok) return false;
+      saveExam: async (exam, id, { replan = true } = {}) =>
+        !!(await saveChange(id ? "PUT" : "POST", id ? `/api/quiz/exams/${id}` : "/api/quiz/exams", exam, async () => {
           if (replan) void replanStudy();
           await get().fetchExams();
           return true;
-        } catch {
-          return false;
-        }
-      },
+        })),
 
-      deleteExam: async (id) => {
-        try {
-          const res = await fetch(`/api/quiz/exams/${id}`, { method: "DELETE" });
-          if (!res.ok) return false;
+      deleteExam: async (id) =>
+        !!(await saveChange("DELETE", `/api/quiz/exams/${id}`, undefined, () => {
           set((state) => ({ exams: state.exams.filter((exam) => exam.id !== id) }));
           void get().fetchExams();
           void replanStudy();
           return true;
-        } catch {
-          return false;
-        }
-      },
+        })),
 
-      createTimeBlock: async (block) => {
-        try {
-          const res = await fetch("/api/time-blocks", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(block),
-          });
-          if (!res.ok) return null;
+      createTimeBlock: (block) =>
+        saveChange("POST", "/api/time-blocks", block, async (res) => {
           const created = await res.json();
           const assignment = useAssignmentStore.getState().assignments.find(
             (item) => item.id === block.assignment_id,
@@ -271,31 +244,17 @@ const useCalendarStore = create<CalendarState>()(
           }));
           refreshPlannedTime(linked);
           return linked;
-        } catch {
-          return null;
-        }
-      },
+        }),
 
       moveTimeBlock: async (id, start, end) => {
-        try {
-          const res = await fetch(`/api/time-blocks/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ starts_at: start.toISOString(), ends_at: end.toISOString() }),
-          });
-          if (!res.ok) return false;
+        const times = { starts_at: start.toISOString(), ends_at: end.toISOString() };
+        return !!(await saveChange("PATCH", `/api/time-blocks/${id}`, times, async (res) => {
           const { starts_at, ends_at, pomodoro_count }: TimeBlock = await res.json();
           outdateActiveFetch();
-          set((state) => ({
-            timeBlocks: state.timeBlocks.map((block) =>
-              block.id === id ? { ...block, starts_at, ends_at, pomodoro_count } : block,
-            ),
-          }));
+          patchBlock(id, { starts_at, ends_at, pomodoro_count });
           refreshPlannedTime(get().timeBlocks.find((block) => block.id === id));
           return true;
-        } catch {
-          return false;
-        }
+        }));
       },
 
       toggleTimeBlockCompleted: async (id) => {
@@ -305,11 +264,7 @@ const useCalendarStore = create<CalendarState>()(
         const completed = !block.completed;
         pendingCompletion.set(id, completed);
         try {
-          set((state) => ({
-            timeBlocks: state.timeBlocks.map((item) =>
-              item.id === id ? { ...item, completed } : item,
-            ),
-          }));
+          patchBlock(id, { completed });
 
           const res = await fetch(`/api/time-blocks/${id}`, {
             method: "PATCH",
@@ -327,30 +282,18 @@ const useCalendarStore = create<CalendarState>()(
           pendingCompletion.delete(id);
         }
 
-        set((state) => ({
-          timeBlocks: state.timeBlocks.map((item) =>
-            item.id === id ? { ...item, completed: block.completed } : item,
-          ),
-        }));
+        patchBlock(id, { completed: block.completed });
         return false;
       },
 
       deleteTimeBlock: async (id) => {
         const removed = get().timeBlocks.find((block) => block.id === id);
-        try {
-          const res = await fetch(`/api/time-blocks/${id}`, {
-            method: "DELETE",
-          });
-          if (!res.ok) return false;
+        return !!(await saveChange("DELETE", `/api/time-blocks/${id}`, undefined, () => {
           outdateActiveFetch();
-          set((state) => ({
-            timeBlocks: state.timeBlocks.filter((block) => block.id !== id),
-          }));
+          set((state) => ({ timeBlocks: state.timeBlocks.filter((block) => block.id !== id) }));
           refreshPlannedTime(removed);
           return true;
-        } catch {
-          return false;
-        }
+        }));
       },
     }),
     {

@@ -35,9 +35,9 @@ const panels: Array<[string, (onClose: () => void) => ReactElement, number, numb
   // phones get drawers as bottom sheets, so they close downwards like a sheet
   ["left drawer", (onClose) => <MobileDrawer open onClose={onClose} title="History"><p>Body</p></MobileDrawer>, 0, 90],
   ["right drawer", (onClose) => <MobileDrawer open side="right" onClose={onClose} title="Outline"><p>Body</p></MobileDrawer>, 0, 90],
-  ["new task modal", (onClose) => <NewTaskModal open onClose={onClose} courses={[]} />, 0, 90],
+  ["new task modal", (onClose) => <NewTaskModal onClose={onClose} courses={[]} />, 0, 90],
   ["day agenda", (onClose) => <DayAgendaDialog open onClose={onClose} dateKey="2026-09-23" onAddTask={vi.fn()} onRetry={vi.fn()} />, 0, 90],
-  ["study block", (onClose) => <StudyBlockDialog open onClose={onClose} initialDate="2026-09-23" />, 0, 90],
+  ["study block", (onClose) => <StudyBlockDialog onClose={onClose} initialDate="2026-09-23" />, 0, 90],
   ["course visibility", (onClose) => <CourseVisibilityDialog open onClose={onClose} items={[]} onToggleCourse={vi.fn()} />, 0, 90],
 ];
 

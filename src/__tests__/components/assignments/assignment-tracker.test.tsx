@@ -53,8 +53,8 @@ vi.mock("@/lib/notes/state/courses", () => ({
   default: () => ({ settings: {}, fetchSettings: vi.fn().mockResolvedValue(undefined) }),
 }));
 vi.mock("@/components/assignments/new-task-modal", () => ({
-  default: ({ open, assignment }: { open: boolean; assignment?: Assignment | null }) =>
-    open ? <div role="dialog" aria-label={assignment ? "Edit task" : "New Task"} /> : null,
+  default: ({ assignment }: { assignment?: Assignment | null }) =>
+    <div role="dialog" aria-label={assignment ? "Edit task" : "New Task"} />,
 }));
 vi.mock("@/components/course-visibility/course-visibility-manager", () => ({
   CourseVisibilityDialog: () => null,
