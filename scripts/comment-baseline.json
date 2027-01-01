@@ -167,7 +167,7 @@
   "src/app/api/vault/jobs/[jobId]/confirm/route.ts": 2,
   "src/app/api/vault/route.ts": 9,
   "src/app/api/vault/status/route.ts": 3,
-  "src/app/calendar/page.tsx": 1,
+  "src/app/calendar/page.tsx": 2,
   "src/app/chat/chat-page-client.tsx": 4,
   "src/app/chat/chat-shell.tsx": 1,
   "src/app/error.tsx": 3,
