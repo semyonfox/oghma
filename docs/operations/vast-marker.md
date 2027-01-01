@@ -87,7 +87,7 @@ runbook.
 The result object key is generated once and is immutable. Oghma makes at most
 one application-originated routed-worker request for a durable job. A lost or
 ambiguous response moves the row to `awaiting_result`, where it probes that
-object for `MARKER_RESULT_GRACE_SECONDS`, or until five minutes after its signed
+object for `VAST_MARKER_WORKER_TIMEOUT_MS`, or until five minutes after its signed
 result URL expires if that comes first, instead of automatically spending on
 another GPU call. Definitive rejections skip that wait and go straight to
 `failure_queued`: missing config, a signing failure, the route refusing or
@@ -492,8 +492,10 @@ or workergroup during diagnosis.
 
 The provider client has bounded route polling and a single worker-call timeout.
 When the response is lost, the durable row enters `awaiting_result`; recovery
-observes the stable result object and terminalizes the job after the grace
-window if it never appears. A stale `dispatching` row is moved to observation
+observes the stable result object and fails the job after another
+`VAST_MARKER_WORKER_TIMEOUT_MS` if it never appears. An upload's result that
+lands later, while its upload URL is valid, is still used unless the student
+has pressed Try again. A stale `dispatching` row is moved to observation
 after 30 minutes. `completion_queued`, `completion_retry`, and failed enqueue
 rows are re-enqueued until validation/indexing reaches a terminal state; the
 database claim prevents two completion consumers from writing the same result
