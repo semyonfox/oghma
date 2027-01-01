@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { canvasIdSchema } from "./canvas-id.ts";
 import type { ToolDef } from "./types.ts";
-import { defineTool, jsonResult } from "./types.ts";
+import { canvasTool } from "./types.ts";
 import { courseworkWindow, mergeCoursework, workStatus } from "./coursework.ts";
 
 export const assignmentTools: ToolDef[] = [
-    defineTool({
+    canvasTool({
         name: "canvas_list_my_coursework",
         description:
             "Show outstanding planner work from the last 14 days and next 30 days, plus older missing work Canvas still accepts. Pass status=all for submitted, graded and excused work. A planner tick is not proof of submission.",
@@ -15,26 +15,25 @@ export const assignmentTools: ToolDef[] = [
             days_ahead: z.number().int().min(0).max(365).optional(),
             status: z.enum(["todo", "all"]).default("todo"),
         }),
-        handler: async (args, { canvas }) => {
+        request: async ({ course_ids, days_back, days_ahead, status }, canvas) => {
             const now = Date.now();
-            const window = courseworkWindow(now, args.days_ahead, args.days_back);
-            const courses = args.course_ids;
+            const window = courseworkWindow(now, days_ahead, days_back);
             const [planner, missing] = await Promise.all([
                 canvas.collectPaginated("/api/v1/planner/items", {
-                    ...window, per_page: 100, context_codes: courses?.map(id => `course_${id}`),
+                    ...window, per_page: 100, context_codes: course_ids?.map(id => `course_${id}`),
                 }),
                 canvas.collectPaginated("/api/v1/users/self/missing_submissions", {
-                    include: ["course"], filter: ["submittable"], per_page: 100, course_ids: courses,
+                    include: ["course"], filter: ["submittable"], per_page: 100, course_ids,
                 }),
             ]);
             const items = mergeCoursework(planner, missing)
-                .filter(item => !courses || courses.includes(item.course_id))
+                .filter(item => !course_ids || course_ids.includes(item.course_id))
                 .map(item => ({ ...item, status: workStatus(item, now) }))
-                .filter(item => args.status === "all" || ["missing", "redo", "overdue", "upcoming", "undated"].includes(item.status));
-            return jsonResult({ ...window, items });
+                .filter(item => status === "all" || ["missing", "redo", "overdue", "upcoming", "undated"].includes(item.status));
+            return { ...window, items };
         },
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_list_assignments",
         description:
             "List assignments for a course, with optional bucket filter (upcoming, overdue, past, etc.) and search.",
@@ -46,20 +45,15 @@ export const assignmentTools: ToolDef[] = [
             include: z.array(z.string()).optional(),
             search_term: z.string().optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const assignments = await canvas.collectPaginated(
-                `/api/v1/courses/${args.course_id}/assignments`,
-                {
-                    per_page: 100,
-                    ...(args.bucket ? { bucket: args.bucket } : {}),
-                    ...(args.include ? { include: args.include } : {}),
-                    ...(args.search_term ? { search_term: args.search_term } : {}),
-                },
-            );
-            return jsonResult(assignments);
-        },
+        request: ({ course_id, bucket, include, search_term }, canvas) =>
+            canvas.collectPaginated(`/api/v1/courses/${course_id}/assignments`, {
+                per_page: 100,
+                bucket,
+                include,
+                search_term: search_term || undefined,
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_assignment",
         description: "Get full details for a single assignment by course and assignment ID.",
         inputSchema: z.object({
@@ -67,35 +61,23 @@ export const assignmentTools: ToolDef[] = [
             assignment_id: canvasIdSchema,
             include: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const assignment = await canvas.get(
-                `/api/v1/courses/${args.course_id}/assignments/${args.assignment_id}`,
-                {
-                    ...(args.include ? { include: args.include } : {}),
-                },
-            );
-            return jsonResult(assignment);
-        },
+        request: ({ course_id, assignment_id, include }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/assignments/${assignment_id}`, { include }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_list_assignment_groups",
         description: "List assignment groups for a course, optionally including assignments and submissions.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
             include: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const groups = await canvas.collectPaginated(
-                `/api/v1/courses/${args.course_id}/assignment_groups`,
-                {
-                    per_page: 100,
-                    ...(args.include ? { include: args.include } : {}),
-                },
-            );
-            return jsonResult(groups);
-        },
+        request: ({ course_id, include }, canvas) =>
+            canvas.collectPaginated(`/api/v1/courses/${course_id}/assignment_groups`, {
+                per_page: 100,
+                include,
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_list_missing_assignments",
         description:
             "List missing submissions for the authenticated student, with optional course and filter constraints.",
@@ -104,18 +86,12 @@ export const assignmentTools: ToolDef[] = [
             include: z.array(z.string()).optional(),
             filter: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const missing = await canvas.get("/api/v1/users/self/missing_submissions", {
-                ...(args.course_ids ? { course_ids: args.course_ids } : {}),
-                ...(args.include ? { include: args.include } : {}),
-                ...(args.filter ? { filter: args.filter } : {}),
-            });
-            return jsonResult(missing);
-        },
+        request: ({ course_ids, include, filter }, canvas) =>
+            canvas.get("/api/v1/users/self/missing_submissions", { course_ids, include, filter }),
     }),
 
     // educator tools. the hosted profile disables these in src/lib/canvas/mcp.ts
-    defineTool({
+    canvasTool({
         name: "canvas_create_assignment",
         description: "Create a new assignment in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -125,22 +101,12 @@ export const assignmentTools: ToolDef[] = [
             due_at: z.string().optional(),
             points_possible: z.number().optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const assignment = await canvas.post(
-                `/api/v1/courses/${args.course_id}/assignments`,
-                {
-                    assignment: {
-                        name: args.name,
-                        ...(args.submission_types ? { submission_types: args.submission_types } : {}),
-                        ...(args.due_at ? { due_at: args.due_at } : {}),
-                        ...(args.points_possible !== undefined ? { points_possible: args.points_possible } : {}),
-                    },
-                },
-            );
-            return jsonResult(assignment);
-        },
+        request: ({ course_id, name, submission_types, due_at, points_possible }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/assignments`, {
+                assignment: { name, submission_types, due_at: due_at || undefined, points_possible },
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_update_assignment",
         description: "Update an existing assignment in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -150,35 +116,22 @@ export const assignmentTools: ToolDef[] = [
             due_at: z.string().optional(),
             points_possible: z.number().optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const assignment = await canvas.put(
-                `/api/v1/courses/${args.course_id}/assignments/${args.assignment_id}`,
-                {
-                    assignment: {
-                        ...(args.name ? { name: args.name } : {}),
-                        ...(args.due_at ? { due_at: args.due_at } : {}),
-                        ...(args.points_possible !== undefined ? { points_possible: args.points_possible } : {}),
-                    },
-                },
-            );
-            return jsonResult(assignment);
-        },
+        request: ({ course_id, assignment_id, name, due_at, points_possible }, canvas) =>
+            canvas.put(`/api/v1/courses/${course_id}/assignments/${assignment_id}`, {
+                assignment: { name: name || undefined, due_at: due_at || undefined, points_possible },
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_delete_assignment",
         description: "Delete an assignment from a course. Requires educator permissions.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
             assignment_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const result = await canvas.delete(
-                `/api/v1/courses/${args.course_id}/assignments/${args.assignment_id}`,
-            );
-            return jsonResult(result);
-        },
+        request: ({ course_id, assignment_id }, canvas) =>
+            canvas.delete(`/api/v1/courses/${course_id}/assignments/${assignment_id}`),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_create_assignment_group",
         description: "Create an assignment group in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -186,18 +139,10 @@ export const assignmentTools: ToolDef[] = [
             name: z.string(),
             group_weight: z.number().optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const group = await canvas.post(
-                `/api/v1/courses/${args.course_id}/assignment_groups`,
-                {
-                    name: args.name,
-                    ...(args.group_weight !== undefined ? { group_weight: args.group_weight } : {}),
-                },
-            );
-            return jsonResult(group);
-        },
+        request: ({ course_id, name, group_weight }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/assignment_groups`, { name, group_weight }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_bulk_update_assignment_dates",
         description: "Bulk update due dates for multiple assignments in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -209,15 +154,10 @@ export const assignmentTools: ToolDef[] = [
                 unlock_at: z.string().optional(),
             })),
         }),
-        handler: async (args, { canvas }) => {
-            const result = await canvas.put(
-                `/api/v1/courses/${args.course_id}/assignments/bulk_update`,
-                args.assignment_dates,
-            );
-            return jsonResult(result);
-        },
+        request: ({ course_id, assignment_dates }, canvas) =>
+            canvas.put(`/api/v1/courses/${course_id}/assignments/bulk_update`, assignment_dates),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_assign_peer_review",
         description: "Assign a peer review for an assignment to a specific reviewer. Requires educator permissions.",
         inputSchema: z.object({
@@ -226,15 +166,10 @@ export const assignmentTools: ToolDef[] = [
             reviewer_id: canvasIdSchema,
             reviewee_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const review = await canvas.post(
-                `/api/v1/courses/${args.course_id}/assignments/${args.assignment_id}/peer_reviews`,
-                {
-                    user_id: args.reviewer_id,
-                    reviewee_id: args.reviewee_id,
-                },
-            );
-            return jsonResult(review);
-        },
+        request: ({ course_id, assignment_id, reviewer_id, reviewee_id }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/assignments/${assignment_id}/peer_reviews`, {
+                user_id: reviewer_id,
+                reviewee_id,
+            }),
     }),
 ];

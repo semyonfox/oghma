@@ -41,10 +41,16 @@ export interface ToolResult {
     isError?: boolean;
 }
 
-export function textResult(text: string): ToolResult {
-    return { content: [{ type: "text", text }] };
+export function jsonResult(value: unknown): ToolResult {
+    return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
 }
 
-export function jsonResult(value: unknown): ToolResult {
-    return textResult(JSON.stringify(value, null, 2));
+/** A tool that makes one Canvas request and returns the answer as JSON. */
+export function canvasTool<Schema extends ZodTypeAny>({
+    request,
+    ...tool
+}: Omit<ToolDef<Schema>, "handler"> & {
+    request: (args: z.infer<Schema>, canvas: CanvasClient) => Promise<unknown>;
+}): ToolDef<Schema> {
+    return { ...tool, handler: async (args, { canvas }) => jsonResult(await request(args, canvas)) };
 }
