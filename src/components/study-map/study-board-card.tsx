@@ -3,7 +3,8 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useSignedUrl } from "@/components/editor/use-signed-url";
 import { pdfPageImage, rememberedPdfPage } from "./pdf-page-image";
-import { CARD_WIDTH, type FlowItem } from "@/lib/study-map/flow";
+import { readBoundedBody } from "@/lib/http/bounded-body";
+import { CARD_WIDTH, cardKind, type FlowItem } from "@/lib/study-map/flow";
 import type { StudyMaterial } from "@/lib/study-map/types";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { dateLocale } from "@/lib/i18n/date-locale";
@@ -12,17 +13,8 @@ export type PreviewKind = "image" | "pdf";
 const MAX_SVG_PREVIEW_BYTES = 5 * 1024 * 1024;
 
 export function previewKind(material: StudyMaterial): PreviewKind | null {
-  if (!material.isFile) return null;
-  if (material.mimeType?.startsWith("image/")) return "image";
-  if (material.mimeType === "application/pdf") return "pdf";
-  if (!material.mimeType && /\.pdf$/i.test(material.title)) return "pdf";
-  if (
-    !material.mimeType &&
-    /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(material.title)
-  ) {
-    return "image";
-  }
-  return null;
+  const kind = cardKind(material);
+  return kind === "image" || kind === "pdf" ? kind : null;
 }
 
 // currentHash follows the extracted text, so a re-imported file with new
@@ -93,37 +85,12 @@ function SvgPreview({ url, title }: { url: string; title: string }) {
         // the proxy downloads SVGs as octet-stream; keep their content inside an image element
         const response = await fetch(url, { signal: controller.signal });
         if (!mounted) return;
-        if (!response.ok || !response.body)
-          throw new Error("SVG preview unavailable");
-        if (
-          Number(response.headers.get("Content-Length")) > MAX_SVG_PREVIEW_BYTES
-        ) {
-          controller.abort();
-          throw new Error("SVG preview is too large");
-        }
-        const reader = response.body.getReader();
-        const chunks: BlobPart[] = [];
-        let size = 0;
-        const attempt = async () => {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            size += value.byteLength;
-            if (size > MAX_SVG_PREVIEW_BYTES) {
-              controller.abort();
-              await reader.cancel();
-              throw new Error("SVG preview is too large");
-            }
-            chunks.push(new Uint8Array(value));
-          }
-        };
-        await attempt().finally(() => {
-          reader.releaseLock();
-        });
+        if (!response.ok) throw new Error("SVG preview unavailable");
+        const bytes = await readBoundedBody(response, MAX_SVG_PREVIEW_BYTES);
         if (!mounted) return;
-        if (size === 0) throw new Error("SVG preview is empty");
+        if (!bytes.byteLength) throw new Error("SVG preview is empty");
         objectUrl = URL.createObjectURL(
-          new Blob(chunks, { type: "image/svg+xml" }),
+          new Blob([bytes], { type: "image/svg+xml" }),
         );
         setImageUrl(objectUrl);
       };

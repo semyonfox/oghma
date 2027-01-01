@@ -69,6 +69,29 @@ interface SourceRow {
   extracted_text: string | null;
   s3_key: string | null;
   mime_type: string | null;
+  extracted_from_note_id: string | null;
+}
+
+function lockNotes(
+  tx: Transaction,
+  userId: string,
+  noteIds: string[],
+  by: "note_id" | "extracted_from_note_id" = "note_id",
+) {
+  const derived = by === "extracted_from_note_id";
+  return tx<SourceRow[]>`
+    SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key, n.extracted_from_note_id,
+      (SELECT a.mime_type FROM app.attachments a
+       WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
+       ORDER BY a.id LIMIT 1) AS mime_type
+    FROM app.notes n
+    WHERE n.user_id = ${userId}::uuid
+      AND ${derived ? tx`n.extracted_from_note_id` : tx`n.note_id`} = ANY(${noteIds}::uuid[])
+      AND n.deleted_at IS NULL AND NOT n.is_folder AND NOT n.is_import_cache_source
+      AND EXISTS (SELECT 1 FROM app.tree_items t WHERE t.user_id = n.user_id AND t.note_id = n.note_id)
+    ${derived ? tx`ORDER BY n.extracted_from_note_id, n.updated_at DESC, n.note_id` : tx``}
+    FOR SHARE OF n
+  `;
 }
 
 export async function lockStudySource(
@@ -94,33 +117,19 @@ export async function lockStudySources(
   const unique = [...new Set(noteIds)];
   const result = new Map<string, SourceDocument | ApiError>();
   if (!unique.length) return result;
-  const notes = await tx<SourceRow[]>`
-    SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key,
-      (SELECT a.mime_type FROM app.attachments a
-       WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
-       ORDER BY a.id LIMIT 1) AS mime_type
-    FROM app.notes n
-    WHERE n.user_id = ${userId}::uuid AND n.note_id = ANY(${unique}::uuid[])
-      AND n.deleted_at IS NULL AND NOT n.is_folder AND NOT n.is_import_cache_source
-      AND EXISTS (SELECT 1 FROM app.tree_items t WHERE t.user_id = n.user_id AND t.note_id = n.note_id)
-    FOR SHARE OF n
-  `;
+  const notes = await lockNotes(tx, userId, unique);
   const binaries = notes.filter((note) => isStudyBinary(note));
   const derived = new Map<string, SourceRow>();
   if (binaries.length) {
-    const companions = await tx<(SourceRow & { extracted_from_note_id: string })[]>`
-      SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key, n.extracted_from_note_id,
-      (SELECT a.mime_type FROM app.attachments a
-       WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
-       ORDER BY a.id LIMIT 1) AS mime_type FROM app.notes n
-      WHERE n.user_id = ${userId}::uuid
-        AND n.extracted_from_note_id = ANY(${binaries.map((note) => note.note_id)}::uuid[])
-        AND n.deleted_at IS NULL AND NOT n.is_folder AND NOT n.is_import_cache_source
-        AND EXISTS (SELECT 1 FROM app.tree_items t WHERE t.user_id = n.user_id AND t.note_id = n.note_id)
-      ORDER BY n.extracted_from_note_id, n.updated_at DESC, n.note_id FOR SHARE OF n
-    `;
+    const companions = await lockNotes(
+      tx,
+      userId,
+      binaries.map((note) => note.note_id),
+      "extracted_from_note_id",
+    );
     for (const companion of companions)
       if (
+        companion.extracted_from_note_id &&
         !derived.has(companion.extracted_from_note_id) &&
         !isStudyBinary(companion)
       )
@@ -229,16 +238,7 @@ export async function validateStudyAnchors(
   for (const anchor of anchors) {
     let source = notes.get(`${anchor.noteId}:${anchor.field}`);
     if (!source) {
-      const [note] = await tx<SourceRow[]>`
-        SELECT n.note_id, n.title, n.content, n.extracted_text, n.s3_key,
-      (SELECT a.mime_type FROM app.attachments a
-       WHERE a.note_id = n.note_id AND a.user_id = n.user_id AND a.s3_key = n.s3_key
-       ORDER BY a.id LIMIT 1) AS mime_type FROM app.notes n
-        WHERE n.user_id = ${userId}::uuid AND n.note_id = ${anchor.noteId}::uuid
-          AND n.deleted_at IS NULL AND NOT n.is_folder AND NOT n.is_import_cache_source
-          AND EXISTS (SELECT 1 FROM app.tree_items t WHERE t.user_id = n.user_id AND t.note_id = n.note_id)
-        FOR SHARE OF n
-      `;
+      const [note] = await lockNotes(tx, userId, [anchor.noteId]);
       if (!note)
         throw new ApiError(409, "An evidence source is no longer available");
       source = boundedSourceDocument({
@@ -456,6 +456,23 @@ export async function removeStudyMaterial(
   });
 }
 
+export async function writeStudyTopics(
+  tx: Transaction,
+  userId: string,
+  mapId: string,
+  previous: StudyTopic[],
+  topics: StudyTopic[],
+) {
+  const changed = taxonomyMeaning(previous) !== taxonomyMeaning(topics);
+  await tx`
+    UPDATE app.study_maps SET topics = ${JSON.stringify(topics)}::text::jsonb,
+      taxonomy_version = taxonomy_version + ${changed ? 1 : 0}, version = version + 1, updated_at = NOW()
+    WHERE id = ${mapId}::uuid AND user_id = ${userId}::uuid
+  `;
+  if (changed)
+    await tx`UPDATE app.study_materials SET status = 'stale' WHERE user_id = ${userId}::uuid AND map_id = ${mapId}::uuid AND status <> 'unclassified'`;
+}
+
 export async function saveStudyTopics(
   userId: string,
   mapId: string,
@@ -470,14 +487,7 @@ export async function saveStudyTopics(
       input.topics.flatMap((topic) => topic.sources),
     );
     const previous = topicSchema.array().parse(map.topics);
-    const changed = taxonomyMeaning(previous) !== taxonomyMeaning(input.topics);
-    await tx`
-      UPDATE app.study_maps SET topics = ${JSON.stringify(input.topics)}::text::jsonb,
-        taxonomy_version = taxonomy_version + ${changed ? 1 : 0}, version = version + 1, updated_at = NOW()
-      WHERE id = ${mapId}::uuid AND user_id = ${userId}::uuid
-    `;
-    if (changed)
-      await tx`UPDATE app.study_materials SET status = 'stale' WHERE user_id = ${userId}::uuid AND map_id = ${mapId}::uuid AND status <> 'unclassified'`;
+    await writeStudyTopics(tx, userId, mapId, previous, input.topics);
   });
 }
 

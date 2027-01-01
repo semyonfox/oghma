@@ -3,8 +3,6 @@ import { Fragment, type CSSProperties } from "react";
 import {
   FAN_CARD_HEIGHT,
   FAN_CARD_WIDTH,
-  FAN_MAX_CARDS,
-  fanPositions,
   type Deck,
 } from "@/lib/study-map/decks";
 
@@ -13,6 +11,7 @@ import { CARD_WIDTH, CLUSTER_HEADER } from "@/lib/study-map/flow";
 import { StudyFlowCard, cardLabel, readableExcerpt } from "./study-board-card";
 
 import { type ColouredTopic } from "./study-flow-panels";
+import { openFan } from "./study-flow-view";
 
 import {
   type Rect,
@@ -119,21 +118,8 @@ export function DeckLayer({
   seam,
 }: DeckLayerProps) {
   const u = unfold?.u ?? 0;
-  const opened = table.modules.flatMap((entry) =>
-    entry.table.decks
-      .filter((deck) => deck.id === openKey)
-      .map((deck) => ({ deck, originY: entry.originY })),
-  )[0];
-  const openRefs = opened ? visibleRefs(opened.deck) : [];
-  const shownRefs = openRefs.slice(0, FAN_MAX_CARDS);
-  const more = openRefs.length - shownRefs.length;
-  const slots = opened
-    ? fanPositions(
-        { x: opened.deck.x, y: opened.originY + opened.deck.y },
-        shownRefs.length + (more > 0 ? 1 : 0),
-        table.width,
-      )
-    : [];
+  const opened = openFan(table, openKey, visibleRefs);
+  const { refs: shownRefs = [], slots = [], more = 0 } = opened ?? {};
   const fanColour = opened?.deck.cluster.topic
     ? topics.get(opened.deck.cluster.topic.id)?.colour
     : undefined;

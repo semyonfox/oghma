@@ -5,6 +5,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
   documentKindSchema,
+  effectiveAssociations,
+  hasCurrentCorrections,
+  hasMaterialCorrections,
   materialOverridesSchema,
   topicAssociationSchema,
   topicSchema,
@@ -88,10 +91,7 @@ function LinkedLabels({
   compact: boolean;
 }) {
   const { material, taxonomyVersion, topics } = entry;
-  const correctionsCurrent =
-    material.overrides.sourceHash === material.currentHash &&
-    material.overrides.taxonomyVersion === taxonomyVersion &&
-    !material.taxonomyEvidenceStale;
+  const correctionsCurrent = hasCurrentCorrections(material, taxonomyVersion);
   const classificationCurrent =
     material.status === "classified" &&
     material.sourceHash !== "" &&
@@ -101,37 +101,10 @@ function LinkedLabels({
   const stale =
     material.status === "stale" ||
     (Boolean(material.sourceHash) && !classificationCurrent);
-  const hasCorrections =
-    material.overrides.labels !== undefined ||
-    material.overrides.kind !== undefined ||
-    Object.keys(material.overrides.topics).length > 0;
+  const hasCorrections = hasMaterialCorrections(material.overrides);
   const staleCorrections = hasCorrections && !correctionsCurrent;
-  const associations = new Map(
-    material.associations.map((association) => [
-      association.topicId,
-      association,
-    ]),
-  );
-  if (correctionsCurrent) {
-    for (const [topicId, relevance] of Object.entries(
-      material.overrides.topics,
-    )) {
-      if (relevance === "excluded") associations.delete(topicId);
-      else
-        associations.set(topicId, {
-          topicId,
-          relevance,
-          status: "accepted",
-          origin: "manual",
-          probability: null,
-          evidence: [],
-        });
-    }
-  }
-  const assignments = [...associations.values()].filter(
-    (association) =>
-      association.status !== "rejected" &&
-      topics.some((topic) => topic.id === association.topicId),
+  const assignments = effectiveAssociations(material, taxonomyVersion).filter(
+    (association) => topics.some((topic) => topic.id === association.topicId),
   );
   const labels = material.overrides.labels ?? material.labels;
   const labelsStale =

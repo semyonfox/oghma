@@ -544,7 +544,6 @@ export function TrailPanel({
     topic: ColouredTopic;
     bridge: TopicBridge;
     moduleName: string;
-    loaded: boolean;
   }>;
   topics: Map<string, ColouredTopic>;
   onStep: (index: number) => void;
@@ -682,13 +681,12 @@ export function TrailPanel({
             <h4 className={sectionTitle}>In other modules</h4>
             <div className="flex flex-wrap gap-1">
               {bridges.map(
-                ({ topic: other, bridge, moduleName: otherModule, loaded }) => (
+                ({ topic: other, bridge, moduleName: otherModule }) => (
                   <button
                     key={`${other.id}:${bridge.reason}`}
                     type="button"
                     className="flex items-center gap-1.5 rounded-full border border-dashed border-border px-2 py-0.5 text-xs text-text-secondary hover:text-text"
                     onClick={() => onFollow(other.id)}
-                    title={loaded ? undefined : "Shown in All modules"}
                   >
                     <span
                       className="h-2 w-2 rounded-full"

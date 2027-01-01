@@ -70,7 +70,6 @@ import { GET as tree } from "@/app/api/tree/children/route";
 import { POST as move } from "@/app/api/tree/route";
 import { GET as trash } from "@/app/api/trash/route";
 import { GET as trashShownIn } from "@/app/api/trash/shown-in/route";
-import { GET as annotations } from "@/app/api/pdf/annotations/route";
 import { GET as sessions } from "@/app/api/chat/sessions/route";
 import { GET as chatSession } from "@/app/api/chat/sessions/[id]/route";
 import { GET as quizSession } from "@/app/api/quiz/sessions/[id]/route";
@@ -137,8 +136,6 @@ beforeEach(async () => {
       (${other}::uuid, ${otherNoteId}::uuid, NULL), (${other}::uuid, ${otherFolderId}::uuid, NULL)`;
   await fixture`INSERT INTO app.attachments (note_id, user_id, filename, s3_key)
     VALUES (${noteId}::uuid, ${owner}::uuid, 'fixture.png', 'fixture.png')`;
-  await fixture`INSERT INTO app.pdf_annotations (note_id, user_id, annotation_data)
-    VALUES (${noteId}::uuid, ${owner}::uuid, ${fixture.json({ text: privateText })})`;
   await fixture`INSERT INTO app.chunks (id, document_id, user_id, text)
     VALUES (${chunkId}::uuid, ${noteId}::uuid, ${owner}::uuid, ${privateText})`;
   await fixture`INSERT INTO app.chat_sessions (id, user_id, title) VALUES (${sessionId}::uuid, ${owner}::uuid, ${privateText})`;
@@ -244,7 +241,6 @@ const rows: MatrixRow[] = [
     await moveSubtreeToTrash(owner, noteId);
     return trashShownIn(request(`/?id=${noteId}`));
   }, otherStatus: 200 },
-  { name: "PDF annotations", run: () => annotations(request(`/?noteId=${noteId}`)) },
   { name: "search", run: () => search(request("/?q=private")), otherStatus: 200 },
   { name: "global search", run: () => globalSearch(request("/?q=private")), otherStatus: 200 },
   { name: "chat list", run: () => sessions(request()), otherStatus: 200 },

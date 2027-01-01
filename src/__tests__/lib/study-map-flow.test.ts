@@ -794,6 +794,7 @@ describe("layout", () => {
           id: bitsNote.noteId,
           title: bitsNote.title,
           kind: "note",
+          relation: "embedded",
         },
       ],
     });

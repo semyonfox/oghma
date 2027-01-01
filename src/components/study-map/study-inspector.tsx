@@ -8,6 +8,7 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import {
   documentKinds,
   documentKindSchema,
+  hasMaterialCorrections,
   materialUpdateSchema,
   topicSchema,
   type DocumentKind,
@@ -134,6 +135,43 @@ function InspectorHeader({
   );
 }
 
+function useInspectorAction<Action extends string>(onClose: () => void) {
+  const [busy, setBusy] = useState<Action | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  async function perform(
+    action: Action,
+    operation: () => Promise<void>,
+    done: string | null,
+  ) {
+    setBusy(action);
+    setError(null);
+    setMessage(null);
+    await operation()
+      .then(() => (done === null ? onClose() : setMessage(done)))
+      .catch((error: unknown) => setError(errorMessage(error)))
+      .finally(() => setBusy(null));
+  }
+  const notices = (
+    <>
+        {error && (
+          <p
+            role="alert"
+            className="break-words text-sm text-error-700 dark:text-error-300"
+          >
+            {error}
+          </p>
+        )}
+        {message && (
+          <p role="status" className="text-sm text-text-secondary">
+            {message}
+          </p>
+        )}
+    </>
+  );
+  return { busy, setError, perform, notices };
+}
+
 function NoteInspector({
   material,
   ...props
@@ -158,9 +196,9 @@ function NoteInspector({
     }
     return confirmed;
   });
-  const [busy, setBusy] = useState<"save" | "classify" | "remove" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const { busy, setError, perform, notices } = useInspectorAction<
+    "save" | "classify" | "remove"
+  >(onClose);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const topicId = useId();
   const job = snapshot.jobs.find(
@@ -181,42 +219,13 @@ function NoteInspector({
       material.sourceHash !== material.currentHash) ||
     (material.classifiedAt !== null &&
       material.taxonomyVersion !== snapshot.map.taxonomyVersion);
-  const hasCorrections =
-    material.overrides.kind !== undefined ||
-    material.overrides.labels !== undefined ||
-    Object.keys(material.overrides.topics).length > 0;
+  const hasCorrections = hasMaterialCorrections(material.overrides);
   const staleCorrections =
     hasCorrections &&
     (material.overrides.sourceHash !== material.currentHash ||
       material.overrides.taxonomyVersion !== snapshot.map.taxonomyVersion ||
       material.taxonomyEvidenceStale);
   const validTopics = new Set(snapshot.map.topics.map((topic) => topic.id));
-
-  async function perform(
-    action: "save" | "classify" | "remove",
-    operation: () => Promise<void>,
-  ) {
-    setBusy(action);
-    setError(null);
-    setMessage(null);
-    const run = async () => {
-      await operation();
-      if (action === "remove") onClose();
-      else
-        setMessage(
-          action === "save"
-            ? "Corrections saved."
-            : "Classification requested. Your saved corrections are kept.",
-        );
-    };
-    await run()
-      .catch((error: unknown) => {
-        setError(errorMessage(error));
-      })
-      .finally(() => {
-        setBusy(null);
-      });
-  }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -236,7 +245,11 @@ function NoteInspector({
       );
       return;
     }
-    void perform("save", () => onReviewMaterial(result.data));
+    void perform(
+      "save",
+      () => onReviewMaterial(result.data),
+      "Corrections saved.",
+    );
   }
 
   return (
@@ -447,7 +460,11 @@ function NoteInspector({
           snapshot.map.topics.length === 0
         }
         onClick={() =>
-          void perform("classify", () => onClassify(material.noteId))
+          void perform(
+            "classify",
+            () => onClassify(material.noteId),
+            "Classification requested. Your saved corrections are kept.",
+          )
         }
       >
         {busy === "classify" || job
@@ -462,19 +479,7 @@ function NoteInspector({
           assignments.
         </p>
       )}
-      {error && (
-        <p
-          role="alert"
-          className="break-words text-sm text-error-700 dark:text-error-300"
-        >
-          {error}
-        </p>
-      )}
-      {message && (
-        <p role="status" className="text-sm text-text-secondary">
-          {message}
-        </p>
-      )}
+      {notices}
       <section className="space-y-2 border-t border-border-subtle pt-4">
         <p className="text-sm text-text-secondary">
           Removing this material only removes it from this map. The original
@@ -491,8 +496,10 @@ function NoteInspector({
                 className={dangerClass}
                 disabled={busy !== null}
                 onClick={() =>
-                  void perform("remove", () =>
-                    onRemoveMaterial(material.noteId),
+                  void perform(
+                    "remove",
+                    () => onRemoveMaterial(material.noteId),
+                    null,
                   )
                 }
               >
@@ -530,9 +537,9 @@ function TopicInspector({
   const { snapshot, onClose, onSaveTopics } = props;
   const [draft, setDraft] = useState(topic);
   const [aliases, setAliases] = useState(topic.aliases.join(", "));
-  const [busy, setBusy] = useState<"save" | "delete" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const { busy, setError, perform, notices } = useInspectorAction<
+    "save" | "delete"
+  >(onClose);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const blockedParents = new Set([topic.id]);
   for (let index = 0; index < snapshot.map.topics.length; index++) {
@@ -552,28 +559,16 @@ function TopicInspector({
     setDraft((current) => ({ ...current, [field]: value, reviewed: false }));
   }
 
-  async function persist(topics: StudyTopic[], action: "save" | "delete") {
-    setBusy(action);
-    setError(null);
-    setMessage(null);
-    const run = async () => {
-      await onSaveTopics(topics);
-      if (action === "delete") onClose();
-      else
-        setMessage(
-          draft.reviewed
-            ? "Topic saved and approved."
-            : "Topic saved. Approval is pending.",
-        );
-    };
-    await run()
-      .catch((error: unknown) => {
-        setError(errorMessage(error));
-      })
-      .finally(() => {
-        setBusy(null);
-      });
-  }
+  const persist = (topics: StudyTopic[], action: "save" | "delete") =>
+    perform(
+      action,
+      () => onSaveTopics(topics),
+      action === "delete"
+        ? null
+        : draft.reviewed
+          ? "Topic saved and approved."
+          : "Topic saved. Approval is pending.",
+    );
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -727,19 +722,7 @@ function TopicInspector({
           </button>
         </fieldset>
       </form>
-      {error && (
-        <p
-          role="alert"
-          className="break-words text-sm text-error-700 dark:text-error-300"
-        >
-          {error}
-        </p>
-      )}
-      {message && (
-        <p role="status" className="text-sm text-text-secondary">
-          {message}
-        </p>
-      )}
+      {notices}
       <section className="space-y-2 border-t border-border-subtle pt-4">
         <p className="text-sm text-text-secondary">
           Deleting this topic removes it from the map. Your notes stay in your

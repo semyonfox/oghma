@@ -9,17 +9,13 @@ import {
   useEffectEvent,
 } from "react";
 import { z } from "zod";
-import type {
-  StudyBoard,
-  StudyMapSnapshot,
-  StudyMapSummary,
-} from "@/lib/study-map/types";
 import {
-  RequestError,
-  messageFor,
-  requestJson,
   snapshotSchema,
-} from "./study-client";
+  type StudyBoard,
+  type StudyMapSnapshot,
+  type StudyMapSummary,
+} from "@/lib/study-map/types";
+import { RequestError, messageFor, requestJson } from "./study-client";
 import StudyFlow, { type StudyFlowProps } from "./study-flow";
 import type { FlowModule } from "./study-flow-model";
 import { clearNoteCache, secondarySmall } from "./study-flow-panels";

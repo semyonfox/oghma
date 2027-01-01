@@ -38,7 +38,7 @@ import { canvasSaysFinished, isFinishedCourse, nextFinishedOverride } from "@/li
 import useTagEditorStore, { type TagTarget } from "@/lib/notes/state/tag-editor";
 import { tagsViewPrimaryFile, type TagsViewFile } from "@/lib/notes/tags-view";
 import { useCanvasImportNotification } from "@/components/canvas/canvas-import-notifications";
-import { summarySchema } from "@/components/study-map/study-client";
+import { summarySchema } from "@/lib/study-map/types";
 import { toast } from "sonner";
 import { Alert } from "@/components/alert";
 import NotesTreeSkeleton from "../notes-tree-skeleton";

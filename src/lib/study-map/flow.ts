@@ -124,7 +124,7 @@ export function inferWeek(
   return null;
 }
 
-function cardKind(material: StudyMaterial): FlowCardKind {
+export function cardKind(material: StudyMaterial): FlowCardKind {
   if (!material.isFile) return "note";
   if (
     material.mimeType === "application/pdf" ||
