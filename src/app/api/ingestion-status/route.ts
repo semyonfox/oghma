@@ -1,10 +1,12 @@
 // ingestion-status API route
 // returns the extraction status for a given note so the frontend can poll
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, requireValidId, withErrorHandler } from "@/lib/api-error";
+import { ApiError, parseJsonObject, requireAuth, requireValidId, withErrorHandler } from "@/lib/api-error";
 import sql from "@/database/pgsql";
 import { isFailedCanvasImport } from "@/lib/canvas/import-state";
 import { importProblem } from "@/lib/ingestion/import-problem";
+import { canRetryExtraction, retryFailedExtraction } from "@/lib/marker/retry";
+import { checkRateLimit } from "@/lib/rate-limiter";
 
 interface ExtractedNoteRow {
   note_id: string;
@@ -16,6 +18,7 @@ interface ExtractedNoteRow {
 interface IngestionJobRow {
   status: string;
   error: string | null;
+  from_canvas: boolean;
   chunks_stored: number | null;
   created_at: Date | string;
   updated_at: Date | string;
@@ -35,7 +38,8 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   );
 
   const [job] = await sql<IngestionJobRow[]>`
-    SELECT status, error, chunks_stored, created_at, updated_at
+    SELECT status, error, chunks_stored, created_at, updated_at,
+      EXISTS (SELECT 1 FROM app.canvas_imports i WHERE i.note_id = ${noteId}::uuid) AS from_canvas
     FROM app.ingestion_jobs
     WHERE note_id = ${noteId}::uuid
       AND user_id = ${session.user_id}::uuid
@@ -188,6 +192,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   return NextResponse.json({
     status: status === "none" && (readyNote || problem === "no_text") ? "done" : status,
     problem,
+    canRetry: job !== undefined && canRetryExtraction(job),
     extractedNote: readyNote
       ? { id: readyNote.note_id, title: readyNote.title }
       : null,
@@ -196,4 +201,19 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     createdAt: job?.created_at ?? null,
     updatedAt: job?.updated_at ?? null,
   });
+});
+
+// each retry can cost a conversion, so it shares the upload allowance
+export const POST = withErrorHandler(async (request: NextRequest) => {
+  const session = await requireAuth();
+  const { noteId: requested } = await parseJsonObject(request, 1024);
+  const noteId = requireValidId(typeof requested === "string" ? requested : null, "noteId");
+
+  const limited = await checkRateLimit("upload", session.user_id);
+  if (limited) return limited;
+
+  if ((await retryFailedExtraction(noteId, session.user_id)) === "unavailable") {
+    throw new ApiError(409, "This file cannot be converted again");
+  }
+  return NextResponse.json({ status: "pending" });
 });

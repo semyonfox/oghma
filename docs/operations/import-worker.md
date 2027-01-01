@@ -152,7 +152,8 @@ re-enters the Canvas queue. The database poller recovers lost dispatch and
 completion enqueues. An ambiguous provider response is observed through its
 immutable result object until its signed upload URL expires
 (`MARKER_SERVERLESS_URL_TTL_SECONDS` plus five minutes), capped by
-`MARKER_RESULT_GRACE_SECONDS`; it is never automatically resubmitted as a
+`VAST_MARKER_WORKER_TIMEOUT_MS` on Vast and `MARKER_RESULT_GRACE_SECONDS` on
+RunPod; it is never automatically resubmitted as a
 second paid conversion. Keep
 `MARKER_PROCESS_ALL_PDFS=false` to retain the
 text-layer-first path; enable it only for a controlled quality run. Vast

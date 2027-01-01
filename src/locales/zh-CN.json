@@ -1330,7 +1330,7 @@
   "Edit task": "Edit task",
   "Task updated": "Task updated",
   "Task created": "Task created",
-  "Creating an editable note from this PDF. It will appear in a folder with the original PDF.": "Creating an editable note from this PDF. It will appear in a folder with the original PDF.",
+  "Creating an editable note from this PDF. This can take up to 20 minutes, and you can carry on working.": "正在根据此 PDF 创建可编辑笔记。最多可能需要 20 分钟，您可以继续学习。",
   "Editable extracted text is ready. Check it against the original PDF.": "Editable extracted text is ready. Check it against the original PDF.",
   "Open extracted note beside PDF": "Open extracted note beside PDF",
   "Open extracted note": "Open extracted note",

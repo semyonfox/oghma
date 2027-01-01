@@ -46,7 +46,7 @@ export async function readPreview(response: Response): Promise<Preview> {
 export default function AttachmentViewer({ file }: { file: FileSpec }) {
   const { t } = useI18n();
   const { url, loading, error } = useSignedUrl(file.sourcePath, file.fileId);
-  const extraction = useFileExtraction(file.fileType === "attachment" ? file.fileId : undefined);
+  const { extraction } = useFileExtraction(file.fileType === "attachment" ? file.fileId : undefined);
   const [preview, setPreview] = useState<Preview>({ status: "loading" });
 
   useEffect(() => {

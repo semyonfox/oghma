@@ -10,6 +10,7 @@ interface FileExtractionState {
   problem: ImportProblem | null;
   status: "none" | "pending" | "processing" | "done" | "failed";
   extractedNote: { id: string; title: string } | null;
+  canRetry: boolean;
 }
 
 function parseFileExtraction(value: unknown): FileExtractionState | null {
@@ -34,7 +35,7 @@ function parseFileExtraction(value: unknown): FileExtractionState | null {
       : null;
   const reported = "problem" in value ? value.problem : null;
   const problem = EXTRACTION_PROBLEMS.find((known) => known === reported) ?? null;
-  return { status, extractedNote, problem };
+  return { status, extractedNote, problem, canRetry: "canRetry" in value && value.canRetry === true };
 }
 
 // a 4xx other than a timeout or rate limit means there is nothing to poll;
@@ -64,6 +65,7 @@ async function readExtraction(
 
 export function useFileExtraction(noteId?: string) {
   const [extraction, setExtraction] = useState<FileExtractionState | null>(null);
+  const pollNow = useRef<() => Promise<void>>(async () => {});
   const previousExtractionStatus = useRef<FileExtractionState["status"] | null>(null);
   useEffect(() => {
     setExtraction(null);
@@ -103,6 +105,7 @@ export function useFileExtraction(noteId?: string) {
       }
     };
 
+    pollNow.current = poll;
     void poll();
     return () => {
       controller.abort();
@@ -110,5 +113,16 @@ export function useFileExtraction(noteId?: string) {
     };
   }, [noteId]);
 
-  return extraction;
+  const retry = async (): Promise<"started" | "limited" | "failed"> => {
+    const status = await fetch("/api/ingestion-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ noteId }),
+    }).then((response) => response.status, () => 0);
+    if (status !== 200) return status === 429 ? "limited" : "failed";
+    await pollNow.current();
+    return "started";
+  };
+
+  return { extraction, retry };
 }
