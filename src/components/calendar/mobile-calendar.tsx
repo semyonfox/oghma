@@ -3,7 +3,7 @@
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useCalendarStore from "@/lib/notes/state/calendar";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import { buildMonthCells } from "@/components/calendar/month-view-utils";
+import { buildMonthCells, weekdayNames } from "@/components/calendar/month-view-utils";
 import {
   formatDateKey,
   isoToDateKey,
@@ -63,10 +63,7 @@ export default function MobileCalendar({
     month: "long",
     year: "numeric",
   });
-  // 1 january 2024 was a monday
-  const weekdayLabels = Array.from({ length: 7 }, (_, index) =>
-    weekdayFormatter.format(new Date(2024, 0, 1 + index)),
-  );
+  const weekdayLabels = weekdayNames(weekdayFormatter);
   const monthDays = buildMonthCells({
     anchorDate: anchor,
     assignments,

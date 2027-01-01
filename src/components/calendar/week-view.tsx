@@ -6,10 +6,7 @@ import { XMarkIcon } from "@heroicons/react/20/solid";
 import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import useI18n from "@/lib/notes/hooks/use-i18n";
-import {
-  formatDateKey,
-  isoToDateKey,
-} from "@/lib/notes/utils/calendar-date";
+import { formatClockTime, formatDateKey, isoToDateKey } from "@/lib/notes/utils/calendar-date";
 import { getAssignmentTypeLabel } from "@/lib/notes/utils/assignment-type";
 import {
   WEEK_END_HOUR,
@@ -22,8 +19,7 @@ import {
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
 import useAssignmentDrop, { STUDY_BLOCK_DRAG_TYPE } from "./use-assignment-drop";
-import useCalendarItemActions from "./use-calendar-item-actions";
-import DoneCircle from "./done-circle";
+import { DeleteBlockButton, DoneButton } from "./item-buttons";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
 const MIN_HOUR_HEIGHT = 56;
@@ -104,8 +100,6 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
     month: "long",
     day: "numeric",
   });
-
-  const { toggleBlock, deleteBlock, toggleAssignment } = useCalendarItemActions();
 
   useEffect(() => {
     const update = () => setNow(new Date());
@@ -199,11 +193,8 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
     const rect = gridRef.current?.getBoundingClientRect();
     if (!rect) return;
     const date = weekDays[colIdx].date;
-    const startDate = weekGridSlot(date, e.clientY - rect.top, hourHeight);
     setSelectedDate(date);
-    const formatTime = (value: Date) =>
-      `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`;
-    onAddTask?.(date, formatTime(startDate));
+    onAddTask?.(date, formatClockTime(weekGridSlot(date, e.clientY - rect.top, hourHeight)));
   };
 
   return (
@@ -265,14 +256,13 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                     title={t("Due: {title}", { title: `${typeLabel}: ${task.title}` })}
                     className={`flex min-w-0 items-start gap-0.5 rounded-radius-sm border px-0.5 py-0.5 text-xs font-medium ${done ? "border-success-500/30 bg-success-500/10 text-text-tertiary" : "border-border bg-surface text-text-secondary"}`}
                   >
-                    <button
-                      type="button"
-                      onClick={(event) => void toggleAssignment(task.id, done, event.currentTarget)}
-                      className="touch-target-24 relative flex h-5 w-5 shrink-0 items-center justify-center rounded-radius-sm text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                      aria-label={done ? t("Mark as upcoming") : t("Mark as done")}
-                    >
-                      <DoneCircle done={done} className="h-3.5 w-3.5" />
-                    </button>
+                    <DoneButton
+                      kind="task"
+                      id={task.id}
+                      done={done}
+                      className="touch-target-24 relative h-5 w-5 rounded-radius-sm text-text-tertiary transition-colors hover:bg-subtle hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      iconClassName="h-3.5 w-3.5"
+                    />
                     <AssignmentDetailsTrigger
                       assignment={task}
                       className={`line-clamp-2 min-w-0 flex-1 cursor-pointer break-words py-0.5 leading-tight rounded-radius-sm px-0.5 text-left transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${done ? "line-through opacity-70" : ""}`}
@@ -338,41 +328,21 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
                   }}
                   onDragEnd={() => { grabOffset.current = 0; }}
                 >
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      void deleteBlock(block.id);
-                    }}
+                  <DeleteBlockButton
+                    id={block.id}
                     className="touch-target-24 absolute right-0.5 top-0.5 rounded p-0.5 text-text-tertiary opacity-100 transition hover:bg-subtle hover:text-text-secondary md:opacity-0 md:group-hover/block:opacity-100 focus-visible:opacity-100"
-                    aria-label={t("Delete study block")}
-                    title={t("Delete study block")}
                   >
                     <XMarkIcon className="h-3 w-3" />
-                  </button>
+                  </DeleteBlockButton>
                   <div className="flex h-full items-start gap-1">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        void toggleBlock(
-                          block.id,
-                          block.completed,
-                          event.currentTarget,
-                        );
-                      }}
-                      className="touch-target-44 relative shrink-0 text-accent"
-                      style={block.courseColor ? { color: block.courseColor } : undefined}
-                      aria-label={
-                        block.completed
-                          ? t("Mark incomplete")
-                          : t("Mark complete")
-                      }
-                    >
-                      <DoneCircle done={block.completed} className="h-3.5 w-3.5" />
-                    </button>
+                    <DoneButton
+                      kind="block"
+                      id={block.id}
+                      done={block.completed}
+                      className="touch-target-44 relative text-accent"
+                      iconClassName="h-3.5 w-3.5"
+                      color={block.courseColor}
+                    />
                     <button
                       type="button"
                       onClick={() => setBlockToMove(block.source)}
@@ -403,12 +373,13 @@ export default function WeekView({ days = 7, onSelectDate, onAddTask }: WeekView
           ))}
         </div>
       </div>
-      <StudyBlockDialog
-        open={blockToMove !== null}
-        onClose={() => setBlockToMove(null)}
-        initialDate={formatDateKey(blockToMove ? new Date(blockToMove.starts_at) : now)}
-        block={blockToMove ?? undefined}
-      />
+      {blockToMove && (
+        <StudyBlockDialog
+          onClose={() => setBlockToMove(null)}
+          initialDate={isoToDateKey(blockToMove.starts_at)}
+          block={blockToMove}
+        />
+      )}
     </div>
   );
 }

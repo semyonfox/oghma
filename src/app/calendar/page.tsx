@@ -84,13 +84,7 @@ export default function CalendarPage() {
   const setActiveNav = useLayoutStore((state) => state.setActiveNav);
   const setSizes = useLayoutStore((state) => state.setSizes);
   const taskPanelWidthRef = useRef(rightPanelWidth);
-  const courses = Array.from(
-    new Set(
-      assignments.flatMap((assignment) =>
-        assignment.course_name ? [assignment.course_name] : [],
-      ),
-    ),
-  );
+  const courses = [...new Set(assignments.flatMap((assignment) => assignment.course_name || []))];
 
   const openNewTask = (date: string, time = "09:00") => {
     setNewTaskDueAt(`${date}T${time}`);
@@ -135,6 +129,12 @@ export default function CalendarPage() {
     void fetchReviewDates(startDateKey, endDateKey);
   };
 
+  const retryAll = () => {
+    void fetchAssignments();
+    void fetchExams();
+    refreshCalendar();
+  };
+
   const onRangeChange = useEffectEvent(refreshCalendar);
   useEffect(() => {
     if (isDesktop !== null) onRangeChange();
@@ -150,25 +150,16 @@ export default function CalendarPage() {
   }, []);
 
   const current = new Date(currentDate);
-  const monthYear = current.toLocaleDateString(dateLocale(activeLocale), {
-    month: "long",
-    year: "numeric",
-  });
-  const mobileMonthYear = current.toLocaleDateString(dateLocale(activeLocale), {
-    month: "short",
-    year: "numeric",
-  });
+  const label = (options: Intl.DateTimeFormatOptions, date = current) =>
+    date.toLocaleDateString(dateLocale(activeLocale), options);
+  const monthYear = label({ month: "long", year: "numeric" });
+  const mobileMonthYear = label({ month: "short", year: "numeric" });
   const weekStart = parseLocalDateKey(startDateKey) ?? current;
   const weekLabel =
     view === "day"
-      ? current.toLocaleDateString(dateLocale(activeLocale), { weekday: "long", day: "numeric", month: "long" })
+      ? label({ weekday: "long", day: "numeric", month: "long" })
       : view === "week"
-      ? t("Week of {date}", {
-          date: weekStart.toLocaleDateString(dateLocale(activeLocale), {
-            month: "short",
-            day: "numeric",
-          }),
-        })
+      ? t("Week of {date}", { date: label({ month: "short", day: "numeric" }, weekStart) })
       : monthYear;
   const moveMobilePeriod = (direction: -1 | 1) => {
     setSelectedDate(
@@ -317,11 +308,7 @@ export default function CalendarPage() {
                   <MobileCalendar
                     onAddTask={openNewTask}
                     onMove={moveMobilePeriod}
-                    onRetry={() => {
-                      void fetchAssignments();
-                      void fetchExams();
-                      refreshCalendar();
-                    }}
+                    onRetry={retryAll}
                   />
                 ) : view === "month" ? (
                   <MonthView onSelectDate={() => setDayDetailsOpen(true)} />
@@ -412,22 +399,10 @@ export default function CalendarPage() {
         onClose={() => setDayDetailsOpen(false)}
         dateKey={selectedDate}
         onAddTask={() => openNewTask(selectedDate)}
-        onRetry={() => {
-          void fetchAssignments();
-          void fetchExams();
-          refreshCalendar();
-        }}
+        onRetry={retryAll}
       />
-      <StudyBlockDialog
-        open={adding === "block"}
-        onClose={() => setAdding(null)}
-        initialDate={selectedDate}
-      />
-      <ExamDialog
-        open={adding === "exam"}
-        onClose={() => setAdding(null)}
-        initialDate={selectedDate}
-      />
+      {adding === "block" && <StudyBlockDialog onClose={() => setAdding(null)} initialDate={selectedDate} />}
+      {adding === "exam" && <ExamDialog onClose={() => setAdding(null)} initialDate={selectedDate} />}
       {plannerOpen && (
         <StudyPlanDialog
           onClose={() => setPlannerOpen(false)}
@@ -438,12 +413,9 @@ export default function CalendarPage() {
         open={subscribeOpen}
         onClose={() => setSubscribeOpen(false)}
       />
-      <NewTaskModal
-        open={newTaskOpen}
-        onClose={() => setNewTaskOpen(false)}
-        courses={courses}
-        initialDueAt={newTaskDueAt}
-      />
+      {newTaskOpen && (
+        <NewTaskModal onClose={() => setNewTaskOpen(false)} courses={courses} initialDueAt={newTaskDueAt} />
+      )}
       <MobileBottomNavigation />
     </div>
   );

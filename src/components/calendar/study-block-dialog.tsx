@@ -1,24 +1,19 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useState } from "react";
 import CalendarDialog from "@/components/calendar/calendar-dialog";
 import useCalendarStore, { type TimeBlock } from "@/lib/notes/state/calendar";
-import { formatDateKey, parseDateKey } from "@/lib/notes/utils/calendar-date";
+import { formatClockTime, formatDateKey, parseDateKey } from "@/lib/notes/utils/calendar-date";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { Assignment } from "@/lib/notes/state/assignments";
+import FormField, { dialogBody, FormError, submitClass } from "./form-field";
+import { overlapsBlock } from "./month-view-utils";
 
 interface StudyBlockDialogProps {
-  open: boolean;
   onClose: () => void;
   initialDate: string;
-  initialStart?: string;
-  initialEnd?: string;
   assignment?: Assignment;
   block?: TimeBlock;
-}
-
-function clockTime(date: Date) {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
 function defaultTimeRange(dateKey: string) {
@@ -31,7 +26,7 @@ function defaultTimeRange(dateKey: string) {
   rounded.setSeconds(0, 0);
   rounded.setMinutes(Math.ceil(rounded.getMinutes() / 30) * 30);
   const end = new Date(rounded.getTime() + 30 * 60_000);
-  return { start: clockTime(rounded), end: clockTime(end) };
+  return { start: formatClockTime(rounded), end: formatClockTime(end) };
 }
 
 function localDateTime(dateKey: string, time: string): Date | null {
@@ -45,11 +40,8 @@ function localDateTime(dateKey: string, time: string): Date | null {
 }
 
 export default function StudyBlockDialog({
-  open,
   onClose,
   initialDate,
-  initialStart,
-  initialEnd,
   assignment,
   block,
 }: StudyBlockDialogProps) {
@@ -57,29 +49,16 @@ export default function StudyBlockDialog({
   const createTimeBlock = useCalendarStore((state) => state.createTimeBlock);
   const moveTimeBlock = useCalendarStore((state) => state.moveTimeBlock);
   const timeBlocks = useCalendarStore((state) => state.timeBlocks);
-  const formId = useId();
-  const titleId = `${formId}-title`;
-  const dateId = `${formId}-date`;
-  const startId = `${formId}-start`;
-  const endId = `${formId}-end`;
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(block?.assignment_title ?? block?.title ?? assignment?.title ?? "");
   const [date, setDate] = useState(initialDate);
-  const [start, setStart] = useState("09:00");
-  const [end, setEnd] = useState("09:30");
+  const [times] = useState(() => block
+    ? { start: formatClockTime(new Date(block.starts_at)), end: formatClockTime(new Date(block.ends_at)) }
+    : defaultTimeRange(initialDate));
+  const [start, setStart] = useState(times.start);
+  const [end, setEnd] = useState(times.end);
   const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const defaults = defaultTimeRange(initialDate);
-    setTitle(block?.assignment_title ?? block?.title ?? assignment?.title ?? "");
-    setDate(initialDate);
-    setStart(block ? clockTime(new Date(block.starts_at)) : initialStart ?? defaults.start);
-    setEnd(block ? clockTime(new Date(block.ends_at)) : initialEnd ?? defaults.end);
-    setError(null);
-    setEdited(false);
-  }, [initialDate, initialEnd, initialStart, open, assignment, block]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -90,13 +69,7 @@ export default function StudyBlockDialog({
       return;
     }
 
-    const overlaps = timeBlocks.some(
-      (other) =>
-        other.id !== block?.id &&
-        new Date(other.starts_at).getTime() < endsAt.getTime() &&
-        new Date(other.ends_at).getTime() > startsAt.getTime(),
-    );
-    if (overlaps) {
+    if (overlapsBlock(timeBlocks, startsAt, endsAt, block?.id)) {
       setError(t("This time overlaps another study block"));
       return;
     }
@@ -124,12 +97,8 @@ export default function StudyBlockDialog({
       });
   };
 
-  const inputClassName =
-    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-base text-text-secondary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50 lg:text-sm";
-
   return (
     <CalendarDialog
-      open={open}
       onClose={onClose}
       closeDisabled={saving}
       dirty={edited}
@@ -139,93 +108,28 @@ export default function StudyBlockDialog({
       <form
         onChangeCapture={() => setEdited(true)}
         onSubmit={handleSubmit}
-        className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4"
-        style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}
+        {...dialogBody}
       >
-        <div>
-          <label
-            htmlFor={titleId}
-            className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-          >
-            {t("Title")}
-          </label>
-          <input
-            id={titleId}
-            value={title}
-            readOnly={!!assignment || !!block}
-            onChange={(event) => setTitle(event.target.value)}
-            className={inputClassName}
-            placeholder={t("Study block")}
-            autoFocus={!block}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor={dateId}
-            className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-          >
-            {t("Date")}
-          </label>
-          <input
-            id={dateId}
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            className={inputClassName}
-            autoFocus={!!block}
-            required
-          />
-        </div>
-
+        <FormField
+          label={t("Title")}
+          value={title}
+          readOnly={!!assignment || !!block}
+          onChange={setTitle}
+          placeholder={t("Study block")}
+          autoFocus={!block}
+        />
+        <FormField label={t("Date")} type="date" value={date} onChange={setDate} autoFocus={!!block} required />
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor={startId}
-              className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-            >
-              {t("Start")}
-            </label>
-            <input
-              id={startId}
-              type="time"
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-              className={inputClassName}
-              required
-            />
-          </div>
-          <div>
-            <label
-              htmlFor={endId}
-              className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-            >
-              {t("End")}
-            </label>
-            <input
-              id={endId}
-              type="time"
-              value={end}
-              onChange={(event) => setEnd(event.target.value)}
-              className={inputClassName}
-              required
-            />
-          </div>
+          <FormField label={t("Start")} type="time" value={start} onChange={setStart} required />
+          <FormField label={t("End")} type="time" value={end} onChange={setEnd} required />
         </div>
 
-        {error && (
-          <p
-            role="alert"
-            className="rounded-radius-md border border-error-500/30 bg-error-500/10 px-3 py-2 text-xs text-error-700 dark:text-error-300"
-          >
-            {error}
-          </p>
-        )}
+        {error && <FormError>{error}</FormError>}
 
         <button
           type="submit"
           disabled={saving}
-          className="min-h-11 w-full rounded-radius-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover disabled:opacity-50"
+          className={`${submitClass} w-full`}
         >
           {block
             ? saving ? t("Saving...") : t("Save changes")

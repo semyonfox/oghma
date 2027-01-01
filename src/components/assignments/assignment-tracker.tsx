@@ -41,6 +41,7 @@ import DeadlineMoved from "./deadline-moved";
 import AssignmentTypeIcon from "./assignment-type-icon";
 import { formatDate } from "./coursework-labels";
 
+import LoadError from "@/components/calendar/load-error";
 import StudyPlanDialog from "@/components/calendar/study-plan-dialog";
 import StudyBlockDialog from "@/components/calendar/study-block-dialog";
 import { ASSIGNMENT_DRAG_TYPE } from "@/components/calendar/use-assignment-drop";
@@ -104,6 +105,9 @@ function availabilityText(
   }
   return lines;
 }
+
+const viewOptionClass =
+  "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-radius-sm px-2.5 text-left text-xs text-text-secondary hover:bg-subtle hover:text-text lg:min-h-8";
 
 const toneClasses = {
   red: "rounded-full bg-error-500/10 px-1.5 font-medium text-error-700 dark:text-error-300",
@@ -207,13 +211,8 @@ export default function AssignmentTracker({
     return () => window.clearInterval(timer);
   }, []);
 
-  const courses = Array.from(
-    new Set(
-      assignments.flatMap((assignment) =>
-        assignment.course_name ? [assignment.course_name] : [],
-      ),
-    ),
-  ).sort((a, b) => a.localeCompare(b));
+  const courses = [...new Set(assignments.flatMap((assignment) => assignment.course_name || []))]
+    .sort((a, b) => a.localeCompare(b));
   // a saved pick can drop out of the list (archived or finished since), so only live picks filter
   const selectedCourses = courseFilter.filter((course) => courses.includes(course));
   const matchesCourse = (assignment: { course_name?: string | null }) =>
@@ -227,15 +226,12 @@ export default function AssignmentTracker({
         : t("{count} courses", { count: selectedCourses.length });
 
   const base = assignments.filter(matchesCourse);
-  const counts = {
-    upcoming: base.filter((assignment) => isVisibleInTab(assignment, "upcoming", now))
-      .length,
-    done: base.filter((assignment) => isVisibleInTab(assignment, "done", now)).length,
-    late: base.filter((assignment) => isVisibleInTab(assignment, "late", now)).length,
-  };
+  const inTab = (tab: AssignmentTab) => base.filter((assignment) => isVisibleInTab(assignment, tab, now));
+  const counts = { upcoming: inTab("upcoming").length, done: inTab("done").length, late: inTab("late").length };
 
-  const hoursToPlan = Math.round(base.reduce((total, assignment) =>
-    isVisibleInTab(assignment, "upcoming", now) ? total + unplannedMinutes(assignment) : total, 0) / 30) / 2;
+  const hoursToPlan = Math.round(
+    inTab("upcoming").reduce((total, assignment) => total + unplannedMinutes(assignment), 0) / 30,
+  ) / 2;
 
   const tabLabels: Record<AssignmentTab, string> = {
     upcoming: t("Upcoming"),
@@ -243,29 +239,19 @@ export default function AssignmentTracker({
     late: t("Overdue"),
   };
 
+  const courseTasks = new Map<string, { courseId: string; courseName: string; count: number }>();
+  for (const { canvas_course_id: courseId, course_name: courseName } of assignments) {
+    if (!courseId || !courseName) continue;
+    const known = courseTasks.get(courseId);
+    if (known) known.count += 1;
+    else courseTasks.set(courseId, { courseId, courseName, count: 1 });
+  }
   const courseVisibilityItems = mergeCourseVisibilityItems(
-    Array.from(
-      assignments.reduce((map, assignment) => {
-        if (!assignment.canvas_course_id || !assignment.course_name) return map;
-        const current = map.get(assignment.canvas_course_id) ?? {
-          courseId: assignment.canvas_course_id,
-          courseName: assignment.course_name,
-          count: 0,
-        };
-        map.set(assignment.canvas_course_id, {
-          ...current,
-          count: current.count + 1,
-        });
-        return map;
-      }, new Map<string, { courseId: string; courseName: string; count: number }>()),
-    ).map(([, item]) => ({
-      courseId: item.courseId,
-      courseName: item.courseName,
-      contextText: `${item.count} ${t("Tasks")}`,
-    })),
+    [...courseTasks.values()].map(({ count, ...course }) => ({ ...course, contextText: `${count} ${t("Tasks")}` })),
     settings,
   );
 
+  const loadError = t("Couldn’t load your tasks. Try again in a moment.");
   const retry = () =>
     fetchAssignments({ all: includeAll, includeArchived });
 
@@ -346,8 +332,7 @@ export default function AssignmentTracker({
 
   const renderAssignments = (tab: AssignmentTab) => {
     const query = search.trim().toLocaleLowerCase(activeLocale);
-    const filtered = base.filter((assignment) =>
-      isVisibleInTab(assignment, tab, now) &&
+    const filtered = inTab(tab).filter((assignment) =>
       `${assignment.title} ${assignment.course_name ?? ""}`.toLocaleLowerCase(activeLocale).includes(query),
     );
     // the server already sorts by due date and this sort is stable
@@ -374,7 +359,7 @@ export default function AssignmentTracker({
     if (error && assignments.length === 0) {
       return (
         <div role="alert" className="flex flex-col items-center gap-3 px-3 py-8 text-center">
-          <p className="text-xs text-error-700 dark:text-error-300">{t("Couldn’t load your tasks. Try again in a moment.")}</p>
+          <p className="text-xs text-error-700 dark:text-error-300">{loadError}</p>
           <button
             type="button"
             onClick={() => void retry()}
@@ -523,24 +508,26 @@ export default function AssignmentTracker({
     });
   };
 
+  const newTaskButton = showNewTaskButton && (
+    <div className={compact ? "p-3" : "px-3 pt-3"}>
+      <button
+        type="button"
+        onClick={() => setShowNewTask(true)}
+        className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-radius-md bg-action font-medium text-on-action transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${compact ? "text-xs" : "text-sm"}`}
+      >
+        <PlusIcon className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden="true" />
+        {t("New Task")}
+      </button>
+    </div>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Link href="/coursework" className="mx-3 mt-2 inline-flex min-h-11 shrink-0 items-center justify-between gap-2 rounded-radius-md px-2 text-sm font-medium text-text-secondary hover:bg-subtle hover:text-text lg:min-h-9">
         {t("Coursework and grades")}
         <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
       </Link>
-      {!compact && showNewTaskButton && (
-        <div className="px-3 pt-3">
-          <button
-            type="button"
-            onClick={() => setShowNewTask(true)}
-            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-radius-md bg-action px-3 text-sm font-medium text-on-action transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <PlusIcon className="h-4 w-4" aria-hidden="true" />
-            {t("New Task")}
-          </button>
-        </div>
-      )}
+      {!compact && newTaskButton}
       <label className="relative mx-3 mt-3 block shrink-0">
         <span className="sr-only">{t("Search tasks")}</span>
         <MagnifyingGlassIcon className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-text-tertiary" aria-hidden="true" />
@@ -567,22 +554,15 @@ export default function AssignmentTracker({
               </span>
             </ListboxButton>
             <ListboxOptions className="absolute z-[80] mt-1 max-h-72 w-full min-w-56 overflow-auto rounded-radius-md bg-surface-overlay py-1 text-xs shadow-float focus:outline-none">
-              <ListboxOption value="" className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle border-b border-border-subtle`}>
-                <CheckIcon
-                  className={`h-3.5 w-3.5 shrink-0 text-accent ${selectedCourses.length === 0 ? "" : "invisible"}`}
-                  aria-hidden="true"
-                />
-                {t("All Courses")}
-              </ListboxOption>
-              {courses.map((course) => (
-                <ListboxOption key={course} value={course} className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle`}>
+              {["", ...courses].map((course) => (
+                <ListboxOption key={course} value={course} className={`${compact ? "min-h-8 py-1.5" : "min-h-11 py-3"} flex cursor-pointer items-center gap-2 px-3 text-text-secondary hover:bg-subtle data-[focus]:bg-subtle ${course ? "" : "border-b border-border-subtle"}`}>
                   {({ selected }) => (
                     <>
                       <CheckIcon
-                        className={`h-3.5 w-3.5 shrink-0 text-accent ${selected ? "" : "invisible"}`}
+                        className={`h-3.5 w-3.5 shrink-0 text-accent ${(course ? selected : selectedCourses.length === 0) ? "" : "invisible"}`}
                         aria-hidden="true"
                       />
-                      <span className="min-w-0 truncate">{course}</span>
+                      {course ? <span className="min-w-0 truncate">{course}</span> : t("All Courses")}
                     </>
                   )}
                 </ListboxOption>
@@ -609,7 +589,7 @@ export default function AssignmentTracker({
                 <fieldset className="mb-1 border-b border-border-subtle pb-1">
                   <legend className="px-2.5 pt-1.5 text-xs text-text-tertiary">{t("Sort by")}</legend>
                   {(["due", "course"] as const).map((option) => (
-                    <label key={option} className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-radius-sm px-2.5 text-left text-xs text-text-secondary hover:bg-subtle hover:text-text lg:min-h-8">
+                    <label key={option} className={viewOptionClass}>
                       <input
                         type="radio"
                         name="task-sort"
@@ -621,31 +601,27 @@ export default function AssignmentTracker({
                     </label>
                   ))}
                 </fieldset>
-                <label className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-radius-sm px-2.5 text-left text-xs text-text-secondary hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:min-h-8">
-                  <input
-                    type="checkbox"
-                    checked={includeAll}
-                    onChange={(event) => setIncludeAll(event.target.checked)}
-                    className="h-4 w-4 rounded border border-border-subtle accent-accent"
-                  />
-                  {t("Get all")}
-                </label>
-                <label className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-radius-sm px-2.5 text-left text-xs text-text-secondary hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:min-h-8">
-                  <input
-                    type="checkbox"
-                    checked={includeArchived}
-                    onChange={(event) => void setIncludeArchived(event.target.checked)}
-                    className="h-4 w-4 rounded border border-border-subtle accent-accent"
-                  />
-                  {t("Show finished and archived courses")}
-                </label>
+                {([
+                  [t("Get all"), includeAll, setIncludeAll],
+                  [t("Show finished and archived courses"), includeArchived, setIncludeArchived],
+                ] as const).map(([label, checked, onChange]) => (
+                  <label key={label} className={viewOptionClass}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) => void onChange(event.target.checked)}
+                      className="h-4 w-4 rounded border border-border-subtle accent-accent"
+                    />
+                    {label}
+                  </label>
+                ))}
                 <button
                   type="button"
                   onClick={() => {
                     close();
                     setShowCourseManager(true);
                   }}
-                  className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-radius-sm px-2.5 text-left text-xs text-text-secondary hover:bg-subtle hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:min-h-8"
+                  className={`${viewOptionClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
                 >
                   {t("Manage")}
                 </button>
@@ -665,23 +641,11 @@ export default function AssignmentTracker({
         </button>
       </div>
 
-      {surface === "full" && <RecentGraded assignments={base} />}
-      {surface === "full" && <CourseRings assignments={base} />}
+      {!compact && <RecentGraded assignments={base} />}
+      {!compact && <CourseRings assignments={base} />}
 
       {error && assignments.length > 0 && (
-        <div
-          role="alert"
-          className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-radius-md border border-error-500/20 bg-error-500/10 px-2.5 py-2"
-        >
-          <span className="text-xs text-error-700 dark:text-error-300">{t("Couldn’t load your tasks. Try again in a moment.")}</span>
-          <button
-            type="button"
-            onClick={() => void retry()}
-            className="min-h-9 rounded-radius-sm px-2 text-xs font-medium text-text-secondary hover:bg-subtle"
-          >
-            {t("Try again")}
-          </button>
-        </div>
+        <LoadError message={loadError} onRetry={() => void retry()} className="mx-3 mb-2 px-2.5" />
       )}
 
       {loading && hasLoaded && (
@@ -740,36 +704,17 @@ export default function AssignmentTracker({
         </TabPanels>
       </TabGroup>
 
-      {compact && showNewTaskButton && (
-        <div className="p-3">
-          <button
-            type="button"
-            onClick={() => setShowNewTask(true)}
-            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-radius-md bg-action py-2 text-xs font-medium text-on-action transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            {t("New Task")}
-          </button>
-        </div>
-      )}
+      {compact && newTaskButton}
 
-      <NewTaskModal
-        open={showNewTask}
-        onClose={() => setShowNewTask(false)}
-        courses={courses}
-      />
-      <NewTaskModal
-        open={taskToEdit !== null}
-        onClose={() => setTaskToEdit(null)}
-        courses={courses}
-        assignment={taskToEdit}
-      />
-      <StudyBlockDialog
-        open={taskToSchedule !== null}
-        onClose={() => setTaskToSchedule(null)}
-        initialDate={formatDateKey(new Date())}
-        assignment={taskToSchedule ?? undefined}
-      />
+      {showNewTask && <NewTaskModal onClose={() => setShowNewTask(false)} courses={courses} />}
+      {taskToEdit && <NewTaskModal onClose={() => setTaskToEdit(null)} courses={courses} assignment={taskToEdit} />}
+      {taskToSchedule && (
+        <StudyBlockDialog
+          onClose={() => setTaskToSchedule(null)}
+          initialDate={formatDateKey(new Date())}
+          assignment={taskToSchedule}
+        />
+      )}
       {showPlanner && (
         <StudyPlanDialog
           onClose={() => setShowPlanner(false)}
