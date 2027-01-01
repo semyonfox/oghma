@@ -119,6 +119,70 @@ describe("calendar store", () => {
     },
   );
 
+  const revision = {
+    id: "block", assignment_id: null, title: "Revision",
+    starts_at: "2026-10-06T09:00:00Z", ends_at: "2026-10-06T10:00:00Z",
+    pomodoro_count: 2, completed: false,
+  };
+  const moved = { ...revision, starts_at: "2026-10-06T15:00:00Z", ends_at: "2026-10-06T16:00:00Z" };
+  type Store = Awaited<ReturnType<typeof loadStore>>;
+
+  it.each([
+    { write: "move", before: [revision], after: [moved], run: (store: Store) =>
+      store.getState().moveTimeBlock("block", new Date(moved.starts_at), new Date(moved.ends_at)) },
+    { write: "delete", before: [revision], after: [], run: (store: Store) =>
+      store.getState().deleteTimeBlock("block") },
+    { write: "add", before: [], after: [moved], run: (store: Store) =>
+      store.getState().createTimeBlock({ starts_at: moved.starts_at, ends_at: moved.ends_at }) },
+  ])("keeps a saved $write when an older refresh resolves last", async ({ before, after, run }) => {
+    const refresh = deferred<ReturnType<typeof response>>();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockReturnValueOnce(refresh.promise)
+      .mockResolvedValueOnce(response(moved))
+      .mockResolvedValue(response(after)));
+    const store = await loadStore();
+    store.setState({ timeBlocks: before });
+
+    const request = store.getState().fetchTimeBlocks("start", "end");
+    await run(store);
+    refresh.resolve(response(before));
+    await request;
+
+    expect(store.getState().timeBlocks).toEqual(after);
+    expect(store.getState().loading).toBe(false);
+  });
+
+  it("shows an added block once when a refresh already returned it", async () => {
+    const save = deferred<ReturnType<typeof response>>();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockReturnValueOnce(save.promise)
+      .mockResolvedValueOnce(response([revision])));
+    const store = await loadStore();
+
+    const create = store.getState().createTimeBlock({ starts_at: revision.starts_at, ends_at: revision.ends_at });
+    await store.getState().fetchTimeBlocks("start", "end");
+    save.resolve(response(revision));
+    await create;
+
+    expect(store.getState().timeBlocks).toEqual([revision]);
+  });
+
+  it.each(["refresh", "delete"])("keeps the newest exams when an older list resolves after a %s", async (action) => {
+    const older = deferred<ReturnType<typeof response>>();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValue(response([])));
+    const store = await loadStore();
+    store.setState({ exams: [{ id: "old" }] as never });
+
+    const request = store.getState().fetchExams();
+    await (action === "refresh" ? store.getState().fetchExams() : store.getState().deleteExam("old"));
+    older.resolve(response([{ id: "old" }]));
+    await request;
+
+    expect(store.getState().exams).toEqual([]);
+  });
+
   it("ignores a second completion tap while the first is pending", async () => {
     const pending = deferred<ReturnType<typeof response>>();
     const fetchMock = vi.fn().mockReturnValueOnce(pending.promise)

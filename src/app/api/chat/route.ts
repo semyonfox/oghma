@@ -9,43 +9,26 @@ import {
   withErrorHandler,
 } from "@/lib/api-error";
 import { chatRequestSchema, validateBody } from "@/lib/validations/schemas";
-import {
-  getLlmModel,
-  getLlmThinkingMode,
-  type LlmThinkingMode,
-} from "@/lib/ai-config";
+import { getLlmModel, getLlmThinkingMode } from "@/lib/ai-config";
 import logger from "@/lib/logger";
-import { streamText, generateText, type ModelMessage } from "ai";
-
 import { markChatGenerationFailed, persistMessage } from "@/lib/chat/session";
-import type { MessageMetadata } from "@/lib/chat/types";
 import { normalizeScope } from "@/lib/chat/normalize-scope";
 import { normalizeClientDateTime } from "@/lib/chat/client-date-time";
-import { buildLlmCall } from "@/lib/chat/build-stream";
 import { createParagraphSseWriter } from "@/lib/chat/paragraph-stream";
-import { interruptRunningTools } from "@/lib/chat/types";
-import { prepareChatGeneration } from "@/lib/chat/prepare-generation";
-import { streamFinalAnswer } from "@/lib/chat/final-answer";
-import { TOOL_CALL_LIMIT_USER_MESSAGE } from "@/lib/chat/tool-budget";
 import {
-  appendChatGenerationText,
-  applyChatGenerationEvent,
-  buildChatGenerationFromSteps,
-  buildChatGenerationMetadata,
-  closeChatThinkingWindow,
-  createChatGenerationResult,
-  finalizeChatGenerationResult,
-  finishChatGenerationStep,
-  flushChatGenerationText,
-} from "@/lib/chat/generation-result";
+  finishChatAnswer,
+  generateChatAnswer,
+  INTERRUPTED_MESSAGE,
+  partialChatAnswer,
+  startChatAnswer,
+  streamChatAnswer,
+  type ChatAnswer,
+} from "@/lib/chat/answer";
 import {
   type SseWriter,
   sendConnected,
   sendMeta,
   sendToken,
-  sendThinking,
-  sendToolCall,
-  sendToolResult,
   sendDone,
   sendError,
   sendHeartbeat,
@@ -53,17 +36,15 @@ import {
 import {
   createChatGeneration,
   failChatGeneration,
+  type ChatGenerationAssistantOutput,
 } from "@/lib/chat/generation-store";
 import { enqueueChatGeneration } from "@/lib/queue";
 import { hasPrivacySignal } from "@/lib/telemetry";
 
-function resolveChatThinkingMode(
-  requestedThinkingMode: unknown,
-): LlmThinkingMode {
-  if (requestedThinkingMode === "off") return "off";
-  if (requestedThinkingMode !== undefined) return "auto";
-  return getLlmThinkingMode();
-}
+const saveAnswer = (
+  sessionId: string,
+  { content, ...details }: ChatGenerationAssistantOutput,
+) => persistMessage(sessionId, "assistant", content, details);
 
 export const POST = withErrorHandler(async (request: NextRequest) => {
   const user = await requireAuth();
@@ -95,29 +76,22 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   } = body;
   const requestedSessionId = sessionId ?? undefined;
 
-  const thinkingMode = resolveChatThinkingMode(requestedThinkingMode);
+  const thinkingMode = requestedThinkingMode === undefined
+    ? getLlmThinkingMode()
+    : requestedThinkingMode === "off" ? "off" : "auto";
   const clientDateTime = normalizeClientDateTime(rawClientDateTime);
 
-  const scopeParams = {
-    noteId,
-    noteTitle,
-    noteIds,
-    folderIds,
-    selectedNotes,
-    selectedFolders,
-  };
-
-  if (stream && background) {
+  const openSession = async (options?: { persistUserMessage: boolean }) => {
     const scope = await normalizeScope(
       userId,
-      scopeParams,
+      { noteId, noteTitle, noteIds, folderIds, selectedNotes, selectedFolders },
       body,
       requestedSessionId,
       message,
       requestHistory,
-      { persistUserMessage: false },
+      options,
     );
-    const generationId = await createChatGeneration({
+    return {
       userId,
       sessionId: scope.sessionId,
       message,
@@ -130,6 +104,13 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       useRag,
       thinkingMode,
       clientDateTime,
+    };
+  };
+
+  if (stream && background) {
+    const chat = await openSession({ persistUserMessage: false });
+    const generationId = await createChatGeneration({
+      ...chat,
       respectPrivacySignal: hasPrivacySignal(request),
     });
     try {
@@ -142,7 +123,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       throw error;
     }
     return NextResponse.json(
-      { generationId, sessionId: scope.sessionId },
+      { generationId, sessionId: chat.sessionId },
       { status: 202 },
     );
   }
@@ -153,8 +134,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     let clientDisconnected = false;
     let streamClosed = false;
     let bytesSent = 0;
-    let lastEvent = "init";
-    let activeSessionId: string | null = null;
 
     // Aborts the in-flight LLM stream when the client goes away, so a dropped
     // inline connection stops billing instead of generating into the void.
@@ -168,7 +147,6 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         chatStreamId,
         elapsedMs: Date.now() - startedAt,
         bytesSent,
-        lastEvent,
         reason:
           reason instanceof Error
             ? reason.message
@@ -207,8 +185,10 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
               },
             };
             const writer = createParagraphSseWriter(sink);
-            let persistInterrupted: ((error: string) => Promise<void>) | null =
-              null;
+            let sessionId: string | null = null;
+            let answer: ChatAnswer | null = null;
+            let saved = false;
+            let streaming = false;
             const heartbeatId = setInterval(() => {
               if (!streamClosed && !clientDisconnected) sendHeartbeat(writer);
             }, 15_000);
@@ -222,353 +202,87 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 thinkingMode,
               });
               sendConnected(writer);
-              lastEvent = "connected";
 
-              const scope = await normalizeScope(
-                userId,
-                scopeParams,
-                body,
-                requestedSessionId,
-                message,
-                requestHistory,
-              );
-              activeSessionId = scope.sessionId;
-
-              const prepared = await prepareChatGeneration({
-                useRag,
-                scopedNoteIds: scope.scopedNoteIds,
-                sessionContext: scope.sessionContext,
-              });
-              const {
-                systemPrompt,
-                sessionMemoryPrompt,
-                uniqueSources,
-                retrieval,
-                initialParts,
-                fallbackReply,
-              } = prepared;
-
-              const {
-                model,
-                llmAvailable,
-                llmCallOptions,
-                canvasMcpClient,
-                maxToolSteps,
-              } = await buildLlmCall({
-                userId,
-                sessionId: scope.sessionId,
-                sessionContext: scope.sessionContext,
-                scopedNoteIds: scope.scopedNoteIds,
-                scopedInputNoteIds: scope.scopedInputNoteIds,
-                history: scope.history,
-                message,
-                systemPrompt,
-                sessionMemoryPrompt,
-                thinkingMode,
-                retrievalEnabled: useRag,
-                clientDateTime,
-              });
-
+              const chat = await openSession();
+              sessionId = chat.sessionId;
+              answer = await startChatAnswer(chat);
+              const { llm, sources, fallback } = answer;
               sendMeta(
                 writer,
-                scope.sessionId,
-                uniqueSources,
-                retrieval,
+                sessionId,
+                sources,
+                answer.retrieval,
                 useRag,
-                llmAvailable,
+                llm.llmAvailable,
               );
-              lastEvent = "meta";
 
-              if (!llmAvailable) {
-                await canvasMcpClient?.close().catch(() => {});
-                sendToken(writer, fallbackReply);
-                await persistMessage(
-                  scope.sessionId,
-                  "assistant",
-                  fallbackReply,
-                  {
-                    parts: [
-                      ...initialParts,
-                      { type: "text", text: fallbackReply },
-                    ],
-                    sources: uniqueSources,
-                  },
-                );
-                sendDone(writer);
-                lastEvent = "done";
-                logger.info("Chat stream completed with fallback response", {
-                  chatStreamId,
-                  sessionId: scope.sessionId,
-                  elapsedMs: Date.now() - startedAt,
-                  bytesSent,
-                  clientDisconnected,
-                });
-                writer.close();
-                return;
-              }
-
-              const t0 = Date.now();
-              let generation = createChatGenerationResult(initialParts);
-              let assistantPersisted = false;
-              let responseMessages: ModelMessage[] = [];
-              const persistAssistant = async (
-                content: string,
-                metadata?: MessageMetadata,
-              ) => {
-                await persistMessage(scope.sessionId, "assistant", content, {
-                  parts: generation.parts,
-                  sources: uniqueSources,
-                  metadata,
-                });
-                assistantPersisted = true;
-              };
-              persistInterrupted = async (message) => {
-                if (assistantPersisted) return;
-                generation = flushChatGenerationText(
-                  closeChatThinkingWindow(generation),
-                );
-                if (!generation.parts.length && !generation.reply.trim())
-                  return;
-                generation = {
-                  ...generation,
-                  parts: [
-                    ...interruptRunningTools(generation.parts),
-                    { type: "error", text: message },
-                  ],
-                };
-                await persistAssistant(
-                  generation.reply,
-                  buildChatGenerationMetadata(generation, {
-                    partial: true,
-                    error: message,
-                  }),
-                );
-              };
-              try {
-                const result = streamText({
-                  model: model!,
-                  abortSignal: inlineAbort.signal,
-                  ...llmCallOptions,
-                });
-                for await (const part of result.fullStream) {
-                  if (
-                    part.type === "text-end" ||
-                    part.type === "reasoning-end" ||
-                    part.type === "finish-step"
-                  )
-                    writer.flushText();
-                  const update = applyChatGenerationEvent(generation, part);
-                  generation = update.result;
-                  if (update.effect.type === "thinking") {
-                    sendThinking(writer, update.effect.text);
-                  } else if (update.effect.type === "text") {
-                    sendToken(writer, update.effect.text);
-                    lastEvent = "token";
-                  } else if (update.effect.type === "tool-call") {
-                    sendToolCall(
-                      writer,
-                      update.effect.toolName,
-                      update.effect.toolCallId,
-                      update.effect.detail,
-                    );
-                    lastEvent = "tool-call";
-                  } else if (update.effect.type === "tool-result") {
-                    sendToolResult(
-                      writer,
-                      update.effect.toolCallId,
-                      update.effect.detail,
-                      update.effect.status,
-                      update.effect.notes,
-                      update.effect.actionId,
-                    );
-                  } else if (update.effect.type === "abort") {
-                    throw new Error("Generation aborted: client disconnected");
-                  } else if (update.effect.type === "error") {
-                    throw update.effect.error instanceof Error
-                      ? update.effect.error
-                      : new Error(String(update.effect.error));
-                  }
-                }
-                responseMessages = (await result.response).messages;
-              } catch (error) {
-                void Metrics.llmError();
-                generation = flushChatGenerationText(
-                  closeChatThinkingWindow(generation),
-                );
-                const interrupted = PersonalAiError.from(error)?.userMessage
-                  ?? "Response interrupted while generating. Partial output was saved.";
-                logger.error("LLM stream interrupted", {
-                  chatStreamId,
-                  error,
-                  model: model!.modelId,
-                  thinkingMode,
-                  stepCount: generation.stepCount,
-                  toolCallCount: generation.toolCallCount,
-                  finishReason: generation.finishReason,
-                  rawFinishReason: generation.rawFinishReason,
-                });
-                await persistInterrupted(interrupted).catch((persistError) => {
-                  logger.error("Failed to persist interrupted LLM stream", {
-                    error: persistError,
-                  });
-                });
-                // persisting the user message marked the session generating;
-                // with nothing (or only a partial) saved it would stay busy
-                await markChatGenerationFailed(scope.sessionId).catch(
-                  (statusError) =>
-                    logger.error("Failed to mark chat generation as failed", {
-                      chatStreamId,
-                      error: statusError,
-                    }),
-                );
-                sendError(writer, interrupted);
-                lastEvent = "error";
-                writer.close();
-                return;
-              } finally {
-                await canvasMcpClient?.close().catch(() => {});
-              }
-
-              let finalization = finalizeChatGenerationResult(
-                generation,
-                maxToolSteps,
-              );
-              generation = finalization.result;
-              if (finalization.kind === "tool-call-limit") {
-                logger.warn("LLM stream hit tool-call limit", {
-                  model: model!.modelId,
-                  thinkingMode,
-                  maxToolSteps,
-                  stepCount: generation.stepCount,
-                  toolCallCount: generation.toolCallCount,
-                });
-                sendToken(writer, finalization.delta);
-                lastEvent = "token";
-                await persistAssistant(
-                  generation.reply,
-                  buildChatGenerationMetadata(generation, {
-                    partial: true,
-                    error: TOOL_CALL_LIMIT_USER_MESSAGE,
-                    toolCallLimitHit: true,
-                  }),
-                );
+              if (!llm.model) {
+                sendToken(writer, fallback.content);
+                await saveAnswer(sessionId, fallback);
+              } else {
+                const t0 = Date.now();
+                streaming = true;
+                const messages = await streamChatAnswer(answer, inlineAbort.signal, writer);
+                if (!messages) throw new Error("Generation aborted: client disconnected");
+                streaming = false;
+                const metadata = await finishChatAnswer(answer, messages, inlineAbort.signal, writer);
                 void Metrics.llmLatency(Date.now() - t0);
-                sendDone(writer);
-                lastEvent = "done";
-                logger.warn("Chat stream completed after tool-call limit", {
-                  chatStreamId,
-                  sessionId: scope.sessionId,
-                  elapsedMs: Date.now() - startedAt,
-                  bytesSent,
-                  clientDisconnected,
-                });
-                writer.close();
-                return;
+                const { reply, parts } = answer.generation;
+                await saveAnswer(sessionId, { content: reply, parts, sources, metadata });
               }
-
-              if (finalization.kind === "invalid") {
-                throw new Error(finalization.error);
-              }
-              if (finalization.kind === "synthesize-final-answer") {
-                logger.warn("LLM stream returned reasoning without an answer", {
-                  chatStreamId,
-                  model: model!.modelId,
-                  thinkingMode,
-                  stepCount: generation.stepCount,
-                  toolCallCount: generation.toolCallCount,
-                });
-                const finalAnswer = await streamFinalAnswer({
-                  model: model!,
-                  abortSignal: inlineAbort.signal,
-                  instructions: llmCallOptions.instructions,
-                  messages: [...llmCallOptions.messages, ...responseMessages],
-                  maxOutputTokens: llmCallOptions.maxOutputTokens,
-                  onTextDelta(text) {
-                    generation = appendChatGenerationText(generation, text);
-                    sendToken(writer, text);
-                    lastEvent = "token";
-                  },
-                });
-                generation = finishChatGenerationStep(
-                  generation,
-                  finalAnswer.finishReason,
-                  finalAnswer.rawFinishReason,
-                );
-                finalization = finalizeChatGenerationResult(
-                  generation,
-                  maxToolSteps,
-                );
-                generation = finalization.result;
-                if (finalization.kind !== "complete") {
-                  throw new Error(
-                    "Model returned no answer after final synthesis",
-                  );
-                }
-                logger.info("Recovered reasoning-only LLM response", {
-                  chatStreamId,
-                  model: model!.modelId,
-                  finishReason: generation.finishReason,
-                  rawFinishReason: generation.rawFinishReason,
-                  replyLength: generation.reply.length,
-                });
-              }
-
-              void Metrics.llmLatency(Date.now() - t0);
-              await persistAssistant(
-                generation.reply,
-                buildChatGenerationMetadata(generation),
-              );
+              saved = true;
               sendDone(writer);
-              lastEvent = "done";
+              const { reply, thinking, stepCount, toolCallCount, finishReason, rawFinishReason } = answer.generation;
               logger.info("Chat stream completed", {
                 chatStreamId,
-                sessionId: scope.sessionId,
+                sessionId,
                 elapsedMs: Date.now() - startedAt,
                 bytesSent,
                 clientDisconnected,
-                replyLength: generation.reply.length,
-                thinkingLength: generation.thinking.length,
-                stepCount: generation.stepCount,
-                toolCallCount: generation.toolCallCount,
-                finishReason: generation.finishReason,
-                rawFinishReason: generation.rawFinishReason,
+                llmAvailable: llm.llmAvailable,
+                replyLength: reply.length,
+                thinkingLength: thinking.length,
+                stepCount,
+                toolCallCount,
+                finishReason,
+                rawFinishReason,
               });
               writer.close();
             } catch (error) {
               void Metrics.llmError();
-              logger.error("LLM stream failed", {
+              logger.error("Chat stream failed", {
                 chatStreamId,
                 error,
-                model: getLlmModel(),
+                model: answer?.llm.model?.modelId ?? getLlmModel(),
                 thinkingMode,
                 elapsedMs: Date.now() - startedAt,
                 bytesSent,
                 clientDisconnected,
-                lastEvent,
+                stepCount: answer?.generation.stepCount,
+                toolCallCount: answer?.generation.toolCallCount,
               });
-              await persistInterrupted?.(
-                "Response interrupted while generating. Partial output was saved.",
-              ).catch((persistError) => {
-                logger.error("Failed to persist interrupted LLM stream", {
-                  error: persistError,
-                });
-              });
-              if (activeSessionId) {
-                await markChatGenerationFailed(activeSessionId).catch(
-                  (statusError) =>
-                    logger.error("Failed to mark chat generation as failed", {
-                      chatStreamId,
-                      error: statusError,
-                    }),
+              const keyFailure = PersonalAiError.from(error)?.userMessage;
+              const interrupted = (streaming && keyFailure) || INTERRUPTED_MESSAGE;
+              if (sessionId) {
+                const failedSession = sessionId;
+                const partial = saved ? null : partialChatAnswer(answer, interrupted);
+                if (partial) {
+                  await saveAnswer(failedSession, partial).catch((persistError) =>
+                    logger.error("Failed to persist interrupted LLM stream", { error: persistError }),
+                  );
+                }
+                // persisting the user message marked the session generating;
+                // with nothing (or only a partial) saved it would stay busy
+                await markChatGenerationFailed(failedSession).catch((statusError) =>
+                  logger.error("Failed to mark chat generation as failed", { chatStreamId, error: statusError }),
                 );
               }
-              sendError(writer, PersonalAiError.from(error)?.userMessage
-                ?? "Failed to generate response");
-              lastEvent = "error";
+              sendError(writer, keyFailure ?? (streaming ? INTERRUPTED_MESSAGE : "Failed to generate response"));
               writer.close();
             } finally {
               writer.dispose();
               clearInterval(heartbeatId);
+              await answer?.llm.canvasMcpClient?.close().catch(() => {});
             }
           })();
         },
@@ -587,150 +301,48 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     );
   }
 
-
-  const scope = await normalizeScope(
-    userId,
-    scopeParams,
-    body,
-    requestedSessionId,
-    message,
-    requestHistory,
-    { persistUserMessage: false },
-  );
-  const userMessageId = await persistMessage(scope.sessionId, "user", message);
+  const chat = await openSession({ persistUserMessage: false });
+  const { sessionId: chatSessionId } = chat;
+  const userMessageId = await persistMessage(chatSessionId, "user", message);
 
   let modelCallStarted = false;
+  let answer: ChatAnswer | null = null;
   try {
-    const {
-      systemPrompt,
-      sessionMemoryPrompt,
-      uniqueSources,
-      retrieval,
-      initialParts,
-      fallbackReply,
-    } = await prepareChatGeneration({
-      useRag,
-      scopedNoteIds: scope.scopedNoteIds,
-      sessionContext: scope.sessionContext,
-    });
-
-    const { model, llmCallOptions, canvasMcpClient, maxToolSteps } =
-      await buildLlmCall({
-        userId,
-        sessionId: scope.sessionId,
-        sessionContext: scope.sessionContext,
-        scopedNoteIds: scope.scopedNoteIds,
-        scopedInputNoteIds: scope.scopedInputNoteIds,
-        history: scope.history,
-        message,
-        systemPrompt,
-        sessionMemoryPrompt,
-        thinkingMode,
-        retrievalEnabled: useRag,
-        clientDateTime,
-      });
-
-    if (!model) {
-      await canvasMcpClient?.close().catch(() => {});
-      await persistMessage(scope.sessionId, "assistant", fallbackReply, {
-        parts: [...initialParts, { type: "text", text: fallbackReply }],
-        sources: uniqueSources,
-      });
+    answer = await startChatAnswer(chat);
+    const { llm, sources, retrieval, fallback } = answer;
+    if (!llm.model) {
+      await saveAnswer(chatSessionId, fallback);
       return NextResponse.json({
-        reply: fallbackReply,
-        sources: uniqueSources,
+        reply: fallback.content,
+        sources,
         retrieval,
         llmAvailable: false,
-        sessionId: scope.sessionId,
+        sessionId: chatSessionId,
       });
     }
 
     modelCallStarted = true;
     const t0 = Date.now();
-    const result = await (async () => {
-      try {
-        // a client that hangs up stops the provider call instead of billing on
-        return await generateText({
-          model,
-          abortSignal: request.signal,
-          ...llmCallOptions,
-        });
-      } finally {
-        await canvasMcpClient?.close().catch(() => {});
-      }
-    })();
-    let generation = buildChatGenerationFromSteps(initialParts, result.steps);
-    let finalization = finalizeChatGenerationResult(generation, maxToolSteps);
-
-    if (finalization.kind === "synthesize-final-answer") {
-      const finalAnswer = await streamFinalAnswer({
-        model,
-        abortSignal: request.signal,
-        instructions: llmCallOptions.instructions,
-        messages: [...llmCallOptions.messages, ...result.response.messages],
-        maxOutputTokens: llmCallOptions.maxOutputTokens,
-        onTextDelta(text) {
-          generation = appendChatGenerationText(generation, text);
-        },
-      });
-      generation = finishChatGenerationStep(
-        generation,
-        finalAnswer.finishReason,
-        finalAnswer.rawFinishReason,
-      );
-      finalization = finalizeChatGenerationResult(generation, maxToolSteps);
-      if (finalization.kind !== "complete") {
-        throw new Error("Model returned no answer after final synthesis");
-      }
-    }
-
-    generation = finalization.result;
+    // a client that hangs up stops the provider call instead of billing on
+    const messages = await generateChatAnswer(answer, request.signal);
+    const metadata = await finishChatAnswer(answer, messages, request.signal);
     void Metrics.llmLatency(Date.now() - t0);
-
-    if (finalization.kind === "invalid") {
-      throw new Error(finalization.error);
-    }
-    if (finalization.kind === "tool-call-limit") {
-      await persistMessage(scope.sessionId, "assistant", generation.reply, {
-        parts: generation.parts,
-        sources: uniqueSources,
-        metadata: buildChatGenerationMetadata(generation, {
-          partial: true,
-          error: TOOL_CALL_LIMIT_USER_MESSAGE,
-          toolCallLimitHit: true,
-        }),
-      });
-      return NextResponse.json({
-        reply: generation.reply,
-        parts: generation.parts,
-        sources: uniqueSources,
-        retrieval,
-        llmAvailable: true,
-        ragAvailable: useRag,
-        sessionId: scope.sessionId,
-        partial: true,
-        error: TOOL_CALL_LIMIT_USER_MESSAGE,
-        toolCallLimitHit: true,
-      });
-    }
-
-    await persistMessage(scope.sessionId, "assistant", generation.reply, {
-      parts: generation.parts,
-      sources: uniqueSources,
-      metadata: buildChatGenerationMetadata(generation),
-    });
+    const { reply, parts, thinking } = answer.generation;
+    await saveAnswer(chatSessionId, { content: reply, parts, sources, metadata });
     return NextResponse.json({
-      reply: generation.reply,
-      parts: generation.parts,
-      thinking: generation.thinking || undefined,
-      sources: uniqueSources,
+      reply,
+      parts,
+      sources,
       retrieval,
       llmAvailable: true,
       ragAvailable: useRag,
-      sessionId: scope.sessionId,
+      sessionId: chatSessionId,
+      ...(metadata.toolCallLimitHit
+        ? { partial: true, error: metadata.error, toolCallLimitHit: true }
+        : { thinking: thinking || undefined }),
     });
   } catch (error) {
-    await markChatGenerationFailed(scope.sessionId, userMessageId).catch(
+    await markChatGenerationFailed(chatSessionId, userMessageId).catch(
       (statusError) =>
         logger.error("Failed to mark chat generation as failed", {
           error: statusError,
@@ -748,5 +360,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     return keyFailure
       ? tracedError(keyFailure.userMessage, keyFailure.statusCode)
       : tracedError("Failed to generate response", 502);
+  } finally {
+    await answer?.llm.canvasMcpClient?.close().catch(() => {});
   }
 });

@@ -124,7 +124,7 @@ export function inferWeek(
   return null;
 }
 
-function cardKind(material: StudyMaterial): FlowCardKind {
+export function cardKind(material: StudyMaterial): FlowCardKind {
   if (!material.isFile) return "note";
   if (
     material.mimeType === "application/pdf" ||
@@ -452,11 +452,7 @@ export function moduleItems(
     };
     // without a teaching calendar, an assignment sits after the latest week of the material it most depends on
     const sources = assignmentSources(card, notes);
-    const attached = sources.filter(
-      (item) =>
-        assignment.noteIds.includes(item.id) ||
-        assignment.noteIds.includes(item.textVersionId ?? ""),
-    );
+    const attached = sources.filter((item) => isAttachedTo(item, assignment.noteIds));
     const weeks = (attached.length ? attached : sources.slice(0, 3))
       .map((item) => item.week)
       .filter((week): week is number => week !== null);
@@ -825,15 +821,19 @@ export function topicTrail(
     );
 }
 
+export function isAttachedTo(item: FlowItem, noteIds: string[] = []): boolean {
+  const copies = item.copies?.map((copy) => copy.noteId) ?? [];
+  return [item.id, item.textVersionId ?? "", ...copies].some((id) => noteIds.includes(id));
+}
+
 /** notes an assignment draws on: its attached files first, then notes covering the topics it names */
 export function assignmentSources(
   assignment: FlowItem,
   items: FlowItem[],
 ): FlowItem[] {
   const named = new Set(coreTopics(assignment));
-  const attached = new Set(assignment.assignment?.noteIds ?? []);
   const score = (item: FlowItem) =>
-    (attached.has(item.id) || attached.has(item.textVersionId ?? "") ? 10 : 0) +
+    (isAttachedTo(item, assignment.assignment?.noteIds) ? 10 : 0) +
     item.tags.filter(
       (tag) => tag.relevance === "core" && named.has(tag.topicId),
     ).length;

@@ -53,14 +53,6 @@ type Task = {
     | { type: "kind" }
     | { type: "label"; label: string };
 };
-type Decision =
-  | {
-      type: "choice";
-      choice: string;
-      probabilities: Record<string, number> | null;
-      confidence: number | null;
-    }
-  | { type: "noul"; noul: number };
 const decisionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("choice"),
@@ -70,6 +62,7 @@ const decisionSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("noul"), noul: z.number() }),
 ]);
+type Decision = z.infer<typeof decisionSchema>;
 const cachedDecisionSchema = z.object({
   answer: decisionSchema,
   raw: z.unknown(),
@@ -681,7 +674,7 @@ export async function classifyStudySource(
     allTasks.filter((task) => !decided.has(task.id)),
   );
   const associations = new Map<string, TopicAssociation>();
-  const kindVotes = new Map<string, number>();
+  let kind: DocumentKind = "other";
   const detectedLabels = new Set<string>();
   const raw = new Map(
     passages.map((passage) => [
@@ -735,11 +728,7 @@ export async function classifyStudySource(
     if (task.target.type === "label" && answer.type === "noul") {
       if (answer.noul >= LABEL_THRESHOLD) detectedLabels.add(task.target.label);
     } else if (task.target.type === "kind" && answer.type === "choice") {
-      kindVotes.set(
-        answer.choice,
-        (kindVotes.get(answer.choice) ?? 0) +
-          (answer.probabilities?.[answer.choice] ?? 1),
-      );
+      kind = documentKinds.find((known) => known === answer.choice) ?? "other";
     } else if (
       task.target.type === "topic" &&
       answer.type === "choice" &&
@@ -784,12 +773,6 @@ export async function classifyStudySource(
       .slice(0, 200)
       .sort((left, right) => left.anchor.start - right.anchor.start);
   }
-  const kind =
-    documentKinds.find(
-      (candidate) =>
-        candidate ===
-        [...kindVotes].sort((left, right) => right[1] - left[1])[0]?.[0],
-    ) ?? "other";
   return classificationSchema.parse({
     kind,
     labels: [...detectedLabels],

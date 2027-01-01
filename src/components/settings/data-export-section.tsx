@@ -2,7 +2,7 @@
 
 import { settingRow } from "@/lib/settings/sections";
 import { userMessage } from "@/lib/user-message";
-import { type ChangeEvent, useState, useEffect } from "react";
+import { type ChangeEvent, useEffect, useReducer, useState } from "react";
 import { toast } from "sonner";
 import CalendarSubscription from "@/components/calendar/calendar-subscription";
 import useI18n from "@/lib/notes/hooks/use-i18n";
@@ -18,33 +18,129 @@ import {
 } from "./settings-utils";
 import VaultImportPreview, { TooLargeFiles } from "./vault-import-preview";
 import { SettingsCard, SettingsCardBody } from "./settings-card";
-import { type PollingJobData, type PreviewFile, type TooLargeFile, usePollingJob } from "@/lib/hooks/use-polling-job";
+import {
+  pollingJobSchema,
+  type PollingJobData,
+  type PreviewFile,
+  type TooLargeFile,
+  usePollingJob,
+} from "@/lib/hooks/use-polling-job";
 
-type ExportStatus = "uploading" | "processing" | "complete" | "failed" | "cancelled";
-type ImportStatus = ExportStatus | "checking" | "ready";
-type Progress = { completed: number; total: number; percent?: number };
+type JobStatus = "uploading" | "checking" | "ready" | "processing" | "complete" | "failed" | "cancelled";
+type Progress = NonNullable<PollingJobData["progress"]>;
+type VaultJob = {
+  status: JobStatus | null;
+  jobId: string | null;
+  progress: Progress | null;
+  error: string | null;
+  cancelRequested: boolean;
+};
+
+const idleJob: VaultJob = { status: null, jobId: null, progress: null, error: null, cancelRequested: false };
+const mergeJob = (job: VaultJob, changes: Partial<VaultJob>): VaultJob => ({ ...job, ...changes });
+const isRunning = (status?: string) => status === "queued" || status === "processing";
+
+async function requestVault(url: string, init: RequestInit, failure: string): Promise<Response> {
+  const response = await fetch(url, init);
+  if (!response.ok) throw new Error(await readResponseError(response, failure));
+  return response;
+}
+
+const postJson = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+function uploadZip(url: string, file: File, size: number, onPercent: (percent: number) => void, failure: string) {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url, true);
+    xhr.setRequestHeader("Content-Type", "application/zip");
+    xhr.setRequestHeader("x-amz-meta-expected-size", String(size));
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable) onPercent(Math.round((evt.loaded / evt.total) * 100));
+    };
+    xhr.onload = () => (xhr.status < 400 ? resolve() : reject(new Error(failure)));
+    xhr.onerror = () => reject(new Error(failure));
+    xhr.send(file);
+  });
+}
+
+function JobProgress({ text, label, progress }: { text: string; label: string; progress: Progress | null }) {
+  const counted = progress !== null && progress.total > 0;
+  return (
+    <div className="mb-4">
+      <div className="flex items-center justify-between text-sm text-text-secondary mb-1">
+        <span>{text}</span>
+        {progress?.percent != null && <span>{progress.percent}%</span>}
+      </div>
+      <div
+        className="w-full bg-subtle rounded-full h-2"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-label={label}
+        aria-valuemax={counted ? progress.total : 100}
+        aria-valuenow={counted ? progress.completed : (progress?.percent ?? 0)}
+      >
+        <div
+          className="bg-accent h-2 rounded-full w-full origin-left transition-[scale] duration-150 ease-out rtl:origin-right"
+          style={{ scale: `${(progress?.percent ?? 0) / 100} 1` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function CancelJobButton({ requested, onClick }: { requested: boolean; onClick: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={requested}
+      className={cn(secondaryBtnClass, requested ? "opacity-50 cursor-not-allowed" : "")}
+    >
+      {requested ? t("Cancelling...") : t("Cancel")}
+    </button>
+  );
+}
 
 export default function DataExportSection() {
   const { t } = useI18n();
 
-  const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
+  const [importJob, patchImport] = useReducer(mergeJob, idleJob);
+  const [exportJob, patchExport] = useReducer(mergeJob, idleJob);
   const [importPreview, setImportPreview] = useState<PreviewFile[]>([]);
   const [importTooLarge, setImportTooLarge] = useState<TooLargeFile[]>([]);
   const [importCanUndo, setImportCanUndo] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
-  const [importProgress, setImportProgress] = useState<Progress | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importJobId, setImportJobId] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [importCancelRequested, setImportCancelRequested] = useState(false);
-  const [exportStatus, setExportStatus] = useState<ExportStatus | null>(null);
-  const [exportJobId, setExportJobId] = useState<string | null>(null);
   const [exportDownloadUrl, setExportDownloadUrl] = useState<string | null>(null);
-  const [exportProgress, setExportProgress] = useState<Progress | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const [exportCancelRequested, setExportCancelRequested] = useState(false);
   const [jobsUnavailable, setJobsUnavailable] = useState(false);
   const [jobsAttempt, setJobsAttempt] = useState(0);
+
+  // a job that is already running answers 409, and confirming replaces it
+  async function startJob(
+    patch: (changes: Partial<VaultJob>) => void,
+    post: (force: boolean) => Promise<Response>,
+    { question, failure }: { question: string; failure: string },
+  ): Promise<string | null> {
+    let response = await post(false);
+    while (response.status === 409) {
+      patch({ status: null });
+      if (!confirm(question)) return null;
+      response = await post(true);
+    }
+    if (!response.ok) throw new Error(await readResponseError(response, failure));
+    const { jobId } = await response.json();
+    return jobId;
+  }
+
+  function failJob(patch: (changes: Partial<VaultJob>) => void, error: unknown, fallback: string) {
+    const message = userMessage(error, fallback);
+    patch({ status: "failed", error: message });
+    toast.error(message);
+  }
 
   async function handleVaultImport(e: ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
@@ -57,84 +153,40 @@ export default function DataExportSection() {
     }
 
     const run = async () => {
-      setImportStatus("uploading");
+      patchImport({ status: "uploading", progress: null, error: null });
       setImportTooLarge([]);
       setImportCanUndo(false);
-      setImportProgress(null);
-      setUploadProgress(0);
-      setImportError(null);
 
-      const presignRes = await fetch("/api/vault/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: file.name, contentLength: file.size }),
-      });
-      if (!presignRes.ok) {
-        throw new Error(
-          await readResponseError(presignRes, t("Failed to get upload URL")),
-        );
-      }
-      const { uploadUrl, s3Key, contentLength } = await presignRes.json();
+      const presigned = await requestVault(
+        "/api/vault/import",
+        postJson({ filename: file.name, contentLength: file.size }),
+        t("Failed to get upload URL"),
+      );
+      const { uploadUrl, s3Key, contentLength } = await presigned.json();
+      await uploadZip(
+        uploadUrl,
+        file,
+        contentLength,
+        (percent) => patchImport({ progress: { completed: percent, total: 100, percent } }),
+        t("Upload failed"),
+      );
 
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("PUT", uploadUrl, true);
-        xhr.setRequestHeader("Content-Type", "application/zip");
-        xhr.setRequestHeader("x-amz-meta-expected-size", String(contentLength));
-        xhr.upload.onprogress = (evt) => {
-          if (evt.lengthComputable) {
-            setUploadProgress(Math.round((evt.loaded / evt.total) * 100));
-          }
-        };
-        xhr.onload = () =>
-          xhr.status < 400
-            ? resolve()
-            : reject(new Error(t("Upload failed")));
-        xhr.onerror = () => reject(new Error(t("Upload failed")));
-        xhr.send(file);
-      });
-
-      setImportStatus("checking");
-      setUploadProgress(100);
-
-      async function startImport(force = false) {
-        const startRes = await fetch("/api/vault/import/start", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(force ? { s3Key, force: true } : { s3Key }),
-        });
-
-        if (startRes.status === 409) {
-          setImportStatus(null);
-          const ok = confirm(
-            t("An import is already in progress. Cancel it and start a new one?"),
-          );
-          if (!ok) return null;
-          return startImport(true);
-        }
-
-        if (!startRes.ok) {
-          throw new Error(
-            await readResponseError(startRes, t("Failed to start import")),
-          );
-        }
-        return startRes.json();
-      }
-
-      const result = await startImport();
-      if (!result) return;
-      const { jobId } = result;
+      patchImport({ status: "checking", progress: null });
+      const jobId = await startJob(
+        patchImport,
+        (force) => fetch("/api/vault/import/start", postJson(force ? { s3Key, force } : { s3Key })),
+        {
+          question: t("An import is already in progress. Cancel it and start a new one?"),
+          failure: t("Failed to start import"),
+        },
+      );
       // a confirmed replacement went through the 409 branch, which cleared the status
-      setImportStatus("checking");
-      setImportJobId(jobId);
+      if (jobId) patchImport({ status: "checking", jobId });
     };
     await run()
       .catch((err: unknown) => {
         console.error("Vault import failed:", err);
-        setImportStatus("failed");
-        const message = userMessage(err, t("Import failed"));
-        setImportError(message);
-        toast.error(message);
+        failJob(patchImport, err, t("Import failed"));
       })
       .finally(() => {
         input.value = "";
@@ -142,246 +194,174 @@ export default function DataExportSection() {
   }
 
   async function handleVaultExport() {
-    // a running export answers 409; confirming replaces it with a forced export
     const run = async () => {
-      let force = false;
-      while (true) {
-        setExportStatus("processing");
-        setExportDownloadUrl(null);
-        setExportError(null);
-
-        const url = force ? "/api/vault/export?force=true" : "/api/vault/export";
-        const res = await fetch(url, { method: "POST" });
-
-        if (res.status === 409) {
-          setExportStatus(null);
-          await res.json();
-          const ok = confirm(
-            t("An export is already in progress. Cancel it and start a new one?"),
-          );
-          if (!ok) return;
-          force = true;
-          continue;
-        }
-
-        if (!res.ok) {
-          throw new Error(
-            await readResponseError(res, t("Failed to start export")),
-          );
-        }
-        const { jobId } = await res.json();
-        setExportJobId(jobId);
-
-        toast.success(t("Export started! We'll notify you when it's ready."));
-        return;
-      }
+      const jobId = await startJob(
+        patchExport,
+        (force) => {
+          patchExport({ status: "processing", error: null });
+          setExportDownloadUrl(null);
+          return fetch(force ? "/api/vault/export?force=true" : "/api/vault/export", { method: "POST" });
+        },
+        {
+          question: t("An export is already in progress. Cancel it and start a new one?"),
+          failure: t("Failed to start export"),
+        },
+      );
+      if (!jobId) return;
+      patchExport({ jobId });
+      toast.success(t("Export started! We'll notify you when it's ready."));
     };
-    await run()
-      .catch((err: unknown) => {
-        console.error("Vault export failed:", err);
-        setExportStatus("failed");
-        const message = userMessage(err, t("Export failed"));
-        setExportError(message);
-        toast.error(message);
-      });
+    await run().catch((err: unknown) => {
+      console.error("Vault export failed:", err);
+      failJob(patchExport, err, t("Export failed"));
+    });
   }
 
-  async function cancelVaultJob(jobId: string) {
-    const response = await fetch(`/api/vault/jobs/${jobId}/cancel`, {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      throw new Error("cancel failed");
-    }
+  async function runImportAction(action: string, failure: string, done: (response: Response) => Promise<void> | void) {
+    setImportBusy(true);
+    await requestVault(`/api/vault/jobs/${importJob.jobId}/${action}`, { method: "POST" }, failure)
+      .then(done)
+      .catch((err: unknown) => toast.error(err instanceof Error ? err.message : failure))
+      .finally(() => setImportBusy(false));
   }
 
   async function handleConfirmImport() {
-    if (!importJobId) return;
-    setImportBusy(true);
-    const run = async () => {
-      const response = await fetch(`/api/vault/jobs/${importJobId}/confirm`, { method: "POST" });
-      if (!response.ok) throw new Error(await readResponseError(response, t("Failed to start import")));
-      setImportError(null);
-      setImportProgress(null);
-      setImportStatus("processing");
+    if (!importJob.jobId) return;
+    await runImportAction("confirm", t("Failed to start import"), () => {
+      patchImport({ status: "processing", progress: null, error: null });
       toast.success(t("Import started! Processing your vault..."));
-    };
-    await run()
-      .catch((err: unknown) => {
-        toast.error(err instanceof Error ? err.message : t("Failed to start import"));
-      })
-      .finally(() => setImportBusy(false));
-  }
-
-  async function handleDismissPreview() {
-    if (!importJobId) return;
-    setImportBusy(true);
-    await cancelVaultJob(importJobId)
-      .then(() => {
-        setImportStatus(null);
-        setImportError(null);
-        // brings back the undo button of the import before this one
-        setJobsAttempt((value) => value + 1);
-      })
-      .catch(() => toast.error(t("Failed to cancel import")))
-      .finally(() => setImportBusy(false));
+    });
   }
 
   async function handleUndoImport() {
-    if (!importJobId) return;
+    if (!importJob.jobId) return;
     if (!confirm(t("Move everything this import added to Trash? Files you have edited stay."))) return;
-    setImportBusy(true);
-    const run = async () => {
-      const response = await fetch(`/api/vault/jobs/${importJobId}/undo`, { method: "POST" });
-      if (!response.ok) throw new Error(await readResponseError(response, t("Couldn't undo the import")));
+    await runImportAction("undo", t("Couldn't undo the import"), async (response) => {
       const { removed, kept } = await response.json();
       setImportCanUndo(false);
-      setImportStatus(null);
-      setImportError(null);
+      patchImport({ status: null, error: null });
       toast.success(t("Import undone. Moved to Trash: {removed}. Kept: {kept}.", { removed, kept }));
-    };
-    await run()
-      .catch((err: unknown) => {
-        toast.error(err instanceof Error ? err.message : t("Couldn't undo the import"));
+    });
+  }
+
+  function cancelJob(jobId: string, failure: string) {
+    return requestVault(`/api/vault/jobs/${jobId}/cancel`, { method: "DELETE" }, failure);
+  }
+
+  async function handleDismissPreview() {
+    if (!importJob.jobId) return;
+    const failure = t("Failed to cancel import");
+    setImportBusy(true);
+    await cancelJob(importJob.jobId, failure)
+      .then(() => {
+        patchImport({ status: null, error: null });
+        // brings back the undo button of the import before this one
+        setJobsAttempt((value) => value + 1);
       })
+      .catch(() => toast.error(failure))
       .finally(() => setImportBusy(false));
   }
 
-  async function handleCancelImport() {
-    if (!importJobId) return;
-    if (!confirm(t("Stop this import? Files processed so far will remain."))) return;
-    setImportCancelRequested(true);
-    const run = async () => {
-      await cancelVaultJob(importJobId);
-      toast.info(t("Import cancellation requested. Stopping after current file..."));
-    };
-    await run()
+  async function handleStop(
+    { jobId }: VaultJob,
+    patch: (changes: Partial<VaultJob>) => void,
+    { question, requested, failure }: { question: string; requested: string; failure: string },
+  ) {
+    if (!jobId || !confirm(question)) return;
+    patch({ cancelRequested: true });
+    await cancelJob(jobId, failure)
+      .then(() => toast.info(requested))
       .catch(() => {
-        setImportCancelRequested(false);
-        toast.error(t("Failed to cancel import"));
+        patch({ cancelRequested: false });
+        toast.error(failure);
       });
   }
 
-  async function handleCancelExport() {
-    if (!exportJobId) return;
-    if (!confirm(t("Stop this export?"))) return;
-    setExportCancelRequested(true);
-    const run = async () => {
-      await cancelVaultJob(exportJobId);
-      toast.info(t("Export cancellation requested. Stopping after current file..."));
-    };
-    await run()
-      .catch(() => {
-        setExportCancelRequested(false);
-        toast.error(t("Failed to cancel export"));
-      });
-  }
-
-  const importWorking = importStatus === "uploading" || importStatus === "checking" || importStatus === "processing";
-
-  const importPollingActive =
-    !!importJobId && (importStatus === "checking" || importStatus === "processing");
-
-  const handleImportPollData = (data: PollingJobData) => {
-    const { job, progress } = data;
+  function followJob(
+    { job, progress }: PollingJobData,
+    patch: (changes: Partial<VaultJob>) => void,
+    words: { complete: string; cancelled: string; failed: string },
+  ): boolean {
+    // the job row is gone (Clear Vault deletes it), so there is nothing left to watch
     if (!job) {
-      // the job row is gone (Clear Vault deletes it), so there is nothing left to watch
-      setImportStatus(null);
-      setImportCancelRequested(false);
-      return true;
-    }
-    setImportCanUndo(Boolean(data.canUndo));
-    setImportTooLarge(data.tooLarge ?? []);
-    if (job.status === "ready") {
-      setImportStatus("ready");
-      setImportPreview(data.preview ?? []);
-      setImportError(job.error || null);
-      return true;
-    }
-    if (job.status === "complete") {
-      setImportStatus("complete");
-      setImportError(job.error || null);
-      if (progress) setImportProgress(progress);
-      setImportCancelRequested(false);
-      toast.success(t("Vault import complete!"));
-      return true;
-    }
-    if (job.status === "cancelled") {
-      setImportStatus("cancelled");
-      if (progress) setImportProgress(progress);
-      setImportCancelRequested(false);
-      toast.info(t("Import cancelled."));
+      patch({ status: null, cancelRequested: false });
       return true;
     }
     if (job.status === "failed") {
-      setImportStatus("failed");
-      setImportCancelRequested(false);
-      const message = job.error || t("Import failed");
-      setImportError(message);
-      toast.error(message);
+      const error = job.error || words.failed;
+      patch({ status: "failed", error, cancelRequested: false });
+      toast.error(error);
       return true;
     }
-    if (progress) {
-      setImportProgress(progress);
+    if (progress) patch({ progress });
+    if (job.status === "complete") {
+      patch({ status: "complete", error: job.error || null, cancelRequested: false });
+      toast.success(words.complete);
+      return true;
+    }
+    if (job.status === "cancelled") {
+      patch({ status: "cancelled", cancelRequested: false });
+      toast.info(words.cancelled);
+      return true;
     }
     return false;
-  };
+  }
+
+  const importStatus = importJob.status;
+  const exportStatus = exportJob.status;
+  const importStoppable = importStatus === "checking" || importStatus === "processing";
+  const importWorking = importStatus === "uploading" || importStoppable;
+
+  function showPreview({ job, preview }: PollingJobData) {
+    patchImport({ status: "ready", error: job?.error || null });
+    setImportPreview(preview ?? []);
+  }
 
   usePollingJob({
     url: "/api/vault/status?type=vault-import",
     interval: 3000,
-    enabled: importPollingActive,
-    onData: handleImportPollData,
+    enabled: !!importJob.jobId && importStoppable,
+    onData: (data) => {
+      if (data.job) {
+        setImportCanUndo(Boolean(data.canUndo));
+        setImportTooLarge(data.tooLarge ?? []);
+      }
+      if (data.job?.status === "ready") {
+        showPreview(data);
+        return true;
+      }
+      return followJob(data, patchImport, {
+        complete: t("Vault import complete!"),
+        cancelled: t("Import cancelled."),
+        failed: t("Import failed"),
+      });
+    },
   });
-
-  const exportPollingActive =
-    !!exportJobId &&
-    exportStatus !== "complete" &&
-    exportStatus !== "failed" &&
-    exportStatus !== "cancelled";
-
-  const handleExportPollData = (data: PollingJobData) => {
-    const { job, downloadUrl, progress } = data;
-    if (!job) {
-      setExportStatus(null);
-      setExportCancelRequested(false);
-      return true;
-    }
-    if (job.status === "complete") {
-      // no link means the archive already expired, so there is nothing to offer
-      setExportStatus(downloadUrl ? "complete" : null);
-      setExportDownloadUrl(downloadUrl ?? null);
-      if (progress) setExportProgress(progress);
-      setExportCancelRequested(false);
-      if (downloadUrl) toast.success(t("Vault export ready!"));
-      return true;
-    }
-    if (job.status === "cancelled") {
-      setExportStatus("cancelled");
-      if (progress) setExportProgress(progress);
-      setExportCancelRequested(false);
-      toast.info(t("Export cancelled."));
-      return true;
-    }
-    if (job.status === "failed") {
-      setExportStatus("failed");
-      setExportCancelRequested(false);
-      const message = job.error || t("Export failed");
-      setExportError(message);
-      toast.error(message);
-      return true;
-    }
-    if (progress) {
-      setExportProgress(progress);
-    }
-    return false;
-  };
 
   usePollingJob({
     url: "/api/vault/status?type=vault-export",
     interval: 3000,
-    enabled: exportPollingActive,
-    onData: handleExportPollData,
+    enabled:
+      !!exportJob.jobId &&
+      exportStatus !== "complete" &&
+      exportStatus !== "failed" &&
+      exportStatus !== "cancelled",
+    onData: (data) => {
+      if (!data.job) patchExport({ jobId: null });
+      if (data.job?.status === "complete") {
+        setExportDownloadUrl(data.downloadUrl ?? null);
+        // no link means the archive already expired, so there is nothing to offer
+        if (!data.downloadUrl) {
+          patchExport({ status: null, jobId: null, cancelRequested: false, ...(data.progress && { progress: data.progress }) });
+          return true;
+        }
+      }
+      return followJob(data, patchExport, {
+        complete: t("Vault export ready!"),
+        cancelled: t("Export cancelled."),
+        failed: t("Export failed"),
+      });
+    },
   });
 
   useEffect(() => {
@@ -396,39 +376,29 @@ export default function DataExportSection() {
         if (cancelled) return;
         if (!importRes.ok || !exportRes.ok) setJobsUnavailable(true);
         if (importRes.ok) {
-          const { job, progress, preview, tooLarge, canUndo } = await importRes.json();
-          if (job) setImportJobId(job.jobId);
+          const data = pollingJobSchema.parse(await importRes.json());
+          const { job, progress = null, tooLarge = [], canUndo } = data;
+          if (job) patchImport({ jobId: job.jobId ?? null });
           setImportCanUndo(Boolean(canUndo));
-          setImportTooLarge(tooLarge ?? []);
+          setImportTooLarge(tooLarge);
           if (job?.status === "ready") {
-            setImportStatus("ready");
-            setImportPreview(preview ?? []);
-            setImportError(job.error || null);
-          } else if (job && ["queued", "processing"].includes(job.status)) {
-            setImportStatus("processing");
-            setImportProgress(progress ?? null);
-            setImportCancelRequested(Boolean(job.cancelRequested));
+            showPreview(data);
+          } else if (isRunning(job?.status)) {
+            patchImport({ status: "processing", progress, cancelRequested: Boolean(job?.cancelRequested) });
             // an old successful import isn't news, so only a failure or files left out are restored
-          } else if (job?.status === "failed" || (job?.status === "complete" && (job.error || tooLarge?.length))) {
-            setImportStatus(job.status);
-            setImportError(job.error || null);
-            setImportProgress(progress ?? null);
+          } else if (job?.status === "failed" || (job?.status === "complete" && (job.error || tooLarge.length))) {
+            patchImport({ status: job.status, error: job.error || null, progress });
           }
         }
         if (exportRes.ok) {
-          const { job, downloadUrl, progress } = await exportRes.json();
-          if (job && ["queued", "processing"].includes(job.status)) {
-            setExportStatus("processing");
-            setExportJobId(job.jobId);
-            setExportProgress(progress ?? null);
-            setExportCancelRequested(Boolean(job.cancelRequested));
+          const { job, downloadUrl, progress = null } = pollingJobSchema.parse(await exportRes.json());
+          if (job && isRunning(job.status)) {
+            patchExport({ status: "processing", jobId: job.jobId ?? null, progress, cancelRequested: Boolean(job.cancelRequested) });
           } else if (job?.status === "complete" && downloadUrl) {
-            setExportStatus("complete");
+            patchExport({ status: "complete", progress });
             setExportDownloadUrl(downloadUrl);
-            setExportProgress(progress ?? null);
           } else if (job?.status === "failed") {
-            setExportStatus("failed");
-            setExportError(job.error || null);
+            patchExport({ status: "failed", error: job.error || null });
           }
         }
       };
@@ -473,25 +443,11 @@ export default function DataExportSection() {
             </p>
 
             {importStatus === "uploading" && (
-              <div className="mb-4">
-                <div className="flex items-center justify-between text-sm text-text-secondary mb-1">
-                  <span>{t("Uploading...")}</span>
-                  <span>{uploadProgress}%</span>
-                </div>
-                <div
-                  className="w-full bg-subtle rounded-full h-2"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={uploadProgress}
-                  aria-label={t("Uploading...")}
-                >
-                  <div
-                    className="bg-accent h-2 rounded-full w-full origin-left transition-[scale] duration-150 ease-out rtl:origin-right"
-                    style={{ scale: `${uploadProgress / 100} 1` }}
-                  />
-                </div>
-              </div>
+              <JobProgress
+                text={t("Uploading...")}
+                label={t("Uploading...")}
+                progress={importJob.progress ?? { completed: 0, total: 100, percent: 0 }}
+              />
             )}
 
             {importStatus === "checking" && (
@@ -509,54 +465,34 @@ export default function DataExportSection() {
             )}
 
             {importStatus === "processing" && (
-              <div className="mb-4">
-                <div className="flex items-center justify-between text-sm text-text-secondary mb-1">
-                  <span>
-                    {importProgress
-                      ? importProgress.total > 0
-                        ? `${t("Processing")} ${importProgress.completed}/${importProgress.total} ${t("files")}...`
-                        : `${t("Processing")} ${importProgress.completed} ${t("files")}...`
-                      : t("Processing...")}
-                  </span>
-                  {importProgress?.percent != null && (
-                    <span>{importProgress.percent}%</span>
-                  )}
-                </div>
-                <div
-                  className="w-full bg-subtle rounded-full h-2"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-label={t("Processing...")}
-                  aria-valuemax={importProgress && importProgress.total > 0 ? importProgress.total : 100}
-                  aria-valuenow={importProgress ? (importProgress.total > 0 ? importProgress.completed : (importProgress.percent ?? 0)) : 0}
-                >
-                  <div
-                    className="bg-accent h-2 rounded-full w-full origin-left transition-[scale] duration-150 ease-out rtl:origin-right"
-                    style={{
-                      scale: `${(importProgress?.percent ?? 0) / 100} 1`,
-                    }}
-                  />
-                </div>
-              </div>
+              <JobProgress
+                text={
+                  importJob.progress
+                    ? `${t("Processing")} ${importJob.progress.completed}${importJob.progress.total > 0 ? `/${importJob.progress.total}` : ""} ${t("files")}...`
+                    : t("Processing...")
+                }
+                label={t("Processing...")}
+                progress={importJob.progress}
+              />
             )}
 
             {importStatus === "complete" && (
               <div role="status" className={`mb-4 ${successNoticeClass}`}>
                 {t("Import complete!")}
-                {importProgress &&
-                  ` ${t("Files processed: {count}", { count: importProgress.completed })}`}
+                {importJob.progress &&
+                  ` ${t("Files processed: {count}", { count: importJob.progress.completed })}`}
               </div>
             )}
 
-            {(importStatus === "complete" || importStatus === "ready") && importError && (
+            {(importStatus === "complete" || importStatus === "ready") && importJob.error && (
               <div role="alert" className={`mb-4 break-words ${warningNoticeClass}`}>
-                {importError}
+                {importJob.error}
               </div>
             )}
 
             {importStatus === "failed" && (
               <div role="alert" className={`mb-4 ${errorNoticeClass}`}>
-                {importError || t("Import failed. Please try again.")}
+                {importJob.error || t("Import failed. Please try again.")}
               </div>
             )}
 
@@ -569,9 +505,7 @@ export default function DataExportSection() {
                 type="file"
                 accept=".zip"
                 onChange={handleVaultImport}
-                disabled={
-                  importWorking
-                }
+                disabled={importWorking}
                 // sr-only rather than hidden keeps the input in the tab order
                 className="peer sr-only"
                 id="vault-import-file"
@@ -602,18 +536,17 @@ export default function DataExportSection() {
                   {t("Undo this import")}
                 </button>
               )}
-              {(importStatus === "processing" || importStatus === "checking") && (
-                <button
-                  type="button"
-                  onClick={handleCancelImport}
-                  disabled={importCancelRequested}
-                  className={cn(
-                    secondaryBtnClass,
-                    importCancelRequested ? "opacity-50 cursor-not-allowed" : "",
-                  )}
-                >
-                  {importCancelRequested ? t("Cancelling...") : t("Cancel")}
-                </button>
+              {importStoppable && (
+                <CancelJobButton
+                  requested={importJob.cancelRequested}
+                  onClick={() =>
+                    void handleStop(importJob, patchImport, {
+                      question: t("Stop this import? Files processed so far will remain."),
+                      requested: t("Import cancellation requested. Stopping after current file..."),
+                      failure: t("Failed to cancel import"),
+                    })
+                  }
+                />
               )}
             </div>
           </div>
@@ -627,33 +560,15 @@ export default function DataExportSection() {
             </p>
 
             {exportStatus === "processing" && (
-              <div className="mb-4">
-                <div className="flex items-center justify-between text-sm text-text-secondary mb-1">
-                  <span>
-                    {exportProgress
-                      ? `${t("Exporting")} ${exportProgress.completed}/${exportProgress.total} ${t("files")}...`
-                      : t("Generating export... This may take a few minutes.")}
-                  </span>
-                  {exportProgress?.percent != null && (
-                    <span>{exportProgress.percent}%</span>
-                  )}
-                </div>
-                <div
-                  className="w-full bg-subtle rounded-full h-2"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-label={t("Exporting")}
-                  aria-valuemax={exportProgress && exportProgress.total > 0 ? exportProgress.total : 100}
-                  aria-valuenow={exportProgress ? (exportProgress.total > 0 ? exportProgress.completed : (exportProgress.percent ?? 0)) : 0}
-                >
-                  <div
-                    className="bg-accent h-2 rounded-full w-full origin-left transition-[scale] duration-150 ease-out rtl:origin-right"
-                    style={{
-                      scale: `${(exportProgress?.percent ?? 0) / 100} 1`,
-                    }}
-                  />
-                </div>
-              </div>
+              <JobProgress
+                text={
+                  exportJob.progress
+                    ? `${t("Exporting")} ${exportJob.progress.completed}/${exportJob.progress.total} ${t("files")}...`
+                    : t("Generating export... This may take a few minutes.")
+                }
+                label={t("Exporting")}
+                progress={exportJob.progress}
+              />
             )}
 
             {exportStatus === "complete" && exportDownloadUrl && (
@@ -676,7 +591,7 @@ export default function DataExportSection() {
 
             {exportStatus === "failed" && (
               <div className={`mb-4 ${errorNoticeClass}`}>
-                {exportError || t("Export failed. Please try again.")}
+                {exportJob.error || t("Export failed. Please try again.")}
               </div>
             )}
 
@@ -697,17 +612,16 @@ export default function DataExportSection() {
                   : t("Export vault")}
               </button>
               {exportStatus === "processing" && (
-                <button
-                  type="button"
-                  onClick={handleCancelExport}
-                  disabled={exportCancelRequested}
-                  className={cn(
-                    secondaryBtnClass,
-                    exportCancelRequested ? "opacity-50 cursor-not-allowed" : "",
-                  )}
-                >
-                  {exportCancelRequested ? t("Cancelling...") : t("Cancel")}
-                </button>
+                <CancelJobButton
+                  requested={exportJob.cancelRequested}
+                  onClick={() =>
+                    void handleStop(exportJob, patchExport, {
+                      question: t("Stop this export?"),
+                      requested: t("Export cancellation requested. Stopping after current file..."),
+                      failure: t("Failed to cancel export"),
+                    })
+                  }
+                />
               )}
             </div>
           </div>

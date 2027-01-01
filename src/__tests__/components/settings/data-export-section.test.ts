@@ -298,6 +298,37 @@ describe("DataExportSection", () => {
     }
   });
 
+  it("follows a second export after the first ended without a download link", async () => {
+    vi.useFakeTimers();
+    let exports = 0;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") return jsonResponse({ jobId: `export-${++exports}` });
+      if (!requestUrl(input).endsWith("vault-export") || exports === 0) return jsonResponse({});
+      return jsonResponse({
+        job: { jobId: `export-${exports}`, status: "complete" },
+        downloadUrl: exports === 2 ? "https://storage.example/vault.zip" : undefined,
+      });
+    });
+
+    try {
+      await act(async () => {
+        render(React.createElement(DataExportSection));
+      });
+      for (let run = 0; run < 2; run++) {
+        expect(screen.queryByText("Export ready!")).toBeNull();
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: "Export vault" }));
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(3000);
+        });
+      }
+      expect(screen.getByText("Export ready!")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("imports only after the preview is confirmed", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
       requestUrl(input) === "/api/vault/status?type=vault-import"

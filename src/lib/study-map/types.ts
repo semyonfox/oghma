@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { canvasIdForBigintColumn } from "@/lib/canvas/id";
-import type { Assignment } from "@/lib/notes/state/assignments";
 
 export const documentKinds = [
   "notes",
@@ -124,6 +123,18 @@ export function settleAssociations<T extends TopicAssociation>(
   });
 }
 
+export const storedAssociationsSchema = z
+  .array(topicAssociationSchema)
+  .max(80)
+  .transform(settleAssociations);
+export const storedLabelsSchema = z.array(z.string().max(60)).max(20);
+export const materialStatusSchema = z.enum([
+  "unclassified",
+  "classified",
+  "stale",
+  "failed",
+]);
+
 export const materialOverridesSchema = z.object({
   kind: documentKindSchema.optional(),
   labels: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
@@ -148,47 +159,6 @@ export const classificationSchema = z.object({
   rawDecisions: z.array(z.unknown()).max(500),
 });
 export type ClassificationResult = z.infer<typeof classificationSchema>;
-
-export interface MaterialReference {
-  id: string;
-  title: string;
-  kind: "note" | "file" | "embedded";
-  /** how the reference was found; map snapshots include it, search results do not */
-  relation?: "embedded" | "extraction" | "attachment";
-}
-
-export interface StudyMaterial {
-  noteId: string;
-  mapId: string;
-  title: string;
-  excerpt: string;
-  kind: DocumentKind;
-  labels: string[];
-  associations: TopicAssociation[];
-  overrides: MaterialOverrides;
-  status: "unclassified" | "classified" | "stale" | "failed";
-  sourceHash: string;
-  currentHash: string;
-  taxonomyVersion: number;
-  updatedAt: string;
-  taxonomyEvidenceStale?: boolean;
-  classifiedAt: string | null;
-  isFile: boolean;
-  mimeType: string | null;
-  references: MaterialReference[];
-  /** parent folder title, used to infer the teaching week */
-  folder: string | null;
-  createdAt: string;
-  /** arrived through a Canvas import rather than being written in OghmaNotes */
-  imported: boolean;
-  /** sha-256 of the file bytes where the import recorded one. the only proof two files are the same */
-  contentHash?: string | null;
-}
-
-/** an existing assignment row for the map's Canvas course, plus map materials imported from its Canvas files */
-export interface StudyAssignment extends Assignment {
-  noteIds: string[];
-}
 
 const cardReference = z
   .string()
@@ -270,60 +240,124 @@ export type ExamQuestion = z.infer<typeof examQuestionSchema>;
 export type ExamSection = z.infer<typeof examSectionSchema>;
 export type ExamStructure = z.infer<typeof examStructureSchema>;
 
-export interface StudyPaper {
-  noteId: string;
-  title: string;
-  sourceHash: string;
-  currentHash: string;
-  taxonomyVersion: number;
-  reviewed: boolean;
-  structure: ExamStructure;
-}
+export const studyJobKindSchema = z.enum(["taxonomy", "classify", "paper"]);
+export type StudyJobKind = z.infer<typeof studyJobKindSchema>;
 
-const studyJobKinds = ["taxonomy", "classify", "paper"] as const;
-export type StudyJobKind = (typeof studyJobKinds)[number];
-export interface StudyJob {
-  id: string;
-  kind: StudyJobKind;
-  noteId: string | null;
-  state: "pending" | "running" | "completed" | "failed";
-  error: string | null;
-  createdAt: string;
-}
-
-export interface StudyMapSummary {
-  id: string;
-  name: string;
-  academicYear: string;
-  topicCount: number;
-  materialCount: number;
-  updatedAt: string;
-}
-
-export interface StudyMap extends StudyMapSummary {
-  rootNoteId: string | null;
-  canvasCourseId: string | null;
-  syllabusNoteId: string | null;
-  taxonomyVersion: number;
-  version: number;
-  boardVersion: number;
-  autoClassify: boolean;
-  topics: StudyTopic[];
-  board: StudyBoard;
-}
-
-export interface StudyMapSnapshot {
-  map: StudyMap;
-  materials: StudyMaterial[];
-  assignments: StudyAssignment[];
-  papers: StudyPaper[];
-  jobs: StudyJob[];
-  provider: {
-    classifier: "jev" | "generative" | "mock";
-    ready: boolean;
-    generationReady: boolean;
-  };
-}
+export const summarySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  academicYear: z.string(),
+  topicCount: z.number(),
+  materialCount: z.number(),
+  updatedAt: z.string(),
+});
+export const snapshotSchema = z.object({
+  map: summarySchema.extend({
+    rootNoteId: z.uuid().nullable(),
+    canvasCourseId: z.string().nullable(),
+    syllabusNoteId: z.uuid().nullable(),
+    taxonomyVersion: z.number().int(),
+    version: z.number().int(),
+    boardVersion: z.number().int(),
+    autoClassify: z.boolean(),
+    topics: topicSchema.array(),
+    board: boardSchema,
+  }),
+  materials: z
+    .object({
+      noteId: z.uuid(),
+      mapId: z.uuid(),
+      title: z.string(),
+      excerpt: z.string(),
+      kind: documentKindSchema,
+      labels: z.string().array(),
+      associations: topicAssociationSchema.array(),
+      overrides: materialOverridesSchema,
+      status: materialStatusSchema,
+      sourceHash: z.string(),
+      currentHash: z.string(),
+      taxonomyVersion: z.number().int(),
+      taxonomyEvidenceStale: z.boolean().optional(),
+      updatedAt: z.string(),
+      classifiedAt: z.string().nullable(),
+      isFile: z.boolean(),
+      mimeType: z.string().nullable(),
+      references: z
+        .object({
+          id: z.uuid(),
+          title: z.string(),
+          kind: z.enum(["note", "file", "embedded"]),
+          relation: z.enum(["embedded", "extraction", "attachment"]),
+        })
+        .array(),
+      /** parent folder title, used to infer the teaching week */
+      folder: z.string().nullable(),
+      createdAt: z.string(),
+      /** arrived through a Canvas import rather than being written in OghmaNotes */
+      imported: z.boolean(),
+      /** sha-256 of the file bytes where the import recorded one. the only proof two files are the same */
+      contentHash: z.string().nullish(),
+    })
+    .array(),
+  assignments: z
+    .object({
+      id: z.uuid(),
+      canvas_course_id: z.string().nullable(),
+      canvas_assignment_id: z.string().nullable(),
+      title: z.string(),
+      description: z.string().nullable(),
+      course_name: z.string().nullable(),
+      course_color: z.string().nullable(),
+      due_at: z.string().nullable(),
+      status: z.enum(["upcoming", "in_progress", "done", "late"]),
+      estimated_hours: z.number().nullable(),
+      logged_hours: z.number(),
+      source: z.enum(["canvas", "manual"]),
+      assignment_type: z.enum(["quiz", "assignment", "manual", "unknown"]),
+      submitted_at: z.string().nullable(),
+      score: z.number().nullable(),
+      points_possible: z.number().nullable(),
+      created_at: z.string(),
+      updated_at: z.string(),
+      noteIds: z.uuid().array(),
+    })
+    .array(),
+  papers: z
+    .object({
+      noteId: z.uuid(),
+      title: z.string(),
+      sourceHash: z.string(),
+      currentHash: z.string(),
+      taxonomyVersion: z.number().int(),
+      reviewed: z.boolean(),
+      structure: examStructureSchema,
+    })
+    .array(),
+  jobs: z
+    .object({
+      id: z.uuid(),
+      kind: studyJobKindSchema,
+      noteId: z.uuid().nullable(),
+      state: z.enum(["pending", "running", "completed", "failed"]),
+      error: z.string().nullable(),
+      createdAt: z.string(),
+    })
+    .array(),
+  provider: z.object({
+    classifier: z.enum(["jev", "generative", "mock"]),
+    ready: z.boolean(),
+    generationReady: z.boolean(),
+  }),
+});
+export type StudyMapSummary = z.infer<typeof summarySchema>;
+export type StudyMapSnapshot = z.infer<typeof snapshotSchema>;
+export type StudyMap = StudyMapSnapshot["map"];
+export type StudyMaterial = StudyMapSnapshot["materials"][number];
+export type MaterialReference = StudyMaterial["references"][number];
+/** an existing assignment row for the map's Canvas course, plus map materials imported from its Canvas files */
+export type StudyAssignment = StudyMapSnapshot["assignments"][number];
+export type StudyPaper = StudyMapSnapshot["papers"][number];
+export type StudyJob = StudyMapSnapshot["jobs"][number];
 
 /** academic years start in September, written as 2025/26 */
 export function currentAcademicYear(now = new Date()): string {
@@ -379,7 +413,7 @@ export const materialUpdateSchema = z.object({
   topics: z.record(z.uuid(), z.enum(["core", "supporting", "excluded"])),
 });
 export const jobCreateSchema = z.object({
-  kind: z.enum(studyJobKinds),
+  kind: studyJobKindSchema,
   noteId: z.uuid().nullable().default(null),
 });
 export const paperUpdateSchema = z.object({
@@ -421,15 +455,37 @@ export function currentBoard(board: StudyBoard): StudyBoard {
   };
 }
 
-export function effectiveAssociations(
-  material: StudyMaterial,
+export function hasMaterialCorrections(overrides: MaterialOverrides): boolean {
+  return (
+    overrides.kind !== undefined ||
+    overrides.labels !== undefined ||
+    Object.keys(overrides.topics).length > 0
+  );
+}
+
+type CorrectedMaterial = Pick<
+  StudyMaterial,
+  "overrides" | "currentHash" | "taxonomyEvidenceStale"
+>;
+
+export function hasCurrentCorrections(
+  material: CorrectedMaterial,
   taxonomyVersion: number,
-): TopicAssociation[] {
-  const correctionsCurrent =
+): boolean {
+  return (
     material.overrides.sourceHash === material.currentHash &&
     material.overrides.taxonomyVersion === taxonomyVersion &&
-    !material.taxonomyEvidenceStale;
-  const corrections = correctionsCurrent ? material.overrides.topics : {};
+    !material.taxonomyEvidenceStale
+  );
+}
+
+export function effectiveAssociations(
+  material: CorrectedMaterial & Pick<StudyMaterial, "associations">,
+  taxonomyVersion: number,
+): TopicAssociation[] {
+  const corrections = hasCurrentCorrections(material, taxonomyVersion)
+    ? material.overrides.topics
+    : {};
   const associations = new Map(
     material.associations.map((association) => [
       association.topicId,

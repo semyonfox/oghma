@@ -44,7 +44,6 @@ export interface NoteTreeState {
   genNewId: () => string;
   moveItem: (data: TreeMoveRequest) => Promise<void>;
   mutateItem: (id: string, data: TreeItemUpdate) => Promise<void>;
-  deleteItem: (id: string) => Promise<void>;
   collapseAllItems: () => void;
   refreshTree: () => Promise<void>;
   setDependencies: (treeAPI: TreeApi, toast: Toast) => void;
@@ -369,11 +368,6 @@ const useNoteTreeStore = create<NoteTreeState>((set, get) => {
           if (!result) throw new Error("Expansion did not return a response");
         });
       } catch { report(generation, "Failed to save folder expansion"); }
-    },
-
-    deleteItem: async (id) => {
-      localChanges += 1;
-      apply(TreeActions.deleteItem(get().tree, id));
     },
 
     collapseAllItems: () => {

@@ -595,6 +595,13 @@ export default function StudyFlow({
     openReader(ref);
   }
 
+  function scheduleLeave() {
+    leaveTimer.current = window.setTimeout(
+      () => setPreview((current) => (current?.pinned ? current : null)),
+      250,
+    );
+  }
+
   function onPointerOver(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch" || gesture.current?.moved) return;
     const target = event.target instanceof Element ? event.target : null;
@@ -623,10 +630,7 @@ export default function StudyFlow({
         450,
       );
     else
-      leaveTimer.current = window.setTimeout(
-        () => setPreview((current) => (current?.pinned ? current : null)),
-        250,
-      );
+      scheduleLeave();
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -863,12 +867,6 @@ export default function StudyFlow({
     }
   };
 
-  const scheduleLeave = () => {
-    leaveTimer.current = window.setTimeout(
-      () => setPreview((current) => (current?.pinned ? current : null)),
-      250,
-    );
-  };
   const startLink = (ref: string) => {
     // linking picks a target card, and cards only exist zoomed in
     if (deckMode) goTo(ref);
@@ -897,10 +895,7 @@ export default function StudyFlow({
             setHoverTopic(null);
             setFanHot(null);
             window.clearTimeout(previewTimer.current);
-            leaveTimer.current = window.setTimeout(
-              () => setPreview((current) => (current?.pinned ? current : null)),
-              250,
-            );
+            scheduleLeave();
           }}
           onClick={onClick}
           onDoubleClick={onDoubleClick}

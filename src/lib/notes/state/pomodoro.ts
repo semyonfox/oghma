@@ -58,7 +58,6 @@ interface PomodoroState {
   resume: () => void;
   skip: () => void;
   stop: () => void;
-  completePhase: () => void;
 }
 
 /** fired with the minutes logged when a focus round ends before its time is up */
@@ -324,8 +323,6 @@ const usePomodoroStore = create<PomodoroState>()(
           endRoundEarly();
           set(IDLE_STATE);
         },
-
-        completePhase: () => advance(true),
       };
     },
     {

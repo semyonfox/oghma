@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useEffectEvent } from "react";
+import { LS_ACTIVE_JOB, readActiveJobId, storeActiveJobId } from "@/lib/canvas/active-job";
 import {
   DEFAULT_CANVAS_POLL_MS,
   canvasPollInterval,
@@ -11,7 +12,6 @@ import useLayoutStore from "@/lib/notes/state/layout";
 import { serverEventsConnected, subscribeServerEvents } from "@/lib/server-events/client";
 import { createPoller } from "@/lib/server-events/poller";
 
-const LS_ACTIVE_JOB = "canvas_active_job";
 const TREE_SYNC_DELAY = 750;
 const MAX_TREE_SYNC_RETRIES = 3;
 // every imported file is a job event, so checks are spaced out
@@ -21,7 +21,6 @@ const EVENT_CHECK_GAP_MS = 1_500;
 const IDLE_EVENT_CHECK_GAP_MS = 10_000;
 const EVENTS_FALLBACK_MS = 60_000;
 
-type StoredJob = { jobId?: string };
 export type CanvasImportProgress = {
   total: number;
   percent: number;
@@ -80,7 +79,6 @@ export type CanvasStatusData = {
     skippedFolders?: string[];
   } | null;
   retryableFiles?: number;
-  markerColdStarting?: boolean;
   estimatedSecsRemaining?: number | null;
 };
 type StatusRequest = { promise: Promise<void> | null };
@@ -129,33 +127,26 @@ async function refreshOpenNotes(): Promise<void> {
   );
 }
 
-function getStoredActiveJob(): StoredJob | null {
-  try {
-    const value: unknown = JSON.parse(
-      localStorage.getItem(LS_ACTIVE_JOB) ?? "null",
-    );
-    if (typeof value !== "object" || value === null) return null;
-    // another tab or an older build may have written this; only trust a string
-    const jobId = "jobId" in value ? value.jobId : undefined;
-    return typeof jobId === "string" ? { jobId } : {};
-  } catch {
-    localStorage.removeItem(LS_ACTIVE_JOB);
-    return null;
+function keyedTreePaths(candidates: unknown): Map<string, string[]> {
+  const paths = new Map<string, string[]>();
+  if (!Array.isArray(candidates)) return paths;
+  for (const candidate of candidates) {
+    if (!Array.isArray(candidate)) continue;
+    const path = candidate.filter((id): id is string => typeof id === "string" && id.length > 0);
+    if (path.length > 0) paths.set(path.join("/"), path);
   }
+  return paths;
 }
 
 function transitionStoredActiveJob(
   expectedJobId: string,
   nextJobId: string | null,
 ): string | null {
-  const currentJobId = getStoredActiveJob()?.jobId ?? null;
+  const currentJobId = readActiveJobId();
   if (currentJobId !== expectedJobId) return currentJobId;
 
-  if (nextJobId) {
-    localStorage.setItem(LS_ACTIVE_JOB, JSON.stringify({ jobId: nextJobId }));
-  } else {
-    localStorage.removeItem(LS_ACTIVE_JOB);
-  }
+  if (nextJobId) storeActiveJobId(nextJobId);
+  else localStorage.removeItem(LS_ACTIVE_JOB);
   return nextJobId;
 }
 
@@ -196,7 +187,6 @@ export function useCanvasImportStatus(
   const [recentLogs, setRecentLogs] = useState<CanvasImportLog[]>([]);
   const [importSummary, setImportSummary] =
     useState<CanvasImportSummary | null>(null);
-  const [markerColdStarting, setMarkerColdStarting] = useState(false);
   const [estimatedSecsRemaining, setEstimatedSecsRemaining] = useState<
     number | null
   >(null);
@@ -222,81 +212,66 @@ export function useCanvasImportStatus(
   const dismissedRef = useRef(false);
   const wasActiveRef = useRef(false);
 
+  const isCurrent = (generation: number) =>
+    mountedRef.current && ownerGenerationRef.current === generation;
+
+  const cancelTreeSyncTimer = () => {
+    if (!treeSyncTimerRef.current) return;
+    clearTimeout(treeSyncTimerRef.current);
+    treeSyncTimerRef.current = null;
+  };
+
   const runTreeSync = async (paths: string[][], generation: number) => {
     // A terminal refresh must run after any older snapshot. Rechecking in a
     // loop also serializes multiple waiters that resume on the same promise.
     while (treeSyncInFlightRef.current) {
       await treeSyncInFlightRef.current;
     }
-    if (!mountedRef.current || ownerGenerationRef.current !== generation) {
-      return false;
-    }
+    if (!isCurrent(generation)) return false;
 
     const refresh = useNoteTreeStore.getState().refreshTreePaths(paths);
     treeSyncInFlightRef.current = refresh;
-    const run = async () => {
-      await refresh;
-      return mountedRef.current && ownerGenerationRef.current === generation;
-    };
-    return await run()
-      .finally(() => {
-        if (treeSyncInFlightRef.current === refresh) {
-          treeSyncInFlightRef.current = null;
-        }
-      });
+    await refresh.finally(() => {
+      if (treeSyncInFlightRef.current === refresh) {
+        treeSyncInFlightRef.current = null;
+      }
+    });
+    if (!isCurrent(generation)) return false;
+    for (const path of paths) {
+      pendingTreePathsRef.current.delete(path.join("/"));
+    }
+    treeSyncRetryCountRef.current = 0;
+    return true;
   };
 
   const scheduleTreeSync = (logs: CanvasImportLog[], immediate = false) => {
-    for (const log of logs) {
-      const treePath = Array.isArray(log.treePath)
-        ? log.treePath.filter((id) => typeof id === "string" && id.length > 0)
-        : [];
-      // A missing path means the durable tree row is not observable yet.
-      // Do not turn it into a root refresh on every progress snapshot; the
-      // next response with a real path will publish the affected branch.
-      if (treePath.length === 0) continue;
-      const key = treePath.join("/");
-      pendingTreePathsRef.current.set(key, treePath);
+    // A missing path means the durable tree row is not observable yet.
+    // Do not turn it into a root refresh on every progress snapshot; the
+    // next response with a real path will publish the affected branch.
+    for (const [key, path] of keyedTreePaths(logs.map((log) => log.treePath))) {
+      pendingTreePathsRef.current.set(key, path);
     }
 
     if (pendingTreePathsRef.current.size === 0) return;
-    if (immediate && treeSyncTimerRef.current) {
-      clearTimeout(treeSyncTimerRef.current);
-      treeSyncTimerRef.current = null;
-    }
+    if (immediate) cancelTreeSyncTimer();
     if (treeSyncTimerRef.current || treeSyncInFlightRef.current) return;
 
     const generation = ownerGenerationRef.current;
     const flush = async (): Promise<void> => {
       treeSyncTimerRef.current = null;
-      if (
-        !mountedRef.current ||
-        ownerGenerationRef.current !== generation ||
-        treeSyncInFlightRef.current
-      ) {
-        return;
-      }
+      if (!isCurrent(generation) || treeSyncInFlightRef.current) return;
 
       const paths = [...pendingTreePathsRef.current.values()];
       if (paths.length === 0) return;
 
-      const run = async () => {
-        const applied = await runTreeSync(paths, generation);
-        if (!applied) return;
-        for (const path of paths) {
-          pendingTreePathsRef.current.delete(path.join("/"));
-        }
-        treeSyncRetryCountRef.current = 0;
-      };
-      await run()
+      await runTreeSync(paths, generation)
         .catch((error: unknown) => {
           treeSyncRetryCountRef.current += 1;
           console.error("Failed to refresh Canvas note branches:", error);
         })
         .finally(() => {
           if (
-            mountedRef.current &&
-            ownerGenerationRef.current === generation &&
+            isCurrent(generation) &&
             pendingTreePathsRef.current.size > 0 &&
             !treeSyncTimerRef.current &&
             treeSyncRetryCountRef.current <= MAX_TREE_SYNC_RETRIES
@@ -315,39 +290,18 @@ export function useCanvasImportStatus(
   };
 
   const refreshTerminalTree = async (logs: CanvasImportLog[]) => {
-    const pathsByKey = new Map<string, string[]>();
-    for (const log of logs) {
-      const treePath = Array.isArray(log.treePath)
-        ? log.treePath.filter(
-            (id) => typeof id === "string" && id.length > 0,
-          )
-        : [];
-      if (treePath.length > 0) pathsByKey.set(treePath.join("/"), treePath);
-    }
-    for (const [key, path] of pendingTreePathsRef.current) {
-      pathsByKey.set(key, path);
-    }
+    const pathsByKey = new Map([
+      ...keyedTreePaths(logs.map((log) => log.treePath)),
+      ...pendingTreePathsRef.current,
+    ]);
     if (pathsByKey.size === 0) return true;
 
     // A terminal publication is acknowledged only after the affected tree
     // branches have actually been refreshed. Cancel any queued batch so the
     // same paths are not replayed after the job token is cleared.
-    if (treeSyncTimerRef.current) {
-      clearTimeout(treeSyncTimerRef.current);
-      treeSyncTimerRef.current = null;
-    }
-    const generation = ownerGenerationRef.current;
+    cancelTreeSyncTimer();
     const paths = [...pathsByKey.values()];
-    const run = async () => {
-      const applied = await runTreeSync(paths, generation);
-      if (!applied) return false;
-      for (const path of paths) {
-        pendingTreePathsRef.current.delete(path.join("/"));
-      }
-      treeSyncRetryCountRef.current = 0;
-      return true;
-    };
-    return await run()
+    return await runTreeSync(paths, ownerGenerationRef.current)
       .catch((error: unknown) => {
         treeSyncRetryCountRef.current += 1;
         for (const path of paths) {
@@ -366,14 +320,12 @@ export function useCanvasImportStatus(
     const generation = ownerGenerationRef.current;
     const controller = new AbortController();
     abortRef.current = controller;
+    const isStale = () => controller.signal.aborted || !isCurrent(generation);
     const requestSlot: StatusRequest = { promise: null };
     statusRequestRef.current = requestSlot;
     const request = (async (): Promise<void> => {
       const run = async () => {
-        const storedJobId = getStoredActiveJob()?.jobId;
-        if (storedJobId && storedJobId !== trackedJobIdRef.current) {
-          trackedJobIdRef.current = storedJobId;
-        }
+        trackedJobIdRef.current = readActiveJobId() || trackedJobIdRef.current;
         const requestedPublishJobId = trackedJobIdRef.current;
         const statusUrl = requestedPublishJobId
           ? `/api/canvas/status?publishJobId=${encodeURIComponent(requestedPublishJobId)}`
@@ -382,14 +334,7 @@ export function useCanvasImportStatus(
         if (!res.ok) return;
         const data = (await res.json()) as CanvasStatusData;
         pollIntervalRef.current = canvasPollInterval(data.pollIntervalMs);
-        if (
-          !data.success ||
-          controller.signal.aborted ||
-          !mountedRef.current ||
-          ownerGenerationRef.current !== generation
-        ) {
-          return;
-        }
+        if (!data.success || isStale()) return;
 
         const logs = Array.isArray(data.recentLogs) ? data.recentLogs : [];
         const activeJobId =
@@ -404,19 +349,7 @@ export function useCanvasImportStatus(
           data.latestJob?.jobId === requestedPublishJobId;
 
         if (isTrackedTerminal) {
-          const publishedTreePathsByKey = new Map<string, string[]>();
-          if (Array.isArray(data.publishedTreePaths)) {
-            for (const candidate of data.publishedTreePaths) {
-              const path = Array.isArray(candidate)
-                ? candidate.filter(
-                    (id) => typeof id === "string" && id.length > 0,
-                  )
-                : [];
-              if (path.length > 0) {
-                publishedTreePathsByKey.set(path.join("/"), path);
-              }
-            }
-          }
+          const publishedTreePathsByKey = keyedTreePaths(data.publishedTreePaths);
           const unresolvedPublishedNotes =
             typeof data.publishedNoteCount === "number" &&
             data.publishedNoteCount > publishedTreePathsByKey.size;
@@ -434,13 +367,7 @@ export function useCanvasImportStatus(
             const terminalTreeApplied =
               await refreshTerminalTree(terminalTreeLogs);
             if (!terminalTreeApplied) {
-              if (
-                controller.signal.aborted ||
-                !mountedRef.current ||
-                ownerGenerationRef.current !== generation
-              ) {
-                return;
-              }
+              if (isStale()) return;
               setIsImporting(true);
               return;
             }
@@ -458,25 +385,13 @@ export function useCanvasImportStatus(
           try {
             await refreshOpenNotes();
           } catch (error) {
-            if (
-              controller.signal.aborted ||
-              !mountedRef.current ||
-              ownerGenerationRef.current !== generation
-            ) {
-              return;
-            }
+            if (isStale()) return;
             console.error("Failed to refresh open Canvas notes:", error);
             setIsImporting(true);
             return;
           }
 
-          if (
-            controller.signal.aborted ||
-            !mountedRef.current ||
-            ownerGenerationRef.current !== generation
-          ) {
-            return;
-          }
+          if (isStale()) return;
 
           // A newer job can begin before the previous terminal snapshot is
           // consumed. Move the exact persisted token only after its branches
@@ -510,12 +425,7 @@ export function useCanvasImportStatus(
             trackedJobIdRef.current === activeJobId)
         ) {
           trackedJobIdRef.current = activeJobId;
-          if (getStoredActiveJob()?.jobId !== activeJobId) {
-            localStorage.setItem(
-              LS_ACTIVE_JOB,
-              JSON.stringify({ jobId: activeJobId }),
-            );
-          }
+          if (readActiveJobId() !== activeJobId) storeActiveJobId(activeJobId);
         }
 
         const active = isActiveCanvasStatus(data.activeJob?.status);
@@ -526,7 +436,6 @@ export function useCanvasImportStatus(
         setIsImporting(active || awaitingNextPublication);
         setIsDiscovering(data.activeJob?.phase === "discovering");
         setRecentLogs(logs);
-        setMarkerColdStarting(Boolean(data.markerColdStarting));
         setEstimatedSecsRemaining(data.estimatedSecsRemaining ?? null);
         if (active && !wasActiveRef.current) dismissedRef.current = false;
         wasActiveRef.current = active;
@@ -574,34 +483,18 @@ export function useCanvasImportStatus(
         if (!publicationIsLatest && logs.length > 0) {
           scheduleTreeSync(logs, true);
         }
-        if (data.latestJob?.status === "failed") {
-          setProgress(normalizedProgress(data, jobType, true));
-          setImportSummary({
-            imported: data.progress?.completed ?? 0,
-            forbidden: data.issues?.forbidden ?? 0,
-            failed: data.issues?.error ?? 0,
-            skipped: data.issues?.stopped ?? 0,
-          });
-          setShowToast(!dismissedRef.current);
-        } else if (
-          data.latestJob?.status === "complete" &&
-          data.progress?.percent === 100
+        const finished = data.latestJob?.status;
+        if (
+          finished === "failed" ||
+          (finished === "complete" && data.progress?.percent === 100) ||
+          (finished === "cancelled" && data.progress)
         ) {
-          const completedProgress = normalizedProgress(data, jobType);
-          setProgress(completedProgress);
+          const result = normalizedProgress(data, jobType, finished === "failed");
+          setProgress(result);
           setImportSummary({
-            imported: completedProgress.completed,
-            forbidden: completedProgress.forbidden,
-            failed: completedProgress.error,
-            skipped: data.issues?.stopped ?? 0,
-          });
-          setShowToast(!dismissedRef.current);
-        } else if (data.latestJob?.status === "cancelled" && data.progress) {
-          setProgress(normalizedProgress(data, jobType));
-          setImportSummary({
-            imported: data.progress.completed ?? 0,
-            forbidden: data.issues?.forbidden ?? 0,
-            failed: data.issues?.error ?? 0,
+            imported: result.completed,
+            forbidden: result.forbidden,
+            failed: result.error,
             skipped: data.issues?.stopped ?? 0,
           });
           setShowToast(!dismissedRef.current);
@@ -634,7 +527,8 @@ export function useCanvasImportStatus(
     return request;
   };
 
-  const trackJob = (jobId: string, jobType = "import") => {
+  const restartTracking = (jobId: string | null, jobType = "import") => {
+    const tracking = jobId !== null;
     ownerGenerationRef.current += 1;
     abortRef.current?.abort();
     autoSyncAbortRef.current?.abort();
@@ -643,54 +537,22 @@ export function useCanvasImportStatus(
     seenRecentLogNoteIds.current.clear();
     appliedTerminalPathKeysRef.current.clear();
     treeSyncRetryCountRef.current = 0;
-    if (treeSyncTimerRef.current) {
-      clearTimeout(treeSyncTimerRef.current);
-      treeSyncTimerRef.current = null;
-    }
-    setProgress({
-      total: 0,
-      percent: 0,
-      completed: 0,
-      downloading: 0,
-      processing: 0,
-      jobType,
-      forbidden: 0,
-      error: 0,
-      restrictedCourses: 0,
-    });
+    cancelTreeSyncTimer();
+    setProgress(tracking ? normalizedProgress({}, jobType) : null);
     setImportSummary(null);
     setRecentLogs([]);
-    setMarkerColdStarting(false);
     setEstimatedSecsRemaining(null);
     setStatusSnapshot(null);
-    setIsDiscovering(true);
-    setIsImporting(true);
-    setShowToast(true);
+    setIsDiscovering(tracking);
+    setIsImporting(tracking);
+    setShowToast(tracking);
   };
 
+  const trackJob = (jobId: string, jobType?: string) => restartTracking(jobId, jobType);
+
   const resetStatus = () => {
-    ownerGenerationRef.current += 1;
-    abortRef.current?.abort();
-    autoSyncAbortRef.current?.abort();
-    trackedJobIdRef.current = null;
-    observedJobId.current = null;
-    seenRecentLogNoteIds.current.clear();
-    appliedTerminalPathKeysRef.current.clear();
     pendingTreePathsRef.current.clear();
-    treeSyncRetryCountRef.current = 0;
-    if (treeSyncTimerRef.current) {
-      clearTimeout(treeSyncTimerRef.current);
-      treeSyncTimerRef.current = null;
-    }
-    setProgress(null);
-    setImportSummary(null);
-    setRecentLogs([]);
-    setMarkerColdStarting(false);
-    setEstimatedSecsRemaining(null);
-    setStatusSnapshot(null);
-    setIsDiscovering(false);
-    setIsImporting(false);
-    setShowToast(false);
+    restartTracking(null);
   };
 
   const maybeAutoSync = async () => {
@@ -699,7 +561,7 @@ export function useCanvasImportStatus(
       !mountedRef.current ||
       autoSyncTriggered.current ||
       trackedJobIdRef.current !== null ||
-      getStoredActiveJob()?.jobId
+      readActiveJobId()
     ) {
       return;
     }
@@ -708,10 +570,7 @@ export function useCanvasImportStatus(
     autoSyncAbortRef.current?.abort();
     autoSyncAbortRef.current = controller;
     const canContinue = () =>
-      enabled &&
-      mountedRef.current &&
-      !controller.signal.aborted &&
-      ownerGenerationRef.current === generation;
+      !controller.signal.aborted && isCurrent(generation);
     const run = async () => {
       const res = await fetch("/api/canvas/sync", {
         signal: controller.signal,
@@ -723,10 +582,7 @@ export function useCanvasImportStatus(
       if (!canContinue() || !data.available) return;
 
       if (typeof data.activeJob?.id === "string") {
-        localStorage.setItem(
-          LS_ACTIVE_JOB,
-          JSON.stringify({ jobId: data.activeJob.id }),
-        );
+        storeActiveJobId(data.activeJob.id);
         trackJob(data.activeJob.id, "sync");
         return;
       }
@@ -746,21 +602,12 @@ export function useCanvasImportStatus(
         ? syncData.jobId
         : syncData.activeJobId;
       if (typeof jobId === "string") {
-        localStorage.setItem(
-          LS_ACTIVE_JOB,
-          JSON.stringify({ jobId }),
-        );
+        storeActiveJobId(jobId);
         trackJob(jobId, "sync");
       }
     };
     await run()
-      .catch((error: unknown) => {
-        if (
-          controller.signal.aborted ||
-          (error instanceof DOMException && error.name === "AbortError")
-        ) {
-          return;
-        }
+      .catch(() => {
         // Auto-sync is best-effort.
       })
       .finally(() => {
@@ -787,8 +634,7 @@ export function useCanvasImportStatus(
   useEffect(() => {
     if (!autoCheckOnMount || !enabled) return;
 
-    const savedJob = getStoredActiveJob();
-    if (savedJob?.jobId) {
+    if (readActiveJobId()) {
       queueMicrotask(() => {
         setIsImporting(true);
         setShowToast(true);
@@ -858,7 +704,6 @@ export function useCanvasImportStatus(
     isDiscovering,
     importSummary,
     recentLogs,
-    markerColdStarting,
     estimatedSecsRemaining,
     statusSnapshot,
     discovery: statusSnapshot?.discovery ?? null,

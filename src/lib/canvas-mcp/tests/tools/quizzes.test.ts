@@ -169,9 +169,9 @@ describe("quiz tools", () => {
             { course_id: 10, quiz_id: 5, question_text: "Q?", question_type: "true_false_question" },
             { canvas: fakeCanvas({ post }) },
         );
-        const body = post.mock.calls[0][1] as { question: Record<string, unknown> };
-        expect(body.question).not.toHaveProperty("question_name");
-        expect(body.question).not.toHaveProperty("points_possible");
+        expect(post).toHaveBeenCalledWith("/api/v1/courses/10/quizzes/5/questions", {
+            question: { question_text: "Q?", question_type: "true_false_question" },
+        });
     });
 
     it("canvas_update_quiz_question puts to the question endpoint", async () => {
@@ -195,10 +195,7 @@ describe("quiz tools", () => {
             { course_id: 10, quiz_id: 5, question_id: 30 },
             { canvas: fakeCanvas({ put }) },
         );
-        const body = put.mock.calls[0][1] as { question: Record<string, unknown> };
-        expect(body.question).not.toHaveProperty("question_name");
-        expect(body.question).not.toHaveProperty("question_text");
-        expect(body.question).not.toHaveProperty("points_possible");
+        expect(put).toHaveBeenCalledWith("/api/v1/courses/10/quizzes/5/questions/30", { question: {} });
     });
 
     it("canvas_delete_quiz_question calls delete on the question endpoint", async () => {

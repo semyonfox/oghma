@@ -1,13 +1,10 @@
 import { canvasHtmlToMarkdown, escapeMarkdownText } from "./content-formatting";
 import type { CanvasRecord } from "./client";
 import type {
-  CanvasRawExportArchive,
-  DownloadEntry,
   DownloadableFile,
+  ExportContext,
   QueryValue,
   RawExportClient,
-  RawExportState,
-  TextEntry,
 } from "./raw-export-types";
 import { isRecord } from "@/lib/utils/is-record";
 
@@ -59,10 +56,6 @@ export function pathWithQuery(
   return queryString ? `${path}?${queryString}` : path;
 }
 
-function jsonText(value: unknown) {
-  return `${JSON.stringify(value, null, 2)}\n`;
-}
-
 function markdownFromHtml(
   title: unknown,
   html: unknown,
@@ -80,53 +73,22 @@ function markdownFromHtml(
   return `${lines.join("\n").trim()}\n`;
 }
 
-function addTextEntry(
-  textEntries: TextEntry[],
-  seenPaths: Set<string>,
-  path: string,
-  content: unknown,
-) {
-  textEntries.push({
-    path: withUniquePath(path, seenPaths),
-    content: typeof content === "string" ? content : jsonText(content ?? null),
-  });
+function addTextEntry({ archive, state }: ExportContext, path: string, content: string) {
+  archive.textEntries.push({ path: withUniquePath(path, state.seenPaths), content });
 }
 
-export function addJsonEntry(
-  textEntries: TextEntry[],
-  seenPaths: Set<string>,
-  path: string,
-  value: unknown,
-) {
-  addTextEntry(textEntries, seenPaths, path, jsonText(value));
+export function addJsonEntry(context: ExportContext, path: string, value: unknown) {
+  addTextEntry(context, path, `${JSON.stringify(value ?? null, null, 2)}\n`);
 }
 
 export function addMarkdownEntry(
-  textEntries: TextEntry[],
-  seenPaths: Set<string>,
+  context: ExportContext,
   path: string,
-  title: unknown,
-  html: unknown,
-  metadata: Record<string, unknown>,
-  baseUrl?: string,
+  record: CanvasRecord,
+  { title, html, metadata }: { title: unknown; html: unknown; metadata: Record<string, unknown> },
 ) {
-  addTextEntry(
-    textEntries,
-    seenPaths,
-    path,
-    markdownFromHtml(title, html, metadata, baseUrl),
-  );
-}
-
-export function addJsonEntryIfPresent(
-  textEntries: TextEntry[],
-  seenPaths: Set<string>,
-  path: string,
-  value: unknown,
-) {
-  if (value !== null && value !== undefined) {
-    addJsonEntry(textEntries, seenPaths, path, value);
-  }
+  const baseUrl = typeof record.html_url === "string" ? record.html_url : context.client.baseUrl;
+  addTextEntry(context, path, markdownFromHtml(title, html, metadata, baseUrl));
 }
 
 export async function getJson(
@@ -170,12 +132,7 @@ export function listCanvasCoursePages(
   return getPaginatedJson(client, `/courses/${encodeURIComponent(courseId)}/pages`, label, skipped);
 }
 
-export function collectFile(
-  downloads: DownloadEntry[],
-  file: CanvasRecord,
-  path: string,
-  state: RawExportState,
-) {
+export function collectFile({ archive, state }: ExportContext, file: CanvasRecord, path: string) {
   if (!hasDownloadUrl(file)) {
     state.skipped.push(`${path}: missing download URL`);
     return;
@@ -183,61 +140,15 @@ export function collectFile(
   const fileId = file.id ?? file.uuid ?? null;
   if (fileId != null && state.seenFileIds.has(String(fileId))) return;
   if (fileId != null) state.seenFileIds.add(String(fileId));
-  downloads.push({ path: withUniquePath(path, state.seenPaths), file });
+  archive.downloads.push({ path: withUniquePath(path, state.seenPaths), file });
 }
 
 function hasDownloadUrl(file: CanvasRecord): file is DownloadableFile {
   return typeof file.url === "string" && file.url.length > 0;
 }
 
-export async function collectFileById(
-  client: RawExportClient,
-  courseId: string,
-  fileId: unknown,
-  path: string,
-  downloads: DownloadEntry[],
-  state: RawExportState,
-) {
-  const file = await getJson(
-    client,
-    `/courses/${courseId}/files/${fileId}`,
-    path,
-    state.skipped,
-  );
-  if (isRecord(file)) {
-    collectFile(downloads, file, `${path}/${entryName(file)}`, state);
-  }
-}
-
 export function recordArray(value: unknown): CanvasRecord[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
-}
-
-export function collectSubmissionAttachments(
-  downloads: DownloadEntry[],
-  submissionValue: unknown,
-  basePath: string,
-  state: RawExportState,
-) {
-  if (!isRecord(submissionValue)) return;
-  for (const attachment of recordArray(submissionValue.attachments)) {
-    collectFile(
-      downloads,
-      attachment,
-      `${basePath}/${entryName(attachment)}`,
-      state,
-    );
-  }
-  for (const history of recordArray(submissionValue.submission_history)) {
-    for (const attachment of recordArray(history.attachments)) {
-      collectFile(
-        downloads,
-        attachment,
-        `${basePath}/history-${history.attempt ?? "unknown"}/${entryName(attachment)}`,
-        state,
-      );
-    }
-  }
 }
 
 function isFileLike(value: unknown): value is DownloadableFile {
@@ -255,147 +166,106 @@ function isFileLike(value: unknown): value is DownloadableFile {
   );
 }
 
+const ATTACHMENT_KEYS = new Set([
+  "attachments",
+  "attachment",
+  "files",
+  "file",
+  "submission_history",
+  "messages",
+  "entries",
+  "view",
+]);
+
 export function collectDownloadableAttachments(
+  context: ExportContext,
   value: unknown,
   basePath: string,
-  downloads: DownloadEntry[],
-  state: RawExportState,
 ) {
   if (!value || typeof value !== "object") return;
   if (isFileLike(value)) {
-    collectFile(downloads, value, `${basePath}/${entryName(value)}`, state);
+    collectFile(context, value, `${basePath}/${entryName(value)}`);
     return;
   }
   if (Array.isArray(value)) {
-    for (const item of value) {
-      collectDownloadableAttachments(item, basePath, downloads, state);
-    }
+    for (const item of value) collectDownloadableAttachments(context, item, basePath);
     return;
   }
   for (const [key, child] of Object.entries(value)) {
-    if (
-      [
-        "attachments",
-        "attachment",
-        "files",
-        "file",
-        "submission_history",
-        "messages",
-        "entries",
-        "view",
-      ].includes(key)
-    ) {
-      collectDownloadableAttachments(
-        child,
-        `${basePath}/${key}`,
-        downloads,
-        state,
-      );
+    if (ATTACHMENT_KEYS.has(key)) {
+      collectDownloadableAttachments(context, child, `${basePath}/${key}`);
     }
   }
 }
 
-export async function collectContextFiles(
-  client: RawExportClient,
-  apiBase: string,
-  archivePath: string,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
-) {
-  const quota = await getJson(
-    client,
-    `${apiBase}/files/quota`,
-    `${archivePath}/quota.json`,
-    state.skipped,
-  );
-  addJsonEntryIfPresent(
-    archive.textEntries,
-    state.seenPaths,
-    `${archivePath}/quota.json`,
-    quota,
-  );
-  const folders = await getPaginatedJson(
-    client,
-    `${apiBase}/folders`,
-    `${archivePath}/folders.json`,
-    state.skipped,
-  );
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${archivePath}/folders.json`,
-    folders,
-  );
-  const files = await getPaginatedJson(
-    client,
-    `${apiBase}/files`,
-    `${archivePath}/files.json`,
-    state.skipped,
-  );
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${archivePath}/files.json`,
-    files,
-  );
-  for (const file of files) {
-    collectFile(
-      archive.downloads,
-      file,
-      `${archivePath}/downloads/${entryName(file)}`,
-      state,
-    );
-  }
-  const licenses = await getPaginatedJson(
-    client,
-    `${apiBase}/content_licenses`,
-    `${archivePath}/content-licenses.json`,
-    state.skipped,
-  );
-  if (licenses.length > 0) {
-    addJsonEntry(
-      archive.textEntries,
-      state.seenPaths,
-      `${archivePath}/content-licenses.json`,
-      licenses,
-    );
-  }
+export async function saveObject(context: ExportContext, path: string, archivePath: string) {
+  const data = await getJson(context.client, path, archivePath, context.state.skipped);
+  if (data !== null) addJsonEntry(context, archivePath, data);
+  return data;
+}
+
+export async function saveRecord(context: ExportContext, path: string, archivePath: string) {
+  const data = await getJson(context.client, path, archivePath, context.state.skipped);
+  if (!isRecord(data)) return null;
+  addJsonEntry(context, archivePath, data);
+  return data;
+}
+
+export async function saveList(context: ExportContext, path: string, archivePath: string) {
+  const data = await getPaginatedJson(context.client, path, archivePath, context.state.skipped);
+  addJsonEntry(context, archivePath, data);
+  return data;
+}
+
+export async function saveListIfAny(context: ExportContext, path: string, archivePath: string) {
+  const data = await getPaginatedJson(context.client, path, archivePath, context.state.skipped);
+  if (data.length > 0) addJsonEntry(context, archivePath, data);
 }
 
 export async function collectGenericPaginated(
-  client: RawExportClient,
+  context: ExportContext,
   path: string,
   archivePath: string,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
 ) {
-  const data = await getPaginatedJson(client, path, archivePath, state.skipped);
-  addJsonEntry(archive.textEntries, state.seenPaths, archivePath, data);
-  collectDownloadableAttachments(
-    data,
-    archivePath.replace(/\.json$/, ""),
-    archive.downloads,
-    state,
-  );
+  const data = await saveList(context, path, archivePath);
+  collectDownloadableAttachments(context, data, archivePath.replace(/\.json$/, ""));
   return data;
 }
 
 export async function collectGenericObject(
-  client: RawExportClient,
+  context: ExportContext,
   path: string,
   archivePath: string,
-  archive: CanvasRawExportArchive,
-  state: RawExportState,
 ) {
-  const data = await getJson(client, path, archivePath, state.skipped);
-  if (data !== null && data !== undefined) {
-    addJsonEntry(archive.textEntries, state.seenPaths, archivePath, data);
-    collectDownloadableAttachments(
-      data,
-      archivePath.replace(/\.json$/, ""),
-      archive.downloads,
-      state,
-    );
+  const data = await saveObject(context, path, archivePath);
+  collectDownloadableAttachments(context, data, archivePath.replace(/\.json$/, ""));
+}
+
+export async function collectContextFiles(
+  context: ExportContext,
+  apiBase: string,
+  archivePath: string,
+  { list, folder } = { list: "files", folder: "downloads" },
+) {
+  await saveObject(context, `${apiBase}/files/quota`, `${archivePath}/quota.json`);
+  await saveList(context, `${apiBase}/folders`, `${archivePath}/folders.json`);
+  const files = await saveList(context, `${apiBase}/files`, `${archivePath}/${list}.json`);
+  for (const file of files) {
+    collectFile(context, file, `${archivePath}/${folder}/${entryName(file)}`);
   }
-  return data;
+  await saveListIfAny(
+    context,
+    `${apiBase}/content_licenses`,
+    `${archivePath}/content-licenses.json`,
+  );
+  return files;
+}
+
+export async function collectMedia(context: ExportContext, api: string, path: string) {
+  await collectGenericPaginated(context, `${api}/media_objects`, `${path}/media/media-objects.json`);
+  await collectGenericPaginated(
+    context,
+    `${api}/media_attachments`,
+    `${path}/media/media-attachments.json`,
+  );
 }

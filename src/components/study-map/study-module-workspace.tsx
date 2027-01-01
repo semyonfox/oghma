@@ -21,7 +21,8 @@ import StudyExams from "./study-exams";
 import ExamPaperImportControl from "./exam-paper-import";
 
 import { secondarySmall } from "./study-flow-panels";
-import { messageFor, requestJson, snapshotSchema } from "./study-client";
+import { messageFor, requestJson } from "./study-client";
+import { snapshotSchema } from "@/lib/study-map/types";
 import {
   mapUpdateSchema,
   type StudyMapSnapshot,

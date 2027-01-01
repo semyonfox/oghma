@@ -1,17 +1,11 @@
 import sql from "@/database/pgsql";
 import { normalizeQuizQuestion } from "./normalize-question";
-import type { BloomLevel, QuestionType, QuizSessionQuestion } from "./types";
+import type { QuizSessionQuestion } from "./types";
 
-interface SessionQuestionRow {
-  card_id: string;
-  id: string;
-  question_type: QuestionType;
-  bloom_level: BloomLevel;
-  question_text: string;
+type SessionQuestionRow = Omit<QuizSessionQuestion, "options" | "explanation"> & {
   options: unknown;
-  correct_answer: string;
   explanation: string | null;
-}
+};
 
 interface CardIdRow {
   id: string;
@@ -20,20 +14,6 @@ interface CardIdRow {
 export interface PositionedSessionQuestion {
   index: number;
   question: QuizSessionQuestion;
-}
-
-function toSessionQuestion(row: SessionQuestionRow): QuizSessionQuestion {
-  const normalized = normalizeQuizQuestion(row);
-  return {
-    id: row.id,
-    card_id: row.card_id,
-    question_type: row.question_type,
-    bloom_level: row.bloom_level,
-    question_text: normalized?.question_text ?? "",
-    options: normalized?.options ?? null,
-    correct_answer: normalized?.correct_answer ?? "",
-    explanation: normalized?.explanation ?? "",
-  };
 }
 
 // only the fields the session UI renders; ownership columns stay server-side
@@ -50,7 +30,7 @@ export async function loadSessionQuestion(
     WHERE n.deleted_at IS NULL AND NOT app.course_archived(qc.user_id, n.canvas_course_id)
       AND qc.id = ${cardId}::uuid AND qc.user_id = ${userId}::uuid
   `;
-  return row ? toSessionQuestion(row) : null;
+  return normalizeQuizQuestion(row ?? null);
 }
 
 /**

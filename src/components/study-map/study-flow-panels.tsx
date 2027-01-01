@@ -10,7 +10,12 @@ import {
 import { z } from "zod";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { dateLocale } from "@/lib/i18n/date-locale";
-import type { FlowItem, FlowLink, TopicBridge } from "@/lib/study-map/flow";
+import {
+  isAttachedTo,
+  type FlowItem,
+  type FlowLink,
+  type TopicBridge,
+} from "@/lib/study-map/flow";
 import type { StudyMaterial, StudyTopic } from "@/lib/study-map/types";
 import {
   cardLabel,
@@ -394,10 +399,7 @@ export function ItemRelations({
             >
               <span className="min-w-0 truncate">{source.title}</span>
               <span className="ml-auto shrink-0 text-xs text-text-tertiary">
-                {item.assignment!.noteIds.includes(source.id) ||
-                item.assignment!.noteIds.includes(source.textVersionId ?? "")
-                  ? "attached · "
-                  : ""}
+                {isAttachedTo(source, item.assignment?.noteIds) ? "attached · " : ""}
                 {weekLabel(source)}
               </span>
             </button>
@@ -544,7 +546,6 @@ export function TrailPanel({
     topic: ColouredTopic;
     bridge: TopicBridge;
     moduleName: string;
-    loaded: boolean;
   }>;
   topics: Map<string, ColouredTopic>;
   onStep: (index: number) => void;
@@ -682,13 +683,12 @@ export function TrailPanel({
             <h4 className={sectionTitle}>In other modules</h4>
             <div className="flex flex-wrap gap-1">
               {bridges.map(
-                ({ topic: other, bridge, moduleName: otherModule, loaded }) => (
+                ({ topic: other, bridge, moduleName: otherModule }) => (
                   <button
                     key={`${other.id}:${bridge.reason}`}
                     type="button"
                     className="flex items-center gap-1.5 rounded-full border border-dashed border-border px-2 py-0.5 text-xs text-text-secondary hover:text-text"
                     onClick={() => onFollow(other.id)}
-                    title={loaded ? undefined : "Shown in All modules"}
                   >
                     <span
                       className="h-2 w-2 rounded-full"

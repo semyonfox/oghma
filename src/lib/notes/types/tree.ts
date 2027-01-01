@@ -147,18 +147,10 @@ function removeItem(tree: TreeModel, id: string) {
   return newTree;
 }
 
-function deleteItem(tree: TreeModel, id: string) {
-  const newTree = { ...tree, items: { ...tree.items } };
-  delete newTree.items[id];
-
-  return newTree;
-}
-
 const TreeActions = {
   addItem,
   mutateItem,
   removeItem,
-  deleteItem,
 };
 
 export default TreeActions;

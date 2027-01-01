@@ -1,3 +1,4 @@
+import { isRecord } from "@/lib/utils/is-record";
 import type { QuizOption } from "./types";
 
 // Marker page-rank artifacts are present in both stored questions and source chunks.
@@ -8,32 +9,16 @@ export function stripQuizArtifacts(text: string): string {
 }
 
 function parseBoolLike(value: unknown): boolean | null {
-  if (typeof value === "boolean") return value;
-
-  if (typeof value === "number") {
-    if (value === 1) return true;
-    if (value === 0) return false;
-    return null;
-  }
-
-  if (typeof value === "string") {
-    const normalized = value.trim().toLowerCase();
-    if (["true", "1", "yes", "y", "on"].includes(normalized)) return true;
-    if (["false", "0", "no", "n", "off"].includes(normalized)) {
-      return false;
-    }
-  }
-
+  const word = parseOptionText(value)?.trim().toLowerCase() ?? "";
+  if (["true", "1", "yes", "y", "on"].includes(word)) return true;
+  if (["false", "0", "no", "n", "off"].includes(word)) return false;
   return null;
 }
 
 function parseOptionText(value: unknown): string | null {
-  if (value == null) return null;
-
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-
-  return null;
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : null;
 }
 
 function parseOptionsJson(raw: string): unknown {
@@ -44,12 +29,6 @@ function parseOptionsJson(raw: string): unknown {
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
 function isTrueFalse(options: QuizOption[]): boolean {
   return (
     options.length === 2 &&
@@ -58,53 +37,30 @@ function isTrueFalse(options: QuizOption[]): boolean {
   );
 }
 
-function shuffleOptions(options: QuizOption[]): QuizOption[] {
-  if (isTrueFalse(options)) return options;
-  const arr = [...options];
-  for (let i = arr.length - 1; i > 0; i--) {
+export function shuffled<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+    [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return arr;
+  return copy;
 }
 
 export function readQuizOptions(value: unknown): QuizOption[] | null {
-  if (value == null) return null;
-
-  let source: unknown = value;
-  if (typeof source === "string") {
-    source = parseOptionsJson(source);
+  let source = typeof value === "string" ? parseOptionsJson(value) : value;
+  if (isRecord(source) && ("options" in source || "Options" in source)) {
+    source = source.options ?? source.Options;
   }
-
-  const wrappedOptions = asRecord(source);
-  if (wrappedOptions && ("options" in wrappedOptions || "Options" in wrappedOptions)) {
-    source = wrappedOptions.options ?? wrappedOptions.Options;
-  }
-
   if (!Array.isArray(source)) return null;
 
-  const options = source
-    .map((option): QuizOption | null => {
-      if (!option || typeof option !== "object") return null;
-
-      const optionFields = asRecord(option);
-      if (!optionFields) return null;
-
-      const text = optionFields.text;
-      const isCorrect = parseBoolLike(
-        optionFields.is_correct ?? optionFields.correct ?? optionFields.isCorrect,
-      );
-
-      const parsedText = parseOptionText(text);
-
-      if (parsedText === null || isCorrect === null) {
-        return null;
-      }
-
-      return { text: stripQuizArtifacts(parsedText), is_correct: isCorrect };
-    })
-    .filter((option): option is QuizOption => option !== null);
-
+  const options = source.flatMap((option: unknown): QuizOption[] => {
+    if (!isRecord(option)) return [];
+    const text = parseOptionText(option.text);
+    const isCorrect = parseBoolLike(option.is_correct ?? option.correct ?? option.isCorrect);
+    return text === null || isCorrect === null
+      ? []
+      : [{ text: stripQuizArtifacts(text), is_correct: isCorrect }];
+  });
   return options.length ? options : null;
 }
 
@@ -113,27 +69,23 @@ export function normalizeQuizOptions(value: unknown): QuizOption[] | null {
   if (!options) return null;
   const labels = new Set(options.map((option) => option.text));
   if (labels.has("") || labels.size !== options.length) return null;
-  return shuffleOptions(options);
+  return isTrueFalse(options) ? options : shuffled(options);
 }
 
-export function normalizeQuizQuestion<T extends { options?: unknown; question_text?: unknown; correct_answer?: unknown; explanation?: unknown }>(
-  question: T | null,
-): (Omit<T, "options"> & { options: QuizOption[] | null }) | null {
-  if (!question) return null;
-  return {
+function cleanText(value: unknown): string {
+  return stripQuizArtifacts(parseOptionText(value) ?? "");
+}
+
+interface StoredText { options?: unknown; question_text?: unknown; correct_answer?: unknown; explanation?: unknown }
+type Normalized<T> = Omit<T, keyof StoredText>
+  & { options: QuizOption[] | null; question_text: string; correct_answer: string; explanation: string };
+
+export function normalizeQuizQuestion<T extends StoredText>(question: T | null): Normalized<T> | null {
+  return question && {
     ...question,
-    question_text:
-      typeof question.question_text === "string"
-        ? stripQuizArtifacts(question.question_text)
-        : parseOptionText(question.question_text) ?? "",
-    correct_answer:
-      typeof question.correct_answer === "string"
-        ? stripQuizArtifacts(question.correct_answer)
-        : parseOptionText(question.correct_answer) ?? "",
-    explanation:
-      typeof question.explanation === "string"
-        ? stripQuizArtifacts(question.explanation)
-        : parseOptionText(question.explanation) ?? "",
+    question_text: cleanText(question.question_text),
+    correct_answer: cleanText(question.correct_answer),
+    explanation: cleanText(question.explanation),
     options: normalizeQuizOptions(question.options),
   };
 }

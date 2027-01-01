@@ -110,6 +110,27 @@ export function previewPlacement(
   return { left, top, width, maxHeight: view.h - top - 8 };
 }
 
+export function openFan(
+  table: Table,
+  openKey: string | null,
+  visibleRefs: (deck: Deck) => string[],
+) {
+  for (const { table: moduleTable, originY } of table.modules) {
+    const deck = moduleTable.decks.find((entry) => entry.id === openKey);
+    if (!deck) continue;
+    const all = visibleRefs(deck);
+    const refs = all.slice(0, FAN_MAX_CARDS);
+    const more = all.length - refs.length;
+    const slots = fanPositions(
+      { x: deck.x, y: originY + deck.y },
+      refs.length + (more > 0 ? 1 : 0),
+      table.width,
+    );
+    return { deck, refs, more, slots };
+  }
+  return null;
+}
+
 /** the picked card in a fan points at the decks of whatever it links to */
 export function deckLinks({
   model,
@@ -130,21 +151,9 @@ export function deckLinks({
   const lit = new Set(openDeck ? [openDeck] : []);
   if (!openDeck || !selected) return { lines, lit };
 
-  const fanned = table.modules.flatMap((entry) =>
-    entry.table.decks
-      .filter((deck) => deck.id === openDeck)
-      .map((deck) => ({ deck, originY: entry.originY })),
-  )[0];
-  if (!fanned) return { lines, lit };
-
-  const all = visibleRefs(fanned.deck);
-  const refs = all.slice(0, FAN_MAX_CARDS);
-  const slots = fanPositions(
-    { x: fanned.deck.x, y: fanned.originY + fanned.deck.y },
-    refs.length + (all.length > refs.length ? 1 : 0),
-    table.width,
-  );
-  const slot = slots[refs.indexOf(selected)];
+  const fan = openFan(table, openDeck, visibleRefs);
+  if (!fan) return { lines, lit };
+  const slot = fan.slots[fan.refs.indexOf(selected)];
   if (!slot) return { lines, lit };
 
   const deckOf = (ref: string) => {
@@ -223,7 +232,7 @@ export function trailContext(
           (entry) => entry.mapId === other?.mapId,
         );
         return other && target
-          ? [{ topic: other, bridge, moduleName: target.name, loaded: true }]
+          ? [{ topic: other, bridge, moduleName: target.name }]
           : [];
       }),
   };

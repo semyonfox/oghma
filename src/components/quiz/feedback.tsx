@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { CheckIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import { isRecord } from "@/lib/utils/is-record";
 import QuizMarkdown from "./quiz-markdown";
 import QuizAssist from "./quiz-assist";
 
@@ -12,17 +13,16 @@ interface RelatedChunk {
 }
 
 function isRelatedChunk(value: unknown): value is RelatedChunk {
-  if (value === null || typeof value !== "object") return false;
-  const { text, title } = value as Record<string, unknown>;
-  return typeof text === "string" && (title === null || typeof title === "string");
+  return isRecord(value) && typeof value.text === "string" &&
+    (value.title === null || typeof value.title === "string");
 }
 
 interface FeedbackProps {
   wasCorrect: boolean;
   explanation: string;
   correctAnswer: string;
-  questionId?: string;
-  verdictId?: string;
+  questionId: string;
+  verdictId: string;
 }
 
 export default function Feedback({
@@ -37,7 +37,6 @@ export default function Feedback({
   const [relatedFailed, setRelatedFailed] = useState(false);
 
   useEffect(() => {
-    if (!questionId) return;
     const controller = new AbortController();
     setRelatedFailed(false);
     fetch(`/api/quiz/questions/${questionId}/related`, {
@@ -72,7 +71,7 @@ export default function Feedback({
       </div>
       {!wasCorrect && (
         <div
-          id={verdictId ? `${verdictId}-answer` : undefined}
+          id={`${verdictId}-answer`}
           className="mb-3 text-sm text-text-secondary"
         >
           {t("quiz.feedback.correct_answer")}{" "}
@@ -86,11 +85,9 @@ export default function Feedback({
         </div>
       )}
 
-      {questionId && (
-        <div className="mt-4">
-          <QuizAssist questionId={questionId} modes={["simpler", "example"]} />
-        </div>
-      )}
+      <div className="mt-4">
+        <QuizAssist questionId={questionId} modes={["simpler", "example"]} />
+      </div>
 
       {relatedFailed && (
         <p role="status" className="mt-4 text-xs text-text-tertiary">

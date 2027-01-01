@@ -52,20 +52,20 @@ afterAll(async () => { await Promise.all([fixture.end(), sql.end()]); });
 describe("quiz generation failure memory", () => {
   it("retires a chunk the model skips, so sessions stop paying for it", async () => {
     mocks.generateText.mockResolvedValue(reply('{"skip": true}'));
-    expect((await getSessionCandidates(userId, [chunkId])).uncoveredChunkIds).toEqual([chunkId]);
+    expect((await getSessionCandidates(userId, [chunkId], new Date(), [noteId])).uncoveredChunkIds).toEqual([chunkId]);
     await expect(generate()).resolves.toBeNull();
     expect(await failures()).toBe(2);
-    expect((await getSessionCandidates(userId, [chunkId])).uncoveredChunkIds).toEqual([]);
+    expect((await getSessionCandidates(userId, [chunkId], new Date(), [noteId])).uncoveredChunkIds).toEqual([]);
   });
 
   it("gives a garbled reply one more chance before retiring the chunk", async () => {
     mocks.generateText.mockResolvedValue(reply("not json at all"));
     await generate();
     expect(await failures()).toBe(1);
-    expect((await getSessionCandidates(userId, [chunkId])).uncoveredChunkIds).toEqual([chunkId]);
+    expect((await getSessionCandidates(userId, [chunkId], new Date(), [noteId])).uncoveredChunkIds).toEqual([chunkId]);
     await generate();
     expect(await failures()).toBe(2);
-    expect((await getSessionCandidates(userId, [chunkId])).uncoveredChunkIds).toEqual([]);
+    expect((await getSessionCandidates(userId, [chunkId], new Date(), [noteId])).uncoveredChunkIds).toEqual([]);
   });
 
   it("does not hold a truncated reply or a provider error against the chunk", async () => {

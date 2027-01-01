@@ -8,6 +8,8 @@ import type {
   QuizQuestion,
 } from "./types";
 import { stripQuizArtifacts } from "./normalize-question";
+import { fenceUntrusted } from "./untrusted";
+import { isRecord } from "@/lib/utils/is-record";
 import { generateUUID } from "@/lib/utils/uuid";
 import {
   buildReasoningOptions,
@@ -54,16 +56,6 @@ export interface GenerationPromptInput {
   questionType: QuestionType;
   /** questions already asked on this note, which must not be repeated */
   existingQuestions?: string[];
-}
-
-const UNTRUSTED_START = "-----BEGIN UNTRUSTED SOURCE-----";
-const UNTRUSTED_END = "-----END UNTRUSTED SOURCE-----";
-
-function fenceUntrusted(value: string): string {
-  const body = value
-    .replaceAll(UNTRUSTED_START, "-----")
-    .replaceAll(UNTRUSTED_END, "-----");
-  return `${UNTRUSTED_START}\n${body}\n${UNTRUSTED_END}`;
 }
 
 function oneLine(value: string): string {
@@ -169,6 +161,9 @@ const nonBlankString = z
   .transform(stripQuizArtifacts)
   .refine((value) => value.length > 0, "must not be blank");
 
+// a missing or malformed explanation is not worth dropping the question for
+const explanation = z.string().catch("");
+
 const generatedQuestionSchema = z.object({
   question_text: nonBlankString,
   options: z
@@ -176,24 +171,13 @@ const generatedQuestionSchema = z.object({
     .nullish()
     .transform((options) => options ?? null),
   correct_answer: nonBlankString,
-  // a missing or malformed explanation is not worth dropping the question for
-  explanation: z
-    .string()
-    .optional()
-    .catch("")
-    .transform((value) => value ?? ""),
+  explanation,
 });
 
 type ParsedQuestion = z.infer<typeof generatedQuestionSchema>;
 
-interface StoredQuestionRow {
-  id: string;
-  question_type: QuestionType;
-  question_text: string;
-  options: QuizOption[] | null;
-  correct_answer: string;
-  explanation: string | null;
-}
+type StoredQuestionRow = Omit<ParsedQuestion, "explanation">
+  & Pick<QuizQuestion, "id" | "question_type"> & { explanation: string | null };
 
 export interface GenerateQuestionInput {
   userId: string;
@@ -211,9 +195,7 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
   try {
     const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/) || [null, raw];
     const parsed: unknown = JSON.parse(jsonMatch[1]!.trim());
-    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -265,7 +247,7 @@ export function isSkipSignal(raw: string): boolean {
 const trueFalsePairSchema = z.object({
   true_statement: nonBlankString,
   false_statement: nonBlankString,
-  explanation: z.string().optional().catch("").transform((value) => value ?? ""),
+  explanation,
 });
 
 function parseTrueFalsePair(raw: string, target: TrueFalseTarget): ParsedQuestion | null {
@@ -362,15 +344,11 @@ function toQuizQuestion(
   row: StoredQuestionRow,
 ): QuizQuestion {
   return {
-    id: row.id,
+    ...row,
     user_id: input.userId,
     note_id: input.noteId,
     chunk_id: input.chunkId,
-    question_type: row.question_type,
     bloom_level: input.bloomLevel,
-    question_text: row.question_text,
-    options: row.options,
-    correct_answer: row.correct_answer,
     explanation: row.explanation ?? "",
   };
 }

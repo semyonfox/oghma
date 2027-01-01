@@ -1,3 +1,4 @@
+import { compulsoryRule } from "./exam-evidence";
 import type {
   ExamQuestion,
   ExamStructure,
@@ -93,13 +94,7 @@ function hasInternalChoice(text: string): boolean {
 
 function hasCompoundSectionChoice(instructions: string): boolean {
   const rule = instructions.trim();
-  if (
-    !rule ||
-    /^(?:Answer\s+all\s+questions|All\s+questions\s+are\s+compulsory)[.!]?$/i.test(
-      rule,
-    )
-  )
-    return false;
+  if (!rule || compulsoryRule.test(rule)) return false;
   if (
     /\b(?:questions?|parts?)\b[^.\n]*\b(?:mandatory|compulsory|required|must|optional)\b|\b(?:mandatory|compulsory|required|optional)\s+(?:questions?|parts?)\b/i.test(
       rule,
@@ -121,11 +116,7 @@ function explicitSectionCount(
   rootCount: number,
 ): { answerCount: number; offeredCount: number | null } | null {
   const rule = instructions.trim();
-  if (
-    /^(?:Answer\s+all\s+questions|All\s+questions\s+are\s+compulsory)[.!]?$/i.test(
-      rule,
-    )
-  )
+  if (compulsoryRule.test(rule))
     return { answerCount: rootCount, offeredCount: null };
   const commands = answerCommands(rule);
   if (commands.length !== 1) return null;

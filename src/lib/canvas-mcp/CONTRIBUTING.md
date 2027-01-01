@@ -49,67 +49,43 @@ different name.
 
 ## Implement a Tool
 
-Add a `ToolDef` object to the relevant exported domain array:
+Add a `canvasTool` to the relevant exported domain array:
 
 ```ts
-{
+canvasTool({
     name: "canvas_list_external_tools",
     description:
         "List external tools available in a course. Requires course access.",
     inputSchema: z.object({
-        course_id: z.number().int().positive(),
+        course_id: canvasIdSchema,
         search_term: z.string().optional(),
     }),
-    handler: async (args, { canvas }) => {
-        const tools = await canvas.collectPaginated(
-            `/api/v1/courses/${args.course_id}/external_tools`,
-            {
-                per_page: 100,
-                ...(args.search_term
-                    ? { search_term: args.search_term }
-                    : {}),
-            },
-        );
-        return jsonResult(tools);
-    },
-},
+    request: ({ course_id, search_term }, canvas) =>
+        canvas.collectPaginated(`/api/v1/courses/${course_id}/external_tools`, {
+            per_page: 100,
+            search_term: search_term || undefined,
+        }),
+}),
 ```
 
-Use:
+`canvasTool` returns whatever `request` resolves to as JSON. Use:
 
 - `canvas.collectPaginated` for paginated lists;
 - `canvas.get` for a single read;
 - `canvas.post`, `canvas.put`, and `canvas.delete` only when the operation is
   intentionally mutating;
-- `jsonResult` for JSON output;
-- `textResult` only when text output is deliberate.
+- `defineTool` only when the tool has to build its own result, such as an error.
 
 Descriptions must state important permission and mutation behavior. They are
 shown directly to connected models.
 
-## `exactOptionalPropertyTypes`
+## Optional Fields
 
-The package enables `exactOptionalPropertyTypes`. Do not pass
-`string | undefined` as an explicitly present property:
-
-```ts
-// Incorrect
-const body = {
-    name: args.name,
-    description: args.description,
-};
-
-// Correct
-const body = {
-    name: args.name,
-    ...(args.description !== undefined
-        ? { description: args.description }
-        : {}),
-};
-```
-
-Use `!== undefined` for optional numbers and booleans so valid falsy values are
-not dropped.
+Pass optional fields straight through. The client leaves `undefined` out of
+both the query string and the JSON body, so absent fields are never sent and
+valid falsy values such as `0` and `false` are kept. Write
+`search_term: search_term || undefined` when an empty string should count as
+absent.
 
 ## Add Tests
 

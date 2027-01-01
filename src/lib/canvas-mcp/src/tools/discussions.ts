@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { canvasIdSchema } from "./canvas-id.ts";
 import type { ToolDef } from "./types.ts";
-import { defineTool, jsonResult } from "./types.ts";
+import { canvasTool } from "./types.ts";
 
 export const discussionTools: ToolDef[] = [
-    defineTool({
+    canvasTool({
         name: "canvas_list_discussion_topics",
         description:
             "List discussion topics for a course. Excludes announcements by default. Optionally filter by search_term or include extra fields.",
@@ -14,22 +14,15 @@ export const discussionTools: ToolDef[] = [
             search_term: z.string().optional(),
             include: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const topics = await canvas.collectPaginated(
-                `/api/v1/courses/${args.course_id}/discussion_topics`,
-                {
-                    per_page: 100,
-                    ...(args.only_announcements !== undefined
-                        ? { only_announcements: args.only_announcements }
-                        : {}),
-                    ...(args.search_term ? { search_term: args.search_term } : {}),
-                    ...(args.include ? { include: args.include } : {}),
-                },
-            );
-            return jsonResult(topics);
-        },
+        request: ({ course_id, only_announcements, search_term, include }, canvas) =>
+            canvas.collectPaginated(`/api/v1/courses/${course_id}/discussion_topics`, {
+                per_page: 100,
+                only_announcements,
+                search_term: search_term || undefined,
+                include,
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_discussion_topic",
         description: "Get full details for a single discussion topic by ID within a course.",
         inputSchema: z.object({
@@ -37,17 +30,10 @@ export const discussionTools: ToolDef[] = [
             topic_id: canvasIdSchema,
             include: z.array(z.string()).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const topic = await canvas.get(
-                `/api/v1/courses/${args.course_id}/discussion_topics/${args.topic_id}`,
-                {
-                    ...(args.include ? { include: args.include } : {}),
-                },
-            );
-            return jsonResult(topic);
-        },
+        request: ({ course_id, topic_id, include }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/discussion_topics/${topic_id}`, { include }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_discussion_view",
         description:
             "Get the full threaded view of a discussion topic including all replies and participants.",
@@ -55,30 +41,22 @@ export const discussionTools: ToolDef[] = [
             course_id: canvasIdSchema,
             topic_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const view = await canvas.get(
-                `/api/v1/courses/${args.course_id}/discussion_topics/${args.topic_id}/view`,
-                {},
-            );
-            return jsonResult(view);
-        },
+        request: ({ course_id, topic_id }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/discussion_topics/${topic_id}/view`, {}),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_list_discussion_entries",
         description: "List top-level entries (posts) for a discussion topic. Paginated.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
             topic_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const entries = await canvas.collectPaginated(
-                `/api/v1/courses/${args.course_id}/discussion_topics/${args.topic_id}/entries`,
-                { per_page: 100 },
-            );
-            return jsonResult(entries);
-        },
+        request: ({ course_id, topic_id }, canvas) =>
+            canvas.collectPaginated(`/api/v1/courses/${course_id}/discussion_topics/${topic_id}/entries`, {
+                per_page: 100,
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_get_discussion_entry",
         description: "Get a single discussion entry by ID within a topic.",
         inputSchema: z.object({
@@ -86,15 +64,10 @@ export const discussionTools: ToolDef[] = [
             topic_id: canvasIdSchema,
             entry_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const entry = await canvas.get(
-                `/api/v1/courses/${args.course_id}/discussion_topics/${args.topic_id}/entries/${args.entry_id}`,
-                {},
-            );
-            return jsonResult(entry);
-        },
+        request: ({ course_id, topic_id, entry_id }, canvas) =>
+            canvas.get(`/api/v1/courses/${course_id}/discussion_topics/${topic_id}/entries/${entry_id}`, {}),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_post_discussion_entry",
         description: "Post a top-level reply to a discussion topic as the authenticated user.",
         inputSchema: z.object({
@@ -102,15 +75,10 @@ export const discussionTools: ToolDef[] = [
             topic_id: canvasIdSchema,
             message: z.string().min(1),
         }),
-        handler: async (args, { canvas }) => {
-            const entry = await canvas.post(
-                `/api/v1/courses/${args.course_id}/discussion_topics/${args.topic_id}/entries`,
-                { message: args.message },
-            );
-            return jsonResult(entry);
-        },
+        request: ({ course_id, topic_id, message }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/discussion_topics/${topic_id}/entries`, { message }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_reply_to_discussion_entry",
         description: "Reply to an existing discussion entry as the authenticated user.",
         inputSchema: z.object({
@@ -119,17 +87,14 @@ export const discussionTools: ToolDef[] = [
             entry_id: canvasIdSchema,
             message: z.string().min(1),
         }),
-        handler: async (args, { canvas }) => {
-            const reply = await canvas.post(
-                `/api/v1/courses/${args.course_id}/discussion_topics/${args.topic_id}/entries/${args.entry_id}/replies`,
-                { message: args.message },
-            );
-            return jsonResult(reply);
-        },
+        request: ({ course_id, topic_id, entry_id, message }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/discussion_topics/${topic_id}/entries/${entry_id}/replies`, {
+                message,
+            }),
     }),
 
     // educator tools. the hosted profile disables these in src/lib/canvas/mcp.ts
-    defineTool({
+    canvasTool({
         name: "canvas_create_discussion_topic",
         description: "Create a new discussion topic in a course. Requires educator permissions.",
         inputSchema: z.object({
@@ -138,30 +103,21 @@ export const discussionTools: ToolDef[] = [
             message: z.string(),
             discussion_type: z.enum(["side_comment", "threaded"]).optional(),
         }),
-        handler: async (args, { canvas }) => {
-            const topic = await canvas.post(
-                `/api/v1/courses/${args.course_id}/discussion_topics`,
-                {
-                    title: args.title,
-                    message: args.message,
-                    ...(args.discussion_type ? { discussion_type: args.discussion_type } : {}),
-                },
-            );
-            return jsonResult(topic);
-        },
+        request: ({ course_id, title, message, discussion_type }, canvas) =>
+            canvas.post(`/api/v1/courses/${course_id}/discussion_topics`, {
+                title,
+                message,
+                discussion_type,
+            }),
     }),
-    defineTool({
+    canvasTool({
         name: "canvas_delete_discussion_topic",
         description: "Delete a discussion topic from a course. Requires educator permissions.",
         inputSchema: z.object({
             course_id: canvasIdSchema,
             topic_id: canvasIdSchema,
         }),
-        handler: async (args, { canvas }) => {
-            const result = await canvas.delete(
-                `/api/v1/courses/${args.course_id}/discussion_topics/${args.topic_id}`,
-            );
-            return jsonResult(result);
-        },
+        request: ({ course_id, topic_id }, canvas) =>
+            canvas.delete(`/api/v1/courses/${course_id}/discussion_topics/${topic_id}`),
     }),
 ];

@@ -6,8 +6,8 @@ interface ProgressBarProps {
   current: number;
   total: number;
   onBack: () => void;
-  onSkip?: () => void;
-  skipDisabled?: boolean;
+  onSkip: () => void;
+  skipDisabled: boolean;
 }
 
 export default function ProgressBar({
@@ -36,15 +36,13 @@ export default function ProgressBar({
       <span className="font-mono text-xs text-text-secondary tabular-nums">
         {current}/{total}
       </span>
-      {onSkip && (
-        <button
-          onClick={onSkip}
-          disabled={skipDisabled}
-          className="min-h-11 rounded-radius-md px-2 text-sm text-text-secondary transition-colors hover:bg-subtle hover:text-text disabled:opacity-50"
-        >
-          {t("quiz.progress.skip")}
-        </button>
-      )}
+      <button
+        onClick={onSkip}
+        disabled={skipDisabled}
+        className="min-h-11 rounded-radius-md px-2 text-sm text-text-secondary transition-colors hover:bg-subtle hover:text-text disabled:opacity-50"
+      >
+        {t("quiz.progress.skip")}
+      </button>
     </div>
   );
 }

@@ -19,12 +19,11 @@ interface CourseState {
   archiveCourse: (courseId: string, courseName: string) => Promise<void>;
   unarchiveCourse: (courseId: string) => Promise<void>;
   toggleShowArchived: () => void;
-  isCourseActive: (courseId: string) => boolean;
 }
 
 const useCourseStore = create<CourseState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       settings: [],
       loading: false,
       showArchived: false,
@@ -87,13 +86,6 @@ const useCourseStore = create<CourseState>()(
       },
 
       toggleShowArchived: () => set((s) => ({ showArchived: !s.showArchived })),
-
-      isCourseActive: (courseId: string) => {
-        const setting = get().settings.find(
-          (s) => s.canvasCourseId === courseId
-        );
-        return setting?.isActive ?? true;
-      },
     }),
     {
       name: "oghma-courses",

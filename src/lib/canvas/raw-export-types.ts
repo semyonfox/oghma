@@ -68,12 +68,16 @@ export interface RawExportOptions {
   courseDiscovery?: unknown;
 }
 
-export interface CourseExportContext {
+export interface ExportContext {
   client: RawExportClient;
-  courseId: string;
-  coursePath: string;
   archive: CanvasRawExportArchive;
   state: RawExportState;
+}
+
+export interface CourseExportContext extends ExportContext {
+  courseId: string;
+  courseApi: string;
+  coursePath: string;
   summary: CourseSummary;
 }
 

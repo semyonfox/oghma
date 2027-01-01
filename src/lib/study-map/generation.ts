@@ -1,5 +1,6 @@
 import { createPlatformLlm, createUserLlm } from "@/lib/user-llm";
 import {
+  compulsoryRule,
   explicitMarks,
   validatePaperMarksEvidence,
   validateSectionInstructionPlacement,
@@ -509,12 +510,7 @@ function parsedAnswerCount(
   rootCount: number,
 ): number | null {
   const rule = instructions.trim();
-  if (
-    /^(?:Answer\s+all\s+questions|All\s+questions\s+are\s+compulsory)[.!]?$/i.test(
-      rule,
-    )
-  )
-    return rootCount;
+  if (compulsoryRule.test(rule)) return rootCount;
   const match =
     /^(?:Answer|Attempt)\s+(?:any\s+)?(\d+)\s+(?:of\s+(\d+)\s+)?questions(?:\s+(?:from|in)\s+this\s+section)?[.!]?$/i.exec(
       rule,
@@ -842,11 +838,7 @@ function applyMockChoice(
   const explicitChoice = simpleRule
     ? /^Answer\s+(\d+)\s+of\s+(\d+)\s+questions[.!]?$/i.exec(body)
     : null;
-  const all =
-    simpleRule &&
-    /^(?:Answer\s+all\s+questions|All\s+questions\s+are\s+compulsory)[.!]?$/i.test(
-      body,
-    );
+  const all = simpleRule && compulsoryRule.test(body);
   if (explicitChoice) {
     if (Number(explicitChoice[2]) !== section.questionIds.length)
       throw new Error(

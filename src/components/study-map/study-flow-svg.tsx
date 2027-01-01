@@ -30,7 +30,7 @@ interface FlowSvgLabel {
   y: number;
   text: string;
   link?: FlowLink;
-  tone: "plain" | "cross" | "strong";
+  tone: "cross" | "strong";
 }
 
 /** geometry for topic relations, links and bridges */
@@ -272,7 +272,7 @@ export function FlowLinkLabels({
       {labels.map((label) => (
         <div
           key={label.key}
-          className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full border bg-surface px-2 py-0.5 text-xs text-text-secondary ${label.tone === "cross" ? "border-dashed border-border" : label.tone === "strong" ? "border-text-tertiary text-text shadow-raised" : "border-border-subtle"}`}
+          className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full border bg-surface px-2 py-0.5 text-xs text-text-secondary ${label.tone === "cross" ? "border-dashed border-border" : "border-text-tertiary text-text shadow-raised"}`}
           style={{ left: label.x, top: label.y }}
         >
           {label.text}

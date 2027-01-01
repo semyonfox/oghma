@@ -236,6 +236,18 @@ describe("exact copies", () => {
     expect(items.every((item) => !item.copies)).toBe(true);
   });
 
+  it("keeps a folded attachment ahead of topic matches when placing an assignment", () => {
+    const arrays = topic(1, "Arrays");
+    const related = material(3, "Week 9", [association(arrays.id)]);
+    const brief = assignment(60, "Lab", "Arrays", [copy.noteId]);
+    const items = moduleItems(snapshot([arrays], [first, copy, related], [brief]), emptyBoard());
+    const card = items.find((item) => item.kind === "assignment");
+    if (!card) throw new Error("Missing assignment");
+
+    expect(assignmentSources(card, items).map((item) => item.id)).toEqual([first.noteId, related.noteId]);
+    expect(card.week).toBe(6);
+  });
+
   it("keeps the note references a folded copy makes", () => {
     const target = material(5, "Paging notes", []);
     const referencing = {
@@ -794,6 +806,7 @@ describe("layout", () => {
           id: bitsNote.noteId,
           title: bitsNote.title,
           kind: "note",
+          relation: "embedded",
         },
       ],
     });
