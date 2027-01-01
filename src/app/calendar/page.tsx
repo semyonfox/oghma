@@ -83,7 +83,8 @@ export default function CalendarPage() {
   const sidePanelWidth = useLayoutStore((state) => state.sidePanelWidth);
   const setActiveNav = useLayoutStore((state) => state.setActiveNav);
   const setSizes = useLayoutStore((state) => state.setSizes);
-  const taskPanelWidthRef = useRef(rightPanelWidth);
+  // stays empty until the tasks panel is on the page and reports its width
+  const taskPanelWidthRef = useRef<number | null>(null);
   const courses = [...new Set(assignments.flatMap((assignment) => assignment.course_name || []))];
 
   const openNewTask = (date: string, time = "09:00") => {
@@ -198,7 +199,7 @@ export default function CalendarPage() {
           orientation="horizontal"
           className="min-w-0 flex-1"
           onLayoutChanged={() => {
-            setSizes(treeWidth, taskPanelWidthRef.current, sidePanelWidth);
+            if (taskPanelWidthRef.current !== null) setSizes(treeWidth, taskPanelWidthRef.current, sidePanelWidth);
           }}
         >
           <Panel id="calendar" minSize="480px" className="flex min-w-0">
