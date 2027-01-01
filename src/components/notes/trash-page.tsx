@@ -164,7 +164,7 @@ export default function TrashPage() {
       })
       .finally(() => {
         setBusyId(null);
-        setPendingAction(null);
+        if (action !== "restore") setPendingAction(null);
       });
   };
 
