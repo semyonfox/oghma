@@ -28,7 +28,7 @@ export default function FocusView() {
           </button>
         </div>
 
-        <div className="mx-auto my-auto flex w-full max-w-container-narrow flex-col items-center gap-7 px-5 pb-8 text-center">
+        <div className="mx-auto my-auto flex w-full flex-col items-center gap-7 px-5 pb-8 text-center">
           <div className="relative grid aspect-square w-[min(300px,72vw,44dvh)] place-items-center">
             <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 -rotate-90 rtl:-scale-y-100">
               <circle cx="50" cy="50" r="47" fill="none" strokeWidth="4" className="stroke-border" />

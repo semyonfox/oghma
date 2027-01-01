@@ -40,7 +40,7 @@ Use hairlines (`border-border`, `border-border-subtle`) for dividers and inputs.
 | `rounded-radius-2xl` | 20px | Large feature cards and modals |
 | `rounded-full` | pill | The mobile dock and its items, toggles, pill chips, avatars |
 
-Named content widths are `max-w-container-narrow` (480px), `max-w-container-content` (768px), and `max-w-container-wide` (1280px). Prefer the standard Tailwind spacing scale; use compact spacing for controls and progressively larger spacing for cards, sections, and landing-page compositions.
+Prefer the standard Tailwind spacing scale; use compact spacing for controls and progressively larger spacing for cards, sections, and landing-page compositions.
 
 Nested corners follow `inner radius = outer radius - padding`. A `rounded-radius-lg` menu with `p-1` holds `rounded-radius-sm` items, a `rounded-radius-md` track with `p-0.5` holds `rounded-radius-sm` segments, and the `rounded-radius-xl` chat composer with 6px padding holds `rounded-radius-md` buttons. Pills nest as `rounded-full`.
 
