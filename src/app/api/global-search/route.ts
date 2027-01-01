@@ -64,6 +64,28 @@ function cleanSnippet(value: string | null | undefined): string {
     .trim();
 }
 
+function noteResult(
+  id: string,
+  title: string | null,
+  subtitle: string,
+  snippet: string | null,
+  source: SearchSource,
+): GlobalSearchResult {
+  return {
+    id,
+    type: "note",
+    title: title || "Untitled",
+    subtitle,
+    snippet: cleanSnippet(snippet).slice(0, 220),
+    href: `/notes/${id}`,
+    source,
+  };
+}
+
+function uniqueById(results: GlobalSearchResult[]): GlobalSearchResult[] {
+  return results.filter((result, index) => results.findIndex(({ id }) => id === result.id) === index);
+}
+
 async function recentNotes(
   userId: string,
   limit = 5,
@@ -78,15 +100,7 @@ async function recentNotes(
     LIMIT ${limit}
   `;
 
-  return rows.map((row) => ({
-    id: row.note_id,
-    type: "note" as const,
-    title: row.title || "Untitled",
-    subtitle: "Recently edited note",
-    snippet: cleanSnippet(row.content).slice(0, 220),
-    href: `/notes/${row.note_id}`,
-    source: "recent" as const,
-  }));
+  return rows.map((row) => noteResult(row.note_id, row.title, "Recently edited note", row.content, "recent"));
 }
 
 async function keywordNotes(
@@ -112,15 +126,7 @@ async function keywordNotes(
     LIMIT ${limit}
   `;
 
-  return rows.map((row) => ({
-    id: row.note_id,
-    type: "note" as const,
-    title: row.title || "Untitled",
-    subtitle: "Note",
-    snippet: cleanSnippet(row.snippet).slice(0, 220),
-    href: `/notes/${row.note_id}`,
-    source: "keyword" as const,
-  }));
+  return rows.map((row) => noteResult(row.note_id, row.title, "Note", row.snippet, "keyword"));
 }
 
 async function semanticNotes(
@@ -146,15 +152,9 @@ async function semanticNotes(
     const chunks = await hydrateOwnedNoteChunks(userId, hits, {
       uniqueNotes: true,
     });
-    return chunks.slice(0, limit).map((chunk) => ({
-      id: chunk.noteId,
-      type: "note" as const,
-      title: chunk.title || "Untitled",
-      subtitle: "Semantic note match",
-      snippet: cleanSnippet(chunk.text).slice(0, 220),
-      href: `/notes/${chunk.noteId}`,
-      source: "semantic" as const,
-    }));
+    return chunks.slice(0, limit).map((chunk) =>
+      noteResult(chunk.noteId, chunk.title, "Semantic note match", chunk.text, "semantic"),
+    );
   } catch (error) {
     logger.warn("global semantic note search failed", { error });
     return null;
@@ -177,13 +177,7 @@ async function searchNotes(
   );
   if (semantic === null) return { notes: keyword, incomplete: true };
 
-  const seen = new Set<string>();
-  const notes = [...keyword, ...semantic].filter((result) => {
-    if (seen.has(result.id)) return false;
-    seen.add(result.id);
-    return true;
-  });
-  return { notes };
+  return { notes: uniqueById([...keyword, ...semantic]) };
 }
 
 async function studyNotes(
@@ -216,22 +210,14 @@ function mergeStudyNotes(
   notes: GlobalSearchResult[],
   study: GlobalSearchResult[],
 ): GlobalSearchResult[] {
-  const metadata = new Map<string, GlobalSearchResult>();
-  for (const result of study) {
-    if (!metadata.has(result.id)) metadata.set(result.id, result);
-  }
+  const metadata = new Map(uniqueById(study).map((result) => [result.id, result]));
   const notesById = new Map(notes.map((note) => [note.id, note]));
   const ordered = [
     ...notes.filter((note) => note.source === "keyword"),
     ...[...metadata.values()].map((material) => notesById.get(material.id) ?? material),
     ...notes.filter((note) => note.source !== "keyword"),
   ];
-  const seen = new Set<string>();
-  const merged = ordered.filter((note) => {
-    if (seen.has(note.id)) return false;
-    seen.add(note.id);
-    return true;
-  }).map((note) => {
+  const merged = uniqueById(ordered).map((note) => {
     const material = metadata.get(note.id);
     return material ? { ...note, subtitle: material.subtitle, snippet: material.snippet || note.snippet } : note;
   });

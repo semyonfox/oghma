@@ -6,6 +6,7 @@ import SheetHandle from "@/components/navigation/sheet-handle";
 import { reportTelemetry } from "@/lib/marketing/client";
 
 import {
+  createElement,
   Fragment,
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
@@ -58,6 +59,8 @@ interface ResultsBySection {
   chats: SearchResult[];
   quizzes: SearchResult[];
 }
+
+const NO_RESULTS: Omit<ResultsBySection, "destinations"> = { notes: [], chats: [], quizzes: [] };
 
 const HOME_PAGES = ["coursework", "study-map", "notes", "chat"];
 
@@ -122,12 +125,12 @@ function resultKey(result: SearchResult) {
   return `${result.type}-${result.id}`;
 }
 
-function sourceLabel(source: ResultSource) {
-  if (source === "semantic") return "Semantic";
-  if (source === "recent") return "Recent";
-  if (source === "destination") return "Open";
-  return "Keyword";
-}
+const SOURCE_LABELS: Record<ResultSource, string> = {
+  semantic: "Semantic",
+  recent: "Recent",
+  destination: "Open",
+  keyword: "Keyword",
+};
 
 function flattenResults(results: ResultsBySection) {
   return SECTION_ORDER.flatMap((section) => results[section]);
@@ -163,7 +166,7 @@ function resultsOfType(
 export function normalizeApiResults(
   value: unknown,
 ): Omit<ResultsBySection, "destinations"> {
-  if (!isRecord(value)) return { notes: [], chats: [], quizzes: [] };
+  if (!isRecord(value)) return NO_RESULTS;
   return {
     notes: resultsOfType(value.notes, "note"),
     chats: resultsOfType(value.chats, "chat"),
@@ -179,9 +182,7 @@ export default function GlobalSearchModal() {
   const setRightPanelOpen = useLayoutStore((state) => state.setRightPanelOpen);
   const { visible, close } = useGlobalSearchStore();
   const [query, setQuery] = useState("");
-  const [remoteResults, setRemoteResults] = useState<
-    Omit<ResultsBySection, "destinations">
-  >({ notes: [], chats: [], quizzes: [] });
+  const [remoteResults, setRemoteResults] = useState(NO_RESULTS);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<"failed" | "session" | "meaning" | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -225,7 +226,7 @@ export default function GlobalSearchModal() {
   const sideFirst = SIDE_PANEL_DESTINATIONS.some((page) => page === best);
   const results: ResultsBySection = {
     destinations: sideFirst ? [...sideResults, ...pageMatches] : [...pageMatches, ...sideResults],
-    ...(current ? remoteResults : { notes: [], chats: [], quizzes: [] }),
+    ...(current ? remoteResults : NO_RESULTS),
   };
   const onlyClosest = current && !loading && !searchError && flattenResults(results).length === 0;
   if (onlyClosest) results.destinations = pageResults(pages.map((page) => page.id), usable, t);
@@ -235,12 +236,16 @@ export default function GlobalSearchModal() {
   const selectedResult = flatResults[selectedIndex] ?? null;
   const readSelectedKey = useEffectEvent(() => selectedResult && resultKey(selectedResult));
   const hasAnyResult = flatResults.length > 0;
+  const resultCount = t("Search results: {count}", { count: flatResults.length });
+  const nothingFound = trimmedQuery
+    ? t('No matches for "{query}"', { query: trimmedQuery })
+    : t("No recent results");
 
   const handleClose = () => {
     abortRef.current?.abort();
     close();
     setQuery("");
-    setRemoteResults({ notes: [], chats: [], quizzes: [] });
+    setRemoteResults(NO_RESULTS);
     setPages([]);
     setSelectedKey(null);
     setLoading(false);
@@ -339,20 +344,11 @@ export default function GlobalSearchModal() {
 
   const onInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      selectIndex(selectedIndex + 1);
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      selectIndex(selectedIndex - 1);
-    }
-
-    if (event.key === "Enter") {
-      event.preventDefault();
-      openResult(selectedResult);
-    }
+    if (event.key === "ArrowDown") selectIndex(selectedIndex + 1);
+    else if (event.key === "ArrowUp") selectIndex(selectedIndex - 1);
+    else if (event.key === "Enter") openResult(selectedResult);
+    else return;
+    event.preventDefault();
   };
 
   return (
@@ -411,7 +407,7 @@ export default function GlobalSearchModal() {
                   />
                   {hasAnyResult && !loading && (
                     <span aria-hidden="true" className="ml-3 hidden shrink-0 text-xs text-text-tertiary sm:inline">
-                      {t("Search results: {count}", { count: flatResults.length })}
+                      {resultCount}
                     </span>
                   )}
                   <kbd
@@ -432,15 +428,7 @@ export default function GlobalSearchModal() {
                 </div>
 
                 <div role="status" className="sr-only">
-                  {loading
-                    ? t("Searching...")
-                    : searchError
-                      ? null
-                      : hasAnyResult
-                        ? t("Search results: {count}", { count: flatResults.length })
-                        : trimmedQuery
-                          ? t('No matches for "{query}"', { query: trimmedQuery })
-                          : t("No recent results")}
+                  {loading ? t("Searching...") : searchError ? null : hasAnyResult ? resultCount : nothingFound}
                 </div>
                 {searchError && (
                   <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-4 py-3">
@@ -492,25 +480,19 @@ export default function GlobalSearchModal() {
                       const sectionResults = results[section];
                       if (sectionResults.length === 0) return null;
 
-                      let runningIndex = 0;
-                      for (const previous of SECTION_ORDER) {
-                        if (previous === section) break;
-                        runningIndex += results[previous].length;
-                      }
-
                       return (
                         <div key={section} role="group" aria-label={t(SECTION_LABELS[section])} className="py-2">
                           <div className="px-4 pb-1 pt-2 text-xs font-semibold text-text-tertiary">
                             {onlyClosest ? t("No exact match. These pages are the closest.") : t(SECTION_LABELS[section])}
                           </div>
                           <ul role="presentation" className="px-2">
-                            {sectionResults.map((result, index) => {
-                              const globalIndex = runningIndex + index;
+                            {sectionResults.map((result) => {
+                              const globalIndex = flatResults.indexOf(result);
                               const selected = globalIndex === selectedIndex;
                               const Icon = resultIcon(result);
 
                               return (
-                                <li key={`${result.type}-${result.id}`} role="presentation">
+                                <li key={resultKey(result)} role="presentation">
                                   <button
                                     type="button"
                                     id={`${resultsId}-${globalIndex}`}
@@ -542,7 +524,7 @@ export default function GlobalSearchModal() {
                                           {result.title}
                                         </span>
                                         <span className="shrink-0 rounded-full border border-border px-1.5 py-0.5 text-[11px] text-text-tertiary">
-                                          {sourceLabel(result.source)}
+                                          {SOURCE_LABELS[result.source]}
                                         </span>
                                       </span>
                                       {result.subtitle && (
@@ -575,31 +557,19 @@ export default function GlobalSearchModal() {
                       <div className="flex min-h-[320px] flex-col items-center justify-center px-6 text-center">
                         <MagnifyingGlassIcon className="h-10 w-10 text-text-tertiary opacity-50" />
                         <p className="mt-3 text-sm font-medium text-text">
-                          {trimmedQuery
-                            ? t('No matches for "{query}"', {
-                                query: trimmedQuery,
-                              })
-                            : t("No recent results")}
+                          {nothingFound}
                         </p>
                         <div className="mt-4 flex flex-wrap justify-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openResult(pageResults(["chat"], usable, t)[0])
-                            }
-                            className="rounded-radius-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-subtle"
-                          >
-                            {t("Open AI Chat")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openResult(pageResults(["notes"], usable, t)[0])
-                            }
-                            className="rounded-radius-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-subtle"
-                          >
-                            {t("Open Notes")}
-                          </button>
+                          {([["chat", t("Open AI Chat")], ["notes", t("Open Notes")]] as const).map(([page, label]) => (
+                            <button
+                              key={page}
+                              type="button"
+                              onClick={() => openResult(pageResults([page], usable, t)[0])}
+                              className="rounded-radius-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-subtle"
+                            >
+                              {label}
+                            </button>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -611,14 +581,11 @@ export default function GlobalSearchModal() {
                       <div className="flex h-full flex-col">
                         <div className="flex items-start gap-3">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-radius-md border border-border-subtle bg-surface text-text-tertiary">
-                            {(() => {
-                              const Icon = resultIcon(selectedResult);
-                              return <Icon className="h-5 w-5" />;
-                            })()}
+                            {createElement(resultIcon(selectedResult), { className: "h-5 w-5" })}
                           </span>
                           <div className="min-w-0">
                             <div className="font-mono text-[11px] uppercase tracking-wide text-text-tertiary">
-                              {sourceLabel(selectedResult.source)}
+                              {SOURCE_LABELS[selectedResult.source]}
                             </div>
                             <h2 className="mt-1 line-clamp-2 font-serif text-xl font-semibold tracking-tight text-text">
                               {selectedResult.title}
