@@ -66,6 +66,7 @@ Status means:
 | [Chat](operations/chat.md) | Current | Chat queue, delivery, cancellation, readiness, diagnosis and release checks |
 | [Monitoring](operations/monitoring.md) | Current Sentry integration and alerts ready to apply | Sentry privacy and setup, operational alerts, incident checks and billing alerts |
 | [Vector index rebuild](operations/vector-index.md) | Current | Rebuilding Qdrant from PostgreSQL after data loss or a model change |
+| [Restore](operations/restore.md) | Current | How to practise a database restore, and the record of each practice |
 | [Security rollout](operations/security-rollout.md) | Current | Session revocation, vault retention and Android association gates |
 | [Email](operations/email.md) | Current | Human inbox ownership and transactional-email setup |
 | [Secrets](operations/secrets.md) | Current | Secret ownership, rotation and recovery policy |
