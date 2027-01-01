@@ -140,7 +140,7 @@ export default function TrashPage() {
   /** without an item it acts on everything in Trash */
   const runAction = async (action: TrashAction, label: string, item?: TrashRoot) => {
     const message = item ? `${label}: ${item.title || t("Untitled")}` : label;
-    const itemIndex = items.findIndex((entry) => entry === item);
+    const itemIndex = items.findIndex((entry) => entry.id === item?.id);
     const nextItem = item && (items[itemIndex + 1] ?? items[itemIndex - 1]);
     setBusyId(item?.id ?? "empty");
     const run = async () => {
