@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, useState, useEffect, useRef, useEffectEvent } from "react";
+import { FC, useState, useEffect, useLayoutEffect, useRef, useEffectEvent } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import useLayoutStore, {
@@ -165,6 +165,8 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
   // firing beforeunload, so hiding the page counts too
   useEffect(() => {
     const flushDraft = () => {
+      // the editor reports typing 200 ms late, so ask for it before checking
+      flushWriteEditor.current?.();
       if (!isDirtyRef.current) return false;
       if (draftTimer.current) {
         clearTimeout(draftTimer.current);
@@ -190,6 +192,10 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [draftOwner]);
+
+  // leaving the note inside the app: a layout cleanup still has the editor,
+  // and runs before the cleanup below that keeps the draft
+  useLayoutEffect(() => () => flushWriteEditor.current?.(), []);
 
   // load note content when file changes.
   // priority: draft (if newer) > API > IDB cache
