@@ -127,7 +127,9 @@ explicitly raises that one logger to INFO so signed source/result URLs are not
 written to worker logs. Re-audit this suppression whenever the Vast SDK pin
 changes.
 
-Each durable dispatch makes one Vast worker call. Router polling may repeat
+Each durable dispatch makes one Vast worker call. If no worker is ready before
+`VAST_MARKER_TOTAL_TIMEOUT_MS` runs out, the job is dispatched once more with
+new signed URLs, then fails. Router polling may repeat
 while Vast finds capacity, but it does not resend the document payload to a
 worker. Completion and failure continuation delivery is safely retried through
 PostgreSQL and the queue; a missing/ambiguous GPU response is observed through
@@ -407,7 +409,7 @@ HAVING COUNT(*) > 1;
 4. set dispatch concurrency to 1 and enable Marker only in development;
 5. submit one small non-private PDF;
 6. test a cold start, a warm request, a worker failure, a provider timeout, and
-   a completion-enqueue failure; confirm that a worker transport timeout stays in `awaiting_result` and is not automatically redispatched (a route-phase timeout before any worker call fails straight away);
+   a completion-enqueue failure; confirm that a worker transport timeout stays in `awaiting_result` and is not automatically redispatched (a route-phase timeout before any worker call is dispatched once more, then fails);
 7. verify the result object, note output, embeddings, terminal database state, and duplicate queue delivery;
 8. before any private PDF leaves Oghma, approve the data-processing terms,
    eligible regions and host policy, then apply and read back the matching
