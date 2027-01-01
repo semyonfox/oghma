@@ -247,7 +247,6 @@
   "Canvas course import": "导入 Canvas 课程",
   "Canvas data access depends on your permissions": "Canvas数据访问取决于您的权限",
   "Canvas hides some sections, like Files, in {count} of your courses. Everything else in those courses was still checked.": "Canvas hides some sections, like Files, in {count} of your courses. Everything else in those courses was still checked.",
-  "Canvas import is warming up the document processor. The first files can take a few minutes.": "Canvas 导入正在预热文档处理器。 第一个文件可能需要几分钟的时间。",
   "Waiting for the document processor": "Waiting for the document processor",
   "Canvas In Chat": "Canvas 聊天中",
   "Canvas Integration": "Canvas 集成",

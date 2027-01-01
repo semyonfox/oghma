@@ -1,5 +1,6 @@
 "use client";
 
+import { LS_ACTIVE_JOB } from "@/lib/canvas/active-job";
 import { clearDeduplicationCache } from "@/lib/notes/api/request-deduplicator";
 import { noteCacheInstance, uiCache } from "@/lib/notes/cache";
 import useLayoutStore from "@/lib/notes/state/layout";
@@ -87,7 +88,7 @@ export async function resetWorkspaceClientState(
   const shouldQuarantine = unownedQuarantinePending;
   const draftGeneration = beginDraftCacheReset();
   try {
-    window.localStorage.removeItem("canvas_active_job");
+    window.localStorage.removeItem(LS_ACTIVE_JOB);
   } catch {
     // Canvas also fences its in-memory owner with the workspace generation.
   }

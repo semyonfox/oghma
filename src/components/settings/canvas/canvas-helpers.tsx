@@ -17,7 +17,6 @@ type CanvasAvailabilityStatus =
 
 export const LS_SELECTED = "canvas_selected_courses";
 export const LS_ERRORS = "canvas_course_errors";
-export const LS_ACTIVE_JOB = "canvas_active_job";
 export const LS_FORBIDDEN = "canvas_forbidden_courses";
 export const LS_SYNCED = "canvas_synced_courses";
 

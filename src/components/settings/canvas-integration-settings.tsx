@@ -6,11 +6,11 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
   LS_SELECTED,
   LS_ERRORS,
-  LS_ACTIVE_JOB,
   LS_FORBIDDEN,
   LS_SYNCED,
   CheckCircleIcon,
 } from "./canvas/canvas-helpers";
+import { LS_ACTIVE_JOB } from "@/lib/canvas/active-job";
 import CanvasConnectionForm from "./canvas/canvas-connection-form";
 import {
   dangerOutlineBtnClass,
@@ -130,7 +130,6 @@ export default function CanvasIntegrationSettings() {
     progress,
     recentLogs,
     isSyncing,
-    markerColdStarting,
     estimatedSecsRemaining,
     handleImport,
     pendingEstimate, dismissEstimate, importRequest, jobStatus,
@@ -522,7 +521,6 @@ export default function CanvasIntegrationSettings() {
               progress={progress}
               importSummary={importSummary}
               recentLogs={recentLogs}
-              markerColdStarting={markerColdStarting}
               estimatedSecsRemaining={estimatedSecsRemaining}
               discovery={discovery} terminalStatus={terminalStatus} jobStatus={jobStatus}
             />
