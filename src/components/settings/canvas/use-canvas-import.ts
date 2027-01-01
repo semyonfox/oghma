@@ -147,7 +147,7 @@ export default function useCanvasImport({
         void owner.checkStatus();
       }
     });
-    if (actionIsCurrent(action)) setBusy?.(false);
+    if (mountedRef.current) setBusy?.(false);
   };
 
   useEffect(() => {
