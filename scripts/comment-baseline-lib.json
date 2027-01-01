@@ -103,7 +103,7 @@
   "global-search/routes.ts": 1,
   "hooks/use-canvas-import-status.ts": 28,
   "hooks/use-keyboard-open.ts": 4,
-  "hooks/use-polling-job.ts": 13,
+  "hooks/use-polling-job.ts": 11,
   "http/bounded-body.ts": 2,
   "http/request-trace.ts": 3,
   "i18n/date-locale.ts": 1,

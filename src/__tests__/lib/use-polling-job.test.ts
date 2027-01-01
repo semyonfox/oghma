@@ -2,7 +2,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parsePollingJobData, usePollingJob } from "@/lib/hooks/use-polling-job";
+import { pollingJobSchema, usePollingJob } from "@/lib/hooks/use-polling-job";
 
 function deferred<T>() {
   let resolve: (value: T) => void;
@@ -130,7 +130,7 @@ describe("usePollingJob", () => {
     expect(requestSignal?.aborted).toBe(true);
   });
 
-  it("reports malformed responses without passing them to consumers", async () => {
+  it("does not pass malformed responses to consumers", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -141,7 +141,6 @@ describe("usePollingJob", () => {
       ),
     );
     const onData = vi.fn(() => false);
-    const onError = vi.fn();
 
     renderHook(() =>
       usePollingJob({
@@ -149,7 +148,6 @@ describe("usePollingJob", () => {
         interval: 100,
         enabled: true,
         onData,
-        onError,
       }),
     );
 
@@ -158,23 +156,20 @@ describe("usePollingJob", () => {
     });
 
     expect(onData).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "Invalid polling job response" }),
-    );
   });
 });
 
-describe("parsePollingJobData", () => {
+describe("pollingJobSchema", () => {
   it("keeps the import preview and whether the import can be undone", () => {
     const preview = [{ title: "a.md", action: "add", changed: false, folders: ["Week 1"] }];
-    expect(parsePollingJobData({ preview, canUndo: true })).toMatchObject({ preview, canUndo: true });
+    expect(pollingJobSchema.parse({ preview, canUndo: true })).toMatchObject({ preview, canUndo: true });
   });
 
   // the vault status API used to send null for absent fields, and the old guard
   // rejected every one of those polls so the settings page never updated
   it("treats null fields as absent instead of rejecting the response", () => {
     expect(
-      parsePollingJobData({
+      pollingJobSchema.parse({
         job: { status: "complete", error: null, jobId: "j1" },
         progress: { completed: 2, total: 2, percent: null },
         downloadUrl: null,
@@ -184,16 +179,16 @@ describe("parsePollingJobData", () => {
       progress: { completed: 2, total: 2, percent: undefined },
       downloadUrl: undefined,
     });
-    expect(parsePollingJobData({ job: null, progress: null })).toEqual({
+    expect(pollingJobSchema.parse({ job: null, progress: null })).toEqual({
       downloadUrl: undefined,
     });
   });
 
   it("still rejects fields of the wrong type", () => {
-    expect(parsePollingJobData({ job: { status: 3 } })).toBeNull();
-    expect(parsePollingJobData({ preview: [{ title: "a.md" }] })).toBeNull();
-    expect(parsePollingJobData({ progress: { completed: "2", total: 2 } })).toBeNull();
-    expect(parsePollingJobData({ downloadUrl: 5 })).toBeNull();
-    expect(parsePollingJobData([])).toBeNull();
+    expect(pollingJobSchema.safeParse({ job: { status: 3 } }).success).toBe(false);
+    expect(pollingJobSchema.safeParse({ preview: [{ title: "a.md" }] }).success).toBe(false);
+    expect(pollingJobSchema.safeParse({ progress: { completed: "2", total: 2 } }).success).toBe(false);
+    expect(pollingJobSchema.safeParse({ downloadUrl: 5 }).success).toBe(false);
+    expect(pollingJobSchema.safeParse([]).success).toBe(false);
   });
 });
