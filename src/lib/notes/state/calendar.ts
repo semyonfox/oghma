@@ -71,7 +71,8 @@ interface CalendarState {
   deleteTimeBlock: (id: string) => Promise<boolean>;
 }
 
-let activeTimeBlockFetch: Map<string, boolean> | undefined;
+let activeTimeBlockFetch: { completions: Map<string, boolean>; outdated: boolean } | undefined;
+let examFetchSequence = 0;
 let reviewDateFetchSequence = 0;
 const pendingCompletion = new Map<string, boolean>();
 
@@ -89,6 +90,11 @@ function movedDate(
 ): string {
   if (view === "month") return addMonthsToDateKey(dateKey, direction);
   return addDaysToDateKey(dateKey, view === "week" ? direction * 7 : direction);
+}
+
+// a refresh already in flight may still return the blocks as they were before this write
+function outdateActiveFetch() {
+  if (activeTimeBlockFetch) activeTimeBlockFetch.outdated = true;
 }
 
 function refreshPlannedTime(block?: Pick<TimeBlock, "assignment_id">) {
@@ -142,8 +148,8 @@ const useCalendarStore = create<CalendarState>()(
       },
 
       fetchTimeBlocks: async (start, end) => {
-        const completionsDuringFetch = new Map<string, boolean>();
-        activeTimeBlockFetch = completionsDuringFetch;
+        const thisFetch = { completions: new Map<string, boolean>(), outdated: false };
+        activeTimeBlockFetch = thisFetch;
         set({ loading: true, error: null });
         try {
           const res = await fetch(
@@ -151,21 +157,22 @@ const useCalendarStore = create<CalendarState>()(
           );
           if (!res.ok) throw new Error("fetch failed");
           const data: TimeBlock[] = await res.json();
-          if (activeTimeBlockFetch !== completionsDuringFetch) return;
+          if (activeTimeBlockFetch !== thisFetch) return;
+          if (thisFetch.outdated) return await get().fetchTimeBlocks(start, end);
           const timeBlocks = data.map((block) => {
             const completed =
-              pendingCompletion.get(block.id) ?? completionsDuringFetch.get(block.id);
+              pendingCompletion.get(block.id) ?? thisFetch.completions.get(block.id);
             return completed === undefined ? block : { ...block, completed };
           });
           set({ timeBlocks, loading: false, error: null });
         } catch (error) {
-          if (activeTimeBlockFetch !== completionsDuringFetch) return;
+          if (activeTimeBlockFetch !== thisFetch) return;
           set({
             loading: false,
             error: error instanceof Error ? error.message : "fetch failed",
           });
         } finally {
-          if (activeTimeBlockFetch === completionsDuringFetch) {
+          if (activeTimeBlockFetch === thisFetch) {
             activeTimeBlockFetch = undefined;
           }
         }
@@ -198,13 +205,15 @@ const useCalendarStore = create<CalendarState>()(
       },
 
       fetchExams: async () => {
+        const requestSequence = ++examFetchSequence;
         try {
           const res = await fetch(`/api/quiz/exams?tz=${encodeURIComponent(browserTimeZone())}`);
           if (!res.ok) throw new Error("fetch failed");
           const exams: CalendarExam[] = await res.json();
+          if (requestSequence !== examFetchSequence) return;
           set({ exams, examsError: false });
         } catch {
-          set({ examsError: true });
+          if (requestSequence === examFetchSequence) set({ examsError: true });
         }
       },
 
@@ -229,6 +238,7 @@ const useCalendarStore = create<CalendarState>()(
           const res = await fetch(`/api/quiz/exams/${id}`, { method: "DELETE" });
           if (!res.ok) return false;
           set((state) => ({ exams: state.exams.filter((exam) => exam.id !== id) }));
+          void get().fetchExams();
           void replanStudy();
           return true;
         } catch {
@@ -255,7 +265,10 @@ const useCalendarStore = create<CalendarState>()(
             course_color: assignment.course_color ?? undefined,
             assignment_type: assignment.assignment_type,
           } : created;
-          set((state) => ({ timeBlocks: [...state.timeBlocks, linked] }));
+          outdateActiveFetch();
+          set((state) => ({
+            timeBlocks: [...state.timeBlocks.filter((item) => item.id !== linked.id), linked],
+          }));
           refreshPlannedTime(linked);
           return linked;
         } catch {
@@ -272,6 +285,7 @@ const useCalendarStore = create<CalendarState>()(
           });
           if (!res.ok) return false;
           const { starts_at, ends_at, pomodoro_count }: TimeBlock = await res.json();
+          outdateActiveFetch();
           set((state) => ({
             timeBlocks: state.timeBlocks.map((block) =>
               block.id === id ? { ...block, starts_at, ends_at, pomodoro_count } : block,
@@ -303,8 +317,7 @@ const useCalendarStore = create<CalendarState>()(
             body: JSON.stringify({ completed }),
           });
           if (res.ok) {
-            // a refresh already in flight may still return the old value
-            activeTimeBlockFetch?.set(id, completed);
+            activeTimeBlockFetch?.completions.set(id, completed);
             refreshPlannedTime(block);
             return true;
           }
@@ -329,6 +342,7 @@ const useCalendarStore = create<CalendarState>()(
             method: "DELETE",
           });
           if (!res.ok) return false;
+          outdateActiveFetch();
           set((state) => ({
             timeBlocks: state.timeBlocks.filter((block) => block.id !== id),
           }));
