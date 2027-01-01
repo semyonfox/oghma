@@ -481,11 +481,6 @@ async function removeNoteRowsPermanently(
       AND document_id = ANY(${ownedIds}::uuid[])
   `;
   await tx`
-    DELETE FROM app.pdf_annotations
-    WHERE user_id = ${userId}::uuid
-      AND note_id = ANY(${ownedIds}::uuid[])
-  `;
-  await tx`
     DELETE FROM app.attachments
     WHERE user_id = ${userId}::uuid
       AND note_id = ANY(${ownedIds}::uuid[])

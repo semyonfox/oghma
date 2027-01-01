@@ -19,7 +19,6 @@
   "api/events.test.ts": 1,
   "api/global-search.test.ts": 1,
   "api/notes.test.ts": 10,
-  "api/pdf-annotations.test.ts": 1,
   "api/pomodoro.test.ts": 2,
   "api/quiz-answer.test.ts": 5,
   "api/quiz-sessions.test.ts": 3,

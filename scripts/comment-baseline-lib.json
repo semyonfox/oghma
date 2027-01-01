@@ -182,7 +182,6 @@
   "notes/storage/lock-user-tree.ts": 1,
   "notes/storage/note-lifecycle.ts": 25,
   "notes/storage/note-links.ts": 1,
-  "notes/storage/pdf-annotations.ts": 5,
   "notes/storage/pg-tree.ts": 7,
   "notes/storage/s3-storage.ts": 3,
   "notes/storage/tags-view.ts": 10,
