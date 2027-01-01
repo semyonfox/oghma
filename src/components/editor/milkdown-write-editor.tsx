@@ -235,12 +235,16 @@ const safeRawHtmlPlugin = $prose(
     }),
 );
 
+function setLabel(button: HTMLButtonElement, label: string, title = label) {
+  button.title = title;
+  button.setAttribute("aria-label", label);
+}
+
 function iconButton(label: string, className: string, icon: string) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
-  button.title = label;
-  button.setAttribute("aria-label", label);
+  setLabel(button, label);
   button.innerHTML = icon;
   return button;
 }
@@ -263,8 +267,7 @@ export function enhanceMilkdownCodeBlocks(root: HTMLElement) {
       const language = languageButton.childNodes[0]?.textContent?.trim() || "Text";
       const label = LANGUAGE_NAMES[language.toLowerCase()] ?? language;
       block.dataset.oghmaLanguage = language.toLowerCase();
-      languageButton.title = `Language: ${label}`;
-      languageButton.setAttribute("aria-label", `Code language: ${label}. Change language`);
+      setLabel(languageButton, `Code language: ${label}. Change language`, `Language: ${label}`);
       languageButton.dataset.oghmaEnhanced = "true";
     }
 
@@ -307,30 +310,20 @@ export function enhanceMilkdownCodeBlocks(root: HTMLElement) {
       "button:not(.oghma-code-wrap):not(.preview-toggle-button)",
     );
     if (copy && !copy.dataset.oghmaEnhanced) {
-      const copyLabel =
-        block.dataset.oghmaLanguage === "mermaid"
-          ? "Copy Mermaid source"
-          : "Copy code";
+      const isMermaid = () => block.dataset.oghmaLanguage === "mermaid";
+      const copyLabel = isMermaid() ? "Copy Mermaid source" : "Copy code";
       copy.classList.add("oghma-code-copy");
       // both icons stay mounted so .icon-swap can blur one into the other
       copy.innerHTML = `<span class="icon-swap" data-swapped="false" aria-hidden="true">${COPY_ICON}${CHECK_ICON}</span>`;
       const swap = copy.querySelector<HTMLElement>(".icon-swap");
-      copy.title = copyLabel;
-      copy.setAttribute("aria-label", copyLabel);
+      setLabel(copy, copyLabel);
       copy.addEventListener("click", () => {
         swap?.setAttribute("data-swapped", "true");
-        copy.title = "Copied";
-        copy.setAttribute(
-          "aria-label",
-          block.dataset.oghmaLanguage === "mermaid"
-            ? "Mermaid source copied"
-            : "Code copied",
-        );
+        setLabel(copy, isMermaid() ? "Mermaid source copied" : "Code copied", "Copied");
         window.setTimeout(() => {
           if (!copy.isConnected) return;
           swap?.setAttribute("data-swapped", "false");
-          copy.title = copyLabel;
-          copy.setAttribute("aria-label", copyLabel);
+          setLabel(copy, copyLabel);
         }, 1600);
       });
       copy.dataset.oghmaEnhanced = "true";
@@ -346,10 +339,7 @@ export function enhanceMilkdownCodeBlocks(root: HTMLElement) {
         : controlText.includes("Hide")
           ? "Hide diagram preview"
           : previewToggle.getAttribute("aria-label");
-      if (label) {
-        previewToggle.title = label;
-        previewToggle.setAttribute("aria-label", label);
-      }
+      if (label) setLabel(previewToggle, label);
       removeControlText(previewToggle);
     }
   });
@@ -382,6 +372,11 @@ function insertUploadedLink(
       .removeStoredMark(mark.type);
     view.dispatch(tr.scrollIntoView());
   });
+}
+
+function linkedNote(target: EventTarget) {
+  const anchor = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
+  return { anchor, noteId: parseInternalNoteHref(anchor?.getAttribute("href")) };
 }
 
 export default function MilkdownWriteEditor({
@@ -735,11 +730,7 @@ export default function MilkdownWriteEditor({
         void attachPdfs(pdfs, null);
       }}
       onClickCapture={(event) => {
-        const anchor =
-          event.target instanceof Element
-            ? event.target.closest<HTMLAnchorElement>("a[href]")
-            : null;
-        const noteId = parseInternalNoteHref(anchor?.getAttribute("href"));
+        const { anchor, noteId } = linkedNote(event.target);
         if (!noteId) return;
         event.preventDefault();
         if (event.metaKey || event.ctrlKey) {
@@ -750,11 +741,7 @@ export default function MilkdownWriteEditor({
         }
       }}
       onMouseOver={(event) => {
-        const anchor =
-          event.target instanceof Element
-            ? event.target.closest<HTMLAnchorElement>("a[href]")
-            : null;
-        const noteId = parseInternalNoteHref(anchor?.getAttribute("href"));
+        const { anchor, noteId } = linkedNote(event.target);
         if (!anchor || !noteId) return;
         preview.cancelClose();
         preview.setAnchor(anchor);
@@ -762,12 +749,7 @@ export default function MilkdownWriteEditor({
         preview.open();
       }}
       onMouseOut={(event) => {
-        const anchor =
-          event.target instanceof Element
-            ? event.target.closest<HTMLAnchorElement>("a[href]")
-            : null;
-        if (!parseInternalNoteHref(anchor?.getAttribute("href"))) return;
-        preview.scheduleClose();
+        if (linkedNote(event.target).noteId) preview.scheduleClose();
       }}
     >
       {cardDraft && <ManualCardDialog noteId={cardDraft.noteId} sourceQuote={cardDraft.quote} onClose={() => setCardDraft(null)} />}

@@ -4,8 +4,7 @@ import { NoteModel } from "@/lib/notes/types/note";
 import Link from "next/link";
 import React, { FC } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import IconButton from "@/components/icon-button";
-import { DocumentIcon, DocumentTextIcon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, DocumentIcon, DocumentTextIcon } from "@heroicons/react/24/outline";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useSyncStatusStore from "@/lib/notes/state/sync-status";
 import { splitModuleCode } from "@/lib/notes/module-code";
@@ -109,13 +108,13 @@ const SidebarListItem: FC<{
               {emoji}
             </span>
           ) : (
-            <IconButton
-              className="mr-1 w-4 h-4 flex-shrink-0 transform transition-transform"
-              icon="ChevronRight"
-              iconClassName={`${isExpanded ? "rotate-90" : ""}`}
+            <button
+              className="touch-target-44 rounded-radius-sm hover:bg-subtle transition-colors md:w-6 md:h-6 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-accent p-2 mr-1 w-7 h-7 flex-shrink-0 transform transition-transform"
               onClick={handleClickIcon}
               aria-label={isExpanded ? t("Collapse") : t("Expand")}
-            />
+            >
+              <ChevronRightIcon className={`w-5 h-5 ${isExpanded ? "rotate-90" : ""}`} aria-hidden="true" />
+            </button>
           )
         )}
         <Link
