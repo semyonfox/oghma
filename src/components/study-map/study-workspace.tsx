@@ -17,7 +17,8 @@ import StudyDrawer, { useDockedSheet } from "./study-drawer";
 import OpenFromLink from "@/components/navigation/open-from-link";
 import StudySearch from "./study-search";
 
-import { messageFor, requestJson, summarySchema } from "./study-client";
+import { messageFor, requestJson } from "./study-client";
+import { summarySchema } from "@/lib/study-map/types";
 import { mapCreateSchema, type StudyMapSummary } from "@/lib/study-map/types";
 
 import { MapForm } from "./study-map-forms";

@@ -43,10 +43,10 @@ import { searchStudyMaterials } from "@/lib/study-map/search";
 import { getRequestId, withTrace } from "@/lib/trace";
 import { setupStudyMaps } from "@/lib/study-map/setup";
 import { decisionCache } from "@/lib/study-map/cache";
-import { snapshotSchema } from "@/components/study-map/study-client";
 import {
   effectiveAssociations,
   emptyBoard,
+  snapshotSchema,
   topicSchema,
   type StudyTopic,
 } from "@/lib/study-map/types";

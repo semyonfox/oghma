@@ -88,7 +88,6 @@ export interface ModuleModel {
   layout: ModuleLayout;
   topics: ColouredTopic[];
   originY: number;
-  syllabusCount: number;
   paperCount: number;
   /** marks per topic across the reviewed papers, sizes the decks */
   examMarks: Map<string, number>;
@@ -247,9 +246,6 @@ export function buildModel(modules: FlowModule[]): Model {
         exam: exams.get(topic.id) ?? null,
       })),
       originY,
-      syllabusCount: snapshot.materials.filter(
-        (material) => material.kind === "syllabus",
-      ).length,
       paperCount: snapshot.materials.filter(
         (material) => material.kind === "past_paper",
       ).length,

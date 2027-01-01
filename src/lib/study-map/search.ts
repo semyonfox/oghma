@@ -4,13 +4,15 @@ import { ApiError } from "@/lib/api-errors";
 import {
   documentKindSchema,
   materialOverridesSchema,
-  settleAssociations,
-  topicAssociationSchema,
+  storedAssociationsSchema,
+  storedLabelsSchema,
+  materialStatusSchema,
+  hasMaterialCorrections,
   topicSchema,
   type DocumentKind,
   type MaterialReference,
   type Relevance,
-  type TopicAssociation,
+  effectiveAssociations,
 } from "./types";
 
 export const studySearchFiltersSchema = z
@@ -45,7 +47,7 @@ interface StudySearchResult {
   updatedAt: string;
   stale: boolean;
   sourceNoteId: string;
-  references: MaterialReference[];
+  references: Array<Omit<MaterialReference, "relation">>;
 }
 
 export interface StudySearchResponse {
@@ -98,12 +100,6 @@ const referenceSchema = z.array(
     kind: z.enum(["note", "file", "embedded"]),
   }),
 );
-const labelsSchema = z.array(z.string().max(60)).max(20);
-const associationsSchema = z
-  .array(topicAssociationSchema)
-  .max(80)
-  .transform(settleAssociations);
-const statusSchema = z.enum(["unclassified", "classified", "stale", "failed"]);
 const normalize = (text: string): string => text.toLowerCase();
 const contains = (text: string, query: string): boolean =>
   normalize(text).includes(query);
@@ -265,7 +261,7 @@ export async function searchStudyMaterials(
     const topicsById = reviewedTopics.get(row.map_id);
     if (!map || !topicsById) continue;
     const overrides = materialOverridesSchema.parse(row.overrides);
-    const status = statusSchema.parse(row.status);
+    const status = materialStatusSchema.parse(row.status);
     const taxonomyEvidenceStale = staleTaxonomyMaps.has(map.id);
     const classificationIdentityCurrent =
       row.classification_source_note_id === row.source_note_id &&
@@ -280,59 +276,44 @@ export async function searchStudyMaterials(
       !taxonomyEvidenceStale &&
       overrides.sourceHash === row.current_hash &&
       overrides.taxonomyVersion === map.taxonomy_version;
-    const hasCorrections =
-      overrides.kind !== undefined ||
-      overrides.labels !== undefined ||
-      Object.keys(overrides.topics).length > 0;
+    const hasCorrections = hasMaterialCorrections(overrides);
     const classificationStale =
       (Boolean(row.source_hash) || status === "classified") &&
       (taxonomyEvidenceStale ||
         !classificationIdentityCurrent ||
         row.source_hash !== row.current_hash ||
         row.taxonomy_version !== map.taxonomy_version);
-    const associations = new Map<string, TopicAssociation>();
-    for (const association of associationsSchema.parse(row.associations)) {
-      if (
-        classificationCurrent &&
-        association.status !== "rejected" &&
-        topicsById.has(association.topicId)
-      )
-        associations.set(association.topicId, association);
-    }
-    if (correctionsCurrent) {
-      for (const [topicId, relevance] of Object.entries(overrides.topics)) {
-        if (!topicsById.has(topicId)) continue;
-        if (relevance === "excluded") associations.delete(topicId);
-        else
-          associations.set(topicId, {
-            topicId,
-            relevance,
-            status: "accepted",
-            origin: "manual",
-            probability: null,
-            evidence: [],
-          });
-      }
-    }
-    const resultTopics: StudySearchResult["topics"] = [
-      ...associations.values(),
-    ].flatMap((association) => {
-      const topic = topicsById.get(association.topicId);
-      if (!topic || association.status === "rejected") return [];
-      return [
-        {
-          id: topic.id,
-          name: topic.name,
-          relevance: association.relevance,
-          status: association.status,
-        },
-      ];
-    });
+    const stored = storedAssociationsSchema
+      .parse(row.associations)
+      .filter((association) => association.status !== "rejected");
+    const associations = effectiveAssociations(
+      {
+        associations: classificationCurrent ? stored : [],
+        overrides,
+        currentHash: row.current_hash,
+        taxonomyEvidenceStale,
+      },
+      map.taxonomy_version,
+    );
+    const resultTopics: StudySearchResult["topics"] = associations.flatMap(
+      (association) => {
+        const topic = topicsById.get(association.topicId);
+        if (!topic || association.status === "rejected") return [];
+        return [
+          {
+            id: topic.id,
+            name: topic.name,
+            relevance: association.relevance,
+            status: association.status,
+          },
+        ];
+      },
+    );
     const labels =
       correctionsCurrent && overrides.labels !== undefined
         ? overrides.labels
         : classificationCurrent
-          ? labelsSchema.parse(row.labels)
+          ? storedLabelsSchema.parse(row.labels)
           : [];
     const title = row.title ?? "Untitled";
     const topicMatch = resultTopics.some((topic) => {

@@ -75,7 +75,7 @@ function sectionHeadings(source: SourceDocument): SectionHeading[] {
   }));
 }
 
-const compulsoryRule =
+export const compulsoryRule =
   /^(?:Answer\s+all\s+questions|All\s+questions\s+are\s+compulsory)[.!]?$/i;
 
 function ruleBearingLine(text: string): boolean {

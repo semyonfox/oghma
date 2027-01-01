@@ -38,13 +38,13 @@ import {
   requireStudyMaterials,
   syncStudyMaterials,
   validateStudyAnchors,
+  writeStudyTopics,
   validateStudyTopics,
 } from "./mutations";
 import {
   classificationSchema,
   examStructureSchema,
   jobCreateSchema,
-  taxonomyMeaning,
   topicSchema,
   type ClassificationResult,
   type ExamStructure,
@@ -436,15 +436,7 @@ async function publishJob(
         job.user_id,
         topics.flatMap((topic) => topic.sources),
       );
-      const changed = taxonomyMeaning(input.topics) !== taxonomyMeaning(topics);
-      await tx`
-        UPDATE app.study_maps SET topics = ${JSON.stringify(topics)}::text::jsonb,
-          taxonomy_version = taxonomy_version + ${changed ? 1 : 0}, version = version + 1, updated_at = NOW()
-        WHERE id = ${job.map_id}::uuid AND user_id = ${job.user_id}::uuid
-      `;
-      if (changed)
-        await tx`UPDATE app.study_materials SET status = 'stale'
-        WHERE user_id = ${job.user_id}::uuid AND map_id = ${job.map_id}::uuid AND status <> 'unclassified'`;
+      await writeStudyTopics(tx, job.user_id, job.map_id, input.topics, topics);
     } else if (job.kind === "classify") {
       const classification = validateClassification(
         classificationSchema.parse(result),

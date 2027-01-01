@@ -12,8 +12,11 @@ import {
   documentKindSchema,
   examStructureSchema,
   materialOverridesSchema,
-  settleAssociations,
-  topicAssociationSchema,
+  storedAssociationsSchema,
+  storedLabelsSchema,
+  materialStatusSchema,
+  studyJobKindSchema,
+  hasMaterialCorrections,
   topicSchema,
   type MaterialReference,
   type SourceAnchor,
@@ -125,13 +128,6 @@ interface JobRow {
 }
 
 const topicsSchema = z.array(topicSchema).max(80);
-const associationsSchema = z
-  .array(topicAssociationSchema)
-  .max(80)
-  .transform(settleAssociations);
-const labelsSchema = z.array(z.string().max(60)).max(20);
-const statusSchema = z.enum(["unclassified", "classified", "stale", "failed"]);
-const jobKindSchema = z.enum(["taxonomy", "classify", "paper"]);
 const jobStateSchema = z.enum(["pending", "running", "completed", "failed"]);
 const MAX_SOURCE_CHARS = 320_000;
 
@@ -553,7 +549,7 @@ async function loadMaterials(
   const associations = new Map(
     rows.map((row) => [
       row.note_id,
-      associationsSchema.parse(row.associations),
+      storedAssociationsSchema.parse(row.associations),
     ]),
   );
   const evidenceIds = [
@@ -592,16 +588,13 @@ async function loadMaterials(
         ),
       ),
     };
-    const hasCorrections =
-      overrides.kind !== undefined ||
-      overrides.labels !== undefined ||
-      Object.keys(overrides.topics).length > 0;
+    const hasCorrections = hasMaterialCorrections(overrides);
     const correctionsStale =
       hasCorrections &&
       (overrides.sourceHash !== source.hash ||
         overrides.taxonomyVersion !== map.taxonomyVersion ||
         taxonomyEvidenceStale);
-    const originalStatus = statusSchema.parse(row.status);
+    const originalStatus = materialStatusSchema.parse(row.status);
     const storedAssociations = associations.get(row.note_id) ?? [];
     const classificationStale =
       (Boolean(row.source_hash) || originalStatus === "classified") &&
@@ -624,7 +617,7 @@ async function loadMaterials(
         title: note.title ?? "Untitled",
         excerpt: sourceExcerpt(source),
         kind: overrides.kind ?? documentKindSchema.parse(row.kind),
-        labels: overrides.labels ?? labelsSchema.parse(row.labels),
+        labels: overrides.labels ?? storedLabelsSchema.parse(row.labels),
         associations: storedAssociations
           .filter((association) => topicIds.has(association.topicId))
           .map((association) => ({
@@ -764,7 +757,7 @@ export async function getStudyMapSnapshot(
   });
   const jobs: StudyJob[] = jobRows.map((row) => ({
     id: row.id,
-    kind: jobKindSchema.parse(row.kind),
+    kind: studyJobKindSchema.parse(row.kind),
     noteId: row.note_id,
     state: jobStateSchema.parse(row.state),
     error: row.error,
