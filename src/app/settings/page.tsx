@@ -57,22 +57,15 @@ const DangerSection = dynamic(
 );
 
 type QuizCourse = { courseId: string; courseName: string; isActive: boolean; dueCount: number; totalCards: number };
-function mapQuizCourses(courses: QuizCourse[]) {
-  return courses.map((course) => ({
-    courseId: course.courseId,
-    courseName: course.courseName,
-    isActive: course.isActive,
-    dueCount: course.dueCount,
-    totalCards: course.totalCards,
-    hasDueItems: course.dueCount > 0,
-  }));
-}
-
-type SavedProfile = Pick<
-  FormState,
-  "firstName" | "lastName" | "email" | "timezone" | "locale"
->;
-type SavedEditorSettings = Pick<FormState, "theme" | "editorWidth">;
+const DEFAULT_FORM: FormState = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  timezone: "UTC",
+  theme: "system",
+  editorWidth: DEFAULT_EDITOR_SIZE,
+  locale: Locale.EN,
+};
 
 function isCurrentWorkspace(ownerUserId: string | null, generation: number) {
   const tree = useNoteTreeStore.getState();
@@ -91,18 +84,9 @@ export default function SettingsPage() {
     archiveCourse,
     unarchiveCourse,
   } = useCourseStore();
-  const [formState, setFormState] = useState<FormState>({
-    firstName: "",
-    lastName: "",
-    email: "",
-    timezone: "UTC",
-    theme: "system",
-    editorWidth: DEFAULT_EDITOR_SIZE,
-    locale: Locale.EN,
-  });
-  const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
-  const [savedEditorSettings, setSavedEditorSettings] =
-    useState<SavedEditorSettings | null>(null);
+  const [formState, setFormState] = useState(DEFAULT_FORM);
+  // null until the saved settings have loaded
+  const [saved, setSaved] = useState<FormState | null>(null);
   const [savingSection, setSavingSection] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState("account");
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -110,7 +94,7 @@ export default function SettingsPage() {
   // the last cards never reach the top, so a chosen section stays marked until the reader scrolls
   const jumped = useRef(false);
   const sectionListRef = useRef<HTMLUListElement>(null);
-  const [quizCourses, setQuizCourses] = useState<ReturnType<typeof mapQuizCourses>>([]);
+  const [quizCourses, setQuizCourses] = useState<QuizCourse[]>([]);
   const [courseVisibilityLoading, setCourseVisibilityLoading] = useState(true);
   const [courseVisibilityError, setCourseVisibilityError] = useState(false);
 
@@ -133,12 +117,13 @@ export default function SettingsPage() {
     }
 
     const data = await coursesResponse.json();
-    setQuizCourses(mapQuizCourses(data.courses || []));
+    setQuizCourses(data.courses || []);
   };
 
   const courseVisibilityItems = mergeCourseVisibilityItems(
     quizCourses.map((course) => ({
       ...course,
+      hasDueItems: course.dueCount > 0,
       contextText:
         course.totalCards > 0
           ? t("{dueCount} due · {totalCards} cards", {
@@ -152,91 +137,47 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const loadUserData = async () => {
-      const run = async () => {
-        let profile: SavedProfile = {
-          firstName: "",
-          lastName: "",
-          email: "",
-          timezone: "UTC",
-          locale: readActiveLocale() ?? Locale.EN,
-        };
-        let editorSettings: SavedEditorSettings = {
-          theme: "system",
-          editorWidth: DEFAULT_EDITOR_SIZE,
-        };
+      const form = { ...DEFAULT_FORM, locale: readActiveLocale() ?? Locale.EN };
 
-        const profileResponse = await fetch("/api/auth/me");
-        if (profileResponse.ok) {
-          const { user } = await profileResponse.json();
-          if (user) {
-            const nameParts = (
-              typeof user.displayName === "string" ? user.displayName.trim() : ""
-            ).split(/\s+/);
-            profile = {
-              ...profile,
-              firstName: nameParts[0] || "",
-              lastName: nameParts.slice(1).join(" ") || "",
-              email: user.email || "",
-              timezone: "UTC",
-            };
-          }
-        }
+      const profileResponse = await fetch("/api/auth/me");
+      if (profileResponse.ok) {
+        const { user } = await profileResponse.json();
+        const [firstName, ...lastNames] = (
+          typeof user?.displayName === "string" ? user.displayName.trim() : ""
+        ).split(/\s+/);
+        form.firstName = firstName;
+        form.lastName = lastNames.join(" ");
+        form.email = user?.email || "";
+      }
 
-        const settingsResponse = await fetch("/api/settings");
-        if (settingsResponse.ok) {
-          const settingsData = await settingsResponse.json();
-          setSettings(settingsData);
-          profile = {
-            ...profile,
-            timezone: settingsData.timezone || "UTC",
-            locale:
-              normalizeLocale(settingsData.locale) ??
-              readActiveLocale() ??
-              Locale.EN,
-            ...(Object.hasOwn(settingsData, "firstName")
-              ? { firstName: settingsData.firstName || "" }
-              : {}),
-            ...(Object.hasOwn(settingsData, "lastName")
-              ? { lastName: settingsData.lastName || "" }
-              : {}),
-          };
-          editorSettings = {
-            theme: settingsData.theme || "system",
-            editorWidth: normalizeEditorSize(settingsData.editorsize),
-          };
-        }
+      const settingsResponse = await fetch("/api/settings");
+      if (settingsResponse.ok) {
+        const settings = await settingsResponse.json();
+        setSettings(settings);
+        form.timezone = settings.timezone || "UTC";
+        form.locale = normalizeLocale(settings.locale) ?? form.locale;
+        if (Object.hasOwn(settings, "firstName")) form.firstName = settings.firstName || "";
+        if (Object.hasOwn(settings, "lastName")) form.lastName = settings.lastName || "";
+        form.theme = settings.theme || "system";
+        form.editorWidth = normalizeEditorSize(settings.editorsize);
+      }
 
-        setFormState((previous) => ({
-          ...previous,
-          ...profile,
-          ...editorSettings,
-        }));
-        setSavedProfile(profile);
-        setSavedEditorSettings(editorSettings);
-      };
-      await run()
-        .catch((error: unknown) => {
-          console.error("Failed to load user data:", error);
-        });
+      setFormState(form);
+      setSaved(form);
     };
-    void loadUserData();
+    loadUserData().catch((error: unknown) => {
+      console.error("Failed to load user data:", error);
+    });
   }, [setSettings]);
 
   const loadCourseVisibilityOnMount = useEffectEvent(loadCourseVisibility);
   useEffect(() => {
-    const loadVisibility = async () => {
-      setCourseVisibilityLoading(true);
-      await loadCourseVisibilityOnMount()
-        .catch((error: unknown) => {
-          console.error("Failed to load course visibility:", error);
-          setCourseVisibilityError(true);
-        })
-        .finally(() => {
-          setCourseVisibilityLoading(false);
-        });
-    };
-
-    void loadVisibility();
+    loadCourseVisibilityOnMount()
+      .catch((error: unknown) => {
+        console.error("Failed to load course visibility:", error);
+        setCourseVisibilityError(true);
+      })
+      .finally(() => setCourseVisibilityLoading(false));
   }, []);
 
   useEffect(() => {
@@ -322,7 +263,7 @@ export default function SettingsPage() {
   }, []);
 
   const restoreSavedTheme = useEffectEvent(() => {
-    applyColourTheme(savedEditorSettings?.theme ?? "system");
+    applyColourTheme(saved?.theme ?? "system");
   });
   useEffect(() => () => restoreSavedTheme(), []);
 
@@ -404,17 +345,12 @@ export default function SettingsPage() {
     await loadCourseVisibility();
   };
 
-  const profileHasChanges =
-    savedProfile !== null &&
-    (formState.firstName !== savedProfile.firstName ||
-      formState.lastName !== savedProfile.lastName ||
-      formState.timezone !== savedProfile.timezone ||
-      formState.locale !== savedProfile.locale);
-  const editorHasChanges =
-    savedEditorSettings !== null &&
-    (formState.theme !== savedEditorSettings.theme ||
-      normalizeEditorSize(formState.editorWidth) !==
-        savedEditorSettings.editorWidth);
+  const changed = (...fields: (keyof FormState)[]) =>
+    saved !== null && fields.some((field) => formState[field] !== saved[field]);
+  const profileHasChanges = changed("firstName", "lastName", "timezone", "locale");
+  const editorHasChanges = changed("theme", "editorWidth");
+  const keepSaved = (fields: Partial<FormState>) =>
+    setSaved((previous) => previous && { ...previous, ...fields });
   const hasUnsavedSettings = profileHasChanges || editorHasChanges;
 
   useEffect(() => {
@@ -526,12 +462,7 @@ export default function SettingsPage() {
               savingSection={savingSection}
               setSavingSection={setSavingSection}
               hasChanges={profileHasChanges}
-              onSaved={(savedProfileData) => {
-                setSavedProfile({
-                  ...savedProfileData,
-                  email: formState.email,
-                });
-              }}
+              onSaved={keepSaved}
             />
             <div className="hidden justify-end gap-2 lg:flex">
               <button
@@ -575,9 +506,7 @@ export default function SettingsPage() {
               savingSection={savingSection}
               setSavingSection={setSavingSection}
               hasChanges={editorHasChanges}
-              onSaved={(savedEditorSettingsData) =>
-                setSavedEditorSettings(savedEditorSettingsData)
-              }
+              onSaved={keepSaved}
             />
             <PasswordSection
               savingSection={savingSection}

@@ -11,12 +11,8 @@ import { toast } from "sonner";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { useSettingsStore } from "@/lib/notes/state/ui/settings";
 import type { FormState } from "./account-section";
-import { saveBtnClass, cn, unsavedChipClass } from "./settings-utils";
-import {
-  SettingsCard,
-  SettingsCardBody,
-  SettingsCardFooter,
-} from "./settings-card";
+import { cn, saveSection } from "./settings-utils";
+import { SaveFooter, SettingsCard, SettingsCardBody } from "./settings-card";
 import {
   EDITOR_WIDTH_OPTIONS,
   normalizeEditorSize,
@@ -33,6 +29,48 @@ type Props = {
   onSaved?: (savedSettings: EditorSettings) => void;
 };
 
+function TileGroup({ id, title, description, className, children }: {
+  id: "theme" | "editor-width";
+  title: string;
+  description: string;
+  className: string;
+  children: ReactNode;
+}) {
+  const labelId = `settings-${id}-label`;
+  return (
+    <div {...settingRow(id)}>
+      <p id={labelId} className="block text-sm/6 font-medium text-text">{title}</p>
+      <p className="mb-3 text-xs text-text-tertiary">{description}</p>
+      <div role="group" aria-labelledby={labelId} className={cn("grid gap-2", className)}>{children}</div>
+    </div>
+  );
+}
+
+// Selection is a ring, not a border, so choosing a tile never shifts layout.
+function Tile({ active, onClick, className, children }: {
+  active: boolean;
+  onClick: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-radius-lg bg-surface p-2 text-sm transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        active
+          ? "font-semibold text-text ring-2 ring-accent"
+          : "font-medium text-text-secondary ring-1 ring-border hover:ring-border-strong",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function EditorThemeSection({
   formState,
   setFormState,
@@ -45,37 +83,15 @@ export default function EditorThemeSection({
   const { updateSettings } = useSettingsStore();
   const editorWidth = normalizeEditorSize(formState.editorWidth);
 
-  // Preview theme changes immediately, but persist them with the rest of this
-  // section so the Save button has one clear meaning.
-  const handleThemeChange = (value: FormState["theme"]) => {
-    setFormState((prev) => ({ ...prev, theme: value }));
-  };
-
-  const handleEditorSettingsSave = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setSavingSection("editor");
-    const run = async () => {
-      const savedSettings = await updateSettings({
-        theme: formState.theme,
-        editorsize: normalizeEditorSize(formState.editorWidth),
-      });
+  const handleSave = (event: FormEvent<HTMLFormElement>) =>
+    saveSection(event, "editor", setSavingSection, async () => {
+      const saved = await updateSettings({ theme: formState.theme, editorsize: editorWidth });
       onSaved?.({
-        theme: savedSettings.theme ?? formState.theme,
-        editorWidth: normalizeEditorSize(
-          savedSettings.editorsize ?? formState.editorWidth,
-        ),
+        theme: saved.theme ?? formState.theme,
+        editorWidth: normalizeEditorSize(saved.editorsize ?? editorWidth),
       });
       toast.success(t("Editor settings saved"));
-    };
-    await run()
-      .catch((error: unknown) => {
-        console.error("Failed to save editor settings:", error);
-        toast.error(t("Failed to save settings"));
-      })
-      .finally(() => {
-        setSavingSection(null);
-      });
-  };
+    }, t("Failed to save settings"));
 
   const themeOptions: Array<{
     label: string;
@@ -108,118 +124,55 @@ export default function EditorThemeSection({
     },
   ];
 
-  // Selection is a ring, not a border, so choosing a tile never shifts layout.
-  const tileClass = (active: boolean) =>
-    cn(
-      "flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-radius-lg bg-surface p-2 text-sm transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-      active
-        ? "font-semibold text-text ring-2 ring-accent"
-        : "font-medium text-text-secondary ring-1 ring-border hover:ring-border-strong",
-    );
-
   return (
     <SettingsCard
       id="editor"
       title={t("Editor & Theme")}
       description={t("Customize your note editor appearance and behavior.")}
-      aside={
-        hasChanges ? (
-          <span className={unsavedChipClass} role="status">
-            {t("Unsaved")}
-          </span>
-        ) : null
-      }
+      unsaved={hasChanges}
     >
-      <form onSubmit={handleEditorSettingsSave}>
+      <form onSubmit={handleSave}>
         <SettingsCardBody>
           <div className="grid grid-cols-1 gap-x-6 gap-y-6 md:grid-cols-2">
-            <div {...settingRow("theme")}>
-              <p
-                id="settings-theme-label"
-                className="block text-sm/6 font-medium text-text"
-              >
-                {t("Theme")}
-              </p>
-              <p className="mb-3 text-xs text-text-tertiary">
-                {t(
-                  "Choose how OghmaNotes looks. System follows your device setting.",
-                )}
-              </p>
-              <div
-                role="group"
-                aria-labelledby="settings-theme-label"
-                className="grid grid-cols-3 gap-2"
-              >
-                {themeOptions.map((opt) => {
-                  const active = formState.theme === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => handleThemeChange(opt.value)}
-                      aria-pressed={active}
-                      className={tileClass(active)}
-                    >
-                      {opt.preview}
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div {...settingRow("editor-width")}>
-              <p
-                id="settings-editor-width-label"
-                className="block text-sm/6 font-medium text-text"
-              >
-                {t("Editor Width")}
-              </p>
-              <p className="mb-3 text-xs text-text-tertiary">
-                {t(
-                  "Controls the max width of the note editor. Can also be overridden per note.",
-                )}
-              </p>
-              <div
-                role="group"
-                aria-labelledby="settings-editor-width-label"
-                className="grid grid-cols-2 gap-2"
-              >
-                {EDITOR_WIDTH_OPTIONS.map((size) => {
-                  const active = editorWidth === size.value;
-                  return (
-                    <button
-                      key={size.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        setFormState((prev) => ({
-                          ...prev,
-                          editorWidth: size.value,
-                        }))
-                      }
-                      className={cn(tileClass(active), "min-h-14 gap-0.5")}
-                    >
-                      <span>{t(size.label)}</span>
-                      <span className="font-mono text-[11px] font-normal text-text-tertiary">
-                        {t(size.detail)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <TileGroup
+              id="theme"
+              title={t("Theme")}
+              description={t("Choose how OghmaNotes looks. System follows your device setting.")}
+              className="grid-cols-3"
+            >
+              {/* the page previews a theme straight away, Save keeps it */}
+              {themeOptions.map((opt) => (
+                <Tile
+                  key={opt.value}
+                  active={formState.theme === opt.value}
+                  onClick={() => setFormState((prev) => ({ ...prev, theme: opt.value }))}
+                >
+                  {opt.preview}
+                  {opt.label}
+                </Tile>
+              ))}
+            </TileGroup>
+            <TileGroup
+              id="editor-width"
+              title={t("Editor Width")}
+              description={t("Controls the max width of the note editor. Can also be overridden per note.")}
+              className="grid-cols-2"
+            >
+              {EDITOR_WIDTH_OPTIONS.map((size) => (
+                <Tile
+                  key={size.value}
+                  active={editorWidth === size.value}
+                  onClick={() => setFormState((prev) => ({ ...prev, editorWidth: size.value }))}
+                  className="min-h-14 gap-0.5"
+                >
+                  <span>{t(size.label)}</span>
+                  <span className="font-mono text-[11px] font-normal text-text-tertiary">{t(size.detail)}</span>
+                </Tile>
+              ))}
+            </TileGroup>
           </div>
         </SettingsCardBody>
-        <SettingsCardFooter>
-          <button
-            type="submit"
-            disabled={savingSection !== null || !hasChanges}
-            className={saveBtnClass}
-          >
-            {savingSection === "editor" ? t("Saving...") : t("Save changes")}
-          </button>
-        </SettingsCardFooter>
+        <SaveFooter saving={savingSection === "editor"} disabled={savingSection !== null || !hasChanges} />
       </form>
     </SettingsCard>
   );
