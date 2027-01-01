@@ -228,7 +228,7 @@
   "src/components/editor/file-renderer.tsx": 3,
   "src/components/editor/file-url.ts": 5,
   "src/components/editor/image-viewer.tsx": 4,
-  "src/components/editor/markdown-editor.tsx": 45,
+  "src/components/editor/markdown-editor.tsx": 47,
   "src/components/editor/milkdown-menus.ts": 2,
   "src/components/editor/milkdown-obsidian-view.ts": 13,
   "src/components/editor/milkdown-obsidian.ts": 13,

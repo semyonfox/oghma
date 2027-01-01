@@ -193,8 +193,7 @@ const MarkdownEditor: FC<MarkdownEditorProps> = ({ pane, file }) => {
     };
   }, [draftOwner]);
 
-  // leaving the note inside the app: a layout cleanup still has the editor,
-  // and runs before the cleanup below that keeps the draft
+  // must be a layout cleanup: the editor is gone by the time the one below saves the draft
   useLayoutEffect(() => () => flushWriteEditor.current?.(), []);
 
   // load note content when file changes.

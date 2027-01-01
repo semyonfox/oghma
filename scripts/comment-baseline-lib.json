@@ -149,7 +149,7 @@
   "notes/api/note.ts": 10,
   "notes/api/request-deduplicator.ts": 2,
   "notes/api/tree.ts": 2,
-  "notes/cache/index.ts": 5,
+  "notes/cache/index.ts": 6,
   "notes/cache/note.ts": 1,
   "notes/draft-cache.ts": 7,
   "notes/editor-width.ts": 1,
