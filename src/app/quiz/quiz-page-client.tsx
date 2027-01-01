@@ -23,7 +23,7 @@ function DashboardSkeleton() {
         title={t("quiz.title")}
         detail={<span aria-hidden="true" className="skeleton block h-3 w-32 rounded-radius-sm" />}
       />
-      <div role="status" aria-label={t("Loading...")} className="max-w-container-content mx-auto px-4 py-5 sm:px-6 lg:py-6">
+      <div role="status" aria-label={t("Loading...")} className="mx-auto px-4 py-5 sm:px-6 lg:py-6">
         <div aria-hidden="true" className="skeleton mb-4 h-12 w-full rounded-radius-lg sm:mb-6 lg:hidden" />
         <div aria-hidden="true" className="mb-6 rounded-radius-xl border border-border bg-surface p-4">
           <div className="skeleton mb-2 h-5 w-36 rounded-radius-sm" />

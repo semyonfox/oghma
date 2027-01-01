@@ -343,11 +343,11 @@ export async function sendVaultImportCompleteEmail(
         <a href="${baseUrl}"
            style="background-color: #4299e1; color: white; padding: 12px 24px;
                   text-decoration: none; border-radius: 5px; display: inline-block; margin-top: 16px;">
-          Open OghmaNote
+          Open OghmaNotes
         </a>
       </div>
     `,
-    text: `Vault Import Complete\n\n${totalFolders} folders created, ${totalFiles} files processed${skippedFiles > 0 ? `, ${skippedFiles} not imported (the import section in Settings lists them and says why)` : ""}.\n\nOpen OghmaNote: ${baseUrl}`,
+    text: `Vault Import Complete\n\n${totalFolders} folders created, ${totalFiles} files processed${skippedFiles > 0 ? `, ${skippedFiles} not imported (the import section in Settings lists them and says why)` : ""}.\n\nOpen OghmaNotes: ${baseUrl}`,
   };
 
   try {

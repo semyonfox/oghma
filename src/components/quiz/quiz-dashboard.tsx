@@ -197,7 +197,7 @@ export default function QuizDashboard({
         })}
         actions={startButton("h-8 rounded-radius-md px-3 text-xs")}
       />
-      <div className="max-w-container-content mx-auto px-4 py-5 sm:px-6 lg:py-6">
+      <div className="mx-auto px-4 py-5 sm:px-6 lg:py-6">
         {/* phones show the title and counts in the app header, as in the mockup */}
         {startButton("mb-4 min-h-12 w-full rounded-radius-lg px-5 text-sm sm:mb-6 lg:hidden")}
 
