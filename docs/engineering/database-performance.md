@@ -67,10 +67,8 @@
 ## Migration runner
 
 `npm run migrate` runs `scripts/prebuild-migrate.ts` against
-`MIGRATION_DATABASE_URL`. It adopts the legacy 001–017 schema, runs the one-off
-`scripts/migrate-pgvector-to-qdrant.ts` step, and then runs
-`scripts/run-migration.ts --all`, each child with a five-minute timeout. The
-runner:
+`MIGRATION_DATABASE_URL`. It adopts the legacy 001–017 schema, then runs
+`scripts/run-migration.ts --all` with a five-minute timeout. The runner:
 
 - takes a session advisory lock (`oghmanotes:schema_migrations`, per database)
   and re-reads applied rows after getting it, so overlapping deploys can't apply

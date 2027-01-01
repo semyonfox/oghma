@@ -58,16 +58,6 @@ try {
 
   execFileSync(
     process.execPath,
-    ["--experimental-strip-types", "scripts/migrate-pgvector-to-qdrant.ts"],
-    {
-      stdio: "inherit",
-      timeout: 300000,
-      env: { ...process.env, DATABASE_URL: dbUrl },
-    },
-  );
-
-  execFileSync(
-    process.execPath,
     ["--experimental-strip-types", "scripts/run-migration.ts", "--all"],
     {
       stdio: "inherit",

@@ -10,15 +10,19 @@ Unchecked items are not assumed complete. Record evidence or a link when closing
 
 - [ ] Verify a real production Canvas PDF reaches extraction, indexing, Qdrant, and relevant search/chat retrieval.
   The [November deployment](../engineering/canvas-data-emergency-plan.md#first-response) enabled imports. Check the current app and worker before the [production Canvas check](#production-canvas-check). Keep [#304](https://github.com/semyonfox/oghma/issues/304) open until one PDF has evidence for the whole path.
+  2027-01-01, from existing production records and counts only: completed chats retrieved and linked 13 imported Canvas PDFs between 6 October and 16 November. All 270 of their chunks have a searchable Qdrant point under the right owner and note. Still missing for one PDF: the search API returning it, and a person checking an answer against its page.
 - [ ] Verify a production registration and password reset reach a controlled inbox and both links work.
   Production sends through Resend from an `oghmanotes.ie` sender. Prior account verification is recorded. The password-reset round trip remains pending. Welcome and import-complete mail are outside this check. [#305](https://github.com/semyonfox/oghma/issues/305)
 - [ ] Rotate development and default auth/encryption secrets in both live environments.
   2026-11-13: no default values in either environment. Dev and prod had shared `JWT_SECRET`, `NEXTAUTH_SECRET` and `SERVER_ENCRYPTION_SECRET`. Jenkins `oghma-dev` #455 is running dev's own copies, and both stored dev Canvas tokens decrypt with the new key. Prod was left on the previous values. On prod those two auth secrets are the same string, and NextAuth falls back to `JWT_SECRET` (`src/auth.config.ts`). Provider keys and the R2 bucket are still shared between dev and prod (#306).
 - [ ] Review `/privacy`, `/terms`, and `/cookies` against the actual providers, analytics, retention, and chat behavior.
 - [ ] Back up PostgreSQL and object storage offsite; complete a restore rehearsal.
-  2026-11-13: nightly Postgres, Qdrant and RustFS exports go offsite to B2, with a 48-hour freshness alarm. Prod files live in R2, which the backup does not copy. No restore rehearsal yet.
-- [ ] Add basic uptime, disk, database, Qdrant, queue, and container/runtime health monitoring.
+  2026-11-13: nightly Postgres, Qdrant and RustFS exports go offsite to B2, with a 48-hour freshness alarm. Prod files live in R2, which the backup does not copy.
+  2027-01-01: the [database restore was practised](../operations/restore.md#practice-record-2027-01-01) from the offsite copy, and every table matched live. File storage is still to do.
+- [x] Add basic uptime, disk, database, Qdrant, queue, and container/runtime health monitoring.
   2026-11-13: a Sentry uptime monitor checks `https://oghmanotes.ie/api/health` every 5 minutes. The dev monitor exists but is disabled on the current Sentry plan. Host metrics run in Netdata. Queue-age and stalled-job alerts are still missing (#328).
+  2027-01-01: the production uptime monitor's latest checks all passed, and the backup alerts are on.
+  2027-01-01, later: a timer now checks the production worker, job queue and Qdrant every 2 minutes and posts to Discord after three bad runs in a row. Its first four runs found no problems and took 1 to 4 seconds. Discord accepted one test message at 11:17 UTC, but Semyon hasn't confirmed seeing it. It doesn't cover dev. Netdata has a disk alarm, but its delivery is untested.
 - [ ] Make long OCR, queue, and indexing waits explicit in the product.
 
 ## 2. Security And Data Protection

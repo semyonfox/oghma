@@ -85,19 +85,6 @@
   --color-primary-700: oklch(40.65% 0.1558 264.3);
   --color-primary-800: oklch(35.2% 0.1349 264.6);
   --color-primary-900: oklch(30.85% 0.1173 265.2);
-  --color-primary-950: oklch(23.58% 0.0836 265.7);
-
-  /* === AI === AI is part of the product, not a separate colour: it uses the accent. */
-  --color-ai-50: oklch(97.05% 0.0124 271.3);
-  --color-ai-100: oklch(95.14% 0.0186 266);
-  --color-ai-200: oklch(90.03% 0.0376 267.3);
-  --color-ai-300: oklch(84.61% 0.0664 267);
-  --color-ai-400: oklch(75.52% 0.1102 265.5);
-  --color-ai-500: oklch(52.2% 0.1867 264);
-  --color-ai-600: oklch(48.37% 0.1868 263.9);
-  --color-ai-700: oklch(40.65% 0.1558 264.3);
-  --color-ai-800: oklch(35.2% 0.1349 264.6);
-  --color-ai-900: oklch(30.85% 0.1173 265.2);
 
   /* === SUCCESS: logo green === only ever means correct, done, healthy or mastered */
   --color-success-50: oklch(96.84% 0.014 138.7);
@@ -110,18 +97,6 @@
   --color-success-700: oklch(47.92% 0.133 142);
   --color-success-800: oklch(41.41% 0.1137 142);
   --color-success-900: oklch(34.63% 0.0934 142);
-
-  /* === SECONDARY === progress toward mastery shares the success green */
-  --color-secondary-50: oklch(96.84% 0.014 138.7);
-  --color-secondary-100: oklch(94.43% 0.0191 140.5);
-  --color-secondary-200: oklch(89.22% 0.0433 139.9);
-  --color-secondary-300: oklch(81.93% 0.0784 140.4);
-  --color-secondary-400: oklch(75.42% 0.0979 140.7);
-  --color-secondary-500: oklch(56.64% 0.1402 141.8);
-  --color-secondary-600: oklch(52.82% 0.1452 142);
-  --color-secondary-700: oklch(47.92% 0.133 142);
-  --color-secondary-800: oklch(41.41% 0.1137 142);
-  --color-secondary-900: oklch(34.63% 0.0934 142);
 
   /* === WARNING: amber === attention that is not an error */
   --color-warning-50: oklch(98.69% 0.0214 95.3);
@@ -182,7 +157,6 @@
   /* Markdown/editor semantic palette: one source of truth for write + preview.
      Atlas reads like a book: ink headings, accent only on links and markers. */
   --md-bg: var(--color-background);
-  --md-surface: var(--color-surface);
   --md-surface-subtle: rgb(255 255 255 / 0.035);
   --md-code-bg: oklch(22.28% 0.0079 274.6);
   --md-code-header-bg: oklch(24.04% 0.0096 276.7);
@@ -193,7 +167,6 @@
   --md-heading-1: var(--color-text);
   --md-heading-2: var(--color-text);
   --md-heading-3: var(--color-text);
-  --md-heading-marker: rgb(142 174 246 / 0.55);
   --md-link: var(--color-accent);
   --md-link-hover: var(--color-accent-hover);
   --md-accent: var(--color-accent);
@@ -203,13 +176,11 @@
   --md-strike: var(--color-text-tertiary);
   --md-list-marker: var(--color-text-tertiary);
   --md-quote-text: var(--color-text-secondary);
-  --md-quote-border: transparent;
   --md-quote-bg: var(--color-surface-elevated);
   --md-inline-code-text: var(--color-text);
   --md-inline-code-bg: oklch(26.86% 0.0097 268.3);
   --md-inline-code-border: transparent;
   --md-selection: rgb(142 174 246 / 0.28);
-  --md-active-line: rgb(255 255 255 / 0.03);
   --md-syntax-base: oklch(89.79% 0.0055 275);
   --md-syntax-comment: oklch(65.42% 0.012 274.8);
   --md-syntax-keyword: oklch(75.52% 0.1102 265.5);
@@ -217,7 +188,6 @@
   --md-syntax-number: oklch(80.38% 0.1238 80.7);
   --md-syntax-function: oklch(84.61% 0.0664 267);
   --md-syntax-type: oklch(83.97% 0.007 277.1);
-  --md-syntax-variable: oklch(89.79% 0.0055 275);
   --md-syntax-invalid: oklch(73.99% 0.1265 27.6);
 }
 
@@ -275,35 +245,14 @@ html.light {
   --atlas-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --atlas-shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
 
-  --md-bg: var(--color-background);
-  --md-surface: var(--color-surface);
   --md-surface-subtle: rgb(21 23 28 / 0.03);
   --md-code-bg: oklch(97% 0.0029 264.5);
   --md-code-header-bg: oklch(94.84% 0.0046 258.3);
-  --md-code-border: var(--color-border);
   --md-text: oklch(31.25% 0.0154 264.3);
-  --md-text-muted: var(--color-text-secondary);
-  --md-text-faint: var(--color-text-tertiary);
-  --md-heading-1: var(--color-text);
-  --md-heading-2: var(--color-text);
-  --md-heading-3: var(--color-text);
-  --md-heading-marker: rgb(36 83 198 / 0.5);
-  --md-link: var(--color-accent);
-  --md-link-hover: var(--color-accent-hover);
-  --md-accent: var(--color-accent);
   --md-accent-soft: rgb(36 83 198 / 0.1);
-  --md-strong: var(--color-text);
-  --md-emphasis: var(--color-text);
-  --md-strike: var(--color-text-tertiary);
-  --md-list-marker: var(--color-text-tertiary);
-  --md-quote-text: var(--color-text-secondary);
-  --md-quote-border: transparent;
   --md-quote-bg: oklch(97% 0.0029 264.5);
-  --md-inline-code-text: var(--color-text);
   --md-inline-code-bg: oklch(95.82% 0.0041 271.4);
-  --md-inline-code-border: transparent;
   --md-selection: rgb(36 83 198 / 0.18);
-  --md-active-line: rgb(21 23 28 / 0.03);
   --md-syntax-base: oklch(31.25% 0.0154 264.3);
   --md-syntax-comment: oklch(54.43% 0.0167 264.4);
   --md-syntax-keyword: oklch(48.37% 0.1868 263.9);
@@ -311,7 +260,6 @@ html.light {
   --md-syntax-number: oklch(55.53% 0.1455 49);
   --md-syntax-function: oklch(40.65% 0.1558 264.3);
   --md-syntax-type: oklch(38.64% 0.0162 266.5);
-  --md-syntax-variable: oklch(31.25% 0.0154 264.3);
   --md-syntax-invalid: oklch(50.03% 0.1821 29.5);
 }
 
@@ -1007,11 +955,6 @@ select option:disabled {
   box-shadow: 0 0 0 1px var(--color-border-strong);
 }
 
-.glass-card-active {
-  background: var(--color-selected);
-  box-shadow: 0 0 0 1.5px var(--color-accent);
-}
-
 /* raised pill: the Atlas active/selected state for nav and list items */
 .atlas-raised {
   background: var(--color-selected);
@@ -1019,8 +962,7 @@ select option:disabled {
 }
 
 html.light .glass-card,
-html.light .glass-card-interactive,
-html.light .glass-card-active {
+html.light .glass-card-interactive {
   background: var(--color-surface);
 }
 

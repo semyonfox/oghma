@@ -521,7 +521,8 @@ export default function MilkdownWriteEditor({
           return createMermaidPreviewHost(previewId);
         },
       })
-      .addFeature(table)
+      // by default the first click selects the whole cell, so typing replaces what was there
+      .addFeature(table, { selectCellOnClick: false })
       .addFeature(latex)
       .addFeature(topBar, menus.topBar);
     // a failed upload has no URL, and Crepe would insert an empty image for it

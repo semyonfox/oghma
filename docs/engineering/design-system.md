@@ -4,15 +4,14 @@
 >
 > **Last reviewed:** 2026-11-16 (Atlas polish rules)
 >
-> **Source of truth:** [`src/app/globals.css`](../../src/app/globals.css), [`tailwind.config.js`](../../tailwind.config.js), and this usage guide
+> **Source of truth:** [`src/app/globals.css`](../../src/app/globals.css) and this usage guide
 
 OghmaNotes uses **Atlas**: a light, reading-first interface with a neutral charcoal dark twin. Literata sets titles and reading text, Geist sets the interface, and one cobalt accent marks what you can act on. Separation comes from hairlines, never from coloured edges, gradients or glows. The browsable reference (tokens, components, logos) is the Atlas design-system artifact; this page is the engineering contract.
 
 ## Token ownership
 
 - `src/app/globals.css` is the runtime source of truth for semantic colour variables, fonts, Markdown tokens, and shared utilities such as `.glass-panel` and `.glass-card*`.
-- `tailwind.config.js` maps semantic variables into Tailwind names and defines the named radius and container scales.
-- When a shared value appears in both places, update both in the same change. Do not introduce a third local value to work around a mismatch.
+- Its `@theme` block gives Tailwind its colour, radius and text names. There is no JavaScript Tailwind config.
 
 ## Surfaces
 
@@ -26,7 +25,6 @@ OghmaNotes uses **Atlas**: a light, reading-first interface with a neutral charc
 | Navigation | `bg-sidebar` / `.glass-panel` | The desktop sidebar, settings rail and inspectors (solid, hairline edge) |
 | Card | `.glass-card` | Hairline-bordered groups |
 | Interactive card | `.glass-card-interactive` | Clickable cards; hover darkens the hairline |
-| Selected card | `.glass-card-active` | The selected card: 1.5px accent ring |
 | Raised pill | `.atlas-raised` (`bg-selected shadow-raised`) | The one active state for nav items, tree rows, list rows and segments |
 
 Use hairlines (`border-border`, `border-border-subtle`) for dividers and inputs. The three border tokens are translucent ink (white in dark, ink in light), so they read the same on every surface. Do not swap them for solid greys. **Never mark selection or emphasis with a coloured left, top or side bar**, an inset stripe, a gradient or a glow. Tab underlines are the only accent line. The glass-* names are kept for compatibility; in Atlas they are solid.
@@ -42,7 +40,7 @@ Use hairlines (`border-border`, `border-border-subtle`) for dividers and inputs.
 | `rounded-radius-2xl` | 20px | Large feature cards and modals |
 | `rounded-full` | pill | The mobile dock and its items, toggles, pill chips, avatars |
 
-Named content widths are `max-w-container-narrow` (480px), `max-w-container-content` (768px), and `max-w-container-wide` (1280px). Prefer the standard Tailwind spacing scale; use compact spacing for controls and progressively larger spacing for cards, sections, and landing-page compositions.
+Prefer the standard Tailwind spacing scale; use compact spacing for controls and progressively larger spacing for cards, sections, and landing-page compositions.
 
 Nested corners follow `inner radius = outer radius - padding`. A `rounded-radius-lg` menu with `p-1` holds `rounded-radius-sm` items, a `rounded-radius-md` track with `p-0.5` holds `rounded-radius-sm` segments, and the `rounded-radius-xl` chat composer with 6px padding holds `rounded-radius-md` buttons. Pills nest as `rounded-full`.
 
@@ -61,7 +59,7 @@ The file tree retains its deliberately dense sizing and small radius. Treat it a
 - Do not put fixed heights on text containers. The interface must tolerate the WCAG text-spacing overrides without clipping or overlap.
 - Public marketing pages use named roles: `type-display`, `type-section-title`, `type-eyebrow`, `type-lead`, `type-card-title`, and `type-body`. These roles keep hierarchy consistent across sections instead of repeating ad hoc size/weight combinations.
 - `text-text`, `text-text-secondary`, and `text-text-tertiary` form the content hierarchy.
-- Colour has strict meanings. **Cobalt** (`accent`, `primary-*`, `ai-*`) means interactive, selected, in progress or AI. **Green** (`success-*`, the logo green; `secondary-*` aliases it) means only correct, done, saved, connected, imported or mastered. **Red** (`error-*`) means error, destructive or incorrect. **Amber** (`warning-*`) means attention. Everything else is neutral; headings are ink, not coloured.
+- Colour has strict meanings. **Cobalt** (`accent`, `primary-*`) means interactive, selected, in progress or AI. **Green** (`success-*`, the logo green) means only correct, done, saved, connected, imported or mastered. **Red** (`error-*`) means error, destructive or incorrect. **Amber** (`warning-*`) means attention. Everything else is neutral; headings are ink, not coloured.
 - Dark mode keeps the accent sparse: `action` (primary buttons) is ink and `accent-soft` chips are neutral. Light mode uses cobalt for both.
 - Palette tokens are written in OKLCH. Tune a ramp by moving lightness and chroma in OKLCH, not by picking new hex values. Code that hands tokens to a library which cannot parse OKLCH (Mermaid) flattens them to hex first, as `src/lib/markdown/mermaid.ts` does.
 - Never use raw Tailwind palette classes (`blue-500`, `zinc-800`, `amber-400`, …), `text-white`, or hex colours in components. Use the semantic tokens.

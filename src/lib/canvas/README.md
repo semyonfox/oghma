@@ -30,8 +30,8 @@ use Canvas directly. A file upload alone does not count as a submission.
 The server sends the final request once. A matching receipt updates an existing
 tracker row. If confirmation is lost, check the attempt in Canvas before trying
 again. Text and URL drafts stay in the local draft cache. Files must be
-selected again after closing. Open Canvas for group work, quizzes, academic
-integrity pledges and assignments that require LockDown Browser or an external tool.
+selected again after closing. Open Canvas for group work, quizzes and
+assignments that require LockDown Browser or an external tool.
 
 The import pause disables hosted Canvas tools and material imports. The native
 page still reads live student records. Revision notes link back to Canvas and

@@ -58,7 +58,7 @@
   "canvas/raw-export.ts": 3,
   "canvas/safe-fetch.ts": 9,
   "canvas/status-poll.ts": 1,
-  "canvas/submission-text.ts": 1,
+  "canvas/submission-text.ts": 5,
   "canvas/submit-assignment.ts": 7,
   "canvas/sync-assignments.ts": 26,
   "canvas/sync-courses.ts": 12,
