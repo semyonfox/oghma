@@ -4,7 +4,7 @@ import { Popover, PopoverPanel } from "@/components/navigation/swipe-popups";
 
 import { userMessage } from "@/lib/user-message";
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { PopoverButton } from "@headlessui/react";
 import {
   CheckIcon,
@@ -56,6 +56,8 @@ const RELABEL_MS = 30_000;
 const TOPICS_PER_COURSE = 5;
 const rowClass =
   "group/row flex min-h-12 w-full items-center gap-1.5 rounded-radius-sm px-1.5 text-left text-text-secondary hover:bg-subtle hover:text-text md:min-h-7";
+const menuRowClass =
+  "flex min-h-11 w-full items-center rounded-radius-sm px-2 text-left text-text-secondary hover:bg-subtle md:min-h-7";
 
 interface Course {
   id: string;
@@ -195,26 +197,19 @@ function ProgressDial({ mapIds, onClassified }: { mapIds: string[]; onClassified
   );
 }
 
-function FileIcon({ file }: { file: TagsViewFile }) {
-  return file.isFile ? (
-    <DocumentIcon className="h-4 w-4 shrink-0 text-text-tertiary md:h-3.5 md:w-3.5" aria-hidden="true" />
-  ) : (
-    <DocumentTextIcon className="h-4 w-4 shrink-0 text-text-tertiary md:h-3.5 md:w-3.5" aria-hidden="true" />
-  );
-}
-
 function FileRow({
   file,
   topic,
-  siblings,
+  siblings = [],
   onOpen,
   onChanged,
   opensEditor = false,
   aside,
 }: {
   file: TagsViewFile;
-  topic: TagsViewTopic | null;
-  siblings: TagsViewTopic[];
+  /** the topic group it is listed in, and the topics it could move to */
+  topic?: TagsViewTopic;
+  siblings?: TagsViewTopic[];
   onOpen: (file: TagsViewFile) => void;
   onChanged: () => void;
   /** Q1 rows open the tag popover, where Keep and No are waiting */
@@ -222,6 +217,7 @@ function FileRow({
   aside?: ReactNode;
 }) {
   const { t } = useI18n();
+  const Icon = file.isFile ? DocumentIcon : DocumentTextIcon;
   const target: TagTarget = {
     id: file.id,
     title: file.title,
@@ -229,20 +225,20 @@ function FileRow({
     noteId: file.noteId,
     courseId: file.rootId,
   };
+  const editTags = (event: MouseEvent) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    useTagEditorStore.getState().open([target], { x: rect.left, y: rect.bottom + 4 });
+  };
   const destinations = topic ? siblings.filter((candidate) => candidate.mapId === topic.mapId && candidate.topicId !== topic.topicId) : [];
   return (
     <li className="flex min-w-0 items-center pl-6">
       <button
         type="button"
         className={`${rowClass} min-w-0 flex-1`}
-        onClick={(event) => {
-          if (!opensEditor) return onOpen(file);
-          const rect = event.currentTarget.getBoundingClientRect();
-          useTagEditorStore.getState().open([target], { x: rect.left, y: rect.bottom + 4 });
-        }}
+        onClick={(event) => (opensEditor ? editTags(event) : onOpen(file))}
         title={file.title}
       >
-        <FileIcon file={file} />
+        <Icon className="h-4 w-4 shrink-0 text-text-tertiary md:h-3.5 md:w-3.5" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-base md:text-[13px]">{file.title}</span>
         {/* review rows give the room to their dots, the path is in the topic groups below */}
         {file.path && !aside && (
@@ -266,11 +262,10 @@ function FileRow({
             <>
               <button
                 type="button"
-                className="flex min-h-11 w-full items-center rounded-radius-sm px-2 text-left text-text-secondary hover:bg-subtle md:min-h-7"
+                className={menuRowClass}
                 onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect();
+                  editTags(event);
                   close();
-                  useTagEditorStore.getState().open([target], { x: rect.left, y: rect.bottom + 4 });
                 }}
               >
                 {t("Edit tags")}
@@ -284,7 +279,7 @@ function FileRow({
                     <button
                       key={destination.topicId}
                       type="button"
-                      className="flex min-h-11 w-full items-center rounded-radius-sm px-2 text-left text-text-secondary hover:bg-subtle md:min-h-7"
+                      className={menuRowClass}
                       onClick={() => {
                         close();
                         void moveFileToTopic(target, topic.mapId, topic.topicId, destination.topicId, {
@@ -385,8 +380,6 @@ function ReviewGroup({
         <FileRow
           key={file.id}
           file={file}
-          topic={null}
-          siblings={[]}
           onOpen={onOpen}
           onChanged={onChanged}
           opensEditor
@@ -496,22 +489,27 @@ function ScopeMenu({
     scope?.kind === "all"
       ? t("All active courses")
       : (all.find((course) => course.id === scope?.id)?.title ?? t("Choose a course"));
-  const option = (key: string, text: string, checked: boolean, pick: () => void, close: () => void) => (
-    <button
-      key={key}
-      type="button"
-      role="menuitemradio"
-      aria-checked={checked}
-      onClick={() => {
-        pick();
-        close();
-      }}
-      className="flex min-h-11 w-full items-center gap-2 rounded-radius-md px-2.5 text-left text-sm text-text-secondary hover:bg-subtle hover:text-text md:min-h-8 md:text-[13px]"
-    >
-      <span className="min-w-0 flex-1 truncate">{text}</span>
-      <CheckIcon className={`h-4 w-4 shrink-0 text-accent ${checked ? "" : "invisible"}`} aria-hidden="true" />
-    </button>
-  );
+  const option = (key: string, text: string, next: Scope, close: () => void) => {
+    const checked = scope?.kind === "all" ? next.kind === "all" : next.kind === "course" && scope?.id === next.id;
+    return (
+      <button
+        key={key}
+        type="button"
+        role="menuitemradio"
+        aria-checked={checked}
+        onClick={() => {
+          onChange(next);
+          close();
+        }}
+        className="flex min-h-11 w-full items-center gap-2 rounded-radius-md px-2.5 text-left text-sm text-text-secondary hover:bg-subtle hover:text-text md:min-h-8 md:text-[13px]"
+      >
+        <span className="min-w-0 flex-1 truncate">{text}</span>
+        <CheckIcon className={`h-4 w-4 shrink-0 text-accent ${checked ? "" : "invisible"}`} aria-hidden="true" />
+      </button>
+    );
+  };
+  const courseOption = (course: Course, close: () => void) =>
+    option(course.id, course.title, { kind: "course", id: course.id }, close);
   return (
     <Popover className="min-w-0 flex-1">
       <PopoverButton className="flex min-h-11 w-full min-w-0 items-center gap-1 rounded-radius-md px-1.5 text-left text-sm font-medium text-text hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:min-h-8 md:text-[13px]">
@@ -526,10 +524,8 @@ function ScopeMenu({
         {({ close }) => (
           <>
             <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">{t("Active")}</p>
-            {active.map((course) =>
-              option(course.id, course.title, scope?.kind === "course" && scope.id === course.id, () => onChange({ kind: "course", id: course.id }), close),
-            )}
-            {option("all", t("All active courses"), scope?.kind === "all", () => onChange({ kind: "all" }), close)}
+            {active.map((course) => courseOption(course, close))}
+            {option("all", t("All active courses"), { kind: "all" }, close)}
             {finished.length > 0 && (
               <>
                 <div className="my-1 h-px bg-border-subtle" />
@@ -544,9 +540,7 @@ function ScopeMenu({
                 </button>
                 {showFinished && (
                   <div className="pl-2">
-                    {finished.map((course) =>
-                      option(course.id, course.title, scope?.kind === "course" && scope.id === course.id, () => onChange({ kind: "course", id: course.id }), close),
-                    )}
+                    {finished.map((course) => courseOption(course, close))}
                   </div>
                 )}
               </>
@@ -575,25 +569,24 @@ export function TagsView({
 
   const known = new Set([...active, ...finished].map((course) => course.id));
   // defaults to the course of the open note, otherwise the first canvas course
-  const fallback = active.find((course) => course.isCanvasCourse) ?? active[0];
+  const fallback =
+    activeRootId && known.has(activeRootId)
+      ? activeRootId
+      : (active.find((course) => course.isCanvasCourse) ?? active[0] ?? finished[0])?.id;
   const scope: Scope | null =
     picked && (picked.kind === "all" || known.has(picked.id))
       ? picked
-      : activeRootId && known.has(activeRootId)
-        ? { kind: "course", id: activeRootId }
-        : fallback
-          ? { kind: "course", id: fallback.id }
-          : finished[0]
-            ? { kind: "course", id: finished[0].id }
-            : null;
+      : fallback
+        ? { kind: "course", id: fallback }
+        : null;
   const rootIds = scope?.kind === "all" ? active.map((course) => course.id) : scope ? [scope.id] : [];
   const rootKey = rootIds.join(",");
 
+  const refresh = useCallback(() => setReload((current) => current + 1), []);
   useEffect(() => {
-    const refresh = () => setReload((current) => current + 1);
     window.addEventListener(TOPICS_CHANGED_EVENT, refresh);
     return () => window.removeEventListener(TOPICS_CHANGED_EVENT, refresh);
-  }, []);
+  }, [refresh]);
 
   useEffect(() => {
     if (!rootKey) return;
@@ -615,7 +608,6 @@ export function TagsView({
     return () => request.abort();
   }, [rootKey, reload]);
 
-  const refresh = () => setReload((current) => current + 1);
   const courses = data?.courses.filter((course) => rootIds.includes(course.rootId)) ?? [];
   const mapIds = courses.flatMap((course) => course.maps.map((map) => map.id));
   const untagged = courses.flatMap((course) => course.untagged);
@@ -658,8 +650,6 @@ export function TagsView({
                 <FileRow
                   key={file.id}
                   file={file}
-                  topic={null}
-                  siblings={[]}
                   onOpen={onOpenFile}
                   onChanged={refresh}
                 />
@@ -695,7 +685,7 @@ export function TagsView({
           {untagged.length > 0 && (
             <Group label={t("Not tagged yet")} count={untagged.length}>
               {untagged.map((file) => (
-                <FileRow key={file.id} file={file} topic={null} siblings={[]} onOpen={onOpenFile} onChanged={refresh} />
+                <FileRow key={file.id} file={file} onOpen={onOpenFile} onChanged={refresh} />
               ))}
             </Group>
           )}

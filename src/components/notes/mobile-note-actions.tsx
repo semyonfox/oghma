@@ -19,17 +19,10 @@ import useNoteStore from "@/lib/notes/state/note";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import { NOTE_PINNED } from "@/lib/notes/types/meta";
 import { wouldCreateTreeCycle } from "@/lib/notes/state/tree-cycle";
-import {
-  useSidebarActions,
-  type DeleteConfirmTarget,
-} from "./sidebar/use-sidebar-actions";
+import { SheetAction, SheetButtons, SheetNameForm } from "./sheet-parts";
+import { useSidebarActions } from "./sidebar/use-sidebar-actions";
 
 const noop = () => {};
-export const mobileActionClass =
-  "flex min-h-12 w-full items-center gap-3 rounded-radius-xl px-3 py-3 text-left text-base text-text-secondary hover:bg-subtle disabled:opacity-50";
-const primaryClass =
-  "min-h-11 rounded-radius-xl bg-action px-5 py-2.5 font-semibold text-on-action hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50";
-
 export default function MobileNoteActions({
   noteId,
   title,
@@ -50,7 +43,7 @@ export default function MobileNoteActions({
   const [destination, setDestination] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<DeleteConfirmTarget>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string[] | null>(null);
   const {
     handleDeleteRequest,
     handleDeleteConfirm,
@@ -121,78 +114,39 @@ export default function MobileNoteActions({
             <br />
             {t("You can restore this from Trash.")}
           </p>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-radius-xl px-4 hover:bg-subtle"
-              disabled={busy}
-              onClick={() => setDeleteTarget(null)}
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="button"
-              className="min-h-11 rounded-radius-xl bg-error-600 px-4 font-semibold text-text-on-primary disabled:opacity-50"
-              disabled={busy}
-              onClick={() => void run(handleDeleteConfirm)}
-            >
-              {t("Move to Trash")}
-            </button>
-          </div>
+          <SheetButtons
+            danger
+            label={t("Move to Trash")}
+            busy={busy}
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={() => void run(handleDeleteConfirm)}
+          />
         </div>
       ) : mode === "rename" ? (
-        <form
-          className="space-y-4 p-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (noteId && name.trim())
-              void run(async () => {
-                await useNoteStore
-                  .getState()
-                  .mutateNote(noteId, { title: name.trim() });
-              });
+        <SheetNameForm
+          name={name}
+          onChange={setName}
+          label={t(busy ? "Saving..." : "Save")}
+          busy={busy}
+          onCancel={() => setMode("actions")}
+          onSubmit={() => {
+            if (!noteId || !name.trim()) return;
+            void run(async () => {
+              await useNoteStore.getState().mutateNote(noteId, { title: name.trim() });
+            });
           }}
-        >
-          <label className="block text-sm font-medium">
-            {t("Name")}
-            <input
-              autoFocus
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={255}
-              required
-              className="mt-2 min-h-12 w-full rounded-radius-xl border border-border bg-background px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-          </label>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-radius-xl px-4 hover:bg-subtle"
-              onClick={() => setMode("actions")}
-              disabled={busy}
-            >
-              {t("Cancel")}
-            </button>
-            <button className={primaryClass} disabled={busy || !name.trim()}>
-              {t(busy ? "Saving..." : "Save")}
-            </button>
-          </div>
-        </form>
+        />
       ) : mode === "move" ? (
         <div>
-          <button
-            type="button"
-            className={mobileActionClass}
+          <SheetAction
+            icon={ArrowLeftIcon}
             disabled={!destination.length || busy}
             onClick={() => setDestination((path) => path.slice(0, -1))}
           >
-            <ArrowLeftIcon className="h-5 w-5" aria-hidden="true" />
             <span className="truncate">
-              {folderId === "root"
-                ? t("Notes")
-                : tree.items[folderId]?.data?.title || t("Folder")}
+              {folderId === "root" ? t("Notes") : tree.items[folderId]?.data?.title || t("Folder")}
             </span>
-          </button>
+          </SheetAction>
           <div className="my-2 max-h-64 overflow-y-auto border-y border-border-subtle">
             {loading ? (
               <p role="status" className="p-4 text-sm text-text-tertiary">
@@ -207,133 +161,84 @@ export default function MobileNoteActions({
                     !wouldCreateTreeCycle(tree, noteId, id),
                 )
                 .map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={busy}
-                    className={mobileActionClass}
-                    onClick={() => setDestination((path) => [...path, id])}
-                  >
-                    <FolderIcon
-                      className="h-5 w-5 text-accent"
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1 truncate">
-                      {tree.items[id].data?.title || t("Folder")}
-                    </span>
+                  <SheetAction key={id} icon={FolderIcon} iconClass="text-accent" disabled={busy} onClick={() => setDestination((path) => [...path, id])}>
+                    <span className="min-w-0 flex-1 truncate">{tree.items[id].data?.title || t("Folder")}</span>
                     <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  </SheetAction>
                 ))
             )}
           </div>
-          <div className="flex justify-end gap-2 p-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-radius-xl px-4 hover:bg-subtle"
-              onClick={() => setMode("actions")}
-              disabled={busy}
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              className={primaryClass}
+          <div className="p-2">
+            <SheetButtons
+              label={t("Move here")}
+              busy={busy}
               disabled={
                 busy ||
                 loading ||
                 !tree.items[folderId]?.childrenLoaded ||
                 (item?.data?.pid || "root") === folderId
               }
-              onClick={() => {
-                if (noteId)
-                  void run(() =>
-                    useNoteTreeStore
-                      .getState()
-                      .moveItem({
-                        noteId,
-                        expectedParentId: item?.data?.pid || null,
-                        parentId: folderId === "root" ? null : folderId,
-                      }),
-                  );
+              onCancel={() => setMode("actions")}
+              onConfirm={() => {
+                if (!noteId) return;
+                void run(() =>
+                  useNoteTreeStore.getState().moveItem({
+                    noteId,
+                    expectedParentId: item?.data?.pid || null,
+                    parentId: folderId === "root" ? null : folderId,
+                  }),
+                );
               }}
-            >
-              {t("Move here")}
-            </button>
+            />
           </div>
         </div>
       ) : (
         <div aria-busy={busy}>
           {children}
-          <button
-            type="button"
-            className={mobileActionClass}
+          <SheetAction
+            icon={PencilIcon}
             disabled={busy}
             onClick={() => {
               setName(item?.data?.title || title || "");
               setMode("rename");
             }}
           >
-            <PencilIcon className="h-5 w-5" aria-hidden="true" />
             {t("Rename")}
-          </button>
-          <button
-            type="button"
-            className={mobileActionClass}
-            disabled={busy || !item}
-            onClick={() => setMode("move")}
-          >
-            <FolderArrowDownIcon className="h-5 w-5" aria-hidden="true" />
+          </SheetAction>
+          <SheetAction icon={FolderArrowDownIcon} disabled={busy || !item} onClick={() => setMode("move")}>
             {t("Move to folder")}
-          </button>
-          <button
-            type="button"
-            className={mobileActionClass}
+          </SheetAction>
+          <SheetAction
+            icon={StarIcon}
             disabled={busy || !item}
-            onClick={() => {
-              if (noteId) void run(() => handleTogglePin(noteId));
-            }}
+            onClick={() => noteId && void run(() => handleTogglePin(noteId))}
           >
-            <StarIcon className="h-5 w-5" aria-hidden="true" />
             {t(item?.data?.pinned === NOTE_PINNED.PINNED ? "Unpin" : "Pin")}
-          </button>
+          </SheetAction>
           {!item?.isFolder && (
-            <button
-              type="button"
-              className={mobileActionClass}
+            <SheetAction
+              icon={DocumentDuplicateIcon}
               disabled={busy}
-              onClick={() => {
-                if (noteId) void run(() => handleDuplicate(noteId));
-              }}
+              onClick={() => noteId && void run(() => handleDuplicate(noteId))}
             >
-              <DocumentDuplicateIcon className="h-5 w-5" aria-hidden="true" />
               {t("Duplicate")}
-            </button>
+            </SheetAction>
           )}
-          <button
-            type="button"
-            className={mobileActionClass}
+          <SheetAction
+            icon={SparklesIcon}
             disabled={busy}
             onClick={() => {
-              if (noteId) {
-                handleOpenInAIChat(noteId, item?.data, !!item?.isFolder);
-                onClose();
-              }
+              if (!noteId) return;
+              handleOpenInAIChat(noteId, item?.data, !!item?.isFolder);
+              onClose();
             }}
           >
-            <SparklesIcon className="h-5 w-5" aria-hidden="true" />
             {t("Open AI chat")}
-          </button>
+          </SheetAction>
           <div className="my-2 border-t border-border-subtle" />
-          <button
-            type="button"
-            className={`${mobileActionClass} text-error-700 dark:text-error-300`}
-            disabled={busy}
-            onClick={() => {
-              if (noteId) handleDeleteRequest(noteId);
-            }}
-          >
-            <TrashIcon className="h-5 w-5" aria-hidden="true" />
+          <SheetAction danger icon={TrashIcon} disabled={busy} onClick={() => noteId && handleDeleteRequest(noteId)}>
             {t("Move to Trash")}
-          </button>
+          </SheetAction>
           {busy && (
             <p className="px-3 py-2 text-sm text-text-tertiary" role="status">
               {t("Loading...")}

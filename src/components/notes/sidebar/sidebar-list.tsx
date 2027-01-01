@@ -2,9 +2,9 @@
 import NoteContextMenu from "./note-context-menu";
 import TreeItem from "./tree-item";
 import useNoteTreeStore from "@/lib/notes/state/tree";
-import useLayoutStore from "@/lib/notes/state/layout";
+import useLayoutStore, { type FileSpec } from "@/lib/notes/state/layout";
 import useContextMenuStore from "@/lib/notes/state/context-menu";
-import { buildFileSpec, inferFileType } from "@/lib/notes/utils/file-spec";
+import { buildFileSpec, bundleFileSpecs, inferFileType } from "@/lib/notes/utils/file-spec";
 import React, { useEffect, useState, useRef } from "react";
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
 import type { OpenName } from "@/lib/global-search/open-links";
@@ -25,8 +25,8 @@ import {
 import "react-complex-tree/lib/style.css";
 import { NOTE_PINNED } from "@/lib/notes/types/meta";
 import { NoteModel } from "@/lib/notes/types/note";
-import { useTreeData } from "./use-tree-data";
-import { DeleteConfirmTarget, useSidebarActions } from "./use-sidebar-actions";
+import { toSidebarTree } from "./sidebar-tree";
+import { useSidebarActions } from "./use-sidebar-actions";
 import {
   getVisibleRangeSelection,
   getVisibleTreeItemIds,
@@ -88,7 +88,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
     return () => window.removeEventListener(OPEN_UPLOAD_EVENT, openPicker);
   }, []);
   const [deleteConfirmTarget, setDeleteConfirmTarget] =
-    useState<DeleteConfirmTarget>(null);
+    useState<string[] | null>(null);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(
     null,
@@ -100,7 +100,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
   const { loaded: viewLoaded, view, hintSeen, updateView, dismissHint } = useTreeViewSettings();
   const [revealFinished, setRevealFinished] = useState(false);
   const shaped = applyTreeView(storeTree, view, { revealFinished, activeId });
-  const treeData = useTreeData(shaped.tree);
+  const treeData = toSidebarTree(shaped.tree);
   const activeRootId = topLevelAncestor(storeTree, activeId);
   const importing = useCanvasImportNotification()?.isImporting ?? false;
   const hasCanvasCourse = (storeTree.items[ROOT_ID]?.children ?? []).some(
@@ -118,17 +118,14 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
     handleExpandItem,
     handleCollapseItem,
     onMissingItems,
-    handleQuickNewNote,
-    handleQuickNewFolder,
+    createNoteIn,
+    createFolderIn,
     handleUploadFiles,
-    handleRename,
     handleDeleteRequest,
     handleBulkDeleteRequest,
     handleDeleteConfirm,
     handleDuplicate,
     handleTogglePin,
-    handleContextCreateNote,
-    handleCreateFolder,
     handleOpenInSplit,
     handleOpenInAIChat,
     handleItemContextMenu,
@@ -189,37 +186,37 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
       : { label: t("Mark as active") };
   };
 
-  const openTagsViewFile = (file: TagsViewFile) => {
+  // a PDF with an extracted note opens as one document: the editable note,
+  // with the original beside it on desktop
+  const openDocument = (primary: FileSpec, original?: FileSpec) => {
     const { setPaneA, openNoteSource, setActivePane } = useLayoutStore.getState();
-    const primary = tagsViewPrimaryFile(file);
     setPaneA(primary);
-    if (isDesktop === true && file.isFile && file.noteId) {
-      openNoteSource({ fileId: file.id, fileType: file.fileType ?? "pdf", title: file.title });
-    }
+    if (isDesktop === true && original) openNoteSource(original);
     setActivePane("A");
     router.push(pathname?.startsWith("/notes") ? `/notes/${primary.fileId}` : `/${primary.fileId}`);
     onOpenNote?.();
   };
 
+  const openTagsViewFile = (file: TagsViewFile) =>
+    openDocument(
+      tagsViewPrimaryFile(file),
+      file.isFile && file.noteId
+        ? { fileId: file.id, fileType: file.fileType ?? "pdf", title: file.title }
+        : undefined,
+    );
+
   const selectedItemIds = Array.from(selectedIds).filter((id) => id !== ROOT_ID && tree.items[id]);
   const selectedCount = selectedItemIds.length;
-  const deleteIds = deleteConfirmTarget?.ids ?? [];
+  const deleteIds = deleteConfirmTarget ?? [];
   const deleteHasFolder = deleteIds.some(
     (id) => (tree.items[id]?.children?.length ?? 0) > 0,
   );
-  const singleDeleteId =
-    deleteConfirmTarget?.mode === "single" ? deleteConfirmTarget.ids[0] : null;
-
   const toggleFolder = (itemId: string, isExpanded: boolean) => {
-    const next = new Set(expandedIds);
-    if (isExpanded) {
-      next.delete(itemId);
-    } else {
-      next.add(itemId);
+    if (!isExpanded) {
       const ti = useNoteTreeStore.getState().tree.items[itemId];
       if (ti && !ti.childrenLoaded) loadChildren(itemId);
     }
-    setExpandedIds(next);
+    setExpandedIds(toggleSelectedId(expandedIds, itemId));
   };
 
   const handleRowClick = (
@@ -247,35 +244,14 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
     setSelectedIds(new Set([itemId]));
     setSelectionAnchorId(itemId);
 
-    const bundle = nodeData?.bundle;
-    if (isFolder && bundle) {
-      // a PDF bundle opens as one document: the editable note, with the
-      // original beside it on desktop. the chevron still expands the folder
-      const { setPaneA, openNoteSource, setActivePane } = useLayoutStore.getState();
-      const title = nodeData?.title;
-      const pdf = { fileId: bundle.pdfId, fileType: "pdf" as const, title: title ? `${title}.pdf` : undefined };
-      const primaryId = bundle.noteId ?? bundle.pdfId;
-      setPaneA(bundle.noteId
-        ? { fileId: bundle.noteId, fileType: "note", title: title ? `${title}.md` : undefined }
-        : pdf);
-      if (bundle.noteId && isDesktop === true) openNoteSource(pdf);
-      setActivePane("A");
-      router.push(pathname?.startsWith("/notes") ? `/notes/${primaryId}` : `/${primaryId}`);
-      onOpenNote?.();
-      return;
-    }
-
-    if (isFolder) {
+    if (isFolder && nodeData?.bundle) {
+      // the chevron still expands the folder
+      const { primary, pdf } = bundleFileSpecs(nodeData.title, nodeData.bundle);
+      openDocument(primary, primary === pdf ? undefined : pdf);
+    } else if (isFolder) {
       toggleFolder(itemId, isExpanded);
     } else if (nodeData) {
-      const { setPaneA, setActivePane } = useLayoutStore.getState();
-      setPaneA(buildFileSpec(nodeData));
-      setActivePane("A");
-      const href = pathname?.startsWith("/notes")
-        ? `/notes/${itemId}`
-        : `/${itemId}`;
-      router.push(href);
-      onOpenNote?.();
+      openDocument(buildFileSpec(nodeData));
     }
   };
 
@@ -289,8 +265,8 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
   };
 
   const openFromLink = (name: OpenName<"notes">) => {
-    if (name === "note") void handleQuickNewNote();
-    else if (name === "folder") void handleQuickNewFolder();
+    if (name === "note") void createNoteIn("root");
+    else if (name === "folder") void createFolderIn("root");
     else if (name === "upload") uploadInputRef.current?.click();
     else updateView({ group: "tags" });
   };
@@ -327,15 +303,15 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
             />
             <button
               type="button"
-              onClick={handleQuickNewNote}
+              onClick={() => void createNoteIn("root")}
               className="order-first flex min-h-11 flex-1 items-center justify-center gap-2 rounded-radius-md bg-action px-3 text-sm font-medium text-on-action transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background md:hidden"
             >
               <DocumentPlusIcon className="h-[18px] w-[18px]" aria-hidden="true" />
               {t("New note")}
             </button>
             <NewMenu
-              onNewNote={handleQuickNewNote}
-              onNewFolder={handleQuickNewFolder}
+              onNewNote={() => void createNoteIn("root")}
+              onNewFolder={() => void createFolderIn("root")}
               onUpload={() => uploadInputRef.current?.click()}
             />
             <TrashButton onNavigate={onOpenNote} />
@@ -455,11 +431,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
                 );
                 const isFolder =
                   item.isFolder || nodeData?.isFolder || hasChildren;
-                const _isPinned = nodeData?.pinned === NOTE_PINNED.PINNED;
-                // react-complex-tree exposes drop-target state, but not a
-                // per-item dragging flag in its render context.
-                const isDragging = false;
-                const isDraggingOver = context.isDraggingOver === true;
+                const isPinned = nodeData?.pinned === NOTE_PINNED.PINNED;
                 const itemId = String(item.index);
                 const isExpanded = expandedIds.has(itemId);
                 const isActive =
@@ -467,7 +439,6 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
                   (!!nodeData?.bundle &&
                     (activeId === nodeData.bundle.noteId ||
                       activeId === nodeData.bundle.pdfId));
-                const isItemRenaming = renamingId === item.index;
                 const isSelected = selectedIds.has(itemId);
 
                 return (
@@ -479,15 +450,14 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
                     isExpanded={isExpanded}
                     isActive={!!isActive}
                     isSelected={isSelected}
-                    isDragging={isDragging}
-                    isDraggingOver={isDraggingOver}
+                    isDraggingOver={context.isDraggingOver === true}
                     isLoading={loadingChildren.has(itemId) || movingIds.has(itemId)}
                     hasChildren={hasChildren}
                     depth={depth}
-                    isRenaming={isItemRenaming}
+                    isRenaming={renamingId === item.index}
                     context={context}
                     onContextMenu={(e) =>
-                      handleItemContextMenu(e, itemId, !!isFolder, _isPinned)
+                      handleItemContextMenu(e, itemId, !!isFolder, isPinned)
                     }
                     onToggle={() => {
                       if (isFolder) toggleFolder(itemId, isExpanded);
@@ -518,7 +488,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
                           rect.left,
                           rect.bottom + 4,
                           !!isFolder,
-                          _isPinned,
+                          isPinned,
                           isSelected && selectedIds.size > 1
                             ? Array.from(selectedIds)
                             : [itemId],
@@ -560,18 +530,12 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
       <TagEditor />
 
       <NoteContextMenu
-        onRename={handleRename}
-        onDelete={(ids) => {
-          if (ids.length === 1) {
-            handleDeleteRequest(ids[0]);
-          } else {
-            handleBulkDeleteRequest(ids);
-          }
-        }}
+        onRename={setRenamingId}
+        onDelete={(ids) => (ids.length === 1 ? handleDeleteRequest(ids[0]) : handleBulkDeleteRequest(ids))}
         onDuplicate={handleDuplicate}
         onTogglePin={handleTogglePin}
-        onCreateNote={handleContextCreateNote}
-        onCreateFolder={handleCreateFolder}
+        onCreateNote={createNoteIn}
+        onCreateFolder={createFolderIn}
         onOpenInSplit={handleOpenInSplit}
         canEditTags={(id) => tagTargetFor(id) !== null}
         onEditTags={openTagEditor}
@@ -600,7 +564,7 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
             className="bg-surface-overlay rounded-radius-xl shadow-float ring-1 ring-border p-5 w-[calc(100%-2rem)] max-w-sm space-y-4"
           >
             <p id="sidebar-delete-confirm-text" className="text-sm text-text-secondary">
-              {deleteConfirmTarget.mode === "bulk" ? (
+              {deleteIds.length > 1 ? (
                 <>
                   <span className="font-medium text-text">
                     {t("Move to Trash")} {deleteIds.length} {t("selected items")}?
@@ -615,15 +579,12 @@ const SidebarList = ({ onOpenNote }: SidebarListProps) => {
                 <>
                   {t("Move to Trash")}{" "}
                   <span className="font-medium text-text">
-                    {singleDeleteId
-                      ? tree.items[singleDeleteId]?.data?.title ||
-                        t("Untitled")
-                      : t("Untitled")}
+                    {tree.items[deleteIds[0]]?.data?.title || t("Untitled")}
                   </span>
                   ?
                 </>
               )}
-              {deleteConfirmTarget.mode === "single" && deleteHasFolder && (
+              {deleteIds.length === 1 && deleteHasFolder && (
                 <span className="block mt-1 text-text-tertiary text-xs">
                   {t("This folder and all its contents will be moved to Trash.")}
                 </span>

@@ -23,13 +23,14 @@ import type { OpenName } from "@/lib/global-search/open-links";
 import MobileAppHeader from "@/components/navigation/mobile-app-header";
 import useSheetClose from "@/components/navigation/use-sheet-close";
 import MobileSheet from "@/components/navigation/mobile-sheet";
-import MobileNoteActions, { mobileActionClass } from "./mobile-note-actions";
+import MobileNoteActions from "./mobile-note-actions";
+import { SheetAction, SheetButtons, SheetNameForm } from "./sheet-parts";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { dateLocale } from "@/lib/i18n/date-locale";
 import useNoteTreeStore from "@/lib/notes/state/tree";
 import useNoteStore from "@/lib/notes/state/note";
 import useLayoutStore from "@/lib/notes/state/layout";
-import { buildFileSpec, inferFileType } from "@/lib/notes/utils/file-spec";
+import { buildFileSpec, bundleFileSpecs, inferFileType } from "@/lib/notes/utils/file-spec";
 import { NOTE_PINNED } from "@/lib/notes/types/meta";
 import { ROOT_ID, type TreeItemModel, type TreeModel } from "@/lib/notes/types/tree";
 import { foldFinishedCourses } from "@/lib/notes/tree-topics";
@@ -44,10 +45,8 @@ import {
 import { topicColour } from "@/lib/study-map/topic-colours";
 import NotesTreeSkeleton from "./notes-tree-skeleton";
 import { useTreeViewSettings } from "./sidebar/use-tree-view-settings";
-import {
-  useSidebarActions,
-  type DeleteConfirmTarget,
-} from "./sidebar/use-sidebar-actions";
+import { toggleSelectedId } from "./sidebar/selection-utils";
+import { useSidebarActions } from "./sidebar/use-sidebar-actions";
 
 const noop = () => {};
 
@@ -74,6 +73,13 @@ function displayTitle(item: TreeItemModel, fallback: string): string {
 const rowClass =
   "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-radius-lg px-2 text-left text-[15px] text-text";
 const groupClass = "ml-[17px] border-l border-border-subtle pl-2.5";
+
+const Chevron = ({ open }: { open: boolean }) => (
+  <ChevronRightIcon
+    className={`h-4 w-4 shrink-0 text-text-tertiary transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+    aria-hidden="true"
+  />
+);
 
 type TopicsState = { status: "loading" } | { status: "error" } | { status: "ready"; course: TagsViewCourse | null };
 
@@ -105,7 +111,7 @@ export default function MobileLibrary() {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleteConfirmTarget, setDeleteConfirmTarget] =
-    useState<DeleteConfirmTarget>(null);
+    useState<string[] | null>(null);
   const [uploading, setUploading] = useState(false);
   const [topics, setTopics] = useState<Record<string, TopicsState>>({});
   // edit times read against when the page opened, which is close enough for "4h"
@@ -230,12 +236,7 @@ export default function MobileLibrary() {
 
   const toggle = (key: string) => {
     const opening = !expanded.has(key);
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    setExpanded((current) => toggleSelectedId(current, key));
     if (!opening) return;
     const item = tree.items[key];
     if (byTopic && item?.data?.hasStudyMap) fetchTopics(key);
@@ -247,14 +248,6 @@ export default function MobileLibrary() {
     setName("");
     setError("");
     setCreate({ kind, parentId });
-  };
-  const toggleSelected = (id: string) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   };
   const startSelecting = () => {
     setLibraryMenu(false);
@@ -300,14 +293,9 @@ export default function MobileLibrary() {
     if (!data) return;
     const parents = ancestorPath(tree, item.id);
     if (data.bundle) {
-      // a PDF and the note extracted from it open as one document, the note first
-      const { bundle } = data;
-      useLayoutStore.getState().setPaneA(
-        bundle.noteId
-          ? { fileId: bundle.noteId, fileType: "note", title: data.title ? `${data.title}.md` : undefined }
-          : { fileId: bundle.pdfId, fileType: "pdf", title: data.title ? `${data.title}.pdf` : undefined },
-      );
-      openNote(bundle.noteId ?? bundle.pdfId, [...parents, item.id]);
+      const { primary } = bundleFileSpecs(data.title, data.bundle);
+      useLayoutStore.getState().setPaneA(primary);
+      openNote(primary.fileId, [...parents, item.id]);
       return;
     }
     useLayoutStore.getState().setPaneA(buildFileSpec(data));
@@ -339,16 +327,9 @@ export default function MobileLibrary() {
     const selected = selectedIds.has(item.id);
     // finished courses render a level down in their fold, so a course is a root child, not level 1
     const hasTopics = byTopic && rootChildren.includes(item.id) && !!data?.hasStudyMap;
-    const fileIcon = data?.bundle || (data?.s3Key && inferFileType(data.title, data.mimeType, data.s3Key) !== "note")
+    const Icon = data?.bundle || (data?.s3Key && inferFileType(data.title, data.mimeType, data.s3Key) !== "note")
       ? DocumentIcon
       : DocumentTextIcon;
-    const Icon = fileIcon;
-    const chevron = (
-      <ChevronRightIcon
-        className={`h-4 w-4 shrink-0 text-text-tertiary transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
-        aria-hidden="true"
-      />
-    );
     const label = meta(branchRecency(tree, item.id, recency));
     return (
       <li
@@ -371,7 +352,7 @@ export default function MobileLibrary() {
               aria-label={t(open ? "Collapse {title}" : "Expand {title}", { title })}
               onClick={() => toggle(item.id)}
             >
-              {chevron}
+              <Chevron open={open} />
             </button>
           )}
           <button
@@ -380,7 +361,7 @@ export default function MobileLibrary() {
             aria-pressed={selecting ? selected : undefined}
             className={`${rowClass} ${level === 1 && isFolder ? "font-semibold" : ""}`}
             onClick={() => {
-              if (selecting) toggleSelected(item.id);
+              if (selecting) setSelectedIds((current) => toggleSelectedId(current, item.id));
               else if (isFolder) toggle(item.id);
               else openItem(item);
             }}
@@ -392,7 +373,7 @@ export default function MobileLibrary() {
                 <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             )}
-            {!selecting && (isFolder ? chevron : <Icon className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />)}
+            {!selecting && (isFolder ? <Chevron open={open} /> : <Icon className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />)}
             <span className="min-w-0 flex-1 truncate">{title}</span>
             {data?.pinned === NOTE_PINNED.PINNED && (
               <StarIcon className="h-3.5 w-3.5 shrink-0 text-text-tertiary" aria-label={t("Pinned")} />
@@ -452,64 +433,76 @@ export default function MobileLibrary() {
     if (groups.length === 0) return statusRow(t("No study map sorts these files into topics yet."));
     return groups.map((group) => {
       const key = `${rootId}|${group.key}`;
-      const open = expanded.has(key);
       const name =
         group.kind === "review" ? t("To review") : group.kind === "untagged" ? t("Not tagged yet") : group.name;
-      return (
-        <li key={key} role="treeitem" aria-level={level + 1} aria-label={name} aria-expanded={open}>
-          <button type="button" className={rowClass} onClick={() => toggle(key)}>
-            <ChevronRightIcon
-              className={`h-4 w-4 shrink-0 text-text-tertiary transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+      return fold({
+        id: key,
+        label: name,
+        level: level + 1,
+        count: group.files.length,
+        className: group.kind === "untagged" ? "text-text-secondary" : "",
+        marker:
+          group.kind === "topic" && group.topicIndex !== null ? (
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: topicColour(group.topicIndex) }}
               aria-hidden="true"
             />
-            {group.kind === "topic" && group.topicIndex !== null ? (
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: topicColour(group.topicIndex) }}
-                aria-hidden="true"
-              />
-            ) : group.kind === "review" ? (
-              <span className="h-2 w-2 shrink-0 rounded-full border-[1.5px] border-text-tertiary" aria-hidden="true" />
-            ) : null}
-            <span className={`min-w-0 flex-1 truncate ${group.kind === "untagged" ? "text-text-secondary" : ""}`}>{name}</span>
-            <span className="shrink-0 pr-1 text-[13px] tabular-nums text-text-tertiary">{group.files.length}</span>
-          </button>
-          {open && (
-            <ul role="group" className={groupClass}>
-              {group.files.map((file) => {
-                const time = file.editedAt ? Date.parse(file.editedAt) : 0;
-                const label = meta(Number.isFinite(time) ? time : 0);
-                const FileGlyph = file.isFile ? DocumentIcon : DocumentTextIcon;
-                return (
-                  <li key={file.id} role="treeitem" aria-level={level + 2} aria-label={file.title}>
-                    <button type="button" className={rowClass} onClick={() => openTopicFile(file)}>
-                      <FileGlyph className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{file.title}</span>
-                      {label && <span className="shrink-0 text-[13px] tabular-nums text-text-tertiary">{label}</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </li>
-      );
+          ) : group.kind === "review" ? (
+            <span className="h-2 w-2 shrink-0 rounded-full border-[1.5px] border-text-tertiary" aria-hidden="true" />
+          ) : null,
+        children: () =>
+          group.files.map((file) => {
+            const time = file.editedAt ? Date.parse(file.editedAt) : 0;
+            return leaf({
+              id: file.id,
+              title: file.title,
+              level: level + 2,
+              icon: file.isFile ? DocumentIcon : DocumentTextIcon,
+              edited: meta(Number.isFinite(time) ? time : 0),
+              onClick: () => openTopicFile(file),
+            });
+          }),
+      });
     });
   };
 
-  const fold = (key: string, labelText: string, count: number, children: ReactNode, muted = false) => {
-    const open = expanded.has(key);
+  const leaf = ({ id, title, level, icon: Icon, edited, onClick }: {
+    id: string;
+    title: string;
+    level: number;
+    icon: typeof DocumentIcon;
+    edited?: string | null;
+    onClick: () => void;
+  }) => (
+    <li key={id} role="treeitem" aria-level={level} aria-label={title}>
+      <button type="button" className={rowClass} onClick={onClick}>
+        <Icon className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {edited && <span className="shrink-0 text-[13px] tabular-nums text-text-tertiary">{edited}</span>}
+      </button>
+    </li>
+  );
+
+  const fold = ({ id, label, level = 1, count, className = "text-text-secondary", marker, children }: {
+    id: string;
+    label: string;
+    level?: number;
+    count: number;
+    className?: string;
+    marker?: ReactNode;
+    children: () => ReactNode;
+  }) => {
+    const open = expanded.has(id);
     return (
-      <li role="treeitem" aria-level={1} aria-label={labelText} aria-expanded={open}>
-        <button type="button" className={`${rowClass} ${muted ? "text-text-secondary" : "font-semibold"}`} onClick={() => toggle(key)}>
-          <ChevronRightIcon
-            className={`h-4 w-4 shrink-0 text-text-tertiary transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
-            aria-hidden="true"
-          />
-          <span className="min-w-0 flex-1 truncate">{labelText}</span>
-          <span className="shrink-0 pr-1 text-[13px] font-normal tabular-nums text-text-tertiary">{count}</span>
+      <li key={id} role="treeitem" aria-level={level} aria-label={label} aria-expanded={open}>
+        <button type="button" className={`${rowClass} ${className}`} onClick={() => toggle(id)}>
+          <Chevron open={open} />
+          {marker}
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="shrink-0 pr-1 text-[13px] tabular-nums text-text-tertiary">{count}</span>
         </button>
-        {open && <ul role="group" className={groupClass}>{children}</ul>}
+        {open && <ul role="group" className={groupClass}>{children()}</ul>}
       </li>
     );
   };
@@ -637,15 +630,13 @@ export default function MobileLibrary() {
                 ? t("Couldn’t load your notes. Check your connection and try again.")
                 : t(treeError)}
             </p>
-            <button
-              type="button"
-              className={mobileActionClass}
+            <SheetAction
+              icon={ArrowPathIcon}
               disabled={treeLoading}
               onClick={() => void useNoteTreeStore.getState().refreshTree().catch(() => {})}
             >
-              <ArrowPathIcon className="h-5 w-5" aria-hidden="true" />
               {t("Try again")}
-            </button>
+            </SheetAction>
           </div>
         ) : !initLoaded ? (
           <NotesTreeSkeleton />
@@ -661,28 +652,22 @@ export default function MobileLibrary() {
           <ul role="tree" aria-label={t(byTopic ? "Topics" : "Folders")} className="flex flex-col">
             {pinned.length > 0 && !selecting && (
               <>
-                {fold(
-                  "pinned",
-                  t("Pinned"),
-                  pinned.length,
-                  pinned.map((item) => (
-                    <li key={item.id} role="treeitem" aria-level={2} aria-label={displayTitle(item, t("Untitled"))}>
-                      <button
-                        type="button"
-                        className={rowClass}
-                        onClick={() => (item.isFolder && !item.data?.bundle ? reveal(item) : openItem(item))}
-                      >
-                        {item.isFolder && !item.data?.bundle ? (
-                          <FolderIcon className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-                        ) : (
-                          <StarIcon className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-                        )}
-                        <span className="min-w-0 flex-1 truncate">{displayTitle(item, t("Untitled"))}</span>
-                      </button>
-                    </li>
-                  )),
-                  true,
-                )}
+                {fold({
+                  id: "pinned",
+                  label: t("Pinned"),
+                  count: pinned.length,
+                  children: () =>
+                    pinned.map((item) => {
+                      const isFolder = item.isFolder && !item.data?.bundle;
+                      return leaf({
+                        id: item.id,
+                        title: displayTitle(item, t("Untitled")),
+                        level: 2,
+                        icon: isFolder ? FolderIcon : StarIcon,
+                        onClick: () => (isFolder ? reveal(item) : openItem(item)),
+                      });
+                    }),
+                })}
                 <li role="none" aria-hidden="true" className="mx-2 my-1.5 h-px bg-border-subtle" />
               </>
             )}
@@ -690,7 +675,12 @@ export default function MobileLibrary() {
             {finished.length > 0 && (
               <>
                 <li role="none" aria-hidden="true" className="mx-2 my-1.5 h-px bg-border-subtle" />
-                {fold("finished", t("Finished courses"), finished.length, finished.map((item) => renderItem(item, 2)), true)}
+                {fold({
+                  id: "finished",
+                  label: t("Finished courses"),
+                  count: finished.length,
+                  children: () => finished.map((item) => renderItem(item, 2)),
+                })}
               </>
             )}
           </ul>
@@ -710,44 +700,35 @@ export default function MobileLibrary() {
         )}
         {actionId && tree.items[actionId]?.isFolder && !tree.items[actionId]?.data?.bundle && (
           <>
-            <button type="button" className={mobileActionClass} onClick={() => startCreate("note", actionId)}>
-              <DocumentPlusIcon className="h-5 w-5" aria-hidden="true" />
+            <SheetAction icon={DocumentPlusIcon} onClick={() => startCreate("note", actionId)}>
               {t("New note here")}
-            </button>
-            <button type="button" className={mobileActionClass} onClick={() => startCreate("folder", actionId)}>
-              <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />
+            </SheetAction>
+            <SheetAction icon={FolderPlusIcon} onClick={() => startCreate("folder", actionId)}>
               {t("New folder here")}
-            </button>
+            </SheetAction>
           </>
         )}
       </MobileNoteActions>
       <MobileSheet open={libraryMenu} onClose={() => setLibraryMenu(false)} title={t("Library options")}>
-        <button type="button" className={mobileActionClass} onClick={() => startCreate("note", target)} disabled={invalidPath}>
-          <DocumentPlusIcon className="h-5 w-5" aria-hidden="true" />
+        <SheetAction icon={DocumentPlusIcon} disabled={invalidPath} onClick={() => startCreate("note", target)}>
           {t("New note")}
-        </button>
-        <button type="button" className={mobileActionClass} onClick={() => startCreate("folder", target)} disabled={invalidPath}>
-          <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />
+        </SheetAction>
+        <SheetAction icon={FolderPlusIcon} disabled={invalidPath} onClick={() => startCreate("folder", target)}>
           {t("New folder")}
-        </button>
+        </SheetAction>
         {rootChildren.length > 0 && !byTopic && (
-          <button type="button" className={mobileActionClass} onClick={startSelecting}>
-            <CheckIcon className="h-5 w-5" aria-hidden="true" />
-            {t("Select items")}
-          </button>
+          <SheetAction icon={CheckIcon} onClick={startSelecting}>{t("Select items")}</SheetAction>
         )}
-        <button
-          type="button"
-          className={mobileActionClass}
+        <SheetAction
+          icon={ArrowUpTrayIcon}
           disabled={busy || uploading}
           onClick={() => {
             setLibraryMenu(false);
             uploadInput.current?.click();
           }}
         >
-          <ArrowUpTrayIcon className="h-5 w-5" aria-hidden="true" />
           {t("Upload files")}
-        </button>
+        </SheetAction>
       </MobileSheet>
       <input
         ref={uploadInput}
@@ -769,24 +750,14 @@ export default function MobileLibrary() {
         onClose={closeCreate}
         title={t(create?.kind === "folder" ? "New folder" : "New note")}
       >
-        <form
-          className="space-y-4 p-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submitCreate();
-          }}
+        <SheetNameForm
+          name={name}
+          onChange={setName}
+          label={t(busy ? "Creating..." : "Create")}
+          busy={busy}
+          onCancel={closeCreate}
+          onSubmit={() => void submitCreate()}
         >
-          <label className="block text-sm font-medium">
-            {t("Name")}
-            <input
-              autoFocus
-              required
-              maxLength={255}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="mt-2 min-h-12 w-full rounded-radius-xl border border-border bg-background px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-          </label>
           {createParent && (
             <p className="flex items-center gap-1.5 text-sm text-text-tertiary">
               <FolderIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -798,24 +769,7 @@ export default function MobileLibrary() {
               {error}
             </p>
           )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-radius-xl px-4 hover:bg-subtle"
-              disabled={busy}
-              onClick={closeCreate}
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="submit"
-              className="min-h-11 rounded-radius-xl bg-action px-5 font-semibold text-on-action hover:bg-action-hover disabled:opacity-50"
-              disabled={busy || !name.trim()}
-            >
-              {t(busy ? "Creating..." : "Create")}
-            </button>
-          </div>
-        </form>
+        </SheetNameForm>
       </MobileSheet>
       <MobileSheet
         open={deleteConfirmTarget !== null}
@@ -825,30 +779,20 @@ export default function MobileLibrary() {
       >
         <div className="space-y-5 p-2">
           <p className="text-text-secondary">
-            {deleteConfirmTarget?.mode === "bulk"
+            {(deleteConfirmTarget?.length ?? 0) > 1
               ? t("The selected items will be moved to Trash. Folders include their contents.")
               : t("You can restore this from Trash.")}
           </p>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-radius-xl px-4 hover:bg-subtle"
-              onClick={() => setDeleteConfirmTarget(null)}
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="button"
-              className="min-h-11 rounded-radius-xl bg-error-600 px-4 font-semibold text-text-on-primary"
-              disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                void handleDeleteConfirm().finally(() => setBusy(false));
-              }}
-            >
-              {t("Move to Trash")}
-            </button>
-          </div>
+          <SheetButtons
+            danger
+            label={t("Move to Trash")}
+            busy={busy}
+            onCancel={() => setDeleteConfirmTarget(null)}
+            onConfirm={() => {
+              setBusy(true);
+              void handleDeleteConfirm().finally(() => setBusy(false));
+            }}
+          />
         </div>
       </MobileSheet>
     </div>

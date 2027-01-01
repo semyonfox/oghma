@@ -91,6 +91,15 @@ export function buildFileSpec(source: FileSource): FileSpec {
   };
 }
 
+/** a PDF and the note extracted from it open as one document, the note first when there is one */
+export function bundleFileSpecs(title: string | undefined, bundle: { pdfId: string; noteId: string | null }) {
+  const pdf: FileSpec = { fileId: bundle.pdfId, fileType: 'pdf', title: title ? `${title}.pdf` : undefined };
+  const note: FileSpec | null = bundle.noteId
+    ? { fileId: bundle.noteId, fileType: 'note', title: title ? `${title}.md` : undefined }
+    : null;
+  return { primary: note ?? pdf, pdf };
+}
+
 export function parseFileDragPayload(raw: string): FileDragPayload | null {
   if (!raw) return null;
 
