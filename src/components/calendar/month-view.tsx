@@ -9,9 +9,8 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import { isoToDateKey } from "@/lib/notes/utils/calendar-date";
 import ExamTrigger from "./exam-trigger";
 import useAssignmentDrop from "./use-assignment-drop";
-import useCalendarItemActions from "./use-calendar-item-actions";
-import { buildMonthCells, nextFreeStudyHour } from "@/components/calendar/month-view-utils";
-import DoneCircle from "./done-circle";
+import { buildMonthCells, nextFreeStudyHour, weekdayNames } from "@/components/calendar/month-view-utils";
+import { DeleteBlockButton, DoneButton } from "./item-buttons";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
 function dayOfMonth(dateStr: string): string {
@@ -45,10 +44,7 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
     month: "long",
     day: "numeric",
   });
-  // 1 january 2024 was a monday
-  const weekdayLabels = Array.from({ length: 7 }, (_, index) =>
-    weekdayFormatter.format(new Date(2024, 0, 1 + index)),
-  );
+  const weekdayLabels = weekdayNames(weekdayFormatter);
 
   const days = buildMonthCells({
     anchorDate: anchor,
@@ -57,8 +53,6 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
     selectedDate,
     today: new Date(),
   });
-
-  const { toggleBlock, deleteBlock, toggleAssignment } = useCalendarItemActions();
 
   return (
     <div
@@ -77,6 +71,10 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
       <div className="flex flex-1 bg-subtle text-xs text-text-tertiary">
         <div className="w-full grid grid-cols-7 grid-rows-6 gap-px">
           {days.map((day) => {
+            const items = [
+              ...day.assignments.map((task) => ({ ...task, kind: "task" as const, done: task.status === "done" })),
+              ...day.timeBlocks.map((block) => ({ ...block, kind: "block" as const, done: block.completed })),
+            ];
             const dayExams = exams.filter((exam) => isoToDateKey(exam.exam_at) === day.date);
             return (
             <div
@@ -134,102 +132,49 @@ export default function MonthView({ onSelectDate }: MonthViewProps) {
               )}
 
               <div className={`pointer-events-none relative z-10 space-y-0.5 ${examLoad[day.date] || dayExams.length ? "mt-1" : "mt-7"}`}>
-                {day.assignments.slice(0, 2).map((a) => {
-                  const assignment = assignments.find(item => item.id === a.id);
+                {items.slice(0, 2).map(({ kind, id, title, courseColor, done }) => {
+                  const assignment = kind === "task" ? assignments.find((item) => item.id === id) : undefined;
                   return (
-                  <div
-                    key={a.id}
-                    className={`group/a pointer-events-none relative flex min-h-7 items-center gap-1 rounded-radius-sm border py-0.5 pl-1.5 pr-1 text-xs leading-snug ${a.status === "done" ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${a.status === "done" ? "bg-success-500" : "bg-accent"}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void toggleAssignment(
-                          a.id,
-                          a.status === "done",
-                          e.currentTarget,
-                        );
-                      }}
-                      className="pointer-events-auto relative flex h-6 w-6 shrink-0 items-center justify-center rounded-radius-sm hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-                      aria-label={
-                        a.status === "done"
-                          ? t("Mark as upcoming")
-                          : t("Mark as done")
-                      }
-                    >
-                      <DoneCircle done={a.status === "done"} className="h-3 w-3" />
-                    </button>
-                    {assignment && (
-                      <AssignmentDetailsTrigger
-                        assignment={assignment}
-                        className={`pointer-events-auto min-h-6 min-w-0 flex-1 cursor-pointer truncate rounded-radius-sm px-1 text-left text-text-secondary underline decoration-border-subtle underline-offset-4 transition-colors hover:bg-subtle hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${a.status === "done" ? "line-through opacity-60" : ""}`}
-                      />
-                    )}
-                  </div>
-                  );
-                })}
-                {day.timeBlocks
-                  .slice(0, Math.max(0, 2 - day.assignments.length))
-                  .map((tb) => (
                     <div
-                      key={tb.id}
-                      className={`group/tb pointer-events-none relative flex min-h-7 items-center gap-1 rounded-radius-sm border py-0.5 pl-1.5 pr-1 text-xs leading-snug ${tb.completed ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
+                      key={id}
+                      className={`group/item pointer-events-none relative flex min-h-7 items-center gap-1 rounded-radius-sm border py-0.5 pl-1.5 pr-1 text-xs leading-snug ${done ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${tb.completed ? "bg-success-500" : "bg-accent"}`}
-                        style={tb.courseColor && !tb.completed ? { backgroundColor: tb.courseColor } : undefined}
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${done ? "bg-success-500" : "bg-accent"}`}
+                        style={kind === "block" && courseColor && !done ? { backgroundColor: courseColor } : undefined}
                       />
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          void toggleBlock(
-                            tb.id,
-                            tb.completed,
-                            e.currentTarget,
-                          );
-                        }}
-                        className="pointer-events-auto relative flex h-6 w-6 shrink-0 items-center justify-center rounded-radius-sm hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-                        aria-label={
-                          tb.completed
-                            ? t("Mark incomplete")
-                            : t("Mark complete")
-                        }
-                      >
-                        <DoneCircle done={tb.completed} className="h-3 w-3" />
-                      </button>
-                      <span className={`truncate pr-4 ${tb.completed ? "text-text-tertiary line-through opacity-60" : "text-text-secondary"}`}>
-                        {tb.title || t("Study block")}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          void deleteBlock(tb.id);
-                        }}
-                        className="touch-target-24 pointer-events-auto absolute right-0.5 top-0.5 rounded p-0.5 opacity-100 transition hover:bg-subtle md:opacity-0 md:group-hover/tb:opacity-100 focus-visible:opacity-100"
-                        aria-label={t("Delete study block")}
-                        title={t("Delete study block")}
-                      >
-                        <XMarkIcon className="h-2.5 w-2.5" />
-                      </button>
+                      <DoneButton
+                        kind={kind}
+                        id={id}
+                        done={done}
+                        className="pointer-events-auto relative h-6 w-6 rounded-radius-sm hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                        iconClassName="h-3 w-3"
+                      />
+                      {assignment && (
+                        <AssignmentDetailsTrigger
+                          assignment={assignment}
+                          className={`pointer-events-auto min-h-6 min-w-0 flex-1 cursor-pointer truncate rounded-radius-sm px-1 text-left text-text-secondary underline decoration-border-subtle underline-offset-4 transition-colors hover:bg-subtle hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${done ? "line-through opacity-60" : ""}`}
+                        />
+                      )}
+                      {kind === "block" && (
+                        <>
+                          <span className={`truncate pr-4 ${done ? "text-text-tertiary line-through opacity-60" : "text-text-secondary"}`}>
+                            {title || t("Study block")}
+                          </span>
+                          <DeleteBlockButton
+                            id={id}
+                            className="touch-target-24 pointer-events-auto absolute right-0.5 top-0.5 rounded p-0.5 opacity-100 transition hover:bg-subtle md:opacity-0 md:group-hover/item:opacity-100 focus-visible:opacity-100"
+                          >
+                            <XMarkIcon className="h-2.5 w-2.5" />
+                          </DeleteBlockButton>
+                        </>
+                      )}
                     </div>
-                  ))}
-                {day.assignments.length + day.timeBlocks.length > 2 && (
-                  <span className="text-xs text-text-tertiary">
-                    {t("+{count} more", {
-                      count: day.assignments.length + day.timeBlocks.length - 2,
-                    })}
-                  </span>
+                  );
+                })}
+                {items.length > 2 && (
+                  <span className="text-xs text-text-tertiary">{t("+{count} more", { count: items.length - 2 })}</span>
                 )}
               </div>
             </div>

@@ -6,6 +6,15 @@ export function formatDateKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+export function formatClockTime(date: Date): string {
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function toLocalDateTimeValue(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : `${formatDateKey(date)}T${formatClockTime(date)}`;
+}
+
 export function parseDateKey(
   dateKey: string,
 ): { year: number; month: number; day: number } | null {

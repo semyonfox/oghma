@@ -23,16 +23,11 @@ import {
   inputClass,
   cn,
   readResponseError,
-  saveBtnClass,
+  saveSection,
   secondaryBtnClass,
   selectClass,
-  unsavedChipClass,
 } from "./settings-utils";
-import {
-  SettingsCard,
-  SettingsCardBody,
-  SettingsCardFooter,
-} from "./settings-card";
+import { SaveFooter, SettingsCard, SettingsCardBody } from "./settings-card";
 
 // the English label is the stored value, so a saved choice survives a language switch
 const TIMEZONE_OPTIONS = [
@@ -67,6 +62,41 @@ type Props = {
   onSaved?: (savedProfile: ProfileSettings) => void;
 };
 
+type TextFieldProps = {
+  id: string;
+  label: string;
+  value: string;
+  /** left out for a read-only field */
+  onChange?: (value: string) => void;
+  hint?: string;
+  type?: "text" | "email";
+  autoComplete: string;
+  placeholder?: string;
+  className: string;
+} & Partial<ReturnType<typeof settingRow>>;
+
+function TextField({ id, label, value, onChange, hint, type = "text", autoComplete, placeholder, ...row }: TextFieldProps) {
+  return (
+    <div {...row}>
+      <label htmlFor={id} className="block text-sm/6 font-medium text-text">{label}</label>
+      <div className="mt-1.5">
+        <input
+          id={id}
+          name={id}
+          type={type}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          value={value}
+          readOnly={!onChange}
+          onChange={(event) => onChange?.(event.target.value)}
+          className={cn(inputClass, !onChange && "cursor-not-allowed")}
+        />
+      </div>
+      {hint && <p className="mt-1.5 text-xs text-text-tertiary">{hint}</p>}
+    </div>
+  );
+}
+
 export default function AccountSection({
   formState,
   setFormState,
@@ -94,19 +124,12 @@ export default function AccountSection({
 
   useEffect(() => {
     const loadAvatar = async () => {
-      const run = async () => {
-        const avatarResponse = await fetch("/api/auth/avatar");
-        if (avatarResponse.ok) {
-          const { avatarUrl: url } = await avatarResponse.json();
-          if (url) setAvatarUrl(url);
-        }
-      };
-      await run()
-        .catch((error: unknown) => {
-          console.error("Failed to load avatar:", error);
-        });
+      const response = await fetch("/api/auth/avatar");
+      if (!response.ok) return;
+      const { avatarUrl: url } = await response.json();
+      if (url) setAvatarUrl(url);
     };
-    void loadAvatar();
+    loadAvatar().catch((error: unknown) => console.error("Failed to load avatar:", error));
 
     return () => {
       if (avatarPreviewUrlRef.current) {
@@ -115,10 +138,11 @@ export default function AccountSection({
     };
   }, []);
 
-  const handleProfileSave = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setSavingSection("profile");
-    const run = async () => {
+  const change = (changes: Partial<FormState>) =>
+    setFormState((previous) => ({ ...previous, ...changes }));
+
+  const handleProfileSave = (event: FormEvent<HTMLFormElement>) =>
+    saveSection(event, "profile", setSavingSection, async () => {
       // Load the dictionary before saving so a missing translation bundle
       // fails the save instead of leaving a stored locale the UI cannot show.
       const nextLocale = formState.locale;
@@ -148,16 +172,7 @@ export default function AccountSection({
         router.refresh();
       }
       toast.success(t("Profile updated successfully"));
-    };
-    await run()
-      .catch((error: unknown) => {
-        console.error("Failed to save profile:", error);
-        toast.error(t("Failed to save profile"));
-      })
-      .finally(() => {
-        setSavingSection(null);
-      });
-  };
+    }, t("Failed to save profile"));
 
   const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -176,25 +191,21 @@ export default function AccountSection({
         body: formData,
       });
 
-      if (response.ok) {
-        const { avatarUrl: newUrl } = await response.json();
-        setAvatarUrl(newUrl);
-        replaceAvatarPreview(null);
-        toast.success(t("Avatar updated successfully"));
-      } else {
-        replaceAvatarPreview(null);
-        toast.error(
-          await readResponseError(response, t("Failed to upload avatar")),
-        );
+      if (!response.ok) {
+        toast.error(await readResponseError(response, t("Failed to upload avatar")));
+        return;
       }
+      const { avatarUrl: newUrl } = await response.json();
+      setAvatarUrl(newUrl);
+      toast.success(t("Avatar updated successfully"));
     };
     await run()
       .catch((error: unknown) => {
         console.error("Avatar upload failed:", error);
-        replaceAvatarPreview(null);
         toast.error(t("Failed to upload avatar"));
       })
       .finally(() => {
+        replaceAvatarPreview(null);
         setIsUploadingAvatar(false);
         if (avatarInputRef.current) avatarInputRef.current.value = "";
       });
@@ -205,13 +216,7 @@ export default function AccountSection({
       id="account"
       title={t("Personal Information")}
       description={t("Update your profile information and avatar.")}
-      aside={
-        hasChanges ? (
-          <span className={unsavedChipClass} role="status">
-            {t("Unsaved")}
-          </span>
-        ) : null
-      }
+      unsaved={hasChanges}
     >
       <form onSubmit={handleProfileSave}>
         <SettingsCardBody>
@@ -255,81 +260,35 @@ export default function AccountSection({
                 </p>
               </div>
             </div>
-            <div {...settingRow("name")} className="sm:col-span-3">
-              <label
-                htmlFor="first-name"
-                className="block text-sm/6 font-medium text-text"
-              >
-                {t("First name")}
-              </label>
-              <div className="mt-1.5">
-                <input
-                  id="first-name"
-                  name="first-name"
-                  type="text"
-                  autoComplete="given-name"
-                  placeholder={t("John")}
-                  value={formState.firstName}
-                  onChange={(e) =>
-                    setFormState((prev) => ({
-                      ...prev,
-                      firstName: e.target.value,
-                    }))
-                  }
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div className="sm:col-span-3">
-              <label
-                htmlFor="last-name"
-                className="block text-sm/6 font-medium text-text"
-              >
-                {t("Last name")}
-              </label>
-              <div className="mt-1.5">
-                <input
-                  id="last-name"
-                  name="last-name"
-                  type="text"
-                  autoComplete="family-name"
-                  placeholder={t("Doe")}
-                  value={formState.lastName}
-                  onChange={(e) =>
-                    setFormState((prev) => ({
-                      ...prev,
-                      lastName: e.target.value,
-                    }))
-                  }
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            {/* email (read-only) */}
-            <div {...settingRow("email")} className="col-span-full">
-              <label
-                htmlFor="email"
-                className="block text-sm/6 font-medium text-text"
-              >
-                {t("Email address")}
-              </label>
-              <div className="mt-1.5">
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  value={formState.email}
-                  readOnly
-                  className={cn(inputClass, "cursor-not-allowed")}
-                />
-              </div>
-              <p className="mt-1.5 text-xs text-text-tertiary">
-                {t("Email is managed by your authentication provider.")}
-              </p>
-            </div>
+            <TextField
+              {...settingRow("name")}
+              className="sm:col-span-3"
+              id="first-name"
+              label={t("First name")}
+              autoComplete="given-name"
+              placeholder={t("John")}
+              value={formState.firstName}
+              onChange={(firstName) => change({ firstName })}
+            />
+            <TextField
+              className="sm:col-span-3"
+              id="last-name"
+              label={t("Last name")}
+              autoComplete="family-name"
+              placeholder={t("Doe")}
+              value={formState.lastName}
+              onChange={(lastName) => change({ lastName })}
+            />
+            <TextField
+              {...settingRow("email")}
+              className="col-span-full"
+              id="email"
+              label={t("Email address")}
+              type="email"
+              autoComplete="email"
+              value={formState.email}
+              hint={t("Email is managed by your authentication provider.")}
+            />
 
             <div {...settingRow("timezone")} className="col-span-full">
               <label
@@ -343,12 +302,7 @@ export default function AccountSection({
                   id="timezone"
                   name="timezone"
                   value={formState.timezone}
-                  onChange={(e) =>
-                    setFormState((prev) => ({
-                      ...prev,
-                      timezone: e.target.value,
-                    }))
-                  }
+                  onChange={(event) => change({ timezone: event.target.value })}
                   className={selectClass}
                 >
                   {TIMEZONE_OPTIONS.map((zone) => (
@@ -370,22 +324,12 @@ export default function AccountSection({
                 variant="compact"
                 showLabel={true}
                 value={formState.locale}
-                onSelect={(nextLocale) =>
-                  setFormState((prev) => ({ ...prev, locale: nextLocale }))
-                }
+                onSelect={(locale) => change({ locale })}
               />
             </div>
           </div>
         </SettingsCardBody>
-        <SettingsCardFooter>
-          <button
-            type="submit"
-            disabled={savingSection !== null || !hasChanges}
-            className={saveBtnClass}
-          >
-            {savingSection === "profile" ? t("Saving...") : t("Save changes")}
-          </button>
-        </SettingsCardFooter>
+        <SaveFooter saving={savingSection === "profile"} disabled={savingSection !== null || !hasChanges} />
       </form>
     </SettingsCard>
   );

@@ -74,6 +74,26 @@ async function recoverStaleCanvasDispatches(limit = 100): Promise<number> {
   return released.length;
 }
 
+/** Files that may go out now: expects canvas_imports as ci, its job as cij and its owner as l. */
+const waitingForDispatch = (tx: postgres.TransactionSql) => tx`
+  WHERE ci.status = 'pending'
+    AND ci.dispatched_at IS NULL
+    AND (ci.next_attempt_at IS NULL OR ci.next_attempt_at <= NOW())
+    AND cij.type = 'canvas'
+    AND cij.status IN ('discovering', 'processing')
+    AND (
+      SELECT COUNT(*) FROM app.canvas_imports active
+      WHERE active.user_id = ci.user_id
+        AND active.dispatched_at IS NOT NULL
+        AND active.status IN ('pending', 'downloading', 'processing')
+    ) < ${MAX_IN_FLIGHT_DOWNLOADS_PER_USER}
+    AND (
+      SELECT COUNT(*) FROM app.canvas_imports downstream
+      WHERE downstream.user_id = ci.user_id
+        AND downstream.status IN ('pending_extract', 'indexing')
+    ) < ${MAX_PENDING_EXTRACTIONS_PER_USER}
+`;
+
 /**
  * Releases a bounded number of Canvas files into the provider queue. Classes
  * use smooth weighted round robin; users within a class use least-recently
@@ -118,22 +138,7 @@ export async function dispatchFairCanvasFiles(limit = 10): Promise<number> {
         JOIN app.canvas_import_jobs cij ON cij.id = ci.job_id
         JOIN app.login l ON l.user_id = ci.user_id
           AND l.is_active AND l.deleted_at IS NULL
-        WHERE ci.status = 'pending'
-          AND ci.dispatched_at IS NULL
-          AND (ci.next_attempt_at IS NULL OR ci.next_attempt_at <= NOW())
-          AND cij.type = 'canvas'
-          AND cij.status IN ('discovering', 'processing')
-          AND (
-            SELECT COUNT(*) FROM app.canvas_imports active
-            WHERE active.user_id = ci.user_id
-              AND active.dispatched_at IS NOT NULL
-              AND active.status IN ('pending', 'downloading', 'processing')
-          ) < ${MAX_IN_FLIGHT_DOWNLOADS_PER_USER}
-          AND (
-            SELECT COUNT(*) FROM app.canvas_imports downstream
-            WHERE downstream.user_id = ci.user_id
-              AND downstream.status IN ('pending_extract', 'indexing')
-          ) < ${MAX_PENDING_EXTRACTIONS_PER_USER}
+        ${waitingForDispatch(tx)}
       `;
       const eligible = eligibleRows.map((row) => row.service_class);
       if (eligible.length === 0) break;
@@ -166,23 +171,8 @@ export async function dispatchFairCanvasFiles(limit = 10): Promise<number> {
         JOIN app.login l ON l.user_id = ci.user_id
           AND l.is_active AND l.deleted_at IS NULL
         LEFT JOIN app.import_scheduler_users isu ON isu.user_id = ci.user_id
-        WHERE ci.status = 'pending'
-          AND ci.dispatched_at IS NULL
-          AND (ci.next_attempt_at IS NULL OR ci.next_attempt_at <= NOW())
-          AND cij.type = 'canvas'
-          AND cij.status IN ('discovering', 'processing')
+        ${waitingForDispatch(tx)}
           AND COALESCE(l.import_service_class, 'free') = ${decision.chosen}
-          AND (
-            SELECT COUNT(*) FROM app.canvas_imports active
-            WHERE active.user_id = ci.user_id
-              AND active.dispatched_at IS NOT NULL
-              AND active.status IN ('pending', 'downloading', 'processing')
-          ) < ${MAX_IN_FLIGHT_DOWNLOADS_PER_USER}
-          AND (
-            SELECT COUNT(*) FROM app.canvas_imports downstream
-            WHERE downstream.user_id = ci.user_id
-              AND downstream.status IN ('pending_extract', 'indexing')
-          ) < ${MAX_PENDING_EXTRACTIONS_PER_USER}
         ORDER BY isu.last_dispatched_at ASC NULLS FIRST, ci.created_at ASC
         LIMIT 1
         FOR UPDATE OF ci SKIP LOCKED

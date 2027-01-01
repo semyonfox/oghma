@@ -16,8 +16,8 @@ import {
 import { LIST_DAYS } from "./calendar-fetch-range";
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
-import useCalendarItemActions from "./use-calendar-item-actions";
-import DoneCircle from "./done-circle";
+import { DoneButton } from "./item-buttons";
+import LoadError from "./load-error";
 
 type Item = { at: string } & (
   | { kind: "exam"; exam: CalendarExam }
@@ -28,12 +28,16 @@ type Item = { at: string } & (
 const rowTitle =
   "flex min-h-11 w-full min-w-0 items-center rounded-radius-sm px-1 text-left text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 
+const tickProps = {
+  className: "h-11 w-11 rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+  iconClassName: "h-5 w-5",
+};
+
 /** the next two weeks as one list, days with nothing on them left out */
 export default function AgendaList({ onRetry }: { onRetry: () => void }) {
   const { t, activeLocale } = useI18n();
   const { selectedDate, timeBlocks, exams, examLoad, loading, error: blocksError, reviewDatesError, examsError } = useCalendarStore();
   const { assignments, error: tasksError, loading: tasksLoading } = useAssignmentStore();
-  const { toggleBlock, toggleAssignment } = useCalendarItemActions();
   const [blockToMove, setBlockToMove] = useState<TimeBlock | null>(null);
   const today = formatDateKey(new Date());
   const time = new Intl.DateTimeFormat(dateLocale(activeLocale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -56,26 +60,15 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
     });
   const failed = blocksError || tasksError || reviewDatesError || examsError;
 
-  const tick = (done: boolean, label: string, onClick: (control: HTMLElement) => void) => (
-    <button
-      type="button"
-      onClick={(event) => onClick(event.currentTarget)}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-      aria-label={label}
-    >
-      <DoneCircle done={done} className="h-5 w-5" />
-    </button>
-  );
-
   return (
     <section aria-label={t("List")} className="px-4 pb-6">
       {failed && (
-        <div role="alert" className="mt-3 flex items-center justify-between gap-2 rounded-radius-md border border-error-500/20 bg-error-500/10 px-3 py-2">
-          <span className="text-xs text-error-700 dark:text-error-300">{t("Couldn’t load all calendar events. Try again in a moment.")}</span>
-          <button type="button" onClick={onRetry} className="min-h-11 rounded-radius-sm px-2 text-xs font-medium text-text-secondary hover:bg-subtle">
-            {t("Try again")}
-          </button>
-        </div>
+        <LoadError
+          message={t("Couldn’t load all calendar events. Try again in a moment.")}
+          onRetry={onRetry}
+          className="mt-3 px-3"
+          buttonClassName="min-h-11"
+        />
       )}
       {days.length === 0 && !failed && (
         loading || tasksLoading ? (
@@ -123,8 +116,7 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
                   return (
                     <li key={task.id} className="flex items-center gap-1 py-1">
                       {clock}
-                      {tick(done, done ? t("Mark as upcoming") : t("Mark as done"), (control) =>
-                        void toggleAssignment(task.id, done, control))}
+                      <DoneButton kind="task" id={task.id} done={done} {...tickProps} />
                       <div className="min-w-0 flex-1">
                         <AssignmentDetailsTrigger
                           assignment={task}
@@ -142,8 +134,7 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
                 return (
                   <li key={block.id} className="flex items-center gap-1 py-1">
                     {clock}
-                    {tick(block.completed, block.completed ? t("Mark incomplete") : t("Mark complete"), (control) =>
-                      void toggleBlock(block.id, block.completed, control))}
+                    <DoneButton kind="block" id={block.id} done={block.completed} {...tickProps} />
                     <div className="min-w-0 flex-1">
                       <button
                         type="button"
@@ -165,12 +156,13 @@ export default function AgendaList({ onRetry }: { onRetry: () => void }) {
           </div>
         );
       })}
-      <StudyBlockDialog
-        open={blockToMove !== null}
-        onClose={() => setBlockToMove(null)}
-        initialDate={blockToMove ? isoToDateKey(blockToMove.starts_at) : selectedDate}
-        block={blockToMove ?? undefined}
-      />
+      {blockToMove && (
+        <StudyBlockDialog
+          onClose={() => setBlockToMove(null)}
+          initialDate={isoToDateKey(blockToMove.starts_at)}
+          block={blockToMove}
+        />
+      )}
     </section>
   );
 }

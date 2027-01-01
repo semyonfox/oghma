@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useEffect, useEffectEvent, useRef } from "react";
-import { ExclamationCircleIcon } from "@heroicons/react/24/outline";
+import { CheckCircleIcon, ExclamationCircleIcon } from "@heroicons/react/24/outline";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import {
   LS_SELECTED,
   LS_ERRORS,
   LS_FORBIDDEN,
   LS_SYNCED,
-  CheckCircleIcon,
+  type CanvasCourse,
+  type CourseStatus,
+  isSelectable,
 } from "./canvas/canvas-helpers";
 import { LS_ACTIVE_JOB } from "@/lib/canvas/active-job";
 import CanvasConnectionForm from "./canvas/canvas-connection-form";
@@ -16,6 +18,7 @@ import {
   dangerOutlineBtnClass,
   errorTextClass,
   ghostBtnClass,
+  readResponseError,
   saveBtnClass,
   secondaryBtnClass,
   successTextClass,
@@ -28,17 +31,6 @@ import { toFriendlyCanvasConnectError, toFriendlyCanvasError } from "@/lib/frien
 import {
   reportTelemetry,
 } from "@/lib/marketing/client";
-
-type Course = {
-  id: string;
-  name: string;
-  course_code: string;
-  term?: string | { id?: string; name?: string } | null;
-  historical?: boolean;
-  modules?: unknown[];
-  canvasStatus?: string;
-  canvasStatusReason?: string;
-};
 
 function readStored(key: string): unknown {
   try {
@@ -65,12 +57,7 @@ const isTrue = (value: unknown): value is boolean => value === true;
 
 // a saved selection survives reconnects, but only for courses still listed;
 // historical courses are always preselected so a resync keeps them
-// canvas won't serve these, so they can never be selected for import
-function isSelectable(course: Course): boolean {
-  return course.canvasStatus !== "inaccessible" && course.canvasStatus !== "unavailable";
-}
-
-function initialSelection(allCourses: Course[]): string[] {
+function initialSelection(allCourses: CanvasCourse[]): string[] {
   const courses = allCourses.filter(isSelectable);
   const listedIds = courses.map((course) => String(course.id));
   const saved = readStored(LS_SELECTED);
@@ -101,7 +88,7 @@ export default function CanvasIntegrationSettings() {
   const [isConnected, setIsConnected] = useState(false);
   const [connectedDomain, setConnectedDomain] = useState("");
   const [contentImport, setContentImport] = useState(false);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<CanvasCourse[]>([]);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const [courseErrors, setCourseErrors] = useState<Record<string, string>>({});
 
@@ -165,7 +152,7 @@ export default function CanvasIntegrationSettings() {
           | "needs-reconnection"
           | "temporarily-unavailable";
         domain?: string;
-        courses?: Course[];
+        courses?: CanvasCourse[];
         forbiddenCourseIds?: Array<string | number>;
         courseDiscoveryDegraded?: boolean;
         contentImport?: boolean;
@@ -258,7 +245,7 @@ export default function CanvasIntegrationSettings() {
       });
 
       const data = await res.json() as {
-        courses?: Course[];
+        courses?: CanvasCourse[];
         error?: string;
         courseDiscoveryDegraded?: boolean;
         contentImport?: boolean;
@@ -322,6 +309,9 @@ export default function CanvasIntegrationSettings() {
     setSyncedCourses({});
   };
 
+  const selectedCourseList = courses.filter((course) => selectedCourseIds.includes(String(course.id)));
+  const selectedCourseCount = selectedCourseList.length;
+
   const handleDownloadCanvasFiles = async () => {
     setIsDownloadingCanvasFiles(true);
     setConnectionError(null);
@@ -329,17 +319,12 @@ export default function CanvasIntegrationSettings() {
     const run = async () => {
       const selectedCourses =
         selectedCourseIds.length > 0
-          ? courses
-              .filter(
-                (course) =>
-                  selectedCourseIds.includes(String(course.id)),
-              )
-              .map((c) => ({
-                id: String(c.id),
-                name: c.name,
-                course_code: c.course_code,
-                term: c.term ?? null,
-              }))
+          ? selectedCourseList.map(({ id, name, course_code, term }) => ({
+              id: String(id),
+              name,
+              course_code,
+              term: term ?? null,
+            }))
           : null;
 
       if (selectedCourseIds.length > 0 && selectedCourses?.length === 0) {
@@ -355,16 +340,7 @@ export default function CanvasIntegrationSettings() {
       });
 
       if (!res.ok) {
-        let message = "download failed";
-        const attempt = async () => {
-          const data = await res.json();
-          message = data.error ?? message;
-        };
-        await attempt()
-          .catch(() => {
-
-          });
-        setConnectionError(toFriendlyCanvasError(message));
+        setConnectionError(toFriendlyCanvasError(await readResponseError(res, "download failed")));
         return;
       }
 
@@ -413,7 +389,7 @@ export default function CanvasIntegrationSettings() {
     }
   };
 
-  const getCourseStatus = (courseId: string | number): { status: "syncing" | "forbidden" | "error" | "checking" | "outOfSync" | "synced" | "idle"; error?: string } => {
+  const getCourseStatus = (courseId: string | number): { status: CourseStatus; error?: string } => {
     const id = String(courseId);
     if ((isImporting || isSyncing) && selectedCourseIds.includes(id)) {
       return { status: "syncing" };
@@ -455,10 +431,7 @@ export default function CanvasIntegrationSettings() {
   }
 
   const showProgress = (isImporting || importSummary) && progress;
-  const selectedCourseCount = courses.filter(
-    (course) =>
-      selectedCourseIds.includes(String(course.id)),
-  ).length;
+  const busy = isImporting || isSyncing || isDownloadingCanvasFiles;
 
   return (
     <div className="grid grid-cols-1 gap-y-6">
@@ -646,13 +619,7 @@ export default function CanvasIntegrationSettings() {
               </button>}
             <button
               type="button"
-              disabled={
-                isImporting ||
-                isSyncing ||
-                isDownloadingCanvasFiles ||
-                (selectedCourseIds.length > 0 &&
-                  selectedCourseCount === 0)
-              }
+              disabled={busy || (selectedCourseIds.length > 0 && selectedCourseCount === 0)}
               onClick={handleDownloadCanvasFiles}
               className={secondaryBtnClass}
             >
@@ -666,12 +633,7 @@ export default function CanvasIntegrationSettings() {
             </button>
             {contentImport && <button
               type="button"
-              disabled={
-                isImporting ||
-                isSyncing ||
-                isDownloadingCanvasFiles ||
-                !syncAvailable
-              }
+              disabled={busy || !syncAvailable}
               onClick={handleSync}
               className={secondaryBtnClass}
               title={t("Check for new files in previously imported courses")}

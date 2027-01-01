@@ -39,7 +39,7 @@ vi.mock("@/lib/marker/runpod", () => ({
   cancelRunPodJob: mocks.cancelRunPodJob,
 }));
 
-import { MarkerDispatchRejectedError } from "@/lib/marker/errors";
+import { MarkerDispatchRejectedError, MarkerWorkerNotReadyError } from "@/lib/marker/errors";
 import { dispatchMarkerJob } from "@/lib/marker/dispatch";
 import { recoverMarkerDispatchJobs } from "@/lib/marker/recovery";
 import {
@@ -280,6 +280,27 @@ describe("Marker dispatch outcomes", () => {
 
     const transition = sqlTexts().at(-1) ?? "";
     expect(transition).toContain("'failure_queued'");
+    expect(mocks.enqueueMarkerFailureJob).toHaveBeenCalledWith(claimedJob.callback_id);
+  });
+
+  it("tries a job once more when no worker was ready, then fails it", async () => {
+    mocks.requestVastEndpoint.mockRejectedValue(
+      new MarkerWorkerNotReadyError("Vast request timed out after 1200000ms"),
+    );
+    claimFreshJob();
+    await dispatchMarkerJob(claimedJob.callback_id);
+
+    expect(sqlTexts().at(-1)).toContain("'dispatch_queued'");
+    expect(mocks.enqueueMarkerFailureJob).not.toHaveBeenCalled();
+
+    mocks.sql
+      .mockResolvedValueOnce([{ ...queuedJob, dispatch_attempts: 1 }])
+      .mockResolvedValueOnce([{ ...claimedJob, dispatch_attempts: 2 }])
+      .mockResolvedValueOnce([{ callback_id: claimedJob.callback_id }])
+      .mockResolvedValueOnce([{ callback_id: claimedJob.callback_id }]);
+    await dispatchMarkerJob(claimedJob.callback_id);
+
+    expect(mocks.requestVastEndpoint).toHaveBeenCalledTimes(2);
     expect(mocks.enqueueMarkerFailureJob).toHaveBeenCalledWith(claimedJob.callback_id);
   });
 

@@ -334,6 +334,7 @@ export async function failChatGeneration(
 export async function cancelChatGeneration(
   generationId: string,
   leaseToken?: string,
+  evenIfLive = false,
 ): Promise<boolean> {
   const rows = await sql`
     WITH cancelled AS (
@@ -343,7 +344,8 @@ export async function cancelChatGeneration(
           updated_at = NOW()
       WHERE id = ${generationId}::uuid
         AND (
-          (
+          (${evenIfLive}::boolean AND status IN ('queued', 'generating'))
+          OR (
             ${leaseToken ?? null}::uuid IS NULL
             AND (
               status = 'queued'
@@ -391,33 +393,7 @@ export async function cancelChatGeneration(
 export async function revokeChatGeneration(
   generationId: string,
 ): Promise<boolean> {
-  const rows = await sql`
-    WITH cancelled AS (
-      UPDATE app.chat_generations
-      SET status = 'cancelled', completed_at = NOW(),
-          lease_token = NULL, lease_expires_at = NULL, heartbeat_at = NULL,
-          updated_at = NOW()
-      WHERE id = ${generationId}::uuid
-        AND status IN ('queued', 'generating')
-      RETURNING session_id
-    )
-    UPDATE app.chat_sessions s
-    SET generation_status = CASE
-          WHEN EXISTS (
-            SELECT 1
-            FROM app.chat_generations active
-            WHERE active.session_id = s.id
-              AND active.id <> ${generationId}::uuid
-              AND active.status IN ('queued', 'generating')
-          ) THEN 'generating'
-          ELSE 'idle'
-        END,
-        updated_at = NOW()
-    FROM cancelled
-    WHERE s.id = cancelled.session_id
-    RETURNING s.id
-  `;
-  return rows.length > 0;
+  return cancelChatGeneration(generationId, undefined, true);
 }
 
 /** Ask an in-flight worker to abort. Observed by the generation watchdog. */

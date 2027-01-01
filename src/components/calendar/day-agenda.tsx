@@ -17,8 +17,8 @@ import DeadlineMoved from "@/components/assignments/deadline-moved";
 import AssignmentTypeIcon from "@/components/assignments/assignment-type-icon";
 import ExamTrigger from "./exam-trigger";
 import StudyBlockDialog from "./study-block-dialog";
-import useCalendarItemActions from "./use-calendar-item-actions";
-import DoneCircle from "./done-circle";
+import { DeleteBlockButton, DoneButton } from "./item-buttons";
+import LoadError from "./load-error";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
 interface DayAgendaProps {
@@ -27,6 +27,11 @@ interface DayAgendaProps {
   onRetry: () => void;
   showHeading?: boolean;
 }
+
+const tickProps = {
+  className: "h-11 w-11 rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent",
+  iconClassName: "h-5 w-5",
+};
 
 export default function DayAgenda({
   dateKey,
@@ -63,17 +68,10 @@ export default function DayAgenda({
 
   const dayAssignments = assignments
     .filter((assignment) => assignment.due_at && isoToDateKey(assignment.due_at) === dateKey)
-    .sort((a, b) => {
-      const aTime = a.due_at ? new Date(a.due_at).getTime() : Number.MAX_SAFE_INTEGER;
-      const bTime = b.due_at ? new Date(b.due_at).getTime() : Number.MAX_SAFE_INTEGER;
-      return aTime - bTime || a.title.localeCompare(b.title);
-    });
+    .sort((a, b) => Date.parse(a.due_at ?? "") - Date.parse(b.due_at ?? "") || a.title.localeCompare(b.title));
   const dayBlocks = timeBlocks
     .filter((block) => isoToDateKey(block.starts_at) === dateKey)
-    .sort(
-      (a, b) =>
-        new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
-    );
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   const dayExams = exams.filter((exam) => isoToDateKey(exam.exam_at) === dateKey);
   const examCards = examLoad[dateKey] ?? 0;
   const empty =
@@ -81,12 +79,12 @@ export default function DayAgenda({
   const initialLoading =
     (assignmentsLoading || blocksLoading) && empty;
   const error = assignmentsError || blocksError || reviewDatesError || examsError;
+  const loadError = t("Couldn’t load all calendar events. Try again in a moment.");
   const timeFormatter = new Intl.DateTimeFormat(dateLocale(activeLocale), {
     hour: "numeric",
     minute: "2-digit",
   });
 
-  const { toggleBlock, deleteBlock, toggleAssignment } = useCalendarItemActions();
   const [blockToMove, setBlockToMove] = useState<TimeBlock | null>(null);
 
   return (
@@ -133,45 +131,22 @@ export default function DayAgenda({
             </div>
           ))}
         </div>
-      ) : error && empty ? (
-        <div role="alert" className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-          <p className="text-sm text-error-700 dark:text-error-300">{t("Couldn’t load all calendar events. Try again in a moment.")}</p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="min-h-11 rounded-radius-md border border-border-subtle px-4 text-sm text-text-secondary hover:bg-subtle"
-          >
-            {t("Try again")}
-          </button>
-        </div>
       ) : empty ? (
-        <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-          <p className="text-sm text-text-tertiary">{t("No plans for this day")}</p>
+        <div role={error ? "alert" : undefined} className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+          <p className={`text-sm ${error ? "text-error-700 dark:text-error-300" : "text-text-tertiary"}`}>
+            {error ? loadError : t("No plans for this day")}
+          </p>
           <button
             type="button"
-            onClick={onAddTask}
-            className="min-h-11 rounded-radius-md border border-border-subtle px-4 text-sm font-medium text-text-secondary hover:bg-subtle"
+            onClick={error ? onRetry : onAddTask}
+            className={`min-h-11 rounded-radius-md border border-border-subtle px-4 text-sm text-text-secondary hover:bg-subtle ${error ? "" : "font-medium"}`}
           >
-            {t("New Task")}
+            {error ? t("Try again") : t("New Task")}
           </button>
         </div>
       ) : (
         <div className={`obsidian-scrollbar mobile-dock-clearance min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-6 ${showHeading ? "" : "pt-4"}`}>
-          {error && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-2 rounded-radius-md border border-error-500/20 bg-error-500/10 px-3 py-2"
-            >
-              <span className="text-xs text-error-700 dark:text-error-300">{t("Couldn’t load all calendar events. Try again in a moment.")}</span>
-              <button
-                type="button"
-                onClick={onRetry}
-                className="min-h-9 rounded-radius-sm px-2 text-xs font-medium text-text-secondary hover:bg-subtle"
-              >
-                {t("Try again")}
-              </button>
-            </div>
-          )}
+          {error && <LoadError message={loadError} onRetry={onRetry} />}
 
           {examCards > 0 && (
             <p className="rounded-radius-sm bg-accent-soft px-2 py-1.5 text-[13px] text-text-secondary">
@@ -200,22 +175,7 @@ export default function DayAgenda({
                     className={`rounded-radius-lg border border-dashed p-3 ${block.completed ? "border-success-500/40 bg-success-500/10" : "border-border-strong bg-surface"}`}
                   >
                     <div className="flex items-start gap-2">
-                      <button
-                        type="button"
-                        onClick={(event) =>
-                          void toggleBlock(
-                            block.id,
-                            block.completed,
-                            event.currentTarget,
-                          )
-                        }
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent"
-                        aria-label={
-                          block.completed ? t("Mark incomplete") : t("Mark complete")
-                        }
-                      >
-                        <DoneCircle done={block.completed} className="h-5 w-5" />
-                      </button>
+                      <DoneButton kind="block" id={block.id} done={block.completed} {...tickProps} />
                       <button
                         type="button"
                         onClick={() => setBlockToMove(block)}
@@ -240,14 +200,12 @@ export default function DayAgenda({
                           {block.course_name ? ` · ${block.course_name}` : ""}
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => void deleteBlock(block.id)}
+                      <DeleteBlockButton
+                        id={block.id}
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-error-500/10 hover:text-error-600 dark:hover:text-error-400"
-                        aria-label={t("Delete study block")}
                       >
                         <TrashIcon className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      </DeleteBlockButton>
                     </div>
                   </article>
                 ))}
@@ -270,20 +228,7 @@ export default function DayAgenda({
                       className={`rounded-radius-lg border p-3 ${completed ? "border-success-500/30 bg-success-500/10" : "border-border bg-surface"}`}
                     >
                       <div className="flex items-start gap-2">
-                        <button
-                          type="button"
-                          onClick={(event) =>
-                            void toggleAssignment(
-                              assignment.id,
-                              completed,
-                              event.currentTarget,
-                            )
-                          }
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-md text-text-tertiary hover:bg-subtle hover:text-accent"
-                          aria-label={completed ? t("Mark as upcoming") : t("Mark as done")}
-                        >
-                          <DoneCircle done={completed} className="h-5 w-5" />
-                        </button>
+                        <DoneButton kind="task" id={assignment.id} done={completed} {...tickProps} />
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-1.5">
                             <AssignmentTypeIcon type={assignment.assignment_type} />
@@ -348,12 +293,9 @@ export default function DayAgenda({
           )}
         </div>
       )}
-      <StudyBlockDialog
-        open={blockToMove !== null}
-        onClose={() => setBlockToMove(null)}
-        initialDate={dateKey}
-        block={blockToMove ?? undefined}
-      />
+      {blockToMove && (
+        <StudyBlockDialog onClose={() => setBlockToMove(null)} initialDate={dateKey} block={blockToMove} />
+      )}
     </section>
   );
 }

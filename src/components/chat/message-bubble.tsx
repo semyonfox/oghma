@@ -9,14 +9,30 @@ import {
 } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
 import { translateAiError } from "@/components/ai/ai-error";
-import type { Message } from "./chat-interface";
 import ActionConfirmation from "./action-confirmation";
 import ChatMarkdown from "./chat-markdown";
 import { WorkLog, collectNoteActivity } from "./tool-call-pill";
-import { partitionMessageParts } from "@/lib/chat/types";
+import { partitionMessageParts, type Message } from "@/lib/chat/types";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { copyText } from "@/lib/clipboard";
 import { IconSwap } from "@/components/icon-swap";
+
+const ErrorNotice: FC<{ text: string; className?: string }> = ({ text, className = "" }) => (
+  <div className={`rounded-radius-md border border-error-500/25 bg-error-500/10 px-2.5 py-2 text-xs text-error-700 dark:text-error-300 ${className}`}>
+    {text}
+  </div>
+);
+
+const MessageTime: FC<{ timestamp: number }> = ({ timestamp }) => (
+  <p className="font-mono" suppressHydrationWarning>
+    {new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+  </p>
+);
+
+const showOnHover =
+  "opacity-100 transition-opacity duration-150 lg:opacity-0 lg:group-hover/msg:opacity-100 lg:focus-within:opacity-100 pointer-coarse:opacity-100";
+const userBubble =
+  "text-base leading-relaxed lg:text-sm bg-text text-background [&_*]:text-inherit! [--md-inline-code-bg:rgb(127_127_127/0.25)] [--md-link:inherit] [--md-link-hover:inherit]";
 
 const AssistantBody: FC<{
   message: Message;
@@ -43,11 +59,11 @@ const AssistantBody: FC<{
       {answer.map((part, index) => (
         <div
           key={index}
-          className={
+          className={`${
             compact
-              ? "px-0.5 text-base leading-relaxed text-text lg:text-sm [--md-text-muted:var(--color-text)] [&_sup_a]:rounded-full [&_sup_a]:bg-accent-soft [&_sup_a]:px-1 [&_sup_a]:py-px [&_sup_a]:font-medium [&_sup_a]:text-accent-soft-text"
-              : "font-serif text-[1.0625rem] leading-[1.75] text-text [--md-text-muted:var(--color-text)] [&_sup_a]:rounded-full [&_sup_a]:bg-accent-soft [&_sup_a]:px-1 [&_sup_a]:py-px [&_sup_a]:font-medium [&_sup_a]:text-accent-soft-text"
-          }
+              ? "px-0.5 text-base leading-relaxed lg:text-sm"
+              : "font-serif text-[1.0625rem] leading-[1.75]"
+          } text-text [--md-text-muted:var(--color-text)] [&_sup_a]:rounded-full [&_sup_a]:bg-accent-soft [&_sup_a]:px-1 [&_sup_a]:py-px [&_sup_a]:font-medium [&_sup_a]:text-accent-soft-text`}
         >
           <ChatMarkdown>{part.text}</ChatMarkdown>
         </div>
@@ -59,38 +75,23 @@ const AssistantBody: FC<{
           ) : null,
         )}
       {errors.map((part, index) => (
-        <div
-          key={`error-${index}`}
-          className="my-1 rounded-radius-md border border-error-500/25 bg-error-500/10 px-2.5 py-2 text-xs text-error-700 dark:text-error-300"
-        >
-          {translateAiError(t, part.text)}
-        </div>
+        <ErrorNotice key={`error-${index}`} className="my-1" text={translateAiError(t, part.text)} />
       ))}
+      {message.error && errors.length === 0 && <ErrorNotice text={message.error} />}
     </>
   );
 };
 
-function presentAssistantMessage(message: Message) {
-  const structured = Boolean(message.parts?.length);
-  const presentation = partitionMessageParts(message.parts);
-  return {
-    ...presentation,
-    answer: structured ? presentation.answer : undefined,
-    answerText: structured ? presentation.answerText : message.content,
-    hasAnswer: structured
-      ? presentation.answer.length > 0
-      : message.content.trim().length > 0,
-  };
+function copyableText({ role, parts, content }: Message): string {
+  return role === "assistant" && parts?.length
+    ? partitionMessageParts(parts).answerText
+    : content;
 }
 
-// relevance level from cosine distance
-function relevanceLabel(
-  distance: number,
-  t: (key: string, params?: Record<string, unknown>) => string,
-): { label: string; color: string } {
-  if (distance < 0.3) return { label: t("high"), color: "font-medium text-text-secondary" };
-  if (distance < 0.5) return { label: t("medium"), color: "text-text-tertiary" };
-  return { label: t("low"), color: "text-text-tertiary opacity-70" };
+function listedSources({ sources, parts, searchContext }: Message) {
+  return Array.isArray(sources) && collectNoteActivity(parts ?? [], searchContext).length === 0
+    ? sources
+    : [];
 }
 
 // collapsible sources block — clean list, full note titles
@@ -100,18 +101,14 @@ const SourcesBlock: FC<{
 }> = ({ sources, retrieval }) => {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
-  if (!sources || sources.length === 0) return null;
-
-  // build relevance map from retrieval data
-  const relMap = new Map<string, number>();
-  if (retrieval) {
-    for (const f of retrieval.usedFiles) relMap.set(f.id, 0.1);
-    for (const f of retrieval.semanticHits) {
-      if (!relMap.has(f.id)) relMap.set(f.id, 0.4);
-    }
-  }
-
+  if (sources.length === 0) return null;
   const count = sources.length;
+  const relevance = (id: string) =>
+    retrieval?.usedFiles.some((file) => file.id === id)
+      ? { label: t("high"), color: "font-medium text-text-secondary" }
+      : retrieval?.semanticHits.some((file) => file.id === id)
+        ? { label: t("medium"), color: "text-text-tertiary" }
+        : null;
 
   return (
     <div className="overflow-hidden rounded-radius-lg border border-border bg-surface">
@@ -136,8 +133,7 @@ const SourcesBlock: FC<{
       {expanded && (
         <div className="border-t border-border-subtle">
           {sources.map((s) => {
-            const distance = relMap.get(s.id);
-            const rel = distance != null ? relevanceLabel(distance, t) : null;
+            const rel = relevance(s.id);
             return (
               <a
                 key={s.id}
@@ -196,45 +192,38 @@ const CopyMessageButton: FC<{ content: string }> = ({ content }) => {
   );
 };
 
-const FullMessageBubbleComponent: FC<{
+interface MessageBubbleProps {
   message: Message;
-  sessionId?: string | null;
   isStreaming?: boolean;
-}> = ({ message: m, isStreaming = false }) => {
+}
+
+const FullMessageBubbleComponent: FC<MessageBubbleProps> = ({ message: m, isStreaming = false }) => {
   const { t } = useI18n();
-  const hasContent = m.content.trim().length > 0;
+  const content = copyableText(m);
+  const copyButton = content.trim() && (
+    <span className={showOnHover}>
+      <CopyMessageButton content={content} />
+    </span>
+  );
 
   if (m.role === "user") {
     return (
       <div data-chat-message className="flex justify-end">
         <div className="group/msg min-w-0 max-w-[90%]">
-          <div className="rounded-radius-xl px-3.5 py-2 text-base leading-relaxed lg:text-sm bg-text text-background [&_*]:text-inherit! [--md-inline-code-bg:rgb(127_127_127/0.25)] [--md-link:inherit] [--md-link-hover:inherit]">
+          <div className={`rounded-radius-xl px-3.5 py-2 ${userBubble}`}>
             <ChatMarkdown>{m.content}</ChatMarkdown>
           </div>
           <div className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-text-tertiary">
-            {hasContent && (
-              <span className="opacity-100 transition-opacity duration-150 lg:opacity-0 lg:group-hover/msg:opacity-100 lg:focus-within:opacity-100 pointer-coarse:opacity-100">
-                <CopyMessageButton content={m.content} />
-              </span>
-            )}
-            <p className="font-mono" suppressHydrationWarning>
-              {new Date(m.timestamp).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
+            {copyButton}
+            <MessageTime timestamp={m.timestamp} />
           </div>
         </div>
       </div>
     );
   }
 
-  const presentation = presentAssistantMessage(m);
-  const noteActivity = collectNoteActivity(m.parts ?? [], m.searchContext);
-  const hasSources = Array.isArray(m.sources) && m.sources.length > 0 &&
-    noteActivity.length === 0;
-  const sourceCount = hasSources ? m.sources!.length : noteActivity.length;
-  const hasPartError = m.parts?.some((part) => part.type === "error");
+  const sources = listedSources(m);
+  const sourceCount = sources.length || collectNoteActivity(m.parts ?? [], m.searchContext).length;
 
   return (
     <div data-chat-message className="group/msg space-y-2.5">
@@ -245,29 +234,10 @@ const FullMessageBubbleComponent: FC<{
         </p>
       )}
       <AssistantBody message={m} active={isStreaming} />
-
-      {m.error && !hasPartError && (
-        <div className="rounded-radius-md border border-error-500/25 bg-error-500/10 px-2.5 py-2 text-xs text-error-700 dark:text-error-300">
-          {m.error}
-        </div>
-      )}
-
-      {hasSources && (
-        <SourcesBlock sources={m.sources!} retrieval={m.retrieval} />
-      )}
-
+      <SourcesBlock sources={sources} retrieval={m.retrieval} />
       <div className="flex items-center gap-1.5 text-xs text-text-tertiary">
-        <p className="font-mono" suppressHydrationWarning>
-          {new Date(m.timestamp).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </p>
-        {presentation.answerText.trim() && (
-          <span className="opacity-100 transition-opacity duration-150 lg:opacity-0 lg:group-hover/msg:opacity-100 lg:focus-within:opacity-100 pointer-coarse:opacity-100">
-            <CopyMessageButton content={presentation.answerText} />
-          </span>
-        )}
+        <MessageTime timestamp={m.timestamp} />
+        {copyButton}
       </div>
     </div>
   );
@@ -277,52 +247,27 @@ const FullMessageBubbleComponent: FC<{
 export const FullMessageBubble = memo(FullMessageBubbleComponent);
 
 // compact message bubble (sidebar variant)
-const CompactMessageBubbleComponent: FC<{
-  message: Message;
-  isStreaming?: boolean;
-}> = ({ message: m, isStreaming = false }) => {
-  const presentation =
-    m.role === "assistant" ? presentAssistantMessage(m) : null;
-  const hasContent =
-    m.role === "assistant"
-      ? Boolean(presentation?.answerText.trim())
-      : m.content.trim().length > 0;
-  const hasSources = Array.isArray(m.sources) && m.sources.length > 0 &&
-    collectNoteActivity(m.parts ?? [], m.searchContext).length === 0;
-  const hasPartError = m.parts?.some((part) => part.type === "error");
+const CompactMessageBubbleComponent: FC<MessageBubbleProps> = ({ message: m, isStreaming = false }) => {
+  const content = copyableText(m);
+  const side = m.role === "user" ? "justify-end" : "justify-start";
 
   return (
-    <div
-      data-chat-message
-      className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
-    >
+    <div data-chat-message className={`flex ${side}`}>
       <div className="group/msg min-w-0 max-w-[90%] space-y-1.5">
         {m.role === "assistant" ? (
           <AssistantBody message={m} active={isStreaming} compact />
         ) : (
-          <div className="rounded-radius-lg px-2.5 py-[5px] text-base leading-relaxed lg:text-sm bg-text text-background [&_*]:text-inherit! [--md-inline-code-bg:rgb(127_127_127/0.25)] [--md-link:inherit] [--md-link-hover:inherit]">
+          <div className={`rounded-radius-lg px-2.5 py-[5px] ${userBubble}`}>
             <ChatMarkdown>{m.content}</ChatMarkdown>
           </div>
         )}
-
-        {m.role === "assistant" && m.error && !hasPartError && (
-          <div className="rounded-radius-md border border-error-500/25 bg-error-500/10 px-2.5 py-2 text-xs text-error-700 dark:text-error-300">
-            {m.error}
+        {content.trim() && (
+          <div className={`flex ${showOnHover} ${side}`}>
+            <CopyMessageButton content={content} />
           </div>
         )}
-
-        {hasContent && (
-          <div
-            className={`flex opacity-100 transition-opacity duration-150 lg:opacity-0 lg:group-hover/msg:opacity-100 lg:focus-within:opacity-100 pointer-coarse:opacity-100 ${m.role === "user" ? "justify-end" : "justify-start"}`}
-          >
-            <CopyMessageButton
-              content={presentation?.answerText ?? m.content}
-            />
-          </div>
-        )}
-
-        {m.role === "assistant" && hasSources && (
-          <SourcesBlock sources={m.sources!} retrieval={m.retrieval} />
+        {m.role === "assistant" && (
+          <SourcesBlock sources={listedSources(m)} retrieval={m.retrieval} />
         )}
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import {
   Dialog,
   DialogBackdrop,
@@ -13,7 +13,7 @@ import SheetHandle from "@/components/navigation/sheet-handle";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 
 interface CalendarDialogProps {
-  open: boolean;
+  open?: boolean;
   onClose: () => void;
   title: string;
   closeDisabled?: boolean;
@@ -23,7 +23,7 @@ interface CalendarDialogProps {
 }
 
 export default function CalendarDialog({
-  open,
+  open = true,
   onClose,
   title,
   closeDisabled = false,
@@ -32,10 +32,13 @@ export default function CalendarDialog({
   children,
 }: CalendarDialogProps) {
   const { t } = useI18n();
+  // headless ui only hides the page behind a dialog that opens after it has mounted
+  const [mounted, setMounted] = useState(false);
+  useLayoutEffect(() => setMounted(true), []);
   const close = useSheetClose({ onClose, dirty, disabled: closeDisabled });
 
   return (
-    <Dialog open={open} onClose={close} className="relative z-[70]">
+    <Dialog open={open && mounted} onClose={close} className="relative z-[70]">
       <DialogBackdrop className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
         <SheetPanel

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  ApiError,
   parseJsonObject,
   requireAuth,
   type RouteParamsContext,
@@ -9,21 +10,22 @@ import {
 import sql from "@/database/pgsql";
 import { canvasIdForBigintColumn } from "@/lib/canvas/id";
 
+function courseIdFrom({ courseId }: { courseId: string }): string {
+  try {
+    return canvasIdForBigintColumn(courseId, "Canvas course ID");
+  } catch {
+    throw new ApiError(400, "Invalid course ID");
+  }
+}
+
 export const PATCH = withErrorHandler(
   async (
     request: Request,
     { params }: RouteParamsContext<{ courseId: string }>,
   ) => {
     const user = await requireAuth();
-
     const userId = user.user_id;
-    const { courseId: courseIdStr } = await params;
-    let courseId: string;
-    try {
-      courseId = canvasIdForBigintColumn(courseIdStr, "Canvas course ID");
-    } catch {
-      return tracedError("Invalid course ID", 400);
-    }
+    const courseId = courseIdFrom(await params);
 
     const body = await parseJsonObject(request);
     const { isActive } = body;
@@ -70,15 +72,8 @@ export const DELETE = withErrorHandler(
     { params }: RouteParamsContext<{ courseId: string }>,
   ) => {
     const user = await requireAuth();
-
     const userId = user.user_id;
-    const { courseId: courseIdStr } = await params;
-    let courseId: string;
-    try {
-      courseId = canvasIdForBigintColumn(courseIdStr, "Canvas course ID");
-    } catch {
-      return tracedError("Invalid course ID", 400);
-    }
+    const courseId = courseIdFrom(await params);
 
     await sql`
       DELETE FROM app.user_course_settings

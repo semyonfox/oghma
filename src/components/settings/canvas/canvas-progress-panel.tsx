@@ -15,16 +15,15 @@ import {
 } from "../settings-utils";
 import { toFriendlyCanvasLogMessage } from "@/lib/friendly-errors";
 import { importProblem } from "@/lib/ingestion/import-problem";
+import type {
+  CanvasImportLog as Log,
+  CanvasImportSummary,
+  CanvasStatusData,
+} from "@/lib/hooks/use-canvas-import-status";
 
 type Progress = { percent: number; completed: number; total: number; restrictedCourses?: number };
-type ImportSummary = { imported: number; forbidden: number; failed: number; skipped: number };
-type Log = {
-  status?: string;
-  filename?: string;
-  errorMessage?: string | null;
-  updatedAt?: string;
-  courseSection?: boolean;
-};
+
+const ACTIVE_LOGS = ["pending", "downloading", "processing", "pending_extract", "indexing", "pending_marker", "pending_retry", "pending_cache"];
 
 export default function CanvasProgressPanel({
   isImporting,
@@ -39,12 +38,12 @@ export default function CanvasProgressPanel({
   isDiscovering: boolean;
   isSyncing: boolean;
   progress: Progress | null;
-  importSummary: ImportSummary | null;
+  importSummary: CanvasImportSummary | null;
   recentLogs: Log[];
   estimatedSecsRemaining: number | null;
   terminalStatus?: string | null;
   jobStatus?: string;
-  discovery?: { completedCourses: number; totalCourses: number; stage: string; filesFound: number; skippedCourses?: string[]; skippedFolders?: string[] } | null;
+  discovery?: CanvasStatusData["discovery"];
 }) {
   const { t } = useI18n();
   const [logsSuccessOpen, setLogsSuccessOpen] = useState(false);
@@ -125,16 +124,7 @@ export default function CanvasProgressPanel({
   );
   const noTextCount = successLogs.filter((log) => importProblem(log.errorMessage) === "no_text").length;
   const restrictedCourses = progress.restrictedCourses ?? 0;
-  const activeLogs = recentLogs.filter(
-    (l) =>
-      l.status === "pending" ||
-      l.status === "downloading" ||
-      l.status === "processing" ||
-      l.status === "pending_extract" ||
-      l.status === "indexing" ||
-      l.status === "pending_marker" ||
-      l.status === "pending_retry" || l.status === "pending_cache",
-  );
+  const activeLogs = recentLogs.filter((l) => l.status && ACTIVE_LOGS.includes(l.status));
 
   return (
     <div className="overflow-hidden rounded-radius-lg border border-border bg-surface">

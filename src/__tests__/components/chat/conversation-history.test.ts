@@ -40,8 +40,6 @@ describe("ConversationHistory", () => {
         onDeleteConversation: vi.fn(),
         onRenameConversation: vi.fn().mockResolvedValue(true),
         onTogglePinned: vi.fn().mockResolvedValue(true),
-        onDismiss: vi.fn(),
-        showHeader: false,
       }),
     );
 

@@ -1,18 +1,17 @@
 import type { ReactNode } from "react";
+import useI18n from "@/lib/notes/hooks/use-i18n";
 import type { SettingsSectionId } from "@/lib/settings/sections";
-import { cn } from "./settings-utils";
+import { cn, saveBtnClass, unsavedChipClass } from "./settings-utils";
 
 type SettingsCardProps = {
   id: SettingsSectionId;
   title: ReactNode;
   description?: ReactNode;
-  /** Inline next to the title, e.g. a "Beta" chip. */
-  titleAddon?: ReactNode;
-  /** Right side of the header row, e.g. the Unsaved chip or a header action. */
+  /** Right side of the header row, e.g. a header action. */
   aside?: ReactNode;
+  unsaved?: boolean;
   tone?: "default" | "danger";
   children?: ReactNode;
-  className?: string;
 };
 
 /**
@@ -23,12 +22,12 @@ export function SettingsCard({
   id,
   title,
   description,
-  titleAddon,
   aside,
+  unsaved,
   tone = "default",
   children,
-  className,
 }: SettingsCardProps) {
+  const { t } = useI18n();
   const danger = tone === "danger";
   return (
     <section
@@ -36,7 +35,6 @@ export function SettingsCard({
       className={cn(
         "scroll-mt-6 overflow-hidden rounded-radius-xl border bg-surface",
         danger ? "border-error-500/35" : "border-border",
-        className,
       )}
     >
       <header
@@ -53,15 +51,15 @@ export function SettingsCard({
             )}
           >
             {title}
-            {titleAddon}
           </h2>
           {description && (
             <p className="mt-0.5 text-sm text-text-tertiary">{description}</p>
           )}
         </div>
-        {aside && (
+        {(aside || unsaved) && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {aside}
+            {unsaved && <span className={unsavedChipClass} role="status">{t("Unsaved")}</span>}
           </div>
         )}
       </header>
@@ -86,5 +84,16 @@ export function SettingsCardFooter({ children }: { children: ReactNode }) {
     <div className="flex items-center gap-3 border-t border-border-subtle bg-subtle px-4 py-3 *:flex-1 sm:justify-end sm:px-6 sm:*:flex-none">
       {children}
     </div>
+  );
+}
+
+export function SaveFooter({ saving, disabled }: { saving: boolean; disabled: boolean }) {
+  const { t } = useI18n();
+  return (
+    <SettingsCardFooter>
+      <button type="submit" disabled={disabled} className={saveBtnClass}>
+        {saving ? t("Saving...") : t("Save changes")}
+      </button>
+    </SettingsCardFooter>
   );
 }

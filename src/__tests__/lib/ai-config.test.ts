@@ -15,7 +15,6 @@ import {
   getLlmMaxTokens,
   getLlmModel,
   getLlmReasoningEffort,
-  nextLlmThinkingMode,
   getChatMaxDistance,
   getEmbeddingBatchSize,
   getLlmThinkingMode,
@@ -161,11 +160,6 @@ describe("ai-config", () => {
       enabled: false,
       effort: "none",
     });
-  });
-
-  it("toggles thinking on and off", () => {
-    expect(nextLlmThinkingMode("auto")).toBe("off");
-    expect(nextLlmThinkingMode("off")).toBe("auto");
   });
 
   it("returns null provider when no API key is set", () => {

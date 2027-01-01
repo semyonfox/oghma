@@ -133,6 +133,24 @@ export async function recordAmbiguousDispatchOutcome(
   logger.warn("marker dispatch outcome unknown, watching for a result", { ...markerJobIds(job), error });
 }
 
+// the recovery loop sends the queued row again once this delivery has ended, as
+// the queue drops a second message for a job that is still running
+export async function requeueUnstartedDispatch(
+  job: MarkerJobRow,
+  error: Error,
+): Promise<void> {
+  const rows = await sql`
+    UPDATE app.marker_jobs
+    SET status = 'dispatch_queued', error = ${errorMessage(error)}, updated_at = NOW()
+    WHERE callback_id = ${job.callback_id}::uuid
+      AND status = 'dispatching'
+      AND dispatch_attempts = ${job.dispatch_attempts}
+    RETURNING callback_id
+  `;
+  if (rows.length === 0) return;
+  logger.warn("marker worker was not ready, trying once more", { ...markerJobIds(job), error });
+}
+
 export async function recordTerminalDispatchFailure(
   job: MarkerJobRow,
   stage: string,

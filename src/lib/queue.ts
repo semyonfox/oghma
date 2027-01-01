@@ -10,12 +10,6 @@ import { getRequestId, getTraceContext, subjectIds } from "@/lib/trace";
 
 export type QueueProvider = "bullmq" | "cloudflare";
 
-interface CloudflareQueueMessage {
-  body: Record<string, unknown>;
-  content_type?: "json";
-  delay_seconds?: number;
-}
-
 interface CloudflareQueueConfig {
   accountId: string;
   apiToken: string;
@@ -90,35 +84,24 @@ export function getQueueProvider(): QueueProvider {
   throw new Error(`Unsupported QUEUE_PROVIDER: ${process.env.QUEUE_PROVIDER}`);
 }
 
-let _canvasImportQueue: Queue | null = null;
-let _chatGenerationQueue: Queue | null = null;
-let _markerDispatchQueue: Queue | null = null;
+const queues = new Map<string, Queue>();
 
-export function getCanvasImportQueue(): Queue {
-  if (_canvasImportQueue) return _canvasImportQueue;
-  _canvasImportQueue = new Queue(CANVAS_IMPORT_QUEUE, {
-    connection: getConnection(),
-  });
-  return _canvasImportQueue;
+function getQueue(name: string): Queue {
+  const open = queues.get(name);
+  if (open) return open;
+  const queue = new Queue(name, { connection: getConnection() });
+  queues.set(name, queue);
+  return queue;
 }
 
-export function getChatGenerationQueue(): Queue {
-  if (_chatGenerationQueue) return _chatGenerationQueue;
-  _chatGenerationQueue = new Queue(CHAT_GENERATION_QUEUE, {
-    connection: getConnection(),
-  });
-  return _chatGenerationQueue;
-}
+export const getCanvasImportQueue = () => getQueue(CANVAS_IMPORT_QUEUE);
+export const getChatGenerationQueue = () => getQueue(CHAT_GENERATION_QUEUE);
+export const getMarkerDispatchQueue = () => getQueue(MARKER_DISPATCH_QUEUE);
 
-export function getMarkerDispatchQueue(): Queue {
-  if (_markerDispatchQueue) return _markerDispatchQueue;
-  _markerDispatchQueue = new Queue(MARKER_DISPATCH_QUEUE, {
-    connection: getConnection(),
-  });
-  return _markerDispatchQueue;
-}
-
-export async function enqueueChatGeneration(generationId: string): Promise<void> {
+export async function enqueueChatGeneration(
+  generationId: string,
+  jobId = generationId,
+): Promise<void> {
   if (getQueueProvider() !== "bullmq") {
     throw new Error("Chat generation currently requires the BullMQ queue provider");
   }
@@ -127,7 +110,7 @@ export async function enqueueChatGeneration(generationId: string): Promise<void>
     "chat-generation",
     { type: "chat-generation", generationId },
     {
-      jobId: generationId,
+      jobId,
       attempts: 2,
       backoff: { type: "exponential", delay: 2_000 },
       removeOnComplete: { count: 200 },
@@ -140,21 +123,7 @@ export async function enqueueChatGeneration(generationId: string): Promise<void>
 export async function enqueueRecoveredChatGeneration(
   generationId: string,
 ): Promise<void> {
-  if (getQueueProvider() !== "bullmq") {
-    throw new Error("Chat generation currently requires the BullMQ queue provider");
-  }
-  await addBullMqJob(
-    getChatGenerationQueue(),
-    "chat-generation",
-    { type: "chat-generation", generationId },
-    {
-      jobId: `recovery-${generationId}-${generateUUID()}`,
-      attempts: 2,
-      backoff: { type: "exponential", delay: 2_000 },
-      removeOnComplete: { count: 200 },
-      removeOnFail: { count: 200 },
-    },
-  );
+  await enqueueChatGeneration(generationId, `recovery-${generationId}-${generateUUID()}`);
 }
 
 function positiveIntegerEnv(name: string, fallback: number): number {
@@ -331,20 +300,33 @@ function cloudflareErrorMessage(payload: Record<string, unknown>): string {
   return typeof payload.message === "string" ? payload.message : "";
 }
 
-async function sendCloudflareQueueMessage(
-  queueName: string,
-  message: CloudflareQueueMessage,
-): Promise<void> {
-  await cloudflareQueueRequest(getCloudflareQueueId(queueName), "messages", {
-    ...message,
-    body: withRequestId(message.body),
-  });
-  logQueued(message.body);
-}
-
 function delayMillisToSeconds(delay?: number): number | undefined {
   if (!delay || delay <= 0) return undefined;
   return Math.ceil(delay / 1000);
+}
+
+/** Publish to whichever provider is configured. Cloudflare takes only the delay from the options. */
+async function publishJob(
+  queueName: string,
+  type: string,
+  data: Record<string, unknown>,
+  opts: JobsOptions,
+  delaySeconds = delayMillisToSeconds(opts.delay),
+): Promise<void> {
+  const body = { type, ...data };
+  if (getQueueProvider() !== "cloudflare") {
+    await addBullMqJob(getQueue(queueName), type, body, {
+      ...defaultCanvasJobOptions(),
+      ...opts,
+    });
+    return;
+  }
+  await cloudflareQueueRequest(getCloudflareQueueId(queueName), "messages", {
+    body: withRequestId(body),
+    content_type: "json",
+    delay_seconds: delaySeconds,
+  });
+  logQueued(body);
 }
 
 export async function enqueueCanvasJob(
@@ -352,21 +334,7 @@ export async function enqueueCanvasJob(
   data: Record<string, unknown>,
   opts: JobsOptions = {},
 ): Promise<void> {
-  if (getQueueProvider() === "cloudflare") {
-    await sendCloudflareQueueMessage(CANVAS_IMPORT_QUEUE, {
-      body: { type, ...data },
-      content_type: "json",
-      delay_seconds: delayMillisToSeconds(opts.delay),
-    });
-    return;
-  }
-
-  await addBullMqJob(
-    getCanvasImportQueue(),
-    type,
-    { type, ...data },
-    { ...defaultCanvasJobOptions(), ...opts },
-  );
+  await publishJob(CANVAS_IMPORT_QUEUE, type, data, opts);
 }
 
 /**
@@ -392,21 +360,8 @@ export async function enqueueExtractRetryJob(
   data: Record<string, unknown>,
   delaySeconds: number,
 ): Promise<void> {
-  if (getQueueProvider() === "cloudflare") {
-    await sendCloudflareQueueMessage(CANVAS_IMPORT_QUEUE, {
-      body: { type: "extract-retry", ...data },
-      content_type: "json",
-      delay_seconds: delaySeconds,
-    });
-    return;
-  }
-
-  await addBullMqJob(
-    getCanvasImportQueue(),
-    "extract-retry",
-    { type: "extract-retry", ...data },
-    { ...defaultCanvasJobOptions(), delay: delaySeconds * 1000 },
-  );
+  const opts = { delay: delaySeconds * 1000 };
+  await publishJob(CANVAS_IMPORT_QUEUE, "extract-retry", data, opts, delaySeconds);
 }
 
 // a note save must not wait for the embedding provider. The job only names the
@@ -419,48 +374,21 @@ export async function enqueueNoteReindexJob(
   noteId: string,
   userId: string,
 ): Promise<void> {
-  if (getQueueProvider() === "cloudflare") {
-    await sendCloudflareQueueMessage(CANVAS_IMPORT_QUEUE, {
-      body: { type: "note-reindex", noteId, userId },
-      content_type: "json",
-      delay_seconds: delayMillisToSeconds(NOTE_REINDEX_DELAY_MS),
-    });
-    return;
-  }
-
-  await addBullMqJob(
-    getCanvasImportQueue(),
-    "note-reindex",
-    { type: "note-reindex", noteId, userId },
-    {
-      ...defaultCanvasJobOptions(),
-      delay: NOTE_REINDEX_DELAY_MS,
-      deduplication: { id: `note-reindex:${noteId}`, keepLastIfActive: true },
-    },
-  );
+  await enqueueCanvasJob("note-reindex", { noteId, userId }, {
+    delay: NOTE_REINDEX_DELAY_MS,
+    deduplication: { id: `note-reindex:${noteId}`, keepLastIfActive: true },
+  });
 }
 
 export async function enqueueMarkerDispatchJob(
   callbackId: string,
 ): Promise<void> {
-  // A transport timeout can mean the GPU is still working. Re-delivery is
-  // harmless because marker-serverless claims state atomically, but this
-  // queue must not itself create a second paid provider attempt.
-  const attempts = 1;
-  const data = { type: "marker-dispatch", callbackId };
-
-  if (getQueueProvider() === "cloudflare") {
-    await sendCloudflareQueueMessage(MARKER_DISPATCH_QUEUE, {
-      body: data,
-      content_type: "json",
-    });
-    return;
-  }
-
-  await addBullMqJob(getMarkerDispatchQueue(), "marker-dispatch", data, {
-    ...defaultCanvasJobOptions(),
+  await publishJob(MARKER_DISPATCH_QUEUE, "marker-dispatch", { callbackId }, {
     jobId: `marker-dispatch-${callbackId}`,
-    attempts,
+    // A transport timeout can mean the GPU is still working. Re-delivery is
+    // harmless because marker-serverless claims state atomically, but this
+    // queue must not itself create a second paid provider attempt.
+    attempts: 1,
     removeOnComplete: true,
     removeOnFail: true,
   });
@@ -470,21 +398,10 @@ async function enqueueMarkerContinuationJob(
   type: "marker-complete" | "marker-failed",
   callbackId: string,
 ): Promise<void> {
-  const data = { type, markerJobId: callbackId };
-
-  if (getQueueProvider() === "cloudflare") {
-    await sendCloudflareQueueMessage(CANVAS_IMPORT_QUEUE, {
-      body: data,
-      content_type: "json",
-    });
-    return;
-  }
-
   // Completion is DB-claimed, so at-least-once delivery is safe. Remove the
   // completed job so recovery can enqueue a new deterministic job ID after a
   // crash or an exhausted transient queue delivery.
-  await addBullMqJob(getCanvasImportQueue(), type, data, {
-    ...defaultCanvasJobOptions(),
+  await enqueueCanvasJob(type, { markerJobId: callbackId }, {
     jobId: `${type}-${callbackId}`,
     attempts: getMarkerCompletionAttemptLimit(),
     backoff: { type: "exponential", delay: 15_000 },
@@ -511,15 +428,9 @@ export function getQueueConnection(): IORedis {
 
 /** Close producer queues and the shared Redis connection, if any were opened. */
 export async function closeQueues(): Promise<void> {
-  const queues = [
-    _canvasImportQueue,
-    _chatGenerationQueue,
-    _markerDispatchQueue,
-  ].filter((queue): queue is Queue => queue !== null);
-  _canvasImportQueue = null;
-  _chatGenerationQueue = null;
-  _markerDispatchQueue = null;
-  await Promise.allSettled(queues.map((queue) => queue.close()));
+  const open = [...queues.values()];
+  queues.clear();
+  await Promise.allSettled(open.map((queue) => queue.close()));
   const connection = _connection;
   _connection = null;
   if (connection) await connection.quit().catch(() => connection.disconnect());

@@ -1,16 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeftIcon,
   ChevronDownIcon,
   PencilSquareIcon,
   PlusIcon,
-  SparklesIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
-import BrandLogo from "@/components/brand-logo";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
@@ -32,8 +29,6 @@ export interface ConversationHistoryProps {
   onDeleteConversation: (id: string) => void;
   onRenameConversation: (id: string, title: string) => Promise<boolean>;
   onTogglePinned: (id: string, pinned: boolean) => Promise<boolean>;
-  onDismiss: () => void;
-  showHeader?: boolean;
 }
 
 function PushPinIcon({ className = "" }: { className?: string }) {
@@ -52,6 +47,25 @@ function PushPinIcon({ className = "" }: { className?: string }) {
         d="m8 3 1.5 2v5L7 13v1h10v-1l-2.5-3V5L16 3H8Zm4 11v7"
       />
     </svg>
+  );
+}
+
+function RowAction({ label, className = "hover:text-text-secondary", onClick, children }: {
+  label: string;
+  className?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex h-11 w-11 items-center justify-center rounded-radius-sm text-text-tertiary lg:h-7 lg:w-7 ${className}`}
+      title={label}
+      aria-label={label}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -85,8 +99,6 @@ export function ConversationHistory({
   onDeleteConversation,
   onRenameConversation,
   onTogglePinned,
-  onDismiss,
-  showHeader = true,
 }: ConversationHistoryProps) {
   const { activeLocale } = useI18n();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -109,48 +121,14 @@ export function ConversationHistory({
   const finishRename = async () => {
     if (!editingId) return;
     const title = editTitle.trim();
-    if (!title) {
+    const original = conversations.find(({ id }) => id === editingId);
+    if (!title || original?.title === title || await onRenameConversation(editingId, title)) {
       setEditingId(null);
-      return;
     }
-    const original = conversations.find(
-      (conversation) => conversation.id === editingId,
-    );
-    if (original?.title === title) {
-      setEditingId(null);
-      return;
-    }
-    if (await onRenameConversation(editingId, title)) setEditingId(null);
   };
 
   return (
     <div className="flex h-full flex-col overflow-hidden glass-panel">
-      {showHeader && (
-        <div className="flex min-h-[52px] items-center gap-2 border-b border-border-subtle px-3 py-2">
-          <Link
-            href="/notes"
-            onClick={onDismiss}
-            className="flex h-11 w-11 items-center justify-center rounded-radius-md text-text-tertiary transition-colors hover:bg-subtle hover:text-text-secondary lg:h-9 lg:w-9"
-            title={t("chat.back_to_notes")}
-          >
-            <ArrowLeftIcon className="h-4 w-4" />
-          </Link>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <SparklesIcon className="h-4 w-4 flex-shrink-0 text-accent" />
-            <span className="truncate text-sm font-medium text-text-secondary">
-              {t("chat.title")}
-            </span>
-          </div>
-          <Link href="/" onClick={onDismiss} className="flex-shrink-0">
-            <BrandLogo
-              size={20}
-              alt="OghmaNotes"
-              className="h-5 w-5 opacity-60 transition-opacity hover:opacity-100"
-            />
-          </Link>
-        </div>
-      )}
-
       <div className="px-2 pb-2 pt-2.5">
         <button
           type="button"
@@ -287,41 +265,23 @@ export function ConversationHistory({
                       )}
                       {editingId !== conv.id && (
                         <div className="absolute inset-y-0 right-0 flex items-center gap-0.5 px-1 opacity-100 transition-opacity lg:pointer-events-none lg:opacity-0 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100 lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void onTogglePinned(conv.id, !conv.pinned)
-                            }
-                            className="flex h-11 w-11 items-center justify-center rounded-radius-sm text-text-tertiary hover:text-accent lg:h-7 lg:w-7"
-                            title={
-                              conv.pinned ? t("Unpin") : t("Pin to favorites")
-                            }
-                            aria-label={
-                              conv.pinned ? t("Unpin") : t("Pin to favorites")
-                            }
+                          <RowAction
+                            label={t(conv.pinned ? "Unpin" : "Pin to favorites")}
+                            className="hover:text-accent"
+                            onClick={() => void onTogglePinned(conv.id, !conv.pinned)}
                           >
-                            <PushPinIcon
-                              className={`h-3.5 w-3.5 ${conv.pinned ? "text-accent" : ""}`}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => beginRename(conv)}
-                            className="flex h-11 w-11 items-center justify-center rounded-radius-sm text-text-tertiary hover:text-text-secondary lg:h-7 lg:w-7"
-                            title={t("Rename")}
-                            aria-label={t("Rename")}
-                          >
+                            <PushPinIcon className={`h-3.5 w-3.5 ${conv.pinned ? "text-accent" : ""}`} />
+                          </RowAction>
+                          <RowAction label={t("Rename")} onClick={() => beginRename(conv)}>
                             <PencilSquareIcon className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
+                          </RowAction>
+                          <RowAction
+                            label={t("chat.delete_conversation")}
+                            className="hover:text-error-600 dark:hover:text-error-400"
                             onClick={() => onDeleteConversation(conv.id)}
-                            className="flex h-11 w-11 items-center justify-center rounded-radius-sm text-text-tertiary hover:text-error-600 dark:hover:text-error-400 lg:h-7 lg:w-7"
-                            title={t("chat.delete_conversation")}
-                            aria-label={t("chat.delete_conversation")}
                           >
                             <TrashIcon className="h-3.5 w-3.5" />
-                          </button>
+                          </RowAction>
                         </div>
                       )}
                     </div>

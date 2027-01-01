@@ -60,7 +60,7 @@ describe("task form", () => {
       due_at: savedDueAt,
     });
     const onClose = vi.fn();
-    render(<NewTaskModal open onClose={onClose} courses={[]} />);
+    render(<NewTaskModal onClose={onClose} courses={[]} />);
 
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Essay" } });
     fireEvent.change(screen.getByLabelText("Due Date"), {
@@ -85,7 +85,7 @@ describe("task form", () => {
     if (!task.due_at) throw new Error("task fixture needs a due date");
     mocks.update.mockResolvedValue({ ...task, title: "Updated lab report" });
     const onClose = vi.fn();
-    render(<NewTaskModal open onClose={onClose} courses={["Biology"]} assignment={task} />);
+    render(<NewTaskModal onClose={onClose} courses={["Biology"]} assignment={task} />);
 
     const dueInput = screen.getByLabelText("Due Date") as HTMLInputElement;
     expect(new Date(dueInput.value).getTime()).toBe(

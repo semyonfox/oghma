@@ -1,32 +1,25 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import useAssignmentStore from "@/lib/notes/state/assignments";
 import type { Assignment } from "@/lib/notes/state/assignments";
 import CalendarDialog from "@/components/calendar/calendar-dialog";
+import FormField, { dialogBody, FormError, smallInputClass } from "@/components/calendar/form-field";
+import { toLocalDateTimeValue } from "@/lib/notes/utils/calendar-date";
 import useI18n from "@/lib/notes/hooks/use-i18n";
 import { dateLocale } from "@/lib/i18n/date-locale";
 
 const OTHER_COURSE = "\0other";
 
 interface NewTaskModalProps {
-  open: boolean;
   onClose: () => void;
   courses: string[];
   initialDueAt?: string;
   assignment?: Assignment | null;
 }
 
-function toLocalDateTimeValue(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (number: number) => String(number).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 export default function NewTaskModal({
-  open,
   onClose,
   courses,
   initialDueAt,
@@ -35,37 +28,21 @@ export default function NewTaskModal({
   const { t, activeLocale } = useI18n();
   const createAssignment = useAssignmentStore((s) => s.createAssignment);
   const updateAssignment = useAssignmentStore((s) => s.updateAssignment);
-  const formId = useId();
-  const titleId = `${formId}-title`;
-  const courseId = `${formId}-course`;
-  const dueDateId = `${formId}-due-date`;
-  const estimatedHoursId = `${formId}-estimated-hours`;
-  const descriptionId = `${formId}-description`;
-  const [title, setTitle] = useState("");
-  const [courseName, setCourseName] = useState("");
+  const initial = {
+    title: assignment?.title ?? "",
+    courseName: assignment?.course_name ?? "",
+    dueAt: assignment?.due_at ? toLocalDateTimeValue(assignment.due_at) : (initialDueAt ?? ""),
+    estimatedHours: assignment?.estimated_hours?.toString() ?? "",
+    description: assignment?.description ?? "",
+  };
+  const [title, setTitle] = useState(initial.title);
+  const [courseName, setCourseName] = useState(initial.courseName);
   const [typingCourse, setTypingCourse] = useState(false);
-  const [dueAt, setDueAt] = useState("");
-  const [estimatedHours, setEstimatedHours] = useState("");
-  const [description, setDescription] = useState("");
+  const [dueAt, setDueAt] = useState(initial.dueAt);
+  const [estimatedHours, setEstimatedHours] = useState(initial.estimatedHours);
+  const [description, setDescription] = useState(initial.description);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setTitle(assignment?.title ?? "");
-    setCourseName(assignment?.course_name ?? "");
-    setTypingCourse(false);
-    setDueAt(
-      assignment?.due_at
-        ? toLocalDateTimeValue(assignment.due_at)
-        : (initialDueAt ?? ""),
-    );
-    setEstimatedHours(
-      assignment?.estimated_hours == null ? "" : String(assignment.estimated_hours),
-    );
-    setDescription(assignment?.description ?? "");
-    setError(null);
-  }, [assignment, initialDueAt, open]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -78,8 +55,7 @@ export default function NewTaskModal({
         title: title.trim(),
         course_name: courseName.trim() || null,
         due_at: dueAt
-          ? assignment?.due_at &&
-            dueAt === toLocalDateTimeValue(assignment.due_at)
+          ? assignment?.due_at && dueAt === initial.dueAt
             ? assignment.due_at
             : new Date(dueAt).toISOString()
           : null,
@@ -117,59 +93,55 @@ export default function NewTaskModal({
       });
   };
 
-  const inputClassName =
-    "min-h-11 w-full rounded-radius-md border border-border-subtle bg-surface px-2.5 py-2 text-sm text-text-secondary placeholder:text-text-tertiary focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50";
-
   return (
     <CalendarDialog
-      open={open}
       onClose={onClose}
       closeDisabled={saving}
-      dirty={title !== (assignment?.title ?? "") || courseName !== (assignment?.course_name ?? "") || description !== (assignment?.description ?? "") || estimatedHours !== (assignment?.estimated_hours == null ? "" : String(assignment.estimated_hours)) || dueAt !== (assignment?.due_at ? toLocalDateTimeValue(assignment.due_at) : (initialDueAt ?? ""))}
+      dirty={
+        title !== initial.title ||
+        courseName !== initial.courseName ||
+        description !== initial.description ||
+        estimatedHours !== initial.estimatedHours ||
+        dueAt !== initial.dueAt
+      }
       title={assignment ? t("Edit task") : t("New Task")}
       className="sm:max-w-sm"
     >
       <form
         onSubmit={handleSubmit}
-        className="obsidian-scrollbar min-h-0 space-y-3 overflow-y-auto p-4"
-        style={{ paddingBottom: "max(1rem, var(--safe-bottom))" }}
+        {...dialogBody}
       >
-        <div>
-          <label
-            htmlFor={titleId}
-            className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-          >
-            {t("Title")}
-          </label>
-          <input
-            id={titleId}
+        <FormField
+          label={t("Title")}
+          type="text"
+          value={title}
+          onChange={setTitle}
+          className={smallInputClass}
+          placeholder={t("Assignment name...")}
+          autoFocus
+          required
+        />
+        {typingCourse ? (
+          <FormField
+            key="typed"
+            label={t("Course")}
             type="text"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            className={inputClassName}
-            placeholder={t("Assignment name...")}
+            value={courseName}
+            onChange={setCourseName}
+            className={smallInputClass}
+            placeholder={t("Course name...")}
             autoFocus
-            required
           />
-        </div>
-
-        <div>
-          <label
-            htmlFor={courseId}
-            className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-          >
-            {t("Course")}
-          </label>
-          {!typingCourse && (
+        ) : (
+          <FormField key="picked" label={t("Course")}>
             <select
-              id={courseId}
               value={courseName}
               onChange={(event) => {
                 const other = event.target.value === OTHER_COURSE;
                 setTypingCourse(other);
                 setCourseName(other ? "" : event.target.value);
               }}
-              className={inputClassName}
+              className={smallInputClass}
             >
               <option value="">{t("No course")}</option>
               {courseName && !courses.includes(courseName) && (
@@ -180,81 +152,38 @@ export default function NewTaskModal({
               ))}
               <option value={OTHER_COURSE}>{t("Another course...")}</option>
             </select>
-          )}
-          {typingCourse && (
-            <input
-              id={courseId}
-              type="text"
-              value={courseName}
-              onChange={(event) => setCourseName(event.target.value)}
-              className={inputClassName}
-              placeholder={t("Course name...")}
-              autoFocus
-            />
-          )}
-        </div>
-
+          </FormField>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="min-w-0">
-            <label
-              htmlFor={dueDateId}
-              className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-            >
-              {t("Due Date")}
-            </label>
-            <input
-              id={dueDateId}
-              type="datetime-local"
-              value={dueAt}
-              onChange={(event) => setDueAt(event.target.value)}
-              className={inputClassName}
-            />
-          </div>
-          <div className="min-w-0">
-            <label
-              htmlFor={estimatedHoursId}
-              className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-            >
-              {t("Est. Hours")}
-            </label>
-            <input
-              id={estimatedHoursId}
-              type="number"
-              min="0"
-              step="0.5"
-              value={estimatedHours}
-              onChange={(event) => setEstimatedHours(event.target.value)}
-              className={inputClassName}
-              placeholder="0"
-            />
-          </div>
+          <FormField
+            label={t("Due Date")}
+            type="datetime-local"
+            value={dueAt}
+            onChange={setDueAt}
+            className={smallInputClass}
+          />
+          <FormField
+            label={t("Est. Hours")}
+            type="number"
+            min="0"
+            step="0.5"
+            value={estimatedHours}
+            onChange={setEstimatedHours}
+            className={smallInputClass}
+            placeholder="0"
+          />
         </div>
-
-        <div>
-          <label
-            htmlFor={descriptionId}
-            className="mb-1 block text-xs uppercase tracking-wider text-text-tertiary"
-          >
-            {t("Description")}
-          </label>
+        <FormField label={t("Description")}>
           <textarea
-            id={descriptionId}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
-            className={`${inputClassName} resize-none`}
+            className={`${smallInputClass} resize-none`}
             placeholder={t("Optional notes...")}
           />
-        </div>
+        </FormField>
 
-        {error && (
-          <p
-            role="alert"
-            className="rounded-radius-md border border-error-500/30 bg-error-500/10 px-3 py-2 text-xs text-error-700 dark:text-error-300"
-          >
-            {error}. {t("Try again")}
-          </p>
-        )}
+        {error && <FormError>{error}. {t("Try again")}</FormError>}
 
         <button
           type="submit"

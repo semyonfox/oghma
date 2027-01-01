@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { ISql, Sql } from "postgres";
 import { withErrorHandler, requireAuth, ApiError } from "@/lib/api-error";
 import { CanvasClient } from "@/lib/canvas/client";
 import sql from "@/database/pgsql";
@@ -32,6 +33,23 @@ const ACTIVE_CANVAS_JOB_STATUSES = new Set([
 interface AutomaticSyncBlocker {
   id: string;
   status: string;
+}
+
+/** work in progress, or a sync in the last six hours */
+async function findSyncBlocker(db: ISql, userId: string) {
+  const [blocker] = await db<AutomaticSyncBlocker[]>`
+    SELECT id, status
+    FROM app.canvas_import_jobs
+    WHERE user_id = ${userId}::uuid
+      AND type = 'canvas'
+      AND (
+        status IN ('queued', 'discovering', 'processing')
+        OR COALESCE(completed_at, created_at) >= NOW() - INTERVAL '6 hours'
+      )
+    ORDER BY created_at DESC
+    LIMIT 1
+  `;
+  return blocker;
 }
 
 function automaticSyncBlocked(blocker: AutomaticSyncBlocker) {
@@ -95,19 +113,8 @@ export const POST = withErrorHandler(async (request) => {
   }
 
   if (automatic) {
-    const blockers = await sql<AutomaticSyncBlocker[]>`
-      SELECT id, status
-      FROM app.canvas_import_jobs
-      WHERE user_id = ${user.user_id}::uuid
-        AND type = 'canvas'
-        AND (
-          status IN ('queued', 'discovering', 'processing')
-          OR COALESCE(completed_at, created_at) >= NOW() - INTERVAL '6 hours'
-        )
-      ORDER BY created_at DESC
-      LIMIT 1
-    `;
-    if (blockers[0]) return automaticSyncBlocked(blockers[0]);
+    const blocker = await findSyncBlocker(sql as Sql, user.user_id);
+    if (blocker) return automaticSyncBlocked(blocker);
   }
 
   const prevCourseIds = new Set(
@@ -179,19 +186,8 @@ export const POST = withErrorHandler(async (request) => {
   // the same per-user lock startCanvasRun uses, so it cannot reuse that helper
   const result = await sql.begin(async (tx) => {
     await lockCanvasRuns(tx, user.user_id);
-    const blockers = await tx<AutomaticSyncBlocker[]>`
-      SELECT id, status
-      FROM app.canvas_import_jobs
-      WHERE user_id = ${user.user_id}::uuid
-        AND type = 'canvas'
-        AND (
-          status IN ('queued', 'discovering', 'processing')
-          OR COALESCE(completed_at, created_at) >= NOW() - INTERVAL '6 hours'
-        )
-      ORDER BY created_at DESC
-      LIMIT 1
-    `;
-    if (blockers[0]) return { blocker: blockers[0], job: null };
+    const blocker = await findSyncBlocker(tx, user.user_id);
+    if (blocker) return { blocker, job: null };
     const syncCourses = canonicalCanvasCourses(courses);
     const [inserted] = await tx<{ id: string }[]>`
       INSERT INTO app.canvas_import_jobs (user_id, course_ids, status, job_type, request_fingerprint)

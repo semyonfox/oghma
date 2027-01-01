@@ -1,6 +1,6 @@
 import { Agent, fetch as undiciFetch } from "undici";
 
-import { MarkerDispatchRejectedError } from "@/lib/marker/errors";
+import { MarkerDispatchRejectedError, MarkerWorkerNotReadyError } from "@/lib/marker/errors";
 
 const DEFAULT_ROUTER_URL = "https://run.vast.ai/route/";
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
@@ -215,7 +215,8 @@ export async function requestVastEndpoint<T extends Record<string, unknown>>(
       const state = lastRouteState
         ? `, last router state: ${sanitizeDetail(lastRouteState, apiKey)}`
         : "";
-      throw failure(`Vast request timed out after ${totalTimeoutMs}ms${state}`);
+      const message = `Vast request timed out after ${totalTimeoutMs}ms${state}`;
+      throw workerMayHaveRun ? new Error(message) : new MarkerWorkerNotReadyError(message);
     }
     return remaining;
   };

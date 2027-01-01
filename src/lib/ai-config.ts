@@ -73,12 +73,6 @@ function normalizeThinkingMode(value: string | undefined): LlmThinkingMode {
   return "auto";
 }
 
-export function nextLlmThinkingMode(
-  current: LlmThinkingMode,
-): LlmThinkingMode {
-  return current === "off" ? "auto" : "off";
-}
-
 export function getLlmTimeoutMs(env: LlmEnvironment = process.env): number {
   return readBoundedInt(
     env.LLM_TIMEOUT_MS,

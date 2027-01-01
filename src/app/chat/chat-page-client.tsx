@@ -24,9 +24,9 @@ import useI18n from "@/lib/notes/hooks/use-i18n";
 import { buildChatSessionHref, buildNewChatHref } from "@/lib/chat/routes";
 import {
   fetchConversations,
-  type ContextItem,
   type Conversation,
 } from "@/lib/chat/conversations";
+import type { ChatContextItem } from "@/lib/chat/types";
 import useLayoutStore from "@/lib/notes/state/layout";
 import { isRecord } from "@/lib/utils/is-record";
 
@@ -52,6 +52,11 @@ function sortConversations(conversations: Conversation[]): Conversation[] {
   return [...conversations].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt,
   );
+}
+
+function scopeDetails(notes: ChatContextItem[], folders: ChatContextItem[]) {
+  const only = notes.length === 1 && folders.length === 0 ? notes[0] : undefined;
+  return { noteId: only?.id, noteTitle: only?.title, context: { scope: { notes, folders } } };
 }
 
 function routeScopeFrom(searchParams: URLSearchParams) {
@@ -91,8 +96,8 @@ export default function ChatPageClient() {
   const [loadState, setLoadState] = useState<ConversationHistoryProps["loadState"]>("loading");
   const sessionRequest = useRef(0);
   const [mountKey, setMountKey] = useState(0);
-  const [selectedNotes, setSelectedNotes] = useState<ContextItem[]>([]);
-  const [selectedFolders, setSelectedFolders] = useState<ContextItem[]>([]);
+  const [selectedNotes, setSelectedNotes] = useState<ChatContextItem[]>([]);
+  const [selectedFolders, setSelectedFolders] = useState<ChatContextItem[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const activeConv = conversations.find((c) => c.id === activeId);
@@ -113,11 +118,11 @@ export default function ChatPageClient() {
   // above are rebuilt each render and would loop this effect
   useEffect(() => {
     const scope = routeScopeFrom(searchParams);
-    const notes: ContextItem[] = scope.paramNoteIds.map((id, i) => ({
+    const notes: ChatContextItem[] = scope.paramNoteIds.map((id, i) => ({
       id,
       title: scope.paramNoteTitles[i] || t("Untitled"),
     }));
-    const folders: ContextItem[] = scope.paramFolderIds.map((id, i) => ({
+    const folders: ChatContextItem[] = scope.paramFolderIds.map((id, i) => ({
       id,
       title: scope.paramFolderTitles[i] || t("Folder"),
     }));
@@ -131,58 +136,29 @@ export default function ChatPageClient() {
     setSelectedFolders(activeConv.context.scope.folders ?? []);
   }, [activeConv, activeId, hasRouteScope]);
 
-  const draftRouteContext = {
+  const routeContext = {
     noteId: paramNoteId,
     noteTitle: paramNoteTitle,
     folderId: paramFolderId,
     folderTitle: paramFolderTitle,
-    selectedNotes,
-    selectedFolders,
   };
-
+  const draftRouteContext = { ...routeContext, selectedNotes, selectedFolders };
   const draftHref = buildNewChatHref(draftRouteContext);
 
-  const syncScopeUrl = (nextNotes: ContextItem[], nextFolders: ContextItem[]) => {
-    const nextContext = {
-      noteId: paramNoteId,
-      noteTitle: paramNoteTitle,
-      folderId: paramFolderId,
-      folderTitle: paramFolderTitle,
-      selectedNotes: nextNotes,
-      selectedFolders: nextFolders,
-    };
-
-    const href = activeId
-      ? buildChatSessionHref(activeId, nextContext)
-      : buildNewChatHref(nextContext);
-
+  const changeScope = (notes: ChatContextItem[], folders: ChatContextItem[]) => {
+    setSelectedNotes(notes);
+    setSelectedFolders(folders);
+    const nextContext = { ...routeContext, selectedNotes: notes, selectedFolders: folders };
     if (activeId) {
-      setConversations((prev) =>
-        prev.map((conversation) =>
-          conversation.id === activeId
-            ? {
-                ...conversation,
-                noteId:
-                  nextNotes.length === 1 && nextFolders.length === 0
-                    ? nextNotes[0].id
-                    : undefined,
-                noteTitle:
-                  nextNotes.length === 1 && nextFolders.length === 0
-                    ? nextNotes[0].title
-                    : undefined,
-                context: {
-                  scope: {
-                    notes: nextNotes,
-                    folders: nextFolders,
-                  },
-                },
-              }
-            : conversation,
-        ),
-      );
+      setConversations((prev) => prev.map((conversation) =>
+        conversation.id === activeId
+          ? { ...conversation, ...scopeDetails(notes, folders) }
+          : conversation,
+      ));
     }
-
-    router.replace(href);
+    router.replace(activeId
+      ? buildChatSessionHref(activeId, nextContext)
+      : buildNewChatHref(nextContext));
   };
 
   const loadSessions = async () => {
@@ -207,15 +183,7 @@ export default function ChatPageClient() {
     router.push(draftHref);
   };
 
-  const clearContextAndStartNewChat = () => {
-    pendingNavRef.current = null;
-    if (!routeSessionId) setMountKey((prev) => prev + 1);
-    setSelectedNotes([]);
-    setSelectedFolders([]);
-    setActiveId(null);
-    router.push("/chat");
-  };
-
+  const scope = scopeDetails(selectedNotes, selectedFolders);
   const handleSessionCreated = (sessionId: string, title: string) => {
     setConversations((prev) => {
       if (prev.some((c) => c.id === sessionId)) return prev;
@@ -223,20 +191,9 @@ export default function ChatPageClient() {
         {
           id: sessionId,
           title,
-          noteId:
-            selectedNotes.length === 1 && selectedFolders.length === 0
-              ? selectedNotes[0].id
-              : paramNoteId,
-          noteTitle:
-            selectedNotes.length === 1 && selectedFolders.length === 0
-              ? selectedNotes[0].title
-              : paramNoteTitle,
-          context: {
-            scope: {
-              notes: selectedNotes,
-              folders: selectedFolders,
-            },
-          },
+          ...scope,
+          noteId: scope.noteId ?? paramNoteId,
+          noteTitle: scope.noteId ? scope.noteTitle : paramNoteTitle,
           messageCount: 1,
           createdAt: Date.now(),
           pinned: false,
@@ -295,26 +252,17 @@ export default function ChatPageClient() {
     });
     if (!res.ok) return false;
     const updated: unknown = await res.json();
+    const saved = isRecord(updated) ? updated : {};
     if (changes.title) useLayoutStore.getState().renameChat(id, changes.title);
-    setConversations((prev) =>
-      sortConversations(
-        prev.map((conversation) =>
-          conversation.id === id
-            ? {
-                ...conversation,
-                title:
-                  isRecord(updated) && typeof updated.title === "string"
-                    ? updated.title
-                    : conversation.title,
-                pinned:
-                  isRecord(updated) && typeof updated.pinned === "boolean"
-                    ? updated.pinned
-                    : conversation.pinned,
-              }
-            : conversation,
-        ),
-      ),
-    );
+    setConversations((prev) => sortConversations(prev.map((conversation) =>
+      conversation.id === id
+        ? {
+            ...conversation,
+            title: typeof saved.title === "string" ? saved.title : conversation.title,
+            pinned: typeof saved.pinned === "boolean" ? saved.pinned : conversation.pinned,
+          }
+        : conversation,
+    )));
     return true;
   };
 
@@ -335,18 +283,6 @@ export default function ChatPageClient() {
             ? t('Note: "{title}"', { title: paramNoteTitle })
             : null;
 
-  const removeSelectedNote = (id: string) => {
-    const nextNotes = selectedNotes.filter((note) => note.id !== id);
-    setSelectedNotes(nextNotes);
-    syncScopeUrl(nextNotes, selectedFolders);
-  };
-
-  const removeSelectedFolder = (id: string) => {
-    const nextFolders = selectedFolders.filter((folder) => folder.id !== id);
-    setSelectedFolders(nextFolders);
-    syncScopeUrl(selectedNotes, nextFolders);
-  };
-
   const conversationTitle =
     activeConv?.title ??
     (contextPrefix
@@ -360,7 +296,11 @@ export default function ChatPageClient() {
     setActiveId(id);
   };
 
-  const historyProps: Omit<ConversationHistoryProps, "showHeader"> = {
+  const scopeMenu = (
+    <CourseScopeMenu current={selectedFolders.length === 1 ? selectedFolders[0] : undefined} />
+  );
+
+  const historyProps: ConversationHistoryProps = {
     conversations,
     activeId,
     loadState,
@@ -371,7 +311,6 @@ export default function ChatPageClient() {
     onDeleteConversation: (id) => void deleteConversation(id),
     onRenameConversation: (id, title) => updateConversation(id, { title }),
     onTogglePinned: (id, pinned) => updateConversation(id, { pinned }),
-    onDismiss: () => setHistoryOpen(false),
   };
 
   return (
@@ -406,7 +345,7 @@ export default function ChatPageClient() {
           <div className="w-64 shrink-0 border-r border-border">
             <PrimaryNavigation variant="sidebar">
               <div className="-mx-3 flex min-h-0 flex-1 flex-col overflow-hidden">
-                <ConversationHistory {...historyProps} showHeader={false} />
+                <ConversationHistory {...historyProps} />
               </div>
             </PrimaryNavigation>
           </div>
@@ -417,41 +356,26 @@ export default function ChatPageClient() {
             <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-text">
               {conversationTitle}
             </h1>
-            {isDesktop !== false && (
-              <CourseScopeMenu current={selectedFolders.length === 1 ? selectedFolders[0] : undefined} />
-            )}
+            {isDesktop !== false && scopeMenu}
           </header>
           {isDesktop === false && (
             <div className="flex shrink-0 items-center border-b border-border-subtle px-3 py-2 lg:hidden">
-              <CourseScopeMenu current={selectedFolders.length === 1 ? selectedFolders[0] : undefined} />
+              {scopeMenu}
             </div>
           )}
 
           <ChatInterface
             key={mountKey}
             sessionId={routeSessionId ?? undefined}
-            noteId={
-              selectedNotes.length === 1 && selectedFolders.length === 0
-                ? selectedNotes[0].id
-                : !activeId
-                  ? paramNoteId
-                  : undefined
-            }
-            noteTitle={
-              selectedNotes.length === 1 && selectedFolders.length === 0
-                ? selectedNotes[0].title
-                : !activeId
-                  ? paramNoteTitle
-                  : undefined
-            }
+            noteId={scope.noteId ?? (activeId ? undefined : paramNoteId)}
+            noteTitle={scope.noteId ? scope.noteTitle : activeId ? undefined : paramNoteTitle}
             selectedNotes={selectedNotes}
             selectedFolders={selectedFolders}
             initialPrompt={routeSessionId ? undefined : searchParams.get("q") ?? undefined}
             onSessionCreated={handleSessionCreated}
-            onClearContext={clearContextAndStartNewChat}
             onStreamComplete={handleStreamComplete}
-            onRemoveNote={removeSelectedNote}
-            onRemoveFolder={removeSelectedFolder}
+            onRemoveNote={(id) => changeScope(selectedNotes.filter((note) => note.id !== id), selectedFolders)}
+            onRemoveFolder={(id) => changeScope(selectedNotes, selectedFolders.filter((folder) => folder.id !== id))}
             className="min-h-0 flex-1"
           />
         </main>
@@ -465,7 +389,7 @@ export default function ChatPageClient() {
           side="left"
           className="lg:hidden"
         >
-          <ConversationHistory {...historyProps} showHeader={false} />
+          <ConversationHistory {...historyProps} />
         </MobileDrawer>
       )}
       <MobileBottomNavigation />
