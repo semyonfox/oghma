@@ -1,285 +1,118 @@
 import type { CanvasCourseSelection } from "./id";
 import {
   addJsonEntry,
-  addJsonEntryIfPresent,
+  collectContextFiles,
   collectDownloadableAttachments,
   collectFile,
-  collectFileById,
   collectGenericObject,
   collectGenericPaginated,
+  collectMedia,
   entryName,
   getJson,
-  getPaginatedJson,
   pathWithQuery,
   sanitizeZipPart,
+  saveList,
+  saveObject,
 } from "./raw-export-helpers";
+import { isRecord } from "@/lib/utils/is-record";
 import type { CourseExportContext } from "./raw-export-types";
 
 export async function collectCourseOverview(
   context: CourseExportContext,
   course: CanvasCourseSelection,
 ) {
-  const { client, courseId, coursePath, archive, state } = context;
+  const { client, courseApi, coursePath, state } = context;
   const detail = await getJson(
     client,
-    pathWithQuery(`/courses/${courseId}`, { include: ["term", "teachers"] }),
+    pathWithQuery(courseApi, { include: ["term", "teachers"] }),
     `${coursePath}/course.json`,
     state.skipped,
   );
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${coursePath}/course.json`,
-    {
-      selected_course: course,
-      canvas_course: detail,
-    },
-  );
-  if (detail) {
-    collectDownloadableAttachments(
-      detail,
-      `${coursePath}/course`,
-      archive.downloads,
-      state,
-    );
-  }
+  addJsonEntry(context, `${coursePath}/course.json`, {
+    selected_course: course,
+    canvas_course: detail,
+  });
+  collectDownloadableAttachments(context, detail, `${coursePath}/course`);
   await collectCourseServices(context);
   await collectCourseOutcomes(context);
 }
 
 async function collectCourseServices(context: CourseExportContext) {
-  const { client, courseId, coursePath, archive, state } = context;
-  await collectGenericPaginated(
-    client,
-    `/courses/${courseId}/tabs`,
-    `${coursePath}/tabs.json`,
-    archive,
-    state,
-  );
-  await collectGenericObject(
-    client,
-    `/courses/${courseId}/users/self/progress`,
-    `${coursePath}/progress.json`,
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
-    `/courses/${courseId}/external_tools`,
-    `${coursePath}/external-tools.json`,
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
-    `/courses/${courseId}/content_exports`,
-    `${coursePath}/content-exports.json`,
-    archive,
-    state,
-  );
-  await collectGenericObject(
-    client,
-    `/courses/${courseId}/conferences`,
-    `${coursePath}/conferences.json`,
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
-    `/courses/${courseId}/collaborations`,
-    `${coursePath}/collaborations.json`,
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
-    `/courses/${courseId}/media_objects`,
-    `${coursePath}/media/media-objects.json`,
-    archive,
-    state,
-  );
-  await collectGenericPaginated(
-    client,
-    `/courses/${courseId}/media_attachments`,
-    `${coursePath}/media/media-attachments.json`,
-    archive,
-    state,
-  );
+  const { courseApi: api, coursePath: path } = context;
+  await collectGenericPaginated(context, `${api}/tabs`, `${path}/tabs.json`);
+  await collectGenericObject(context, `${api}/users/self/progress`, `${path}/progress.json`);
+  await collectGenericPaginated(context, `${api}/external_tools`, `${path}/external-tools.json`);
+  await collectGenericPaginated(context, `${api}/content_exports`, `${path}/content-exports.json`);
+  await collectGenericObject(context, `${api}/conferences`, `${path}/conferences.json`);
+  await collectGenericPaginated(context, `${api}/collaborations`, `${path}/collaborations.json`);
+  await collectMedia(context, api, path);
 }
 
 async function collectCourseOutcomes(context: CourseExportContext) {
-  const { client, courseId, coursePath, archive, state } = context;
+  const { courseApi, coursePath } = context;
   await collectGenericPaginated(
-    client,
-    `/courses/${courseId}/outcome_groups`,
+    context,
+    `${courseApi}/outcome_groups`,
     `${coursePath}/outcomes/outcome-groups.json`,
-    archive,
-    state,
   );
   await collectGenericPaginated(
-    client,
-    pathWithQuery(`/courses/${courseId}/outcome_results`, {
-      user_ids: ["self"],
-    }),
+    context,
+    pathWithQuery(`${courseApi}/outcome_results`, { user_ids: ["self"] }),
     `${coursePath}/outcomes/my-outcome-results.json`,
-    archive,
-    state,
   );
-  const sections = await getPaginatedJson(
-    client,
-    `/courses/${courseId}/sections`,
-    `${coursePath}/sections.json`,
-    state.skipped,
-  );
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${coursePath}/sections.json`,
-    sections,
-  );
+  await saveList(context, `${courseApi}/sections`, `${coursePath}/sections.json`);
 }
 
 async function collectModuleItems(
   context: CourseExportContext,
-  moduleId: unknown,
+  moduleApi: string,
   modulePath: string,
 ) {
-  const { client, courseId, archive, state } = context;
-  const items = await getPaginatedJson(
-    client,
-    pathWithQuery(`/courses/${courseId}/modules/${moduleId}/items`, {
-      include: ["content_details"],
-    }),
+  const { client, courseApi, state } = context;
+  const items = await saveList(
+    context,
+    pathWithQuery(`${moduleApi}/items`, { include: ["content_details"] }),
     `${modulePath}/items.json`,
-    state.skipped,
-  );
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${modulePath}/items.json`,
-    items,
   );
   for (const item of items) {
     if (item.id) {
       const name = sanitizeZipPart(item.title ?? item.id, `item-${item.id}`);
       await collectGenericObject(
-        client,
-        `/courses/${courseId}/modules/${moduleId}/items/${item.id}`,
+        context,
+        `${moduleApi}/items/${item.id}`,
         `${modulePath}/items/${name}.json`,
-        archive,
-        state,
       );
     }
     if (item.type === "File" && item.content_id) {
-      await collectFileById(
-        client,
-        courseId,
-        item.content_id,
-        `${modulePath}/files`,
-        archive.downloads,
-        state,
-      );
+      const path = `${modulePath}/files`;
+      const file = await getJson(client, `${courseApi}/files/${item.content_id}`, path, state.skipped);
+      if (isRecord(file)) collectFile(context, file, `${path}/${entryName(file)}`);
     }
   }
 }
 
 export async function collectCourseModules(context: CourseExportContext) {
-  const { client, courseId, coursePath, archive, state, summary } = context;
-  const modules = await getPaginatedJson(
-    client,
-    pathWithQuery(`/courses/${courseId}/modules`, {
-      include: ["items", "content_details"],
-    }),
+  const { courseApi, coursePath, summary } = context;
+  const include = ["items", "content_details"];
+  const modules = await saveList(
+    context,
+    pathWithQuery(`${courseApi}/modules`, { include }),
     `${coursePath}/modules/modules.json`,
-    state.skipped,
   );
   summary.sources.modules = modules.length;
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${coursePath}/modules/modules.json`,
-    modules,
-  );
   for (const module of modules) {
+    const moduleApi = `${courseApi}/modules/${module.id}`;
     const modulePath = `${coursePath}/modules/${sanitizeZipPart(module.name, `module-${module.id}`)}`;
-    const detail = await getJson(
-      client,
-      pathWithQuery(`/courses/${courseId}/modules/${module.id}`, {
-        include: ["items", "content_details"],
-      }),
-      `${modulePath}/module.json`,
-      state.skipped,
-    );
-    if (detail)
-      addJsonEntry(
-        archive.textEntries,
-        state.seenPaths,
-        `${modulePath}/module.json`,
-        detail,
-      );
-    await collectModuleItems(context, module.id, modulePath);
+    await saveObject(context, pathWithQuery(moduleApi, { include }), `${modulePath}/module.json`);
+    await collectModuleItems(context, moduleApi, modulePath);
   }
 }
 
 export async function collectCourseFiles(context: CourseExportContext) {
-  const { client, courseId, coursePath, archive, state, summary } = context;
-  const quota = await getJson(
-    client,
-    `/courses/${courseId}/files/quota`,
-    `${coursePath}/files/quota.json`,
-    state.skipped,
-  );
-  addJsonEntryIfPresent(
-    archive.textEntries,
-    state.seenPaths,
-    `${coursePath}/files/quota.json`,
-    quota,
-  );
-  const folders = await getPaginatedJson(
-    client,
-    `/courses/${courseId}/folders`,
-    `${coursePath}/files/folders.json`,
-    state.skipped,
-  );
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${coursePath}/files/folders.json`,
-    folders,
-  );
-  const files = await getPaginatedJson(
-    client,
-    `/courses/${courseId}/files`,
-    `${coursePath}/files/course-files.json`,
-    state.skipped,
-  );
+  const { courseApi, coursePath, summary } = context;
+  const files = await collectContextFiles(context, courseApi, `${coursePath}/files`, {
+    list: "course-files",
+    folder: "all-course-files",
+  });
   summary.sources.files = files.length;
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    `${coursePath}/files/course-files.json`,
-    files,
-  );
-  for (const file of files) {
-    collectFile(
-      archive.downloads,
-      file,
-      `${coursePath}/files/all-course-files/${entryName(file)}`,
-      state,
-    );
-  }
-  const licenses = await getPaginatedJson(
-    client,
-    `/courses/${courseId}/content_licenses`,
-    `${coursePath}/files/content-licenses.json`,
-    state.skipped,
-  );
-  if (licenses.length > 0) {
-    addJsonEntry(
-      archive.textEntries,
-      state.seenPaths,
-      `${coursePath}/files/content-licenses.json`,
-      licenses,
-    );
-  }
 }

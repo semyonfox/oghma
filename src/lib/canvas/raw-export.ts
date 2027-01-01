@@ -60,22 +60,18 @@ async function collectArchive(
   archive: CanvasRawExportArchive,
   state: RawExportState,
 ) {
-  await collectAccountArchive(client, archive, state);
+  const context = { client, archive, state };
+  await collectAccountArchive(context);
   for (const courseValue of courses) {
     const course = normalizeCanvasCourseSelection(courseValue);
-    await collectCourseArchive(client, course, archive, state);
+    await collectCourseArchive(context, course);
   }
-  addJsonEntry(
-    archive.textEntries,
-    state.seenPaths,
-    "_canvas-export-manifest.json",
-    {
-      ...archive.manifest,
-      binary_file_count: archive.downloads.length,
-      generated_file_count: archive.textEntries.length + 2,
-      skipped_count: archive.skipped.length,
-    },
-  );
+  addJsonEntry(context, "_canvas-export-manifest.json", {
+    ...archive.manifest,
+    binary_file_count: archive.downloads.length,
+    generated_file_count: archive.textEntries.length + 2,
+    skipped_count: archive.skipped.length,
+  });
 }
 
 export async function discoverCanvasRawExportEntries(
