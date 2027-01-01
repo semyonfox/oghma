@@ -83,8 +83,10 @@ export function submissionHtml(content: string, format?: "markdown") {
   markdown.walkTokens(tokens, (token) => {
     if (token.type !== "def") return;
     const line = token as Tokens.Def;
-    // links go to the first line with a label, so a repeat of it is unused
-    if (!usedLinks.delete(tokens.links[line.tag])) unusedLines.add(line);
+    // links go to the first line with a label, so a repeat of it is unused.
+    // "[//]: # (note)" points nowhere and is how people hide a comment
+    const used = usedLinks.delete(tokens.links[line.tag]);
+    if (!used && line.href && line.href !== "#") unusedLines.add(line);
   });
   const html = markdown.parser(tokens);
   const formatted = fromHtml(html, { fragment: true }).children.map(render).join("");

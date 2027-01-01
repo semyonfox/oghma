@@ -143,11 +143,11 @@ describe("Canvas assignment submissions", () => {
     expect(submission.body).not.toMatch(/<img|<iframe|javascript:|tracking.gif|\/notes\/private/);
   });
   it("hands in source lines that nothing links to", async () => {
-    const content = "As [Byrne][1] says.\n\n[1]: https://example.edu/linked\n[2]: https://example.edu/source";
+    const content = "As [Byrne][1] says.\n\n[1]: https://example.edu/linked\n[2]: https://example.edu/source\n[//]: # (redo this bit)";
     await POST(request({ type: "online_text_entry", format: "markdown", content }), context);
     const { submission } = JSON.parse(mocks.fetch.mock.calls[0][1].body);
     expect(submission.body).toContain("<p>[2]: https://example.edu/source</p>");
-    expect(submission.body).not.toContain("[1]:");
+    expect(submission.body).not.toMatch(/\[1\]:|redo this bit/);
   });
   it("does not use an attempt when only an empty image remains after formatting", async () => {
     const response = await POST(
